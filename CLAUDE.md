@@ -336,8 +336,9 @@ to this codebase. When in doubt, mirror the surrounding code.
   single section over the whole walk. A sidecar has no sections at all.
   The deck declares the live project root as `source:`, and every card
   carries a contiguous
-  `<!-- at: file:lines fingerprint: xxh64-... -->` locator after its answer and
-  notes, followed by its regularly stamped `<!-- id: card-<token> -->`;
+  `<!-- at: file:lines fingerprint: xxh64-... -->` locator directly below its
+  answer and above its note, as the deck-authoring guide places every comment
+  line; its regularly stamped `<!-- id: card-<token> -->` closes the card;
   `alix doctor` on the shared workspace must resolve and fingerprint every locator. A locator
   never names `ROADMAP.md`, `PLAN.md`, or any other gitignored file (Alex,
   2026-09-02): their lines move under every edit and a fresh checkout cannot
