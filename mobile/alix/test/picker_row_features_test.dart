@@ -184,7 +184,7 @@ void main() {
         ('D', 'tap', launchSheet),
         ('D', 'long-press', null),
         ('Ws', 'tap', drilledIn),
-        ('Ws', 'long-press', deadlineSheet),
+        ('Ws', 'long-press', null),
         ('T', 'tap', trace),
         ('T', 'long-press', trace),
       ];

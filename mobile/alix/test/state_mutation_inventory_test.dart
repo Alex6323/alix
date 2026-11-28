@@ -93,8 +93,8 @@ void main() {
       ],
       [
         'lib/review_screen.dart:391',
-        'lib/picker_screen.dart:1060',
-        'lib/picker_screen.dart:1370',
+        'lib/picker_screen.dart:1112',
+        'lib/picker_screen.dart:1502',
         'lib/picker/generate_sheet.dart:42',
         'lib/trace_screen.dart:129',
         'lib/walk_screen.dart:226',
@@ -143,6 +143,8 @@ void main() {
           'the exam routines checking that the picker is still mounted '
           'added lines above both; '
           'the paired deadline added two methods above the second site; '
+          'the bottom bar added the last-deck memory, the continue opener '
+          'and the workspace sheet above both; '
           'generate_sheet.dart is unchanged',
     );
   });
@@ -161,7 +163,7 @@ void main() {
           ..._sites(path, 'Timer.periodic('),
         ],
       ],
-      ['lib/picker_screen.dart:399', 'lib/picker/generate_controller.dart:142'],
+      ['lib/picker_screen.dart:451', 'lib/picker/generate_controller.dart:142'],
     );
     expect([
       for (final path in paths) ..._sites(path, 'StreamSubscription'),

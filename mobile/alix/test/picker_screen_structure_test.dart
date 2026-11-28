@@ -9,6 +9,7 @@ import 'package:alix_mobile/bootstrap.dart';
 import 'package:alix_mobile/bridge/exam_bridge.dart' as exam_bridge;
 import 'package:alix_mobile/bridge/sync_bridge.dart' as sync_bridge;
 import 'package:alix_mobile/folder_browser.dart';
+import 'package:alix_mobile/picker/last_deck.dart';
 import 'package:alix_mobile/picker/picker_widgets.dart';
 import 'package:alix_mobile/picker_screen.dart';
 import 'package:alix_mobile/platform_access.dart';
@@ -246,11 +247,13 @@ void main() {
       await tester.tapAt(const Offset(10, 10));
       await tester.pumpAndSettle();
 
-      await tester.longPress(find.text('Workspace'));
+      await tester.tap(find.text('Workspace'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Workspace settings'));
       await tester.pumpAndSettle();
       await expectWidgetTree(
         tester,
-        'picker_deadline_sheet',
+        'picker_workspace_sheet',
         root: find.byType(MaterialApp),
       );
       await tester.tapAt(const Offset(10, 10));
@@ -2367,16 +2370,27 @@ void main() {
         until: () => find.text('ws').evaluate().isNotEmpty,
       );
 
-      await tester.longPress(find.text('plain'));
-      await tester.pumpAndSettle();
+      await tester.tap(find.text('plain'));
+      await settlePicker(
+        tester,
+        until: () => find.byType(BackButton).evaluate().isNotEmpty,
+      );
       expect(
-        find.text('Ready by…'),
+        find.byTooltip('Workspace settings'),
         findsNothing,
-        reason: 'a plain folder of decks offers no deadline menu',
+        reason: 'a plain folder of decks offers no workspace sheet',
+      );
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('ws'));
+      await settlePicker(
+        tester,
+        until: () => find.byTooltip('Workspace settings').evaluate().isNotEmpty,
       );
 
       Future<void> clearDeadline({required int untilCalls}) async {
-        await tester.longPress(find.text('ws'));
+        await tester.tap(find.byTooltip('Workspace settings'));
         await tester.pumpAndSettle();
         await tester.tap(find.text('Clear deadline'));
         await settlePicker(
@@ -2406,6 +2420,158 @@ void main() {
         localToml.readAsStringSync(),
         isNot(contains('2099-01-01')),
         reason: 'saved: the phone clears its deadline too',
+      );
+    },
+  );
+
+  testWidgets(
+    'continue offers the deck a session was last started on and reopens its '
+    'launch sheet inside its workspace',
+    (tester) async {
+      final root = tempDir('alix-picker-continue-');
+      final support = tempDir('alix-picker-continue-support-');
+      Directory('${root.path}/ws/decks').createSync(recursive: true);
+      File('${root.path}/ws/alix.toml').writeAsStringSync('title = "Ws"\n');
+      final member = '${root.path}/ws/decks/m.md';
+      writeTestDeck(member, '---\ntitle: M\n---\n## q?\na\n');
+      writeTestDeck('${root.path}/d.md', '---\ntitle: D\n---\n## q?\na\n');
+      final continueGlyph = find.byTooltip('Continue');
+
+      Future<void> restart() async {
+        await tester.pumpWidget(const SizedBox.shrink());
+        await pumpPicker(tester, root: root, support: support);
+      }
+
+      await pumpPicker(tester, root: root, support: support);
+      expect(continueGlyph, findsNothing, reason: 'fresh phone: no glyph');
+
+      await tester.tap(find.text('D'));
+      await tester.pumpAndSettle();
+      expect(find.text('Reconstruct'), findsOneWidget, reason: 'D: sheet open');
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pumpAndSettle();
+      await restart();
+      expect(
+        continueGlyph,
+        findsNothing,
+        reason: 'a launch sheet opened and closed is not remembered',
+      );
+
+      await tester.tap(find.text('Ws'));
+      await settlePicker(
+        tester,
+        until: () => find.text('M').evaluate().isNotEmpty,
+      );
+      await tester.tap(find.text('M'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Recall'));
+      await settlePicker(
+        tester,
+        until: () => LastDeck.load(support) != null,
+      );
+      final last = LastDeck.load(support);
+      expect(
+        [last?.deckPath, last?.dir, last?.title, last?.paired],
+        [member, '${root.path}/ws', 'Ws', false],
+        reason: 'a started session is remembered with the screen it came from',
+      );
+
+      await restart();
+      expect(continueGlyph, findsOneWidget, reason: 'remembered: glyph shown');
+      await tester.tap(continueGlyph);
+      await settlePicker(
+        tester,
+        until: () => find.text('Reconstruct').evaluate().isNotEmpty,
+      );
+      expect(
+        [
+          find.byType(PickerScreen, skipOffstage: false).evaluate().length,
+          find.byTooltip('Workspace settings').evaluate().length,
+          find.text('Reconstruct').evaluate().length,
+        ],
+        [2, 1, 1],
+        reason: 'continue: the workspace is opened and the launch sheet is up',
+      );
+
+      LastDeck(
+        root: '${support.path}/another-desktop',
+        dir: null,
+        title: null,
+        deckPath: member,
+        paired: true,
+        workspaceSheet: false,
+      ).save(support);
+      await restart();
+      expect(
+        continueGlyph,
+        findsNothing,
+        reason: 'a deck of a desktop that is not the active one: no glyph',
+      );
+
+      LastDeck(
+        root: root.path,
+        dir: null,
+        title: null,
+        deckPath: '${root.path}/gone.md',
+        paired: false,
+        workspaceSheet: false,
+      ).save(support);
+      await restart();
+      expect(continueGlyph, findsNothing, reason: 'a deleted deck: no glyph');
+    },
+  );
+
+  testWidgets(
+    'the bottom bar offers the desktop switch only when a second desktop is '
+    'paired, and SYNC only while paired',
+    (tester) async {
+      final local = tempDir('alix-picker-bar-');
+      final support = tempDir('alix-picker-bar-support-');
+      final desk = FakeServerClient(versionReply: minServerVersion);
+      Future<void> pump() async {
+        await tester.pumpWidget(const SizedBox.shrink());
+        await pumpPicker(
+          tester,
+          root: local,
+          support: support,
+          buildClient: (_) => desk,
+          buildSyncPort: (_, rootDir) =>
+              FakeSyncPort(rootId: pairedRootId, rootDir: rootDir),
+        );
+      }
+
+      List<int> bar() => [
+        find.byTooltip('Search').evaluate().length,
+        find.byTooltip('Paired desktop').evaluate().length,
+        find.text('SYNC').evaluate().length,
+      ];
+
+      await pump();
+      expect(bar(), [1, 0, 0], reason: 'unpaired: search alone');
+
+      await savePairing(pairing(pairedRootId), support: support);
+      pairedWorkspace(support, pairedRootId);
+      await pump();
+      expect(bar(), [1, 0, 1], reason: 'one desktop: search and SYNC');
+
+      await savePairing(
+        const ServerConfig(
+          host: '127.0.0.1',
+          port: 7778,
+          token: 'abc',
+          rootId: 'root-test0000000000000000000001',
+        ),
+        support: support,
+      );
+      await setActiveRoot(pairedRootId, support: support);
+      await pump();
+      expect(bar(), [1, 1, 1], reason: 'two desktops: the switch joins');
+      final syncTop = tester.getTopLeft(find.text('SYNC')).dy;
+      final listBottom = tester.getBottomLeft(find.byType(ListView)).dy;
+      expect(
+        syncTop >= listBottom,
+        isTrue,
+        reason: 'SYNC at $syncTop sits below the list ending at $listBottom',
       );
     },
   );

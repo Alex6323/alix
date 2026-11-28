@@ -6,17 +6,7 @@ CustomPaint
         SizedBox(width=0.0, height=0.0)
         SizedBox(width=null, height=8.0)
         Padding(EdgeInsets(2.0, 0.0, 2.0, 10.0))
-          Row
-            Expanded
-              Text("<version>.1:7777")
-            TextButton(enabled=true)
-              ConstrainedBox
-                Material
-                  CustomPaint
-                    InkWell(tap=true, longPress=false)
-                      Padding(EdgeInsets(12.0, 6.0, 12.0, 6.0))
-                        Align
-                          Text("SYNC")
+          Text("<version>.1:7777")
       ConstrainedBox
         AppBar
           Material
@@ -39,20 +29,30 @@ CustomPaint
                                             Center
                   SizedBox(width=null, height=null)
                     Text("Alix")
-                  Padding(EdgeInsets.zero)
-                    Row
-                      IconButton(enabled=true, tooltip="Search")
-                        _IconButtonM3(enabled=true)
-                          ConstrainedBox
-                            Material
-                              CustomPaint
-                                Tooltip("Search")
-                                  InkWell(tap=true, longPress=false)
-                                    Padding(EdgeInsets.all(8.0))
-                                      Align
-                                        Icon(e567)
-                                          SizedBox(width=24.0, height=24.0)
-                                            Center
+      SafeArea
+        Padding(EdgeInsets.zero)
+          SizedBox(width=null, height=56.0)
+            Row
+              IconButton(enabled=true, tooltip="Search") key=[<'bar-search'>]
+                _IconButtonM3(enabled=true)
+                  ConstrainedBox
+                    Material
+                      CustomPaint
+                        Tooltip("Search")
+                          InkWell(tap=true, longPress=false)
+                            Padding(EdgeInsets.all(8.0))
+                              Align
+                                Icon(e567)
+                                  SizedBox(width=24.0, height=24.0)
+                                    Center
+              TextButton(enabled=true) key=[<'bar-sync'>]
+                ConstrainedBox
+                  Material
+                    CustomPaint
+                      InkWell(tap=true, longPress=false)
+                        Padding(EdgeInsets(12.0, 8.0, 12.0, 8.0))
+                          Align
+                            Text("SYNC")
       Stack
   ConstrainedBox
   Padding(EdgeInsets.zero)

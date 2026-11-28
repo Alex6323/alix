@@ -543,7 +543,7 @@ void main() {
       );
     });
 
-    testWidgets('long-press sets a deadline and Clear removes it', (
+    testWidgets('the workspace sheet sets a deadline and Clear removes it', (
       tester,
     ) async {
       final root = makeRoot();
@@ -559,10 +559,30 @@ void main() {
       await settlePicker(tester);
       expect(find.textContaining('🎯'), findsNothing);
 
-      // Set: long-press the workspace row, "Ready by…", accept the date
-      // picker's default (today — inside the allowed range).
-      await tester.longPress(find.text('Ws'));
-      await tester.pumpAndSettle();
+      Future<void> openSheet() async {
+        await tester.tap(find.text('Ws'));
+        await settlePicker(
+          tester,
+          until: () =>
+              find.byTooltip('Workspace settings').evaluate().isNotEmpty,
+        );
+        await tester.tap(find.byTooltip('Workspace settings'));
+        await tester.pumpAndSettle();
+      }
+
+      Future<void> backToRoot({required bool chip}) async {
+        await tester.tap(find.byType(BackButton));
+        await settlePicker(
+          tester,
+          until: () =>
+              find.byTooltip('Workspace settings').evaluate().isEmpty &&
+              find.textContaining('🎯').evaluate().isNotEmpty == chip,
+        );
+      }
+
+      // Set: open the workspace, its sheet, "Ready by…", accept the date
+      // picker's default (today, inside the allowed range).
+      await openSheet();
       await tester.tap(find.text('Ready by…'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('OK'));
@@ -575,12 +595,17 @@ void main() {
       expect(
         find.textContaining('🎯'),
         findsOneWidget,
-        reason: 'the chip appears without a relist from the caller',
+        reason: 'set: the opened workspace shows its deadline at once',
+      );
+      await backToRoot(chip: true);
+      expect(
+        find.textContaining('🎯'),
+        findsOneWidget,
+        reason: 'set: the row in the list shows the chip after going back',
       );
 
       // Clear: the sheet now offers it; the file and the chip both drop it.
-      await tester.longPress(find.text('Ws'));
-      await tester.pumpAndSettle();
+      await openSheet();
       expect(find.textContaining('currently $today'), findsOneWidget);
       await tester.tap(find.text('Clear deadline'));
       await settlePicker(
@@ -588,7 +613,12 @@ void main() {
         until: () => find.textContaining('🎯').evaluate().isEmpty,
       );
       expect(manifest.readAsStringSync(), isNot(contains('deadline')));
-      expect(find.textContaining('🎯'), findsNothing);
+      await backToRoot(chip: false);
+      expect(
+        find.textContaining('🎯'),
+        findsNothing,
+        reason: 'clear: the row in the list drops the chip',
+      );
     });
   });
 

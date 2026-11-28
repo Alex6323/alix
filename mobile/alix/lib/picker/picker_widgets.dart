@@ -63,56 +63,96 @@ class PickerTitle extends StatelessWidget {
   }
 }
 
-/// The paired desktop's group heading: what this phone is paired with, and
-/// the one Sync that covers every entry beneath it.
+/// The paired desktop's group heading, above its entries: what this phone
+/// is paired with.
 class PickerPairedHeading extends StatelessWidget {
-  const PickerPairedHeading({
-    super.key,
-    required this.label,
-    this.onSyncAll,
-    this.busy = false,
-  });
+  const PickerPairedHeading({super.key, required this.label});
 
   final String label;
-  final VoidCallback? onSyncAll;
-  final bool busy;
 
   @override
   Widget build(BuildContext context) {
     final tokens = Theme.of(context).alix;
     return Padding(
       padding: const EdgeInsets.fromLTRB(2, 0, 2, 10),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              label.toUpperCase(),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: _ledeStyle(context, tokens.dim),
-            ),
+      child: Text(
+        label.toUpperCase(),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: _ledeStyle(context, tokens.dim),
+      ),
+    );
+  }
+}
+
+class PickerBarItem {
+  const PickerBarItem({
+    required this.key,
+    required this.tooltip,
+    this.icon,
+    this.label,
+    required this.onPressed,
+  });
+
+  final Key key;
+  final String tooltip;
+  final IconData? icon;
+
+  /// Shown in place of [icon], in the bolt colour.
+  final String? label;
+  final VoidCallback? onPressed;
+}
+
+class PickerBottomBar extends StatelessWidget {
+  const PickerBottomBar({super.key, required this.items});
+
+  final List<PickerBarItem> items;
+
+  static const double height = 56;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final tokens = theme.alix;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: theme.scaffoldBackgroundColor,
+        border: Border(top: BorderSide(color: tokens.line)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: SizedBox(
+          height: height,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceAround,
+            children: [
+              for (final item in items)
+                if (item.label case final label?)
+                  TextButton(
+                    key: item.key,
+                    onPressed: item.onPressed,
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(48, 48),
+                      foregroundColor: tokens.bolt,
+                      textStyle: const TextStyle(
+                        fontFamily: 'IBM Plex Mono',
+                        fontSize: 12,
+                        letterSpacing: 1.6,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    child: Text(label),
+                  )
+                else
+                  IconButton(
+                    key: item.key,
+                    icon: Icon(item.icon),
+                    tooltip: item.tooltip,
+                    onPressed: item.onPressed,
+                  ),
+            ],
           ),
-          if (onSyncAll != null)
-            TextButton(
-              onPressed: busy ? null : onSyncAll,
-              style: TextButton.styleFrom(
-                minimumSize: Size.zero,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 6,
-                ),
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                foregroundColor: tokens.bolt,
-                textStyle: const TextStyle(
-                  fontFamily: 'IBM Plex Mono',
-                  fontSize: 12,
-                  letterSpacing: 1.6,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-              child: const Text('SYNC'),
-            ),
-        ],
+        ),
       ),
     );
   }
@@ -509,8 +549,8 @@ class PickerSupportSheet extends StatelessWidget {
   }
 }
 
-class PickerDeadlineSheet extends StatelessWidget {
-  const PickerDeadlineSheet({
+class PickerWorkspaceSheet extends StatelessWidget {
+  const PickerWorkspaceSheet({
     super.key,
     required this.current,
     required this.onPick,

@@ -16,7 +16,6 @@ class PickerView extends StatelessWidget {
     required this.leading,
     this.title,
     required this.onOpenEntry,
-    required this.onLongPressEntry,
     required this.onOpenMastered,
     required this.onAddTutorial,
     this.syncStatus,
@@ -26,7 +25,6 @@ class PickerView extends StatelessWidget {
     this.pairedLabel,
     this.pairedEntries = const [],
     this.onOpenPairedEntry,
-    this.onLongPressPairedEntry,
     this.availableEntries = const [],
     this.onPullAvailable,
     this.stripFor,
@@ -37,6 +35,9 @@ class PickerView extends StatelessWidget {
     this.onQueryChanged,
     this.onCloseSearch,
     this.onOpenSearchHit,
+    this.onSwitchDesktop,
+    this.onContinue,
+    this.onWorkspaceSheet,
   });
 
   final List<PickerEntry> entries;
@@ -47,7 +48,6 @@ class PickerView extends StatelessWidget {
   final Widget leading;
   final String? title;
   final ValueChanged<PickerEntry> onOpenEntry;
-  final ValueChanged<PickerEntry> onLongPressEntry;
   final ValueChanged<List<PickerEntry>> onOpenMastered;
   final VoidCallback onAddTutorial;
 
@@ -56,8 +56,8 @@ class PickerView extends StatelessWidget {
   final String? syncStatus;
   final VoidCallback? onOpenSyncReport;
 
-  /// Syncs every entry under [pairedLabel] at once, the section's one
-  /// action; [syncBusy] holds it while a cycle runs.
+  /// Syncs every entry under [pairedLabel] at once, from the bottom bar;
+  /// [syncBusy] holds it while a cycle runs.
   final VoidCallback? onSyncAll;
   final bool syncBusy;
 
@@ -70,7 +70,6 @@ class PickerView extends StatelessWidget {
   /// [entries] under [pairedLabel] rather than merged into them.
   final List<PickerEntry> pairedEntries;
   final ValueChanged<PickerEntry>? onOpenPairedEntry;
-  final ValueChanged<PickerEntry>? onLongPressPairedEntry;
 
   /// Desktop entries this phone has never pulled, shown under
   /// [pairedLabel] below [pairedEntries].
@@ -88,6 +87,11 @@ class PickerView extends StatelessWidget {
   final VoidCallback? onCloseSearch;
   final ValueChanged<PickerSearchHit>? onOpenSearchHit;
 
+  /// The bottom bar's further controls, each shown only while set.
+  final VoidCallback? onSwitchDesktop;
+  final VoidCallback? onContinue;
+  final VoidCallback? onWorkspaceSheet;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -99,20 +103,52 @@ class PickerView extends StatelessWidget {
         ? entries.where((entry) => entry.mastered).toList()
         : const <PickerEntry>[];
     final barTitle = isMasteredView ? 'Mastered 🎉' : (isRoot ? null : title);
+    final barItems = [
+      if (onOpenSearch case final open?)
+        PickerBarItem(
+          key: const Key('bar-search'),
+          tooltip: 'Search',
+          icon: Icons.search,
+          onPressed: searchOpen ? onCloseSearch : open,
+        ),
+      if (onSwitchDesktop case final open?)
+        PickerBarItem(
+          key: const Key('bar-desktop'),
+          tooltip: 'Paired desktop',
+          icon: Icons.dns_outlined,
+          onPressed: open,
+        ),
+      if (onContinue case final open?)
+        PickerBarItem(
+          key: const Key('bar-continue'),
+          tooltip: 'Continue',
+          icon: Icons.play_arrow,
+          onPressed: open,
+        ),
+      if (onSyncAll case final sync?)
+        PickerBarItem(
+          key: const Key('bar-sync'),
+          tooltip: 'Sync',
+          label: 'SYNC',
+          onPressed: syncBusy ? null : sync,
+        ),
+      if (onWorkspaceSheet case final open?)
+        PickerBarItem(
+          key: const Key('bar-workspace'),
+          tooltip: 'Workspace settings',
+          icon: Icons.tune,
+          onPressed: open,
+        ),
+    ];
     return Scaffold(
       appBar: alixAppBar(
         context,
         leading: leading,
         title: barTitle == null ? null : PickerTitle(text: barTitle),
-        actions: [
-          if (onOpenSearch case final open?)
-            IconButton(
-              icon: const Icon(Icons.search),
-              tooltip: 'Search',
-              onPressed: searchOpen ? onCloseSearch : open,
-            ),
-        ],
       ),
+      bottomNavigationBar: barItems.isEmpty
+          ? null
+          : PickerBottomBar(items: barItems),
       body: ListView(
         // The first row sits off the bar by the same 6 that separates rows
         // from each other, so the bar reads as one more edge in the rhythm.
@@ -143,7 +179,7 @@ class PickerView extends StatelessWidget {
           strip: stripFor?.call(hit.entry.path),
           flat: true,
           onTap: () => onOpenSearchHit?.call(hit),
-          onLongPress: _longPress(hit.entry, null),
+          onLongPress: _longPress(hit.entry),
         ),
     ];
   }
@@ -169,7 +205,7 @@ class PickerView extends StatelessWidget {
             entry: entry,
             strip: stripFor?.call(entry.path),
             onTap: () => onOpenEntry(entry),
-            onLongPress: _longPress(entry, onLongPressEntry),
+            onLongPress: _longPress(entry),
           ),
         if (mastered.isNotEmpty)
           PickerMasteredAffordance(
@@ -179,7 +215,7 @@ class PickerView extends StatelessWidget {
       ],
       if (pairedLabel case final label?) ...[
         const SizedBox(height: 8),
-        PickerPairedHeading(label: label, onSyncAll: onSyncAll, busy: syncBusy),
+        PickerPairedHeading(label: label),
         if (syncStatus case final status?)
           InkWell(
             key: const Key('sync-status'),
@@ -199,7 +235,7 @@ class PickerView extends StatelessWidget {
             entry: entry,
             strip: stripFor?.call(entry.path),
             onTap: () => onOpenPairedEntry?.call(entry),
-            onLongPress: _longPress(entry, onLongPressPairedEntry),
+            onLongPress: _longPress(entry),
           ),
         for (final entry in availableEntries)
           PickerAvailableEntryRow(
@@ -210,11 +246,7 @@ class PickerView extends StatelessWidget {
     ];
   }
 
-  VoidCallback? _longPress(
-    PickerEntry entry,
-    ValueChanged<PickerEntry>? onWorkspace,
-  ) {
-    if (entry.canSetDeadline) return () => onWorkspace?.call(entry);
+  VoidCallback? _longPress(PickerEntry entry) {
     if (entry.isTrace) return null;
     // Claimed so the gesture arena does not resolve it as a tap.
     return () {};

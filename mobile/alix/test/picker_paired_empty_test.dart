@@ -41,7 +41,6 @@ void main() {
               isMasteredView: false,
               leading: const SizedBox(width: 56),
               onOpenEntry: (_) {},
-              onLongPressEntry: (_) {},
               onOpenMastered: (_) {},
               onAddTutorial: () {},
               pairedLabel: paired ? 'iota' : null,

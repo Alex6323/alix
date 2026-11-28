@@ -8,6 +8,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Mobile: a continue button in the picker's bottom bar reopens the deck a
+  review or walk was last started on, inside its workspace with the launch
+  sheet open. The phone remembers one deck; the button is hidden when the
+  deck is gone or belongs to a paired desktop that is not the active one.
+
 - `alix deck guide` prints the deck-authoring guide built into this alix (the
   deck format, card shapes, diagrams, authoring practice, the init and doctor
   steps, and exam sources), for handing to another AI together with a source;
@@ -292,6 +297,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   notice; decks reach the phone through the paired desktop instead.
 
 ### Changed
+
+- Mobile: the picker's common controls moved to a bottom bar within thumb
+  reach. Search and SYNC sit there, joined by a paired-desktop switch once two
+  desktops are paired; the menu stays in the top bar. A workspace's deadline
+  is now set from a workspace settings button in the opened workspace's
+  bottom bar; the long press on a workspace row is gone. A workspace nested
+  inside one pulled from a paired desktop offers no deadline control, since
+  the desktop takes a deadline only for a top-level workspace.
 
 - `alix deck generate` builds its prompt from the deck-authoring guide
   (`docs/include/deck-authoring-guide.md`) instead of its own format and quality
@@ -1044,9 +1057,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   desktop first and changes its own copy only once the desktop saved it; if
   the desktop does not answer, nothing changes and a message says why.
 
-- Mobile: a long press on a plain folder of decks no longer offers the
-  deadline menu. Only a workspace has a deadline; the list never showed a
-  date set on a plain folder.
+- Mobile: a plain folder of decks no longer offers a deadline control. Only
+  a workspace has a deadline; the list never showed a date set on a plain
+  folder.
 
 - `alix deck generate` no longer fails, and discards the generated deck,
   when its last card ends in a code block: the block's closing fence was cut

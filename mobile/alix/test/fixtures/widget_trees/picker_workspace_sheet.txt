@@ -1,5 +1,4 @@
 CustomPaint
-  ConstrainedBox
   Scaffold
     Material
       ListView
@@ -64,20 +63,66 @@ CustomPaint
                                             Center
                   SizedBox(width=null, height=null)
                     Text("Alix")
-                  Padding(EdgeInsets.zero)
-                    Row
-                      IconButton(enabled=true, tooltip="Search")
-                        _IconButtonM3(enabled=true)
-                          ConstrainedBox
-                            Material
-                              CustomPaint
-                                Tooltip("Search")
-                                  InkWell(tap=true, longPress=false)
-                                    Padding(EdgeInsets.all(8.0))
-                                      Align
-                                        Icon(e567)
-                                          SizedBox(width=24.0, height=24.0)
-                                            Center
+      SafeArea
+        Padding(EdgeInsets.zero)
+          SizedBox(width=null, height=56.0)
+            Row
+              IconButton(enabled=true, tooltip="Search") key=[<'bar-search'>]
+                _IconButtonM3(enabled=true)
+                  ConstrainedBox
+                    Material
+                      CustomPaint
+                        Tooltip("Search")
+                          InkWell(tap=true, longPress=false)
+                            Padding(EdgeInsets.all(8.0))
+                              Align
+                                Icon(e567)
+                                  SizedBox(width=24.0, height=24.0)
+                                    Center
+      Stack
+  ConstrainedBox
+  Scaffold
+    Material
+      ListView
+        SizedBox(width=0.0, height=0.0)
+      ConstrainedBox
+        AppBar
+          Material
+            Align
+              SafeArea
+                Padding(EdgeInsets.zero)
+                  ConstrainedBox
+                    Center
+                      IconButton(enabled=false, tooltip="")
+                        IconButton(enabled=true, tooltip="Back") key=[<StandardComponentType.backButton>]
+                          _IconButtonM3(enabled=true)
+                            ConstrainedBox
+                              Material
+                                CustomPaint
+                                  Tooltip("Back")
+                                    InkWell(tap=true, longPress=false)
+                                      Padding(EdgeInsets.all(8.0))
+                                        Align
+                                          Icon(e092)
+                                            SizedBox(width=24.0, height=24.0)
+                                              Center
+                  Text("WORKSPACE")
+      SafeArea
+        Padding(EdgeInsets.zero)
+          SizedBox(width=null, height=56.0)
+            Row
+              IconButton(enabled=true, tooltip="Workspace settings") key=[<'bar-workspace'>]
+                _IconButtonM3(enabled=true)
+                  ConstrainedBox
+                    Material
+                      CustomPaint
+                        Tooltip("Workspace settings")
+                          InkWell(tap=true, longPress=false)
+                            Padding(EdgeInsets.all(8.0))
+                              Align
+                                Icon(e683)
+                                  SizedBox(width=24.0, height=24.0)
+                                    Center
       Stack
   ConstrainedBox
   Padding(EdgeInsets.zero)

@@ -45,7 +45,21 @@ strip. Rows appear as soon as the list is read; the strips fill in a moment
 later, so a large deck never holds the list back. A deck has no icon unless it
 declares one; a workspace shows its own icon or its initial.
 
-The **search** button in the top bar opens a search field over everything on
+The picker keeps its common controls in a **bottom bar**, within reach of
+the thumb; the menu stays in the top bar. On the main list the bar holds
+search, and further controls as they apply: the paired-desktop switch once
+two desktops are paired, **continue** once a session has been started, and
+**SYNC** while paired.
+
+**Continue** reopens the deck a session was last started on: it opens that
+deck's workspace with the deck's launch sheet on top, so going back lands in
+the workspace. The phone remembers one deck, the last one a review or walk
+was started on; a launch sheet opened and closed does not count. The control
+is hidden when that deck is gone or belongs to a paired desktop other than
+the active one. A deck started from a search result reopens on the main
+list, not inside its workspace.
+
+The **search** button in the bottom bar opens a search field over everything on
 the phone: its own decks and workspaces, the pulled desktop copy, and every
 deck inside a workspace. A row matches when its name contains the query,
 ignoring case. While a query is active the matching rows are listed flat,
@@ -150,8 +164,8 @@ launch settings; after a cram launch it carries a small "cram" caption.
 
 ## Syncing with the desktop
 
-Once paired (see [Pairing a device](19-pairing.md)), the paired desktop's
-heading carries a **SYNC** button: it pushes every local deck whose progress
+Once paired (see [Pairing a device](19-pairing.md)), the bottom bar
+carries a **SYNC** button: it pushes every local deck whose progress
 changed, then pulls every entry the desktop lists, including entries not yet
 on the phone, skipping an entry whose copy on the phone already matches the
 desktop's. An entry the phone lacks the free space for is refused, and one
@@ -203,14 +217,20 @@ never pulled, the same ones shown as rows below the deck list).
 Settings gains a **Paired desktop** row once a pairing is saved, opening a
 sheet to choose which paired desktop's entries the picker shows below the
 phone's own; the phone's own decks stay listed whichever desktop is active.
+With two or more desktops paired, the bottom bar opens the same sheet.
+Choosing another desktop also runs the background cycle against it, as
+opening the app does.
 
 ## Workspace deadlines
 
 A workspace's personal "ready by" date shows on its row (date, days left,
 and ready percent, colored to flag urgency inside the last week or past
 due) and again once you drill in, the same readout as the web picker.
-**Long-press the workspace row** to set, move, or clear it. A plain folder
-of decks has no deadline and offers no such menu. The date lives
+Open the workspace and tap the **workspace settings** button in the bottom
+bar to set, move, or clear it; the sheet holds the deadline alone today. A
+plain folder of decks has no deadline and shows no such button, and neither
+does a workspace nested inside one pulled from a paired desktop, whose
+desktop takes a deadline only for a top-level workspace. The date lives
 in the workspace's own `alix.local.toml` (see [Workspaces](08-workspaces.md));
 the phone's own offline sessions bend their scheduling toward the date
 exactly as the desktop does.
