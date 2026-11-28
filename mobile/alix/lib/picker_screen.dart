@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 
 import 'package:alix_mobile/bootstrap.dart';
 import 'package:alix_mobile/bridge/bridge_error.dart';
+import 'package:alix_mobile/build_info.dart';
 import 'package:alix_mobile/bridge/exam_bridge.dart' as exam_bridge;
 import 'package:alix_mobile/bridge/picker_bridge.dart';
 import 'package:alix_mobile/bridge/sync_bridge.dart' as sync_bridge;
@@ -1659,7 +1660,7 @@ class _PickerScreenState extends State<PickerScreen> {
     showAboutDialog(
       context: context,
       applicationName: 'Alix',
-      applicationVersion: 'mobile ${app ?? 'dev'} / core ${_port.coreVersion}',
+      applicationVersion: aboutVersion(app: app, core: _port.coreVersion),
       applicationIcon: Image.asset(
         'assets/icon/alix-192.png',
         width: 48,

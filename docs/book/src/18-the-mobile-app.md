@@ -23,8 +23,8 @@ list is empty and offers a **Tutorial** button (see
 [Pairing a device](19-pairing.md)) adds the **Generate deck** row for
 bringing in decks.
 
-Settings → **About** shows two versions: the app's own and the embedded
-core's. The app has its own release stream; it does not track the CLI's
+Settings → **About** shows two versions, the app's own and the embedded
+core's, and the commit the app was built from. The app has its own release stream; it does not track the CLI's
 version.
 
 ## The deck list

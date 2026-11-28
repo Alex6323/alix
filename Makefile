@@ -436,7 +436,8 @@ web-debug:
 # for the emulators, ANDROID_HOME (see docs/dev/frb-bridge-setup.md).
 # PROFILE=1 adds --dart-define=ALIX_PROFILE=true: the picker prints one
 # `alix-profile` line per listing call (docs/release-records/*workspace-open-timing*).
-FLUTTER_DEFINES := $(if $(PROFILE),--dart-define=ALIX_PROFILE=true,)
+ALIX_COMMIT = $(shell git rev-parse --short=12 HEAD)$(shell git diff --quiet HEAD || echo -dirty)
+FLUTTER_DEFINES = $(if $(PROFILE),--dart-define=ALIX_PROFILE=true,) --dart-define=ALIX_COMMIT=$(ALIX_COMMIT)
 phone:
 	@ALIX_FLUTTER_ARGS="$(FLUTTER_DEFINES)" sh scripts/mobile-run.sh alix_phone
 tablet:
@@ -497,7 +498,7 @@ apk:
 # The arm64 Android App Bundle for Google Play. Play generates device-specific
 # APKs from this upload; keep `make apk` for GitHub releases and phone smoke tests.
 aab:
-	cd mobile/alix && flutter build appbundle --release --target-platform android-arm64
+	cd mobile/alix && flutter build appbundle --release --target-platform android-arm64 $(FLUTTER_DEFINES)
 	@echo "AAB: mobile/alix/build/app/outputs/bundle/release/app-release.aab"
 
 # Serve the user manual (docs/book) with live reload and open it in the browser.

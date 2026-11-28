@@ -114,7 +114,7 @@ jobs:
       # per ABI, which would poison the monotonic scheme for zero benefit
       # when only aarch64 is built anyway.
       - name: Build the signed release APK (arm64)
-        run: cd mobile/alix && flutter build apk --release --target-platform android-arm64
+        run: cd mobile/alix && flutter build apk --release --target-platform android-arm64 --dart-define=ALIX_COMMIT="${GITHUB_SHA::12}"
 
       # Missing secrets would silently fall back to debug signing (the
       # local-build convenience); a published debug-signed APK is worse

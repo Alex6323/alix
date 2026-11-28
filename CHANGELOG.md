@@ -8,6 +8,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Mobile: Settings → About names the commit the app was built from.
+
 - Mobile: a continue button in the picker's bottom bar reopens the deck a
   review or walk was last started on, inside its workspace with the launch
   sheet open. The phone remembers one deck; the button is hidden when the
