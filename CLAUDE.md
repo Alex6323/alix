@@ -336,7 +336,7 @@ to this codebase. When in doubt, mirror the surrounding code.
   single section over the whole walk. A sidecar has no sections at all.
   The deck declares the live project root as `source:`, and every card
   carries a contiguous
-  `<!-- at: file:lines fingerprint: xxh64-... -->` locator directly below its
+  `<!-- at: <root>:<file>:<lines> fingerprint: <13 base32> -->` locator directly below its
   answer and above its note, as the deck-authoring guide places every comment
   line; its regularly stamped `<!-- id: card-<token> -->` closes the card;
   `alix doctor` on the shared workspace must resolve and fingerprint every locator. A locator
