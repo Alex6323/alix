@@ -150,6 +150,7 @@ void rememberPairingName(Directory support, String rootId, String name) {
   final names = readPairingNames(support);
   if (names[rootId] == name) return;
   final settings = readSettings(support);
+  if (!_pairingsFrom(settings).any((p) => p.rootId == rootId)) return;
   settings['pairing_names'] = {...names, rootId: name};
   _writeSettings(support, settings);
 }

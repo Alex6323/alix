@@ -203,6 +203,21 @@ void main() {
     expect(readActivePairing(support), isNull, reason: 'a refused server must not persist');
   });
 
+  testWidgets('the sheet names a paired server that reported a name', (tester) async {
+    final support = temp('alix-support-');
+    const config = ServerConfig(host: 'desktop.local', port: 7777, token: 'abc123', rootId: 'root-abc00000000000000000000000');
+    await savePairing(config, support: support);
+    rememberPairingName(support, config.rootId, 'rust@anna-laptop');
+
+    await openPairSheet(
+      tester,
+      support: support,
+      buildClient: (_) => FakeServerClient(versionReply: null),
+    );
+
+    expect(find.text('Paired with rust@anna-laptop'), findsOneWidget);
+  });
+
   testWidgets('Unpair removes the setting and shows a SnackBar', (tester) async {
     final support = temp('alix-support-');
     const config = ServerConfig(host: 'desktop.local', port: 7777, token: 'abc123', rootId: 'root-abc00000000000000000000000');

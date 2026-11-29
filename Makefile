@@ -436,7 +436,7 @@ web-debug:
 # for the emulators, ANDROID_HOME (see docs/dev/frb-bridge-setup.md).
 # PROFILE=1 adds --dart-define=ALIX_PROFILE=true: the picker prints one
 # `alix-profile` line per listing call (docs/release-records/*workspace-open-timing*).
-ALIX_COMMIT = $(shell git rev-parse --short=12 HEAD)$(shell git diff --quiet HEAD || echo -dirty)
+ALIX_COMMIT = $(shell c=$$(git rev-parse --short=12 HEAD 2>/dev/null) && { git diff --quiet HEAD || c=$$c-dirty; echo $$c; })
 FLUTTER_DEFINES = $(if $(PROFILE),--dart-define=ALIX_PROFILE=true,) --dart-define=ALIX_COMMIT=$(ALIX_COMMIT)
 phone:
 	@ALIX_FLUTTER_ARGS="$(FLUTTER_DEFINES)" sh scripts/mobile-run.sh alix_phone

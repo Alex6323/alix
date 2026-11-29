@@ -167,7 +167,7 @@ class _PairSheetState extends State<_PairSheet> {
             const SizedBox(height: 8),
             if (current != null) ...[
               Text(
-                'Paired with ${current.host}:${current.port}',
+                'Paired with ${pairingLabel(current, readPairingNames(widget.support))}',
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                   fontFamily: 'monospace',

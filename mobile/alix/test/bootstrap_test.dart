@@ -181,6 +181,13 @@ void main() {
 
       await removePairing('root-a', support: support);
       expect(readPairingNames(support), {'root-b': 'rust'});
+
+      rememberPairingName(support, 'root-a', 'late');
+      expect(
+        readPairingNames(support),
+        {'root-b': 'rust'},
+        reason: 'a name for a root that is not paired is not kept',
+      );
     });
 
     test('setTheme(null) removes only the theme key; other keys survive',

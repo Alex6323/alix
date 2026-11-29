@@ -147,10 +147,13 @@ void main() {
         "the app-open cycle to list the desktop's entries",
         () => tester.any(find.byType(PickerAvailableEntryRow)),
       );
+      final machine = Platform.localHostname.split('.').first.toUpperCase();
       expect(
-        find.text('127.0.0.1:${server.port}'),
+        find.text(machine),
         findsOneWidget,
-        reason: 'step 3a: the paired section carries no host:port heading',
+        reason:
+            'step 3a: a server without a profile is headed by its machine '
+            'name, $machine',
       );
       expect(
         find.byType(PickerAvailableEntryRow),
