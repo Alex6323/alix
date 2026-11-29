@@ -75,7 +75,7 @@ class SettingsScreen extends StatelessWidget {
             if (onPairedDesktop != null)
               ListTile(
                 leading: const Icon(Icons.sync),
-                title: const Text('Paired desktop'),
+                title: const Text('Paired server'),
                 onTap: () => popThen(onPairedDesktop!),
               ),
             ListTile(

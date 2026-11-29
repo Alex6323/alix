@@ -71,4 +71,4 @@ CustomPaint
                   Column
                     Text("Generate deck")
                     SizedBox(width=null, height=8.0)
-                    Text("The desktop is working… 2s")
+                    Text("The server is working… 2s")

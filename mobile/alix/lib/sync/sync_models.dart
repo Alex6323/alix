@@ -427,9 +427,9 @@ ConflictChoiceWording conflictKeepDesktopWording(SyncPendingConflict conflict) {
   final writer = conflict.conflict.desktopSideWriter;
   final phoneAtMs = conflict.phoneAtMs;
   return (
-    title: "Keep the desktop's progress",
+    title: "Keep the server's progress",
     subtitle: writer == null
-        ? 'from the desktop'
+        ? 'from the server'
         : 'from ${writer.device}, last saved ${_formatTime(writer.atMs)}',
     newer: writer != null && phoneAtMs != null && writer.atMs > phoneAtMs,
   );

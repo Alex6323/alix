@@ -139,7 +139,7 @@ class _SyncReportSheetState extends State<SyncReportSheet> {
                 ),
                 _Section(title: 'Renamed', lines: report.renamed),
                 _Section(
-                  title: 'Left out on the desktop',
+                  title: 'Left out on the server',
                   lines: report.leftOut,
                 ),
                 _Section(title: 'Not on this phone', lines: report.notOnPhone),

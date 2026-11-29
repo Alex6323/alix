@@ -80,7 +80,7 @@ void main() {
     await controller.submit(url: 'https://example.org', guidance: '');
 
     expect(controller.busy, isFalse);
-    expect(controller.message, 'The desktop refused to generate this deck.');
+    expect(controller.message, 'The server refused to generate this deck.');
     expect(controller.elapsed, isNull);
     expect(controller.completed, isNull);
     controller.dispose();

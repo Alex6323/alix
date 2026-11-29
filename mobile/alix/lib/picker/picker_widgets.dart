@@ -848,7 +848,7 @@ class _PickerDepthSheetState extends State<PickerDepthSheet> {
                 hint: exam.locked
                     ? 'locked'
                     : !exam.serverLive && exam.needsDesktop
-                    ? 'needs a paired desktop'
+                    ? 'needs a paired server'
                     : exam.notice ??
                           switch (exam.action) {
                             PickerExamAction.preparing => _preparingFor(
@@ -858,12 +858,12 @@ class _PickerDepthSheetState extends State<PickerDepthSheet> {
                             PickerExamAction.fetching => 'fetching…',
                             PickerExamAction.take =>
                               exam.serverLive
-                                  ? 'graded by your paired desktop'
-                                  : 'grading needs your paired desktop',
+                                  ? 'graded by your paired server'
+                                  : 'grading needs your paired server',
                             PickerExamAction.result => 'your graded exam',
                             PickerExamAction.generate =>
                               exam.shownFailure == null
-                                  ? 'graded by your paired desktop'
+                                  ? 'graded by your paired server'
                                   : 'failed: ${exam.shownFailure}',
                           },
                 filled:

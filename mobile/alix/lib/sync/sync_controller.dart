@@ -14,7 +14,7 @@ import 'package:alix_mobile/profile.dart';
 /// rather than write anything. Names [answeredRootId] (what the desktop
 /// just said) and [expectedRootId] (this pairing's own root).
 String syncRootMismatchMessage(String answeredRootId, String expectedRootId) {
-  return 'the desktop now serves another folder ($answeredRootId, not '
+  return 'the server now serves another folder ($answeredRootId, not '
       '$expectedRootId); pair it as a new root';
 }
 
@@ -237,10 +237,10 @@ class SyncController extends ChangeNotifier {
     } on PairingExpired {
       return aborted(syncPairingExpiredMessage);
     } on SyncServerFailure catch (error) {
-      return aborted('could not list what the desktop serves: ${error.lines}');
+      return aborted('could not list what the server serves: ${error.lines}');
     } on SyncTransportFailure catch (error) {
       return aborted(
-        'could not list what the desktop serves: status ${error.status}',
+        'could not list what the server serves: status ${error.status}',
       );
     }
     if (desktop.rootId != _port.rootId) {
@@ -275,7 +275,7 @@ class SyncController extends ChangeNotifier {
         case SyncPushRejected(:final status, :final failure):
           refused.add(
             failure == null
-                ? '$label: the desktop refused it (status $status)'
+                ? '$label: the server refused it (status $status)'
                 : '$label: ${failure.lines}',
           );
       }
@@ -573,7 +573,7 @@ class SyncController extends ChangeNotifier {
       _lastListing = desktop;
       final desktopEntry = desktop.entries.where((e) => e.name == entry);
       if (desktopEntry.isEmpty) {
-        land(SyncReport(error: 'the desktop no longer serves $entry'));
+        land(SyncReport(error: 'the server no longer serves $entry'));
         return;
       }
       final pullReport = await _pullEntry(

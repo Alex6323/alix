@@ -202,7 +202,7 @@ void main() {
 
       expect(find.byType(SyncReportSheet), findsOneWidget);
       expect(find.text("Keep the phone's progress"), findsOneWidget);
-      expect(find.text('from the desktop'), findsOneWidget);
+      expect(find.text('from the server'), findsOneWidget);
     },
   );
 }

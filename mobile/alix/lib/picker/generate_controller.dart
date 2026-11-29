@@ -74,7 +74,7 @@ class GenerateController extends ChangeNotifier {
     }
     if (_disposed) return;
     if (!started) {
-      _fail('The desktop refused to generate this deck.');
+      _fail('The server refused to generate this deck.');
       return;
     }
     await _poll();
@@ -97,11 +97,11 @@ class GenerateController extends ChangeNotifier {
     }
     if (_disposed) return;
     if (result == null) {
-      _fail('Lost contact with the desktop.');
+      _fail('Lost contact with the server.');
       return;
     }
     if (result.phase == 'error') {
-      _fail(result.error ?? 'The desktop failed to generate this deck.');
+      _fail(result.error ?? 'The server failed to generate this deck.');
       return;
     }
     if (result.phase == 'done' &&

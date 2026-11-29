@@ -144,6 +144,8 @@ class _PickerScreenState extends State<PickerScreen> {
   /// desktop's launch profile once `/api/version` names one, and the address
   /// dialled until then or when it has none. Null alongside [_pairedDir].
   String? _pairedLabel;
+  String? _pairedName;
+  String get _serverName => _pairedName ?? 'the server';
 
   /// Every port-binding field of the pairing [_syncController] was built
   /// for (root-screen-owned instances only): scheme, host, port, token,
@@ -272,6 +274,7 @@ class _PickerScreenState extends State<PickerScreen> {
       if (isPairedRootScreen) {
         _pairedDir = null;
         _pairedLabel = null;
+        _pairedName = null;
         _controller.setPairedRoot(null);
         _detachSyncController();
         if (mounted) _controller.reload();
@@ -292,6 +295,7 @@ class _PickerScreenState extends State<PickerScreen> {
       if (isPairedRootScreen) {
         _pairedDir = null;
         _pairedLabel = null;
+        _pairedName = null;
         _controller.setPairedRoot(null);
         _detachSyncController();
         if (mounted) _controller.reload();
@@ -312,6 +316,7 @@ class _PickerScreenState extends State<PickerScreen> {
       }
       _pairedDir = pairedDir;
       _pairedLabel = pairingLabel(config, readPairingNames(support));
+      _pairedName = readPairingNames(support)[config.rootId];
       _controller.setPairedRoot(pairedDir);
     }
 
@@ -361,6 +366,7 @@ class _PickerScreenState extends State<PickerScreen> {
         rememberPairingName(support, config.rootId, reported);
       }
       final label = pairingLabel(config, readPairingNames(support));
+      _pairedName = readPairingNames(support)[config.rootId];
       if (_pairedLabel != label) {
         _pairedLabel = label;
         if (mounted) _controller.reload();
@@ -774,7 +780,7 @@ class _PickerScreenState extends State<PickerScreen> {
     } on Object {
       if (!mounted) return;
       _afterHandoff();
-      notice('the desktop refused the exam');
+      notice('$_serverName refused the exam');
       return;
     }
     if (!mounted) return;
@@ -795,7 +801,7 @@ class _PickerScreenState extends State<PickerScreen> {
           notice('could not fetch the exam for ${record.title}');
           return;
         case ClaimUnreachable():
-          notice('the desktop refused the exam');
+          notice('$_serverName refused the exam');
           return;
         case ClaimClear():
           if (_readHeld(root, start.deckId).held) return;
@@ -821,7 +827,7 @@ class _PickerScreenState extends State<PickerScreen> {
     if (!mounted) return;
     final sitting = started?.sitting;
     if (started == null || sitting == null) {
-      notice('the desktop refused the exam');
+      notice('$_serverName refused the exam');
       return;
     }
     _examNotice.value = null;
@@ -1264,11 +1270,11 @@ class _PickerScreenState extends State<PickerScreen> {
         return;
       case DeadlineCall.unreachable:
         _snack(
-          'Deadline not set: the desktop is unreachable, and a paired '
+          'Deadline not set: $_serverName is unreachable, and a paired '
           'workspace takes its deadline from there.',
         );
       case DeadlineCall.refused:
-        _snack('Deadline not set: the desktop refused it.');
+        _snack('Deadline not set: $_serverName refused it.');
       case DeadlineCall.expired:
         _snack('Deadline not set: pair this phone again first.');
     }

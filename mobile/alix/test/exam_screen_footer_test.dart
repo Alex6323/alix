@@ -163,10 +163,10 @@ void main() {
     for (final scale in [1.0, 1.5]) {
       tester.platformDispatcher.textScaleFactorTestValue = scale;
       for (final (row, reply, message) in [
-        ('needs the desktop', const GradingNoAnswer(), 'Grading needs the paired desktop.'),
-        ('busy', const GradingRefused(409), 'The desktop is busy grading. Try again shortly.'),
-        ('unreadable', const GradingRefused(400), 'The desktop could not read this exam. Update Alix on both devices.'),
-        ('refused', const GradingRefused(503), 'The desktop refused this request (503).'),
+        ('needs the desktop', const GradingNoAnswer(), 'Grading needs the paired server.'),
+        ('busy', const GradingRefused(409), 'The server is busy grading. Try again shortly.'),
+        ('unreadable', const GradingRefused(400), 'The server could not read this exam. Update Alix on both devices.'),
+        ('refused', const GradingRefused(503), 'The server refused this request (503).'),
       ]) {
         final state = '$row, text scale $scale';
         await openOnPhone(tester, FakeHeldExam(), FakeServerClient(gradingReplies: [reply]));

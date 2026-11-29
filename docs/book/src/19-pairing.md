@@ -32,7 +32,7 @@ and card ids match what the desktop serves, the tutor uses the desktop's
 assembled card, notes, links, frozen evidence, and allowed live source root,
 just like the desktop tutor. When either id cannot be matched, the reply is
 marked `card_only` and uses only the card text the phone sent; the phone names
-that limit as "Answered from the card alone: the paired desktop could not
+that limit as "Answered from the card alone: the paired server could not
 match this card." An AI exam is written on the desktop and fetched once to the
 phone, which holds it and takes it without the desktop; the desktop only grades
 the answers it is sent, and the result, any remediation cards, and what counts

@@ -200,7 +200,7 @@ void main() {
     await tester.pump();
     await tester.pump();
 
-    expect(find.textContaining('The desktop is working… 2s'), findsOneWidget);
+    expect(find.textContaining('The server is working… 2s'), findsOneWidget);
     expect(find.text('Use this folder'), findsNothing, reason: 'still generating, not yet done');
 
     // The next tick of the poll timer lands on the queued "done" DTO.

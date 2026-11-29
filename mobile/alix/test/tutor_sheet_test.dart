@@ -210,7 +210,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('tutor-send-button')));
     await tester.pumpAndSettle();
 
-    expect(find.text('The desktop did not answer.'), findsOneWidget);
+    expect(find.text('The server did not answer.'), findsOneWidget);
     expect(find.textContaining('is working'), findsNothing);
   });
 
@@ -301,7 +301,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      find.text('No answer from the desktop. The card may already be added; tap Add to retry.'),
+      find.text('No answer from the server. The card may already be added; tap Add to retry.'),
       findsOneWidget,
     );
     expect(enabled('tutor-draft-front-field'), isFalse, reason: 'the retry must send the same text');

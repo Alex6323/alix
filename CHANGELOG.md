@@ -309,6 +309,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Mobile: the app no longer calls the paired machine a desktop, since it may
+  be any machine that runs alix. Messages say "the server", or the server's
+  name in the picker's own notices once it has reported one; the switcher
+  sheet is titled "Decks from", and the Settings row and the bottom-bar
+  control are "Paired server".
+
 - Mobile: the picker's common controls moved to a bottom bar within thumb
   reach. Search and sync (an icon button) sit there, joined by a paired-desktop
   switch once two

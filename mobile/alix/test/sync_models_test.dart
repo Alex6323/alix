@@ -132,7 +132,7 @@ void main() {
       final phone = conflictKeepPhoneWording(conflict);
       final desktop = conflictKeepDesktopWording(conflict);
       expect(phone.title, "Keep the phone's progress", reason: 'phone title');
-      expect(desktop.title, "Keep the desktop's progress", reason: 'desktop title');
+      expect(desktop.title, "Keep the server's progress", reason: 'desktop title');
       expect(phone.subtitle, '18 cards with progress, last saved 2026-01-01 09:12',
           reason: 'phone subtitle');
       expect(desktop.subtitle, 'from desk-1, last saved 2026-01-01 19:28',
@@ -191,7 +191,7 @@ void main() {
       expect(
         conflictKeepDesktopWording(pending(conflict: const PairedConflictPush()))
             .subtitle,
-        'from the desktop',
+        'from the server',
       );
     });
   });

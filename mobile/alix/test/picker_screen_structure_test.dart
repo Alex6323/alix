@@ -750,7 +750,7 @@ void main() {
       [0, 1],
       reason: 'after: the row offers a new generation',
     );
-    expect(find.text('graded by your paired desktop'), findsOneWidget, reason: 'after: the generate hint');
+    expect(find.text('graded by your paired server'), findsOneWidget, reason: 'after: the generate hint');
   });
 
   testWidgets(
@@ -797,7 +797,7 @@ void main() {
 
     await openDeck(tester);
     expect(
-      [find.text('Take exam').evaluate().length, find.text('grading needs your paired desktop').evaluate().length],
+      [find.text('Take exam').evaluate().length, find.text('grading needs your paired server').evaluate().length],
       [1, 1],
       reason: 'offline: the held exam is offered with the grading hint',
     );
@@ -869,7 +869,7 @@ void main() {
       expect(
         find.descendant(
           of: find.byType(PickerDepthSheet),
-          matching: find.text('the desktop refused the exam'),
+          matching: find.text('the server refused the exam'),
         ),
         findsOneWidget,
         reason: 'the row shows the notice of a start without a reply',
@@ -1183,7 +1183,7 @@ void main() {
       await openDeck(tester);
       await confirmDiscard(tester);
       expect(
-        [heldFiles(fixture.root).length, find.text('Take exam').evaluate().length, find.text('graded by your paired desktop').evaluate().length],
+        [heldFiles(fixture.root).length, find.text('Take exam').evaluate().length, find.text('graded by your paired server').evaluate().length],
         [1, 1, 0],
         reason: 'the record could not be flagged: the file stays and the row shows the error, not its hint',
       );
@@ -1339,7 +1339,7 @@ void main() {
         reason: 'step 3: the desktop is told which sitting, and the record is removed',
       );
       expect(
-        find.text('graded by your paired desktop'),
+        find.text('graded by your paired server'),
         findsOneWidget,
         reason: 'step 3: the row offers a fresh generation',
       );
@@ -1529,7 +1529,7 @@ void main() {
     await tester.tap(find.text('Cancel preparation'));
     await tester.pumpAndSettle();
     expect(
-      find.text('graded by your paired desktop'),
+      find.text('graded by your paired server'),
       findsOneWidget,
       reason: 'cancelled: one row offers a fresh generation before the stale reply lands',
     );
@@ -1538,7 +1538,7 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(
-      find.text('graded by your paired desktop'),
+      find.text('graded by your paired server'),
       findsOneWidget,
       reason: 'a reply issued before cancellation must not restore preparation',
     );
@@ -1593,7 +1593,7 @@ void main() {
       expect(
         find.descendant(
           of: find.byType(PickerDepthSheet),
-          matching: find.text('the desktop refused the exam'),
+          matching: find.text('the server refused the exam'),
         ),
         findsOneWidget,
         reason: 'a root SnackBar renders beneath the modal sheet',
@@ -1603,7 +1603,7 @@ void main() {
       await tester.pumpAndSettle();
       await openDeck(tester);
       expect(
-        find.text('the desktop refused the exam'),
+        find.text('the server refused the exam'),
         findsNothing,
         reason: 'reopening the sheet starts without the old refusal',
       );
@@ -1622,7 +1622,7 @@ void main() {
     await tapGenerate(tester);
     await tester.pumpAndSettle();
     expect(
-      [desk.examStartCalls, find.text('the desktop refused the exam').evaluate().length, records(fixture.support)],
+      [desk.examStartCalls, find.text('the server refused the exam').evaluate().length, records(fixture.support)],
       [1, 1, isEmpty],
       reason: 'a reply without its sitting is a refused start and leaves no record',
     );
@@ -1659,7 +1659,7 @@ void main() {
         reason: 'the successful retry must clear the obsolete failure',
       );
       expect(
-        find.text('graded by your paired desktop'),
+        find.text('graded by your paired server'),
         findsOneWidget,
         reason: 'a successful retry must clear the obsolete failure',
       );
@@ -1967,7 +1967,7 @@ void main() {
           heldFiles(fixture.root).length,
           find.textContaining('could not').evaluate().length,
           find.byIcon(Icons.delete_outline).evaluate().length,
-          find.text('graded by your paired desktop').evaluate().length,
+          find.text('graded by your paired server').evaluate().length,
         ],
         [1, 0, 0, 1],
         reason: 'step 2: the poll fetched the exam: no blocked line, no bin, the generate hint',
@@ -2003,7 +2003,7 @@ void main() {
         desk.examGetCalls - claimCall,
         desk.examStartCalls,
         find.textContaining('preparing…').evaluate().length,
-        find.text('the desktop refused the exam').evaluate().length,
+        find.text('the server refused the exam').evaluate().length,
       ],
       [1, 1, 1, 0],
       reason: 'two taps on a desk that refuses a second start: one claim, one start, the row preparing without a refusal line',
@@ -2025,7 +2025,7 @@ void main() {
 
       await confirmDiscard(tester);
       expect(
-        [desk.examClosedSittings, records(fixture.support).length, find.text('graded by your paired desktop').evaluate().length],
+        [desk.examClosedSittings, records(fixture.support).length, find.text('graded by your paired server').evaluate().length],
         [[corpusSitting()], 0, 1],
         reason: 'step 2: the ready sitting is closed, its record removed, the row offers a generation',
       );
@@ -2407,7 +2407,7 @@ void main() {
         reason: 'unreachable: the phone keeps its deadline',
       );
       expect(
-        find.textContaining('the desktop is unreachable'),
+        find.textContaining('the server is unreachable'),
         findsOneWidget,
         reason: 'unreachable: the refusal is shown',
       );
@@ -2634,7 +2634,7 @@ void main() {
       unanswered.complete();
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byTooltip('Paired desktop'));
+      await tester.tap(find.byTooltip('Paired server'));
       await tester.pumpAndSettle();
       expect(
         find.text('rust@anna-laptop'),
@@ -2670,7 +2670,7 @@ void main() {
 
       List<int> bar() => [
         find.byTooltip('Search').evaluate().length,
-        find.byTooltip('Paired desktop').evaluate().length,
+        find.byTooltip('Paired server').evaluate().length,
         find.byKey(const Key('bar-sync')).evaluate().length,
       ];
 

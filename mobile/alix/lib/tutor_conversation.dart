@@ -24,7 +24,7 @@ const pairingExpiredMessage =
 /// Shown under the latest reply when the paired desktop answered from the
 /// card alone (it could not match the card to a deck it serves).
 const cardOnlyMessage =
-    'Answered from the card alone: the paired desktop could not match this '
+    'Answered from the card alone: the paired server could not match this '
     'card.';
 
 /// One settled exchange: the question, the raw answer (re-sent verbatim as
@@ -307,7 +307,7 @@ class TutorConversation extends ChangeNotifier {
     if (!ok) {
       _pendingQuestion = null;
       _settledWithoutPoll();
-      _say('The desktop did not answer.');
+      _say('The server did not answer.');
       return;
     }
     _poll(_pollAsk);
@@ -377,7 +377,7 @@ class TutorConversation extends ChangeNotifier {
     if (!ok) {
       _draftPending = false;
       _settledWithoutPoll();
-      _say('The desktop did not answer.');
+      _say('The server did not answer.');
       return;
     }
     _poll(_pollDraft);
@@ -458,12 +458,12 @@ class TutorConversation extends ChangeNotifier {
         _draftLocked = false;
         _say(
           status == 422
-              ? 'The desktop refused the card: a duplicate, or malformed.'
-              : 'The desktop did not keep the card.',
+              ? 'The server refused the card: a duplicate, or malformed.'
+              : 'The server did not keep the card.',
         );
         return false;
       case AddCardNoAnswer():
-        _say('No answer from the desktop. The card may already be added; tap Add to retry.');
+        _say('No answer from the server. The card may already be added; tap Add to retry.');
         return false;
     }
   }
@@ -514,7 +514,7 @@ class TutorConversation extends ChangeNotifier {
     if (!ok) {
       _notePending = false;
       _settledWithoutPoll();
-      _say('The desktop did not answer.');
+      _say('The server did not answer.');
       return;
     }
     _poll(_pollNote);

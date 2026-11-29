@@ -62,12 +62,12 @@ void main() {
     expect(find.text("Keep the phone's progress"), findsOneWidget);
     expect(find.text('no card progress, last saved 2026-09-07 07:10'),
         findsOneWidget, reason: 'phone subtitle');
-    expect(find.text("Keep the desktop's progress"), findsOneWidget);
+    expect(find.text("Keep the server's progress"), findsOneWidget);
     expect(find.text('from desk-1, last saved 2026-09-07 08:30'),
         findsOneWidget, reason: 'desktop subtitle');
     expect(find.text('newer'), findsOneWidget, reason: 'one side is newer');
     final desktopRow = find.ancestor(
-      of: find.text("Keep the desktop's progress"),
+      of: find.text("Keep the server's progress"),
       matching: find.byType(OutlinedButton),
     );
     expect(
@@ -152,7 +152,7 @@ void main() {
       );
       await pump(tester, conflicts: const [conflict]);
 
-      expect(find.text('from the desktop'), findsOneWidget);
+      expect(find.text('from the server'), findsOneWidget);
     },
   );
 

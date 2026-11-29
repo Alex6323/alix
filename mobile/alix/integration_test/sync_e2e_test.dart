@@ -317,7 +317,7 @@ void main() {
         () => tester.any(find.textContaining(_keepPhonePrefix)),
       );
       expect(
-        find.text("Keep the desktop's progress"),
+        find.text("Keep the server's progress"),
         findsOneWidget,
         reason:
             'step 4b: the choice must name what taking the desktop discards',

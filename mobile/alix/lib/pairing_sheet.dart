@@ -116,7 +116,7 @@ class _PairSheetState extends State<_PairSheet> {
     if (rootId == null) {
       setState(() {
         _busy = false;
-        _status = "this desktop's alix is older than this app's sync";
+        _status = "this server's alix is older than this app's sync";
       });
       return;
     }
@@ -125,7 +125,7 @@ class _PairSheetState extends State<_PairSheet> {
     } on Object {
       setState(() {
         _busy = false;
-        _status = "this desktop's root id is malformed";
+        _status = "this server's root id is malformed";
       });
       return;
     }

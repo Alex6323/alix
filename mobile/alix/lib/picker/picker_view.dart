@@ -128,7 +128,7 @@ class PickerView extends StatelessWidget {
       if (onSwitchDesktop case final open?)
         PickerBarItem(
           key: const Key('bar-desktop'),
-          tooltip: 'Paired desktop',
+          tooltip: 'Paired server',
           icon: Icons.dns_outlined,
           onPressed: open,
         ),

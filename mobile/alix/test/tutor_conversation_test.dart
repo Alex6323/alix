@@ -245,7 +245,7 @@ void main() {
     expect(client.postCardCalls, hasLength(1));
     expect(mintCalls, 0, reason: 'the phone never holds a card the desktop did not keep');
     expect(recordCalls, 0);
-    expect(subject.message, 'The desktop did not keep the card.');
+    expect(subject.message, 'The server did not keep the card.');
     expect(subject.draft, isNotNull, reason: 'the draft stays open for another try');
   });
 
@@ -262,7 +262,7 @@ void main() {
 
     expect(await subject.confirmDraft('f', ['b']), isFalse);
 
-    expect(subject.message, 'The desktop refused the card: a duplicate, or malformed.');
+    expect(subject.message, 'The server refused the card: a duplicate, or malformed.');
     expect(subject.draftLocked, isFalse, reason: 'a refusal is edited, not retried as is');
     expect(subject.draft, isNotNull);
   });
@@ -295,7 +295,7 @@ void main() {
     expect(await subject.confirmDraft('f', ['b']), isFalse);
     expect(
       subject.message,
-      'No answer from the desktop. The card may already be added; tap Add to retry.',
+      'No answer from the server. The card may already be added; tap Add to retry.',
     );
     expect(subject.draftLocked, isTrue, reason: 'the retry must send the same text');
     expect(recorded, isEmpty);

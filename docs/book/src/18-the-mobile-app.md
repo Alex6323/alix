@@ -191,7 +191,7 @@ records for it stay attached after the next pull. A member the desktop deleted s
 progress is not yet pushed, listed as kept, so nothing you reviewed is
 lost before it reached the desktop. A conflicting deck, one whose progress changed on both sides
 since the last sync, stops review of that deck and asks: keep the phone's
-progress or keep the desktop's. Each choice names what it keeps (the
+progress or keep the server's. Each choice names what it keeps (the
 phone side's number of cards with progress, or which desktop saved it, and
 when), marks the side that saved last as newer, and the side you don't keep
 is lost. A
@@ -212,11 +212,11 @@ reviewable like any other.
 Tapping the status line above the deck list (shown while a cycle runs, or
 its last report is unread) opens the full report: landed, pushed, kept,
 phone-only, removed, replaced, renamed, and refused categories, plus **left out on
-the desktop** (members inside an entry the desktop could not load) and
+the server** (members inside an entry the desktop could not load) and
 **not on this phone** (entries the desktop serves that this phone has
 never pulled, the same ones shown as rows below the deck list).
 
-Settings gains a **Paired desktop** row once a pairing is saved, opening a
+Settings gains a **Paired server** row once a pairing is saved, opening a
 sheet to choose which paired desktop's entries the picker shows below the
 phone's own; the phone's own decks stay listed whichever desktop is active.
 With two or more desktops paired, the bottom bar opens the same sheet.

@@ -60,9 +60,9 @@ class _GenerateSheetState extends State<GenerateSheet> {
                 if (widget.controller.busy)
                   Text(
                     widget.controller.elapsed != null
-                        ? 'The desktop is working… '
+                        ? 'The server is working… '
                               '${widget.controller.elapsed}s'
-                        : 'The desktop is working…',
+                        : 'The server is working…',
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),

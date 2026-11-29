@@ -437,7 +437,7 @@ void main() {
 
       expect(
         controller.lastReport?.error,
-        'could not list what the desktop serves: cannot read .alix/sync.toml\n'
+        'could not list what the server serves: cannot read .alix/sync.toml\n'
         'Run `alix doctor` on the computer.',
       );
     });

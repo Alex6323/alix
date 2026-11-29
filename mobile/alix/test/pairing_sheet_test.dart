@@ -177,7 +177,7 @@ void main() {
     await tester.tap(find.text('Pair'));
     await tester.pumpAndSettle();
 
-    expect(find.textContaining("this desktop's root id is malformed"), findsOneWidget);
+    expect(find.textContaining("this server's root id is malformed"), findsOneWidget);
     expect(readActivePairing(support), isNull);
   });
 
@@ -197,7 +197,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      find.textContaining("this desktop's alix is older than this app's sync"),
+      find.textContaining("this server's alix is older than this app's sync"),
       findsOneWidget,
     );
     expect(readActivePairing(support), isNull, reason: 'a refused server must not persist');

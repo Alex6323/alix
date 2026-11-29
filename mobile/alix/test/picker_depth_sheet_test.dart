@@ -349,7 +349,7 @@ void main() {
 
     await tester.tap(find.text('Generate exam'));
     expect(starts, isEmpty);
-    expect(find.text('needs a paired desktop'), findsOneWidget);
+    expect(find.text('needs a paired server'), findsOneWidget);
   });
 
   testWidgets('the Generate exam row is filled only when due and unlocked', (
@@ -470,18 +470,18 @@ void main() {
     const reason = "'claude' timed out after 600s";
     final rows = <({String name, PickerExamOffer exam, String hint, bool button})>[
       (name: 'failure', exam: offer(failure: reason), hint: 'failed: $reason', button: true),
-      (name: 'no failure', exam: offer(), hint: 'graded by your paired desktop', button: false),
+      (name: 'no failure', exam: offer(), hint: 'graded by your paired server', button: false),
       (name: 'locked', exam: offer(failure: reason, locked: true), hint: 'locked', button: false),
       (
         name: 'needs the desktop',
         exam: offer(failure: reason, serverLive: false),
-        hint: 'needs a paired desktop',
+        hint: 'needs a paired server',
         button: false,
       ),
       (
         name: 'notice',
-        exam: offer(failure: reason, notice: 'the desktop refused the exam'),
-        hint: 'the desktop refused the exam',
+        exam: offer(failure: reason, notice: 'the server refused the exam'),
+        hint: 'the server refused the exam',
         button: false,
       ),
     ];
@@ -564,14 +564,14 @@ void main() {
     await tester.pumpWidget(
       _sheet((_) {}, exam: offer(serverLive: false, action: PickerExamAction.take)),
     );
-    expect(find.text('grading needs your paired desktop'), findsOneWidget, reason: 'take without a desktop: hint says grading needs it');
-    expect(find.text('needs a paired desktop'), findsNothing, reason: 'take without a desktop: no desktop requirement on taking');
+    expect(find.text('grading needs your paired server'), findsOneWidget, reason: 'take without a desktop: hint says grading needs it');
+    expect(find.text('needs a paired server'), findsNothing, reason: 'take without a desktop: no desktop requirement on taking');
 
     await tester.pumpWidget(
       _sheet((_) {}, exam: offer(serverLive: false, action: PickerExamAction.result)),
     );
     expect(find.text('your graded exam'), findsOneWidget, reason: 'result without a desktop: hint');
-    expect(find.text('needs a paired desktop'), findsNothing, reason: 'result without a desktop: no desktop requirement');
+    expect(find.text('needs a paired server'), findsNothing, reason: 'result without a desktop: no desktop requirement');
   });
 
   testWidgets('a fetching exam says fetching, shows no counter, and a tap does nothing', (tester) async {

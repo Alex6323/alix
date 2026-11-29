@@ -45,7 +45,7 @@ class _RootSwitcherSheet extends StatelessWidget {
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-              child: Text('Paired desktop', style: theme.textTheme.titleMedium),
+              child: Text('Decks from', style: theme.textTheme.titleMedium),
             ),
             for (final pairing in pairings)
               ListTile(
