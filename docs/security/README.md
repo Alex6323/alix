@@ -228,6 +228,9 @@ server binds (`a_short_pairing_token_is_refused_before_the_lan_server_binds`
 and `weak_token_validation_precedes_any_socket_bind_attempt`, `tests/cli.rs`). Guarded
 `/api/*` requests accept a bearer header or bootstrap query token and compare it
 in constant time (`src/cli/launch.rs`, `src/serve/respond.rs`).
+`GET /api/version` sits behind the same guard and reports the serving machine's
+hostname (first label only), so a paired client can name the server; a client
+without the token does not get it on a LAN launch.
 
 Revoking a pairing token is a restart, and there is no revocation list. A token
 that LAN launch generated exists only for that process: stopping the server ends

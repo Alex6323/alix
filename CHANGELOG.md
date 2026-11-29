@@ -8,6 +8,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Mobile: a paired desktop is shown by name (`rust@anna-laptop`, or the machine
+  name alone without a launch profile) in the picker heading and the desktop
+  switcher, also while the desktop does not answer; its address shows only
+  until it has reported a name. `GET /api/version` gains `host`, the serving
+  machine's hostname without its domain.
+
 - Mobile: Settings → About names the commit the app was built from.
 
 - Mobile: a continue button in the picker's bottom bar reopens the deck a
@@ -301,7 +307,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Changed
 
 - Mobile: the picker's common controls moved to a bottom bar within thumb
-  reach. Search and SYNC sit there, joined by a paired-desktop switch once two
+  reach. Search and sync (an icon button) sit there, joined by a paired-desktop
+  switch once two
   desktops are paired; the menu stays in the top bar. A workspace's deadline
   is now set from a workspace settings button in the opened workspace's
   bottom bar; the long press on a workspace row is gone. A workspace nested

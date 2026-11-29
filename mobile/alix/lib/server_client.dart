@@ -141,14 +141,26 @@ const minServerVersion = '0.6.0';
 /// when the server did not send `root_id` (a desktop older than the sync
 /// surface), the signal the pairing sheet refuses on.
 class ServerVersion {
-  const ServerVersion({required this.version, this.rootId, this.profile});
+  const ServerVersion({
+    required this.version,
+    this.rootId,
+    this.profile,
+    this.host,
+  });
 
   final String version;
   final String? rootId;
 
-  /// The launch profile serving the desktop's root, null when it was started
-  /// any other way; the picker then labels the pairing by its address.
   final String? profile;
+  final String? host;
+
+  /// `profile@host`, or whichever of the two the server reports; null when
+  /// it reports neither.
+  String? get name => switch ((profile, host)) {
+    (final profile?, final host?) => '$profile@$host',
+    (final profile?, null) => profile,
+    (null, final host) => host,
+  };
 }
 
 String? _asString(dynamic v) => v is String ? v : null;
@@ -803,6 +815,7 @@ class HttpServerClient implements ServerClient {
       version: version,
       rootId: _asString(json?['root_id']),
       profile: _asString(json?['profile']),
+      host: _asString(json?['host']),
     );
   }
 

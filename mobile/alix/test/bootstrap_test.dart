@@ -163,6 +163,26 @@ void main() {
       expect(prepared.themeId, isNull);
     });
 
+    test('a pairing name is kept per root, shown in place of the address, '
+        'and removed with its pairing', () async {
+      final support = temp('alix-support-');
+      const a = ServerConfig(host: '192.168.1.5', port: 7777, token: 'abc123', rootId: 'root-a');
+      const b = ServerConfig(host: '192.168.1.9', port: 7778, token: 'def456', rootId: 'root-b');
+      await savePairing(a, support: support);
+      await savePairing(b, support: support);
+      expect(pairingLabel(a, readPairingNames(support)), '192.168.1.5:7777');
+
+      rememberPairingName(support, 'root-a', 'iota');
+      rememberPairingName(support, 'root-b', 'rust');
+      rememberPairingName(support, 'root-a', 'work');
+      expect(readPairingNames(support), {'root-a': 'work', 'root-b': 'rust'});
+      expect(pairingLabel(a, readPairingNames(support)), 'work');
+      expect(readPairings(support), [a, b], reason: 'the pairings are untouched');
+
+      await removePairing('root-a', support: support);
+      expect(readPairingNames(support), {'root-b': 'rust'});
+    });
+
     test('setTheme(null) removes only the theme key; other keys survive',
         () async {
       final support = temp('alix-support-');

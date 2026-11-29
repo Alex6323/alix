@@ -10,6 +10,20 @@ import 'package:alix_mobile/review/review_models.dart';
 import 'package:alix_mobile/server_client.dart';
 
 void main() {
+  test('a server is named from its profile and host, whichever it reports', () {
+    String? name(String? profile, String? host) =>
+        ServerVersion(version: '1.0.0', profile: profile, host: host).name;
+    expect(
+      [
+        name('rust', 'anna-laptop'),
+        name(null, 'anna-laptop'),
+        name('rust', null),
+        name(null, null),
+      ],
+      ['rust@anna-laptop', 'anna-laptop', 'rust', null],
+    );
+  });
+
   group('parsePairingUrl', () {
     test('the exact printed form parses to a config', () {
       expect(

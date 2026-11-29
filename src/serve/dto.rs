@@ -344,6 +344,17 @@ pub(super) struct VersionDto {
     /// The launch profile serving this root, when it has one; a client shows
     /// what it already knows about the server (its address) when it is null.
     pub(super) profile: Option<String>,
+    /// The serving machine's hostname without its domain, null when the
+    /// system reports none.
+    pub(super) host: Option<String>,
+}
+
+pub(super) fn host_label(hostname: &str) -> Option<String> {
+    hostname
+        .split('.')
+        .next()
+        .filter(|label| !label.is_empty())
+        .map(str::to_string)
 }
 
 #[derive(Debug, Serialize)]

@@ -322,7 +322,7 @@ class _PickerScreenState extends State<PickerScreen> {
         recoveryError = 'could not prepare the paired folder: $error';
       }
       _pairedDir = pairedDir;
-      _pairedLabel = '${config.host}:${config.port}';
+      _pairedLabel = pairingLabel(config, readPairingNames(support));
       _controller.setPairedRoot(pairedDir);
     }
 
@@ -367,7 +367,11 @@ class _PickerScreenState extends State<PickerScreen> {
     _configureExamPolling(config, live: live);
 
     if (isPairedRootScreen) {
-      final label = probe?.profile ?? '${config.host}:${config.port}';
+      final reported = probe?.rootId == config.rootId ? probe?.name : null;
+      if (reported != null) {
+        rememberPairingName(support, config.rootId, reported);
+      }
+      final label = pairingLabel(config, readPairingNames(support));
       if (_pairedLabel != label) {
         _pairedLabel = label;
         if (mounted) _controller.reload();
@@ -580,6 +584,7 @@ class _PickerScreenState extends State<PickerScreen> {
     final chosen = await showRootSwitcherSheet(
       context,
       pairings: pairings,
+      names: readPairingNames(support),
       activeRootId: active?.rootId,
     );
     if (chosen == null) return;

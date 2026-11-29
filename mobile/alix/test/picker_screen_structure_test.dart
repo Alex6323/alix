@@ -2522,6 +2522,103 @@ void main() {
   );
 
   testWidgets(
+    'a paired desktop keeps the profile name it last reported: the heading '
+    'and the switcher show it while the desktop does not answer',
+    (tester) async {
+      final local = tempDir('alix-picker-names-');
+      final support = tempDir('alix-picker-names-support-');
+      await savePairing(
+        const ServerConfig(
+          host: '127.0.0.1',
+          port: 7778,
+          token: 'abc',
+          rootId: 'root-test0000000000000000000001',
+        ),
+        support: support,
+      );
+      await savePairing(pairing(pairedRootId), support: support);
+      pairedWorkspace(support, pairedRootId);
+      Future<void> pump(FakeServerClient desk) async {
+        await tester.pumpWidget(const SizedBox.shrink());
+        await pumpPicker(
+          tester,
+          root: local,
+          support: support,
+          buildClient: (_) => desk,
+          buildSyncPort: (_, rootDir) =>
+              FakeSyncPort(rootId: pairedRootId, rootDir: rootDir),
+        );
+      }
+
+      await pump(FakeServerClient(versionReply: null));
+      expect(
+        find.text('127.0.0.1:7777'),
+        findsOneWidget,
+        reason: 'never reported a name: the address',
+      );
+
+      await pump(
+        FakeServerClient(
+          versionReply: minServerVersion,
+          profileReply: 'rust',
+          rootIdReply: 'root-test0000000000000000000001',
+        ),
+      );
+      expect(
+        readPairingNames(support),
+        isEmpty,
+        reason: 'a name reported for another root is not this pairing\'s',
+      );
+
+      await pump(
+        FakeServerClient(
+          versionReply: minServerVersion,
+          profileReply: 'rust',
+          hostReply: 'anna-laptop',
+        ),
+      );
+      expect(
+        find.text('RUST@ANNA-LAPTOP'),
+        findsOneWidget,
+        reason: 'reported live',
+      );
+
+      await pump(FakeServerClient(versionReply: null));
+      expect(
+        find.text('RUST@ANNA-LAPTOP'),
+        findsOneWidget,
+        reason: 'the desktop is silent: the stored name stays',
+      );
+      expect(find.text('127.0.0.1:7777'), findsNothing);
+
+      final unanswered = Completer<void>();
+      await pump(
+        FakeServerClient(versionReply: null, versionGate: unanswered),
+      );
+      expect(
+        find.text('RUST@ANNA-LAPTOP'),
+        findsOneWidget,
+        reason: 'the stored name shows before the desktop has answered',
+      );
+      unanswered.complete();
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byTooltip('Paired desktop'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('rust@anna-laptop'),
+        findsOneWidget,
+        reason: 'the active row of the switcher',
+      );
+      expect(
+        find.text('127.0.0.1:7778'),
+        findsOneWidget,
+        reason: 'the other desktop never reported a name',
+      );
+    },
+  );
+
+  testWidgets(
     'the bottom bar offers the desktop switch only when a second desktop is '
     'paired, and SYNC only while paired',
     (tester) async {
@@ -2543,7 +2640,7 @@ void main() {
       List<int> bar() => [
         find.byTooltip('Search').evaluate().length,
         find.byTooltip('Paired desktop').evaluate().length,
-        find.text('SYNC').evaluate().length,
+        find.byKey(const Key('bar-sync')).evaluate().length,
       ];
 
       await pump();
@@ -2566,7 +2663,7 @@ void main() {
       await setActiveRoot(pairedRootId, support: support);
       await pump();
       expect(bar(), [1, 1, 1], reason: 'two desktops: the switch joins');
-      final syncTop = tester.getTopLeft(find.text('SYNC')).dy;
+      final syncTop = tester.getTopLeft(find.byKey(const Key('bar-sync'))).dy;
       final listBottom = tester.getBottomLeft(find.byType(ListView)).dy;
       expect(
         syncTop >= listBottom,

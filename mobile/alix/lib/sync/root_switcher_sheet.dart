@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:alix_mobile/bootstrap.dart' show pairingLabel;
 import 'package:alix_mobile/server_client.dart' show ServerConfig;
 
 /// Lists every paired desktop, the active one marked; tapping a different
@@ -9,19 +10,28 @@ import 'package:alix_mobile/server_client.dart' show ServerConfig;
 Future<ServerConfig?> showRootSwitcherSheet(
   BuildContext context, {
   required List<ServerConfig> pairings,
+  required Map<String, String> names,
   required String? activeRootId,
 }) {
   return showModalBottomSheet<ServerConfig>(
     context: context,
-    builder: (_) =>
-        _RootSwitcherSheet(pairings: pairings, activeRootId: activeRootId),
+    builder: (_) => _RootSwitcherSheet(
+      pairings: pairings,
+      names: names,
+      activeRootId: activeRootId,
+    ),
   );
 }
 
 class _RootSwitcherSheet extends StatelessWidget {
-  const _RootSwitcherSheet({required this.pairings, required this.activeRootId});
+  const _RootSwitcherSheet({
+    required this.pairings,
+    required this.names,
+    required this.activeRootId,
+  });
 
   final List<ServerConfig> pairings;
+  final Map<String, String> names;
   final String? activeRootId;
 
   @override
@@ -48,7 +58,7 @@ class _RootSwitcherSheet extends StatelessWidget {
                       : null,
                 ),
                 title: Text(
-                  '${pairing.host}:${pairing.port}',
+                  pairingLabel(pairing, names),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),

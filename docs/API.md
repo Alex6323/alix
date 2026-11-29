@@ -47,12 +47,14 @@ so is every client.
   one decks folder with its own state (`--lan --port <p>` per instance). Each
   instance is its own host/port/token triple to pair against.
 - `GET /api/version` →
-  `{"version":"0.8.0","commit":"c152742caa38","root_id":"root-00000000000000000000000000","profile":"study"}`
+  `{"version":"0.8.0","commit":"c152742caa38","root_id":"root-00000000000000000000000000","profile":"study","host":"study-box"}`
   is the cheap "am I talking to alix, and which served folder" check. `profile`
   names the launch profile serving this root, and is `null` when the server was
   started any other way (an explicit config path, a scoped folder, the default
-  config); a client then shows what it already knows, such as the address it
-  dialled.
+  config); `host` is the serving machine's hostname without its domain, `null`
+  when the system reports none. A client names the server from the two
+  (`study@study-box`, or `study-box` alone) and shows the address it dialled
+  only when both are `null`.
 
 ## 2. Authentication
 
@@ -727,8 +729,9 @@ Statuses: all endpoints can additionally return 401 (token) — omitted below.
 
 `GET /api/version` returns the build `version`, the build's git `commit` (12
 hex digits, `-dirty` when built from uncommitted changes, empty when built
-without a git checkout), and the served folder's stable `root_id`; paired
-clients compare the latter before any progress write.
+without a git checkout), the served folder's stable `root_id` (paired clients
+compare it before any progress write), the launch `profile`, and the serving
+machine's `host`.
 
 ### Review session
 

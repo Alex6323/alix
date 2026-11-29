@@ -89,17 +89,16 @@ class PickerBarItem {
   const PickerBarItem({
     required this.key,
     required this.tooltip,
-    this.icon,
-    this.label,
+    required this.icon,
+    this.accent = false,
     required this.onPressed,
   });
 
   final Key key;
   final String tooltip;
-  final IconData? icon;
+  final IconData icon;
 
-  /// Shown in place of [icon], in the bolt colour.
-  final String? label;
+  final bool accent;
   final VoidCallback? onPressed;
 }
 
@@ -127,29 +126,13 @@ class PickerBottomBar extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
               for (final item in items)
-                if (item.label case final label?)
-                  TextButton(
-                    key: item.key,
-                    onPressed: item.onPressed,
-                    style: TextButton.styleFrom(
-                      minimumSize: const Size(48, 48),
-                      foregroundColor: tokens.bolt,
-                      textStyle: const TextStyle(
-                        fontFamily: 'IBM Plex Mono',
-                        fontSize: 12,
-                        letterSpacing: 1.6,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                    child: Text(label),
-                  )
-                else
-                  IconButton(
-                    key: item.key,
-                    icon: Icon(item.icon),
-                    tooltip: item.tooltip,
-                    onPressed: item.onPressed,
-                  ),
+                IconButton(
+                  key: item.key,
+                  icon: Icon(item.icon),
+                  color: item.accent ? tokens.bolt : null,
+                  tooltip: item.tooltip,
+                  onPressed: item.onPressed,
+                ),
             ],
           ),
         ),

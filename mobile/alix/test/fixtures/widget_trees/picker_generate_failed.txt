@@ -45,14 +45,18 @@ CustomPaint
                                 Icon(e567)
                                   SizedBox(width=24.0, height=24.0)
                                     Center
-              TextButton(enabled=true) key=[<'bar-sync'>]
-                ConstrainedBox
-                  Material
-                    CustomPaint
-                      InkWell(tap=true, longPress=false)
-                        Padding(EdgeInsets(12.0, 8.0, 12.0, 8.0))
-                          Align
-                            Text("SYNC")
+              IconButton(enabled=true, tooltip="Sync") key=[<'bar-sync'>]
+                _IconButtonM3(enabled=true)
+                  ConstrainedBox
+                    Material
+                      CustomPaint
+                        Tooltip("Sync")
+                          InkWell(tap=true, longPress=false)
+                            Padding(EdgeInsets.all(8.0))
+                              Align
+                                Icon(e62f)
+                                  SizedBox(width=24.0, height=24.0)
+                                    Center
       Stack
   ConstrainedBox
   Padding(EdgeInsets.zero)

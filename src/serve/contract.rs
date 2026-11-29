@@ -2189,6 +2189,7 @@ fn askinfodto_and_versiondto_wire_shape() {
         commit: "c152742caa38",
         root_id: "root-00000000000000000000000000".to_string(),
         profile: Some("study".to_string()),
+        host: Some("study-box".to_string()),
     };
     pin(
         "VersionDto",
@@ -2198,6 +2199,7 @@ fn askinfodto_and_versiondto_wire_shape() {
             "commit": "c152742caa38",
             "root_id": "root-00000000000000000000000000",
             "profile": "study",
+            "host": "study-box",
         }),
     );
     // Not pinned through `pin`: the corpus keeps one file per DTO and the
@@ -2213,8 +2215,24 @@ fn askinfodto_and_versiondto_wire_shape() {
             "commit": "c152742caa38",
             "root_id": "root-00000000000000000000000000",
             "profile": null,
+            "host": "study-box",
         }),
         "a root with no launch profile reports a null, never an invented name"
+    );
+    assert_eq!(
+        [
+            host_label("study-box.fritz.box"),
+            host_label("study-box"),
+            host_label(""),
+            host_label(".local"),
+        ],
+        [
+            Some("study-box".to_string()),
+            Some("study-box".to_string()),
+            None,
+            None,
+        ],
+        "the host is the hostname's first label, null when there is none"
     );
 }
 

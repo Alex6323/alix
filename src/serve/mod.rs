@@ -490,6 +490,9 @@ pub fn run_review(
                                     commit: crate::COMMIT,
                                     root_id: root.root_id,
                                     profile: root.profile,
+                                    host: host_label(
+                                        &gethostname::gethostname().to_string_lossy(),
+                                    ),
                                 },
                             ),
                             Some(Err(error)) => respond_sync_failure(request, &error),

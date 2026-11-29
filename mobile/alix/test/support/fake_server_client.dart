@@ -17,6 +17,7 @@ class FakeServerClient implements ServerClient {
     this.versionReply,
     this.rootIdReply = 'root-test0000000000000000000000',
     this.profileReply,
+    this.hostReply,
     this.expireOnVersion = false,
     this.versionGate,
     this.backendReply = 'Claude',
@@ -81,6 +82,7 @@ class FakeServerClient implements ServerClient {
   /// `VersionDto.profile`: the desktop's launch profile, null when it was
   /// started without one.
   final String? profileReply;
+  final String? hostReply;
   final bool expireOnVersion;
   final Completer<void>? versionGate;
   final String? backendReply;
@@ -243,6 +245,7 @@ class FakeServerClient implements ServerClient {
       version: reply,
       rootId: rootIdReply,
       profile: profileReply,
+      host: hostReply,
     );
   }
 

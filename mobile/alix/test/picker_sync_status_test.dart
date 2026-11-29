@@ -145,7 +145,7 @@ void main() {
     await settlePicker(tester);
 
     expect(find.byKey(const Key('sync-status')), findsNothing);
-    expect(find.text('SYNC'), findsNothing);
+    expect(find.byKey(const Key('bar-sync')), findsNothing);
   });
 
   testWidgets(
@@ -175,7 +175,7 @@ void main() {
         root: root,
         support: support,
         port: port,
-        until: () => find.text('SYNC').evaluate().isNotEmpty,
+        until: () => find.byKey(const Key('bar-sync')).evaluate().isNotEmpty,
       );
       expect(port.entriesCalls.length, 1);
       expect(
@@ -183,13 +183,16 @@ void main() {
         isEmpty,
         reason: 'the launch cycle pulls only entries on the phone',
       );
-      expect(tester.widget<TextButton>(find.byType(TextButton)).enabled, true);
+      expect(
+        tester.widget<IconButton>(find.byKey(const Key('bar-sync'))).onPressed,
+        isNotNull,
+      );
 
       // A real entries() match now runs a real pull attempt (staging dir,
       // zip target), real dart:io the fake test zone never services on its
       // own; same gotcha as the never-pulled-entry pull below.
       await tester.runAsync(() async {
-        await tester.tap(find.text('SYNC'));
+        await tester.tap(find.byKey(const Key('bar-sync')));
         final deadline = DateTime.now().add(const Duration(seconds: 2));
         while (port.pullCalls.isEmpty && DateTime.now().isBefore(deadline)) {
           await Future<void>.delayed(const Duration(milliseconds: 5));
@@ -241,7 +244,7 @@ void main() {
       expect(find.text('127.0.0.1:7777'), findsOneWidget);
       // The desktop's heading carries the one Sync for everything beneath
       // it; no row carries an action of its own.
-      expect(find.text('SYNC'), findsOneWidget);
+      expect(find.byKey(const Key('bar-sync')), findsOneWidget);
       expect(find.byIcon(Icons.delete_outline), findsNothing);
     },
   );

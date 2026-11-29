@@ -134,6 +134,29 @@ Future<void> savePairing(ServerConfig config, {Directory? support}) async {
   _writeSettings(support, settings);
 }
 
+/// The profile name each paired server last reported, by `rootId` (a
+/// `pairing_names` key in settings.json).
+Map<String, String> readPairingNames(Directory support) {
+  final raw = readSettings(support)['pairing_names'];
+  if (raw is! Map) return const {};
+  return {
+    for (final entry in raw.entries)
+      if (entry.key is String && entry.value is String)
+        entry.key as String: entry.value as String,
+  };
+}
+
+void rememberPairingName(Directory support, String rootId, String name) {
+  final names = readPairingNames(support);
+  if (names[rootId] == name) return;
+  final settings = readSettings(support);
+  settings['pairing_names'] = {...names, rootId: name};
+  _writeSettings(support, settings);
+}
+
+String pairingLabel(ServerConfig pairing, Map<String, String> names) =>
+    names[pairing.rootId] ?? '${pairing.host}:${pairing.port}';
+
 /// Makes the pairing named [rootId] the active one.
 Future<void> setActiveRoot(String rootId, {Directory? support}) async {
   support ??= await getApplicationSupportDirectory();
@@ -150,6 +173,8 @@ Future<void> removePairing(String rootId, {Directory? support}) async {
   final pairings = _pairingsFrom(settings).where((p) => p.rootId != rootId).toList();
   settings['pairings'] = pairings.map((p) => p.toJson()).toList();
   if (settings['active_root'] == rootId) settings.remove('active_root');
+  final names = settings['pairing_names'];
+  if (names is Map) names.remove(rootId);
   _writeSettings(support, settings);
 }
 

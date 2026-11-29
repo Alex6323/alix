@@ -137,8 +137,10 @@ class _PairSheetState extends State<_PairSheet> {
       rootId: rootId,
     );
     await savePairing(config, support: widget.support);
+    final name = probe.name;
+    if (name != null) rememberPairingName(widget.support, rootId, name);
     if (!mounted) return;
-    Navigator.of(context).pop('Paired with ${parsed.host}');
+    Navigator.of(context).pop('Paired with ${name ?? parsed.host}');
   }
 
   Future<void> _unpair() async {

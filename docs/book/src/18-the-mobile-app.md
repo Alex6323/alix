@@ -49,7 +49,7 @@ The picker keeps its common controls in a **bottom bar**, within reach of
 the thumb; the menu stays in the top bar. On the main list the bar holds
 search, and further controls as they apply: the paired-desktop switch once
 two desktops are paired, **continue** once a session has been started, and
-**SYNC** while paired.
+**sync** while paired.
 
 **Continue** reopens the deck a session was last started on: it opens that
 deck's workspace with the deck's launch sheet on top, so going back lands in
@@ -165,7 +165,7 @@ launch settings; after a cram launch it carries a small "cram" caption.
 ## Syncing with the desktop
 
 Once paired (see [Pairing a device](19-pairing.md)), the bottom bar
-carries a **SYNC** button: it pushes every local deck whose progress
+carries a **sync** button: it pushes every local deck whose progress
 changed, then pulls every entry the desktop lists, including entries not yet
 on the phone, skipping an entry whose copy on the phone already matches the
 desktop's. An entry the phone lacks the free space for is refused, and one
@@ -203,7 +203,7 @@ puts the desktop's copy in its place, listed as replaced.
 
 A desktop entry the phone has never pulled shows below the phone's own
 entries: its name and size only, in a subdued row with no `⋮` menu and no
-review action. Tapping it pulls just that entry for the first time (**SYNC**
+review action. Tapping it pulls just that entry for the first time (**sync**
 pulls it along with the rest); once it lands it becomes an ordinary entry,
 reviewable like any other.
 
@@ -220,6 +220,12 @@ phone's own; the phone's own decks stay listed whichever desktop is active.
 With two or more desktops paired, the bottom bar opens the same sheet.
 Choosing another desktop also runs the background cycle against it, as
 opening the app does.
+
+The heading over a desktop's entries and the rows of that sheet name each
+desktop the way it last named itself: its launch profile and machine, as in
+`rust@anna-laptop`, or the machine alone when it runs without a profile. The
+phone keeps the name, so it also shows while the desktop does not answer. A
+pairing whose desktop has not yet reported a name shows its address.
 
 ## Workspace deadlines
 

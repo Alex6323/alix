@@ -338,7 +338,7 @@ void main() {
       // keep-phone from the report sheet.
       // ---------------------------------------------------------------
       final desktopRevisionBefore = movedByDesktop['revision'] as int;
-      await tester.tap(find.text('SYNC'));
+      await tester.tap(find.byKey(const Key('bar-sync')));
       await tester.pumpAndSettle();
       await waitUntil(
         tester,
