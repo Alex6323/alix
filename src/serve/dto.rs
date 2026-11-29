@@ -247,6 +247,9 @@ pub(super) struct DeckItemDto {
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub(super) track_confidence: bool,
     pub(super) deadline: Option<DeadlineDto>,
+    /// The latest review, introduced or walked card, or exam sitting behind this row (for a
+    /// group row, among its members); null when there is none.
+    pub(super) last_activity_ms: Option<u64>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -287,6 +290,7 @@ pub(super) struct MemberDto {
     pub(super) last_launch: &'static str,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub(super) track_confidence: bool,
+    pub(super) last_activity_ms: Option<u64>,
 }
 
 #[derive(Debug, Serialize)]

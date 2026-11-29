@@ -48,16 +48,18 @@ declares one; a workspace shows its own icon or its initial.
 The picker keeps its common controls in a **bottom bar**, within reach of
 the thumb; the menu stays in the top bar. On the main list the bar holds
 search, and further controls as they apply: the paired-desktop switch once
-two desktops are paired, **continue** once a session has been started, and
-**sync** while paired.
+two desktops are paired, and **sync** while paired.
 
-**Continue** reopens the deck a session was last started on: it opens that
-deck's workspace with the deck's launch sheet on top, so going back lands in
-the workspace. The phone remembers one deck, the last one a review or walk
-was started on; a launch sheet opened and closed does not count. The control
-is hidden when that deck is gone or belongs to a paired desktop other than
-the active one. A deck started from a search result reopens on the main
-list, not inside its workspace.
+Above the bar, a **last** row names the deck you last worked on among
+those the screen lists: the one with the latest review, introduced or walked
+card, or exam sitting. A tap opens that deck's launch sheet. On the main
+list the row adds the deck's workspace after its title and opens the
+workspace first, so going back lands there; inside a workspace it names that
+workspace's own last deck. The row comes from the progress files, so after a
+sync it can name a deck studied on another device. A launch sheet opened and
+closed does not count, and neither does a cram pass over cards that were not
+due. The row is absent while nothing has been studied, in the mastered view,
+and while search is open.
 
 The **search** button in the bottom bar opens a search field over everything on
 the phone: its own decks and workspaces, the pulled desktop copy, and every

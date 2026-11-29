@@ -1659,6 +1659,7 @@ fn decklistdto_wire_shape() {
                 crammable: true,
                 last_launch: "recall",
                 track_confidence: true,
+                last_activity_ms: Some(1_780_000_000_000),
             }],
             path: Some("~/decks".to_string()),
             icon: Some("/img/0123456789abcdef".to_string()),
@@ -1676,6 +1677,7 @@ fn decklistdto_wire_shape() {
                 ready: 2,
                 total: 5,
             }),
+            last_activity_ms: Some(1_780_000_000_000),
         }],
         recent: vec![DeckItemDto {
             name: "vocab.md".to_string(),
@@ -1712,6 +1714,7 @@ fn decklistdto_wire_shape() {
             // A loose deck row never carries a deadline: that's a workspace
             // setting only.
             deadline: None,
+            last_activity_ms: None,
         }],
         folders: Vec::new(),
     };
@@ -1774,7 +1777,8 @@ fn decklistdto_wire_shape() {
                     "new_cards": false,
                     "crammable": true,
                     "last_launch": "recall",
-                    "track_confidence": true
+                    "track_confidence": true,
+                    "last_activity_ms": 1_780_000_000_000u64
                 }],
                 "path": "~/decks",
                 "icon": "/img/0123456789abcdef",
@@ -1790,7 +1794,8 @@ fn decklistdto_wire_shape() {
                     "days_left": 23,
                     "ready": 2,
                     "total": 5
-                }
+                },
+                "last_activity_ms": 1_780_000_000_000u64
             }],
             "recent": [{
                 "name": "vocab.md",
@@ -1827,7 +1832,8 @@ fn decklistdto_wire_shape() {
                 "new_cards": true,
                 "crammable": true,
                 "last_launch": "recall",
-                "deadline": null
+                "deadline": null,
+                "last_activity_ms": null
             }],
             "folders": []
         }),

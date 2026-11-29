@@ -36,7 +36,7 @@ class PickerView extends StatelessWidget {
     this.onCloseSearch,
     this.onOpenSearchHit,
     this.onSwitchDesktop,
-    this.onContinue,
+    this.onOpenLast,
     this.onWorkspaceSheet,
   });
 
@@ -89,8 +89,22 @@ class PickerView extends StatelessWidget {
 
   /// The bottom bar's further controls, each shown only while set.
   final VoidCallback? onSwitchDesktop;
-  final VoidCallback? onContinue;
+  final void Function(PickerEntry entry, {required bool paired})? onOpenLast;
   final VoidCallback? onWorkspaceSheet;
+
+  ({PickerEntry entry, bool paired})? _lastRow() {
+    ({PickerEntry entry, bool paired})? last;
+    for (final (rows, paired) in [(entries, false), (pairedEntries, true)]) {
+      for (final entry in rows) {
+        final at = entry.lastActivityMs;
+        if (at == null) continue;
+        if (last == null || at > last.entry.lastActivityMs!) {
+          last = (entry: entry, paired: paired);
+        }
+      }
+    }
+    return last;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -118,13 +132,6 @@ class PickerView extends StatelessWidget {
           icon: Icons.dns_outlined,
           onPressed: open,
         ),
-      if (onContinue case final open?)
-        PickerBarItem(
-          key: const Key('bar-continue'),
-          tooltip: 'Continue',
-          icon: Icons.play_arrow,
-          onPressed: open,
-        ),
       if (onSyncAll case final sync?)
         PickerBarItem(
           key: const Key('bar-sync'),
@@ -141,15 +148,37 @@ class PickerView extends StatelessWidget {
           onPressed: open,
         ),
     ];
+    final last = isMasteredView || searchOpen || onOpenLast == null
+        ? null
+        : _lastRow();
     return Scaffold(
       appBar: alixAppBar(
         context,
         leading: leading,
         title: barTitle == null ? null : PickerTitle(text: barTitle),
       ),
-      bottomNavigationBar: barItems.isEmpty
+      bottomNavigationBar: last == null && barItems.isEmpty
           ? null
-          : PickerBottomBar(items: barItems),
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (last case final last?)
+                  PickerLastRow(
+                    title: last.entry.isWorkspace
+                        ? last.entry.lastDeckTitle ?? last.entry.title
+                        : last.entry.title,
+                    workspace:
+                        last.entry.isWorkspace &&
+                            last.entry.lastDeckTitle != null
+                        ? last.entry.title
+                        : null,
+                    onTap: () =>
+                        onOpenLast?.call(last.entry, paired: last.paired),
+                    atScreenBottom: barItems.isEmpty,
+                  ),
+                if (barItems.isNotEmpty) PickerBottomBar(items: barItems),
+              ],
+            ),
       body: ListView(
         // The first row sits off the bar by the same 6 that separates rows
         // from each other, so the bar reads as one more edge in the rhythm.

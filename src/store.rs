@@ -1009,6 +1009,11 @@ impl Store {
         for (key, value) in &owner.decks {
             self.decks.insert(key.clone(), value.clone());
         }
+        if let StoreBacking::Aggregate { owners, .. } = &mut self.backing {
+            for key in owner.cards.keys() {
+                owners.cards.insert(key.clone(), deck_id.clone());
+            }
+        }
         self.failed_decks.remove(deck_id);
     }
 
@@ -1161,6 +1166,46 @@ impl Store {
             .values()
             .filter_map(|state| state.history.last().map(|review| review.ts_ms))
             .max()
+    }
+
+    /// Per deck id, the latest review, introduced or walked card, or exam
+    /// sitting. A card
+    /// state no document owns yet (inserted since the store was opened) is
+    /// not counted.
+    pub fn last_activity_by_deck(&self) -> HashMap<String, u64> {
+        let mut latest: HashMap<String, u64> = HashMap::new();
+        let mut note = |deck_id: &str, at: u64| match latest.get_mut(deck_id) {
+            Some(entry) => *entry = (*entry).max(at),
+            None => {
+                latest.insert(deck_id.to_string(), at);
+            }
+        };
+        for (card_id, state) in &self.cards {
+            let owner = match &self.backing {
+                StoreBacking::Deck { deck_id, .. } => Some(deck_id),
+                StoreBacking::Aggregate { owners, .. } => owners.cards.get(card_id),
+            };
+            let at = state
+                .history
+                .last()
+                .map(|review| review.ts_ms)
+                .max(state.walked_ms)
+                .max(state.introduced_ms);
+            if let (Some(owner), Some(at)) = (owner, at) {
+                note(owner, at);
+            }
+        }
+        for (deck_id, progress) in &self.decks {
+            let sittings = progress
+                .full_exam_result
+                .iter()
+                .map(|result| result.at_ms)
+                .chain(progress.topic_results.values().map(|record| record.at_ms));
+            if let Some(at) = sittings.max() {
+                note(deck_id, at);
+            }
+        }
+        latest
     }
 
     pub fn get_or_insert(&mut self, card_id: &str) -> &mut CardState {

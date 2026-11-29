@@ -85,6 +85,76 @@ class PickerPairedHeading extends StatelessWidget {
   }
 }
 
+/// One line above the bottom bar naming the deck last worked on (reviewed,
+/// introduced, walked or examined) among the rows the screen lists.
+class PickerLastRow extends StatelessWidget {
+  const PickerLastRow({
+    super.key,
+    required this.title,
+    this.workspace,
+    required this.onTap,
+    required this.atScreenBottom,
+  });
+
+  final String title;
+  final String? workspace;
+  final VoidCallback onTap;
+
+  /// No bottom bar sits below, so this row keeps clear of the system inset.
+  final bool atScreenBottom;
+
+  static const double height = 58;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final tokens = theme.alix;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: theme.scaffoldBackgroundColor,
+        border: Border(top: BorderSide(color: tokens.line)),
+      ),
+      child: SafeArea(
+        top: false,
+        bottom: atScreenBottom,
+        child: InkWell(
+          key: const Key('last-row'),
+          onTap: onTap,
+          child: SizedBox(
+            height: height,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 18),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    workspace == null
+                        ? 'LAST'
+                        : 'LAST \u00b7 ${workspace!.toUpperCase()}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: _ledeStyle(context, tokens.dim).copyWith(fontSize: 11),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodyLarge?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class PickerBarItem {
   const PickerBarItem({
     required this.key,

@@ -53,6 +53,9 @@ class PickerEntry {
     required this.indent,
     required this.tree,
     this.deadline,
+    this.lastActivityMs,
+    this.lastDeckPath,
+    this.lastDeckTitle,
   });
 
   final String title;
@@ -75,6 +78,13 @@ class PickerEntry {
   final int indent;
   final String tree;
   final PickerDeadline? deadline;
+
+  /// When this row was last reviewed, introduced, walked or examined; for a workspace
+  /// or folder, the latest among its decks, which [lastDeckPath] and
+  /// [lastDeckTitle] then name.
+  final int? lastActivityMs;
+  final String? lastDeckPath;
+  final String? lastDeckTitle;
 }
 
 class PickerStrip {

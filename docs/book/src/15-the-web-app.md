@@ -126,6 +126,16 @@ but not **Make this a note** or **Make this a card**, so nothing of yours is
 saved there. A kids-profile server refuses `/api/tutorial` with HTTP 403.
 The tutorial is in English only.
 
+## Where you left off
+
+The picker marks one row with **last**: the deck you last worked on (the
+latest review, introduced or walked card, or exam sitting), or on the top
+list the workspace or folder that holds it. The cursor starts on that row
+when the picker opens, so Enter continues there. Inside a workspace the mark
+is on that workspace's own last deck. A row hidden from the list until you
+search (a finished or locked loose deck) is not marked; the mark then goes
+to the latest row that is shown.
+
 ## Library actions
 
 The picker's **☰ menu** carries six actions that used to be terminal-only:

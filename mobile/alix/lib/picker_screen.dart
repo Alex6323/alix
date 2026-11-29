@@ -18,7 +18,6 @@ import 'package:alix_mobile/folder_browser.dart';
 import 'package:alix_mobile/pairing_sheet.dart';
 import 'package:alix_mobile/picker/generate_controller.dart';
 import 'package:alix_mobile/picker/generate_sheet.dart';
-import 'package:alix_mobile/picker/last_deck.dart';
 import 'package:alix_mobile/picker/picker_controller.dart';
 import 'package:alix_mobile/picker/picker_models.dart';
 import 'package:alix_mobile/picker/picker_port.dart';
@@ -135,10 +134,7 @@ class _PickerScreenState extends State<PickerScreen> {
   late final PickerController _controller;
   SyncController? _syncController;
   bool _hasPairings = false;
-  final _rootBar = ValueNotifier<({bool otherDesktops, LastDeck? last})>((
-    otherDesktops: false,
-    last: null,
-  ));
+  final _otherDesktops = ValueNotifier<bool>(false);
 
   /// The active pairing's directory on disk, set once `_loadPairing`
   /// resolves it at the root screen; null while unpaired.
@@ -205,7 +201,7 @@ class _PickerScreenState extends State<PickerScreen> {
     _examNotice.dispose();
     _heldNotice.dispose();
     _heldChanged.dispose();
-    _rootBar.dispose();
+    _otherDesktops.dispose();
     _examStateClient?.close();
     _syncController?.removeListener(_controller.reload);
     _controller.dispose();
@@ -255,18 +251,11 @@ class _PickerScreenState extends State<PickerScreen> {
     }
   }
 
-  /// The remembered deck is offered only while its file exists and, for a
-  /// paired one, while its desktop is the active one.
-  void _refreshRootBar(Directory support, {required int pairings}) {
+  void _refreshOtherDesktops({required int pairings}) {
     if (!mounted || widget.dir != null || widget.masteredEntries != null) {
       return;
     }
-    final last = LastDeck.load(support);
-    final usable =
-        last != null &&
-        File(last.deckPath).existsSync() &&
-        (!last.paired || last.root == _examRootDir);
-    _rootBar.value = (otherDesktops: pairings > 1, last: usable ? last : null);
+    _otherDesktops.value = pairings > 1;
   }
 
   Future<void> _loadPairing() async {
@@ -279,7 +268,7 @@ class _PickerScreenState extends State<PickerScreen> {
     final config = readActivePairing(support);
     if (config == null) {
       _examRootDir = null;
-      _refreshRootBar(support, pairings: pairings);
+      _refreshOtherDesktops(pairings: pairings);
       if (isPairedRootScreen) {
         _pairedDir = null;
         _pairedLabel = null;
@@ -299,7 +288,7 @@ class _PickerScreenState extends State<PickerScreen> {
       );
     } on Object {
       _examRootDir = null;
-      _refreshRootBar(support, pairings: pairings);
+      _refreshOtherDesktops(pairings: pairings);
       if (isPairedRootScreen) {
         _pairedDir = null;
         _pairedLabel = null;
@@ -313,7 +302,7 @@ class _PickerScreenState extends State<PickerScreen> {
     }
 
     _examRootDir = pairedDir;
-    _refreshRootBar(support, pairings: pairings);
+    _refreshOtherDesktops(pairings: pairings);
     String? recoveryError;
     if (isPairedRootScreen) {
       try {
@@ -1211,7 +1200,6 @@ class _PickerScreenState extends State<PickerScreen> {
       return;
     }
     if (walkCram case final cram?) {
-      unawaited(_rememberDeck(entry, root: root, isPaired: isPaired));
       await _openWalk(entry, root: root, cram: cram);
       return;
     }
@@ -1220,67 +1208,19 @@ class _PickerScreenState extends State<PickerScreen> {
       return;
     }
     if (launch == null) return;
-    unawaited(_rememberDeck(entry, root: root, isPaired: isPaired));
     await _openDeck(entry, root: root, isPaired: isPaired, launch: launch);
   }
 
-  Future<void> _rememberDeck(
-    PickerEntry entry, {
-    required String root,
-    required bool isPaired,
-  }) async {
-    final last = LastDeck(
-      root: root,
-      dir: widget.dir,
-      title: widget.title,
-      deckPath: entry.path,
-      paired: isPaired,
-      workspaceSheet: widget.hasWorkspaceSheet,
-    );
-    try {
-      last.save(await _support());
-    } on Object {
-      return;
+  void _openLast(PickerEntry entry, {required bool paired}) {
+    final root = paired ? _pairedDir : widget.root;
+    if (root == null) return;
+    final isPaired = paired || widget.isPairedSubtree;
+    final deckPath = entry.lastDeckPath;
+    if (entry.isWorkspace && deckPath != null) {
+      _drillInto(entry, root: root, isPaired: isPaired, openDeckPath: deckPath);
+    } else {
+      _openEntryIn(entry, root: root, isPaired: isPaired);
     }
-    if (!mounted || widget.dir != null || widget.masteredEntries != null) {
-      return;
-    }
-    _rootBar.value = (otherDesktops: _rootBar.value.otherDesktops, last: last);
-  }
-
-  Future<void> _continueLastDeck() async {
-    final last = _rootBar.value.last;
-    if (last == null) return;
-    final dir = last.dir;
-    if (dir != null) {
-      _pushPicker(
-        root: last.root,
-        dir: dir,
-        title: last.title,
-        isPaired: last.paired,
-        hasWorkspaceSheet: last.workspaceSheet,
-        openDeckPath: last.deckPath,
-      );
-      return;
-    }
-    PickerEntry? entry;
-    for (final listed in [
-      ..._controller.entries,
-      ..._controller.pairedRootEntries,
-    ]) {
-      if (listed.path == last.deckPath) entry = listed;
-    }
-    if (entry == null) {
-      try {
-        for (final hit in await _port.listSearchable([last.root])) {
-          if (hit.entry.path == last.deckPath) entry = hit.entry;
-        }
-      } on Object {
-        return;
-      }
-    }
-    if (entry == null || !mounted) return;
-    _openEntryIn(entry, root: last.root, isPaired: last.paired);
   }
 
   String _ymd(DateTime value) =>
@@ -1411,6 +1351,7 @@ class _PickerScreenState extends State<PickerScreen> {
     PickerEntry entry, {
     required String root,
     required bool isPaired,
+    String? openDeckPath,
   }) {
     final below = entry.path.startsWith(root)
         ? entry.path
@@ -1424,6 +1365,7 @@ class _PickerScreenState extends State<PickerScreen> {
       title: entry.title,
       isPaired: isPaired,
       hasWorkspaceSheet: entry.canSetDeadline && (!isPaired || topLevel),
+      openDeckPath: openDeckPath,
     );
   }
 
@@ -1506,7 +1448,7 @@ class _PickerScreenState extends State<PickerScreen> {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: Listenable.merge([_controller, _rootBar]),
+      listenable: Listenable.merge([_controller, _otherDesktops]),
       builder: (context, _) {
         // Read fresh on every rebuild (not snapshotted above): this
         // callback re-runs on a plain _controller.reload() forwarded
@@ -1559,12 +1501,10 @@ class _PickerScreenState extends State<PickerScreen> {
           onQueryChanged: _controller.setQuery,
           onCloseSearch: _controller.closeSearch,
           onOpenSearchHit: _openSearchHit,
-          onSwitchDesktop: isPairedRootScreen && _rootBar.value.otherDesktops
+          onSwitchDesktop: isPairedRootScreen && _otherDesktops.value
               ? _rootSwitcherSheet
               : null,
-          onContinue: isPairedRootScreen && _rootBar.value.last != null
-              ? _continueLastDeck
-              : null,
+          onOpenLast: _openLast,
           onWorkspaceSheet: widget.hasWorkspaceSheet ? _workspaceSheet : null,
         );
       },

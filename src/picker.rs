@@ -92,15 +92,7 @@ fn file_name(path: &Path) -> String {
         .unwrap_or_default()
 }
 
-pub fn workspace_last_progress(folder: &Path) -> Option<String> {
-    let ts = crate::state::open_aggregate_store_tolerant(&workspace::store_path(folder))
-        .ok()?
-        .last_review_ms()?;
-    let now = crate::time::now_ms();
-    Some(progress_age(ts, now))
-}
-
-fn progress_age(ts: u64, now: u64) -> String {
+pub fn progress_age(ts: u64, now: u64) -> String {
     if now > ts {
         format!("{} ago", crate::time::humanize_ms(now - ts))
     } else {
@@ -297,26 +289,10 @@ mod tests {
     }
 
     #[test]
-    fn workspace_progress_reports_past_equal_and_future_reviews() {
+    fn progress_age_reports_past_equal_and_future_times() {
         assert_eq!("1s ago", progress_age(1_000, 2_000));
         assert_eq!("just now", progress_age(2_000, 2_000));
         assert_eq!("just now", progress_age(3_000, 2_000));
-
-        let dir = tempfile::tempdir().unwrap();
-        let progress = dir.path().join(".alix/progress/deck-test.json");
-        let mut store = crate::store::Store::open_deck(&progress, "deck-test", "test.md").unwrap();
-        store.get_or_insert("card-test").record_review(
-            1,
-            crate::scheduler::Grade::Pass,
-            crate::depth::Depth::Recall,
-            false,
-        );
-        store.save().unwrap();
-
-        assert!(
-            workspace_last_progress(dir.path()).is_some_and(|age| age.ends_with(" ago")),
-            "a persisted workspace review must surface a progress age"
-        );
     }
 
     #[test]

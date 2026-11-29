@@ -1609,6 +1609,7 @@ fn a_deck_that_fails_to_load_reports_nothing_reviewable_but_stays_selectable() {
         &augment,
         ReviewConfig::default(),
         &mut DeckCache::default(),
+        &store.last_activity_by_deck(),
     );
 
     assert!(dto.selectable, "row: {dto:?}");
@@ -1718,6 +1719,7 @@ fn a_deck_with_an_unreadable_progress_document_reds_out_alone_in_the_catalog() {
             &augment,
             ReviewConfig::default(),
             &mut DeckCache::default(),
+            &store.last_activity_by_deck(),
         )
     };
 

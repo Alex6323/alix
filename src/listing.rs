@@ -48,6 +48,15 @@ pub struct DeckSummary {
     pub icon: Option<PathBuf>,
     pub indent: usize,
     pub tree: String,
+    pub last_activity_ms: Option<u64>,
+    /// On a folder row, the member deck `last_activity_ms` comes from.
+    pub last_deck: Option<LastDeck>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LastDeck {
+    pub path: PathBuf,
+    pub title: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -97,6 +106,7 @@ pub fn list_root_with(
         return vec![folder_summary(root, root, true, review, now_ms, cache)];
     }
     let (root_store, health) = open_listing_store(&workspace::root_store_path(root));
+    let root_activity = activity_of(root_store.as_ref());
     let augment = AugmentCache::open_for_workspace(root).ok();
     let mut names: Vec<PathBuf> = std::fs::read_dir(root)
         .map(|entries| entries.flatten().map(|e| e.path()).collect())
@@ -143,6 +153,7 @@ pub fn list_root_with(
                     &path,
                     deck.as_ref(),
                     root_store.as_ref(),
+                    &root_activity,
                     &health,
                     augment.as_ref(),
                     root,
@@ -220,6 +231,7 @@ fn member_rows(
 ) -> (LoadedMembers, Vec<(DeckSummary, bool)>, deck::LoadedDecks) {
     let dir = ws.path.as_path();
     let (store, health) = member_store(root, dir);
+    let activity = activity_of(store.as_ref());
     let augment = AugmentCache::open_for_workspace(dir).ok();
     let mut table = deck::LoadedDecks::for_workspace(ws);
     let in_workspace = workspace::has_manifest(dir);
@@ -244,6 +256,7 @@ fn member_rows(
                 m,
                 deck.as_deref(),
                 store.as_ref(),
+                &activity,
                 &health,
                 augment.as_ref(),
                 root,
@@ -427,6 +440,10 @@ fn open_listing_store(path: &Path) -> (Option<Store>, ProgressHealth) {
     }
 }
 
+fn activity_of(store: Option<&Store>) -> HashMap<String, u64> {
+    store.map(Store::last_activity_by_deck).unwrap_or_default()
+}
+
 fn member_store(root: &Path, dir: &Path) -> (Option<Store>, ProgressHealth) {
     let path = if workspace::is_workspace(dir) {
         workspace::store_path(dir)
@@ -461,7 +478,18 @@ fn folder_summary(
     let due = rows.iter().any(|(m, _)| m.due);
     let can_recognize = rows.iter().any(|(m, _)| m.can_recognize);
     let deadline = deadline_for(dir, &rows, review, now_ms);
+    let last = rows
+        .iter()
+        .rev()
+        .map(|(row, _)| row)
+        .filter(|row| row.last_activity_ms.is_some())
+        .max_by_key(|row| row.last_activity_ms);
     DeckSummary {
+        last_activity_ms: last.and_then(|row| row.last_activity_ms),
+        last_deck: last.map(|row| LastDeck {
+            path: row.path.clone(),
+            title: row.title.clone(),
+        }),
         title,
         path: dir.to_path_buf(),
         is_workspace: true,
@@ -498,6 +526,7 @@ fn deck_summary(
     path: &Path,
     deck: Option<&Deck>,
     store: Option<&Store>,
+    activity: &HashMap<String, u64>,
     health: &ProgressHealth,
     augment: Option<&AugmentCache>,
     decks_dir: &Path,
@@ -520,6 +549,9 @@ fn deck_summary(
         (Some(d), Some(s), Some(a)) => deck_due(d, s, a, review, now_ms),
         _ => false,
     };
+    let last_activity_ms = deck
+        .and_then(|d| d.deck_token.as_deref())
+        .and_then(|deck_id| activity.get(deck_id).copied());
     let pools = deck.map(|d| crate::choice::ColumnPools::new(&d.cards));
     let can_recognize = match (deck, augment, &pools) {
         (Some(d), Some(a), Some(p)) => depth::deck_recognizable(&d.cards, a, p),
@@ -585,6 +617,8 @@ fn deck_summary(
         icon: None,
         indent: 0,
         tree: String::new(),
+        last_activity_ms: last_activity_ms.filter(|_| !progress_error),
+        last_deck: None,
     };
     (row, loaded)
 }
@@ -2992,6 +3026,7 @@ mod tests {
             &deck_path,
             Deck::load(&deck_path).ok().as_ref(),
             Some(&store),
+            &HashMap::new(),
             &healthy,
             Some(&no_augment()),
             dir.path(),
@@ -3007,6 +3042,7 @@ mod tests {
             &deck_path,
             Deck::load(&deck_path).ok().as_ref(),
             Some(&store),
+            &HashMap::new(),
             &healthy,
             Some(&augment),
             dir.path(),
@@ -3480,6 +3516,177 @@ mod tests {
             ],
             shape,
             "each root's own rows, every workspace followed by its members: (root, title, is_workspace)"
+        );
+    }
+    #[test]
+    fn a_row_reports_its_latest_review_walk_or_exam_and_a_folder_its_latest_member() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        let ws = root.join("ws");
+        std::fs::create_dir_all(ws.join("decks")).unwrap();
+        write(&ws.join("alix.toml"), "title = \"Ws\"\n");
+        for name in ["a", "b"] {
+            stamped(&ws.join(format!("decks/{name}.md")), "## q\na\n");
+        }
+        stamped(
+            &ws.join("decks/c.md"),
+            "---\ndirection: both\n---\n## q\na\n",
+        );
+        stamped(&root.join("loose.md"), "## q\na\n");
+        let member = |name: &str| ws.join(format!("decks/{name}.md"));
+        let ids = |path: &Path| -> Vec<String> {
+            Deck::load(path)
+                .unwrap()
+                .cards
+                .iter()
+                .filter_map(Card::id)
+                .collect()
+        };
+        let review = |deck: &Path, store_path: &Path, id: &str, at: u64| {
+            let mut store = crate::state::open_store(deck, store_path).unwrap();
+            store.get_or_insert(id).record_review(
+                at,
+                crate::scheduler::Grade::Pass,
+                Depth::Recall,
+                false,
+            );
+            store.save().unwrap();
+        };
+        let ws_store = workspace::store_path(&ws);
+        let seen = || {
+            let members = list_members(root, &ws, &ReviewConfig::default(), T0);
+            let mut by_title: Vec<(String, Option<u64>)> = members
+                .rows
+                .iter()
+                .map(|row| (row.title.clone(), row.last_activity_ms))
+                .collect();
+            by_title.sort();
+            let top = list_root(root, &ReviewConfig::default(), T0);
+            let folder = top.iter().find(|row| row.is_workspace).expect("ws row");
+            let loose = top.iter().find(|row| !row.is_workspace).expect("loose row");
+            (
+                by_title,
+                folder.last_activity_ms,
+                folder.last_deck.as_ref().map(|last| last.title.clone()),
+                loose.last_activity_ms,
+            )
+        };
+        let rows = |a, b, c| {
+            vec![
+                ("a".to_string(), a),
+                ("b".to_string(), b),
+                ("c".to_string(), c),
+            ]
+        };
+
+        assert_eq!(
+            (rows(None, None, None), None, None, None),
+            seen(),
+            "untouched: no row reports activity"
+        );
+
+        review(&member("a"), &ws_store, &ids(&member("a"))[0], 100);
+        assert_eq!(
+            (
+                rows(Some(100), None, None),
+                Some(100),
+                Some("a".to_string()),
+                None
+            ),
+            seen(),
+            "a review at 100 on a"
+        );
+
+        let mut store = crate::state::open_store(&member("b"), &ws_store).unwrap();
+        store.get_or_insert(&ids(&member("b"))[0]).walked_ms = Some(200);
+        store.save().unwrap();
+        assert_eq!(
+            (
+                rows(Some(100), Some(200), None),
+                Some(200),
+                Some("b".to_string()),
+                None
+            ),
+            seen(),
+            "a walked card at 200 on b counts without a review"
+        );
+
+        let mut store = crate::state::open_store(&member("b"), &ws_store).unwrap();
+        store.get_or_insert(&ids(&member("b"))[0]).introduced_ms = Some(250);
+        store.save().unwrap();
+        assert_eq!(
+            (
+                rows(Some(100), Some(250), None),
+                Some(250),
+                Some("b".to_string()),
+                None
+            ),
+            seen(),
+            "a card introduced at 250 on b counts without a review"
+        );
+
+        let halves = ids(&member("c"));
+        assert_eq!(
+            2,
+            halves.len(),
+            "fixture: c has a forward and a reversed half"
+        );
+        review(&member("c"), &ws_store, &halves[1], 300);
+        assert_eq!(
+            (
+                rows(Some(100), Some(250), Some(300)),
+                Some(300),
+                Some("c".to_string()),
+                None
+            ),
+            seen(),
+            "a review at 300 on the reversed half of c"
+        );
+
+        let deck_a = Deck::load(member("a")).unwrap();
+        let mut store = crate::state::open_store(&member("a"), &ws_store).unwrap();
+        store.record_sitting(
+            deck_a.deck_token.as_deref().unwrap(),
+            &[],
+            &crate::store::SittingRecord {
+                topics: Vec::new(),
+                full: true,
+                pass: 0,
+                partial: 0,
+                total: 1,
+            },
+            400,
+            false,
+            &crate::store::ExamStamp::default(),
+        );
+        store.save().unwrap();
+        assert_eq!(
+            (
+                rows(Some(400), Some(250), Some(300)),
+                Some(400),
+                Some("a".to_string()),
+                None
+            ),
+            seen(),
+            "an exam sitting at 400 on a"
+        );
+
+        let loose = root.join("loose.md");
+        review(
+            &loose,
+            &workspace::root_store_path(root),
+            &ids(&loose)[0],
+            50,
+        );
+        assert_eq!(
+            (
+                rows(Some(400), Some(250), Some(300)),
+                Some(400),
+                Some("a".to_string()),
+                Some(50)
+            ),
+            seen(),
+            "a loose deck reads the root store and leaves the workspace alone"
         );
     }
 }

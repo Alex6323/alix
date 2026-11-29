@@ -51,9 +51,9 @@ void main() {
       prepared: Prepared(root: root.path, device: 'e2e-test'),
     ));
     await tester.pumpAndSettle();
-    expect(find.text('Greek'), findsOneWidget);
+    expect(find.text('Greek'), findsWidgets);
 
-    await tester.tap(find.text('Greek'));
+    await tester.tap(find.text('Greek').first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Recall'));
     await tester.pumpAndSettle();
@@ -85,7 +85,7 @@ void main() {
       prepared: Prepared(root: root.path, device: 'e2e-test'),
     ));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Capitals'));
+    await tester.tap(find.text('Capitals').first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Walk'));
     await tester.pumpAndSettle();

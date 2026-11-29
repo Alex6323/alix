@@ -16,10 +16,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Mobile: Settings → About names the commit the app was built from.
 
-- Mobile: a continue button in the picker's bottom bar reopens the deck a
-  review or walk was last started on, inside its workspace with the launch
-  sheet open. The phone remembers one deck; the button is hidden when the
-  deck is gone or belongs to a paired desktop that is not the active one.
+- The pickers show what you last worked on: the deck with the latest review,
+  introduced or walked card, or exam sitting, per workspace, read from the
+  progress files (so it follows a sync). On the phone a "last" row above the
+  bottom bar names it and opens its launch sheet in one tap, from the main
+  list inside its workspace. In the web app that row carries a "last" mark
+  and the cursor starts on it. `GET /api/decks` rows and members gain
+  `last_activity_ms`.
 
 - `alix deck guide` prints the deck-authoring guide built into this alix (the
   deck format, card shapes, diagrams, authoring practice, the init and doctor

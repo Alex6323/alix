@@ -106,6 +106,9 @@ class DeckEntry {
   final int indent;
   final String tree;
   final Deadline? deadline;
+  final PlatformInt64? lastActivityMs;
+  final String? lastDeckPath;
+  final String? lastDeckTitle;
 
   const DeckEntry({
     required this.title,
@@ -128,6 +131,9 @@ class DeckEntry {
     required this.indent,
     required this.tree,
     this.deadline,
+    this.lastActivityMs,
+    this.lastDeckPath,
+    this.lastDeckTitle,
   });
 
   @override
@@ -151,7 +157,10 @@ class DeckEntry {
       icon.hashCode ^
       indent.hashCode ^
       tree.hashCode ^
-      deadline.hashCode;
+      deadline.hashCode ^
+      lastActivityMs.hashCode ^
+      lastDeckPath.hashCode ^
+      lastDeckTitle.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -177,7 +186,10 @@ class DeckEntry {
           icon == other.icon &&
           indent == other.indent &&
           tree == other.tree &&
-          deadline == other.deadline;
+          deadline == other.deadline &&
+          lastActivityMs == other.lastActivityMs &&
+          lastDeckPath == other.lastDeckPath &&
+          lastDeckTitle == other.lastDeckTitle;
 }
 
 class DeckStrip {

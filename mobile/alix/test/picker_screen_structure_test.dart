@@ -9,7 +9,6 @@ import 'package:alix_mobile/bootstrap.dart';
 import 'package:alix_mobile/bridge/exam_bridge.dart' as exam_bridge;
 import 'package:alix_mobile/bridge/sync_bridge.dart' as sync_bridge;
 import 'package:alix_mobile/folder_browser.dart';
-import 'package:alix_mobile/picker/last_deck.dart';
 import 'package:alix_mobile/picker/picker_widgets.dart';
 import 'package:alix_mobile/picker_screen.dart';
 import 'package:alix_mobile/platform_access.dart';
@@ -2425,25 +2424,45 @@ void main() {
   );
 
   testWidgets(
-    'continue offers the deck a session was last started on and reopens its '
-    'launch sheet inside its workspace',
+    'the last row names the deck last reviewed and opens its launch sheet, '
+    'from the main list inside its workspace',
     (tester) async {
-      final root = tempDir('alix-picker-continue-');
-      final support = tempDir('alix-picker-continue-support-');
+      final root = tempDir('alix-picker-last-');
+      final support = tempDir('alix-picker-last-support-');
       Directory('${root.path}/ws/decks').createSync(recursive: true);
       File('${root.path}/ws/alix.toml').writeAsStringSync('title = "Ws"\n');
-      final member = '${root.path}/ws/decks/m.md';
-      writeTestDeck(member, '---\ntitle: M\n---\n## q?\na\n');
+      writeTestDeck(
+        '${root.path}/ws/decks/m.md',
+        '---\ntitle: M\n---\n## q?\na\n',
+      );
+      writeTestDeck(
+        '${root.path}/ws/decks/n.md',
+        '---\ntitle: N\n---\n## q?\na\n',
+      );
       writeTestDeck('${root.path}/d.md', '---\ntitle: D\n---\n## q?\na\n');
-      final continueGlyph = find.byTooltip('Continue');
+      final lastRow = find.byKey(const Key('last-row'));
+      Finder lastNames(String text) =>
+          find.descendant(of: lastRow, matching: find.textContaining(text));
 
       Future<void> restart() async {
         await tester.pumpWidget(const SizedBox.shrink());
         await pumpPicker(tester, root: root, support: support);
       }
 
+      Future<void> reviewOneCard() async {
+        await tester.tap(find.text('Recall'));
+        await settlePicker(
+          tester,
+          until: () => find.text('Reveal').evaluate().isNotEmpty,
+        );
+        await tester.tap(find.text('Reveal'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Seen'));
+        await tester.pumpAndSettle();
+      }
+
       await pumpPicker(tester, root: root, support: support);
-      expect(continueGlyph, findsNothing, reason: 'fresh phone: no glyph');
+      expect(lastRow, findsNothing, reason: 'nothing reviewed: no last row');
 
       await tester.tap(find.text('D'));
       await tester.pumpAndSettle();
@@ -2452,9 +2471,9 @@ void main() {
       await tester.pumpAndSettle();
       await restart();
       expect(
-        continueGlyph,
+        lastRow,
         findsNothing,
-        reason: 'a launch sheet opened and closed is not remembered',
+        reason: 'a launch sheet opened and closed is no review',
       );
 
       await tester.tap(find.text('Ws'));
@@ -2464,21 +2483,18 @@ void main() {
       );
       await tester.tap(find.text('M'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Recall'));
-      await settlePicker(
-        tester,
-        until: () => LastDeck.load(support) != null,
-      );
-      final last = LastDeck.load(support);
-      expect(
-        [last?.deckPath, last?.dir, last?.title, last?.paired],
-        [member, '${root.path}/ws', 'Ws', false],
-        reason: 'a started session is remembered with the screen it came from',
-      );
+      await reviewOneCard();
 
       await restart();
-      expect(continueGlyph, findsOneWidget, reason: 'remembered: glyph shown');
-      await tester.tap(continueGlyph);
+      expect(
+        [
+          lastNames('M').evaluate().length,
+          lastNames('LAST \u00b7 WS').evaluate().length,
+        ],
+        [1, 1],
+        reason: 'main list: the deck, under its workspace',
+      );
+      await tester.tap(lastRow);
       await settlePicker(
         tester,
         until: () => find.text('Reconstruct').evaluate().isNotEmpty,
@@ -2490,34 +2506,49 @@ void main() {
           find.text('Reconstruct').evaluate().length,
         ],
         [2, 1, 1],
-        reason: 'continue: the workspace is opened and the launch sheet is up',
+        reason: 'one tap: the workspace is opened and the launch sheet is up',
+      );
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pumpAndSettle();
+      expect(
+        [lastNames('M').evaluate().length, lastNames('WS').evaluate().length],
+        [1, 0],
+        reason: 'inside the workspace: the deck alone',
+      );
+      await tester.tap(lastRow.hitTestable());
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Reconstruct'),
+        findsOneWidget,
+        reason: 'inside the workspace: the tap opens the launch sheet',
       );
 
-      LastDeck(
-        root: '${support.path}/another-desktop',
-        dir: null,
-        title: null,
-        deckPath: member,
-        paired: true,
-        workspaceSheet: false,
-      ).save(support);
+      await restart();
+      await tester.tap(find.text('D'));
+      await tester.pumpAndSettle();
+      await reviewOneCard();
       await restart();
       expect(
-        continueGlyph,
-        findsNothing,
-        reason: 'a deck of a desktop that is not the active one: no glyph',
+        [lastNames('D').evaluate().length, lastNames('WS').evaluate().length],
+        [1, 0],
+        reason: 'a later review of a loose deck takes the row over',
       );
+      await tester.tap(lastRow);
+      await tester.pumpAndSettle();
+      expect(
+        [
+          find.byType(PickerScreen, skipOffstage: false).evaluate().length,
+          find.text('Reconstruct').evaluate().length,
+        ],
+        [1, 1],
+        reason: 'a loose deck: its launch sheet on the main list',
+      );
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pumpAndSettle();
 
-      LastDeck(
-        root: root.path,
-        dir: null,
-        title: null,
-        deckPath: '${root.path}/gone.md',
-        paired: false,
-        workspaceSheet: false,
-      ).save(support);
-      await restart();
-      expect(continueGlyph, findsNothing, reason: 'a deleted deck: no glyph');
+      await tester.tap(find.byTooltip('Search'));
+      await tester.pumpAndSettle();
+      expect(lastRow, findsNothing, reason: 'search open: no last row');
     },
   );
 

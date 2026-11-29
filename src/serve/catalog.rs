@@ -267,6 +267,10 @@ mod tests {
     }
 }
 
+#[expect(
+    clippy::too_many_arguments,
+    reason = "one row from every catalog input, as its caller holds them"
+)]
 pub(super) fn deck_item_dto(
     e: &picker::DeckEntry,
     store: &Store,
@@ -275,6 +279,7 @@ pub(super) fn deck_item_dto(
     augment: &AugmentCache,
     review: ReviewConfig,
     cache: &mut DeckCache,
+    activity: &HashMap<String, u64>,
 ) -> DeckItemDto {
     let recent = e.last_used_ms.is_some();
     match cache.load(&e.path) {
@@ -334,6 +339,11 @@ pub(super) fn deck_item_dto(
                 track_confidence: store
                     .track_confidence(deck.deck_token.as_deref().unwrap_or_default()),
                 deadline: None, // a deadline is a workspace-level setting, not a deck's
+                last_activity_ms: deck
+                    .deck_token
+                    .as_deref()
+                    .and_then(|deck_id| activity.get(deck_id).copied())
+                    .filter(|_| !s.progress_error),
             }
         }
         // A deck that fails to load stays selectable (so opening it surfaces
@@ -372,6 +382,7 @@ pub(super) fn deck_item_dto(
             last_launch: Launch::default().name(),
             track_confidence: false,
             deadline: None,
+            last_activity_ms: None,
         },
     }
 }
@@ -444,6 +455,7 @@ pub(super) fn workspace_members(
         overlaid.as_ref().or(fallback)
     };
     let paths: Vec<PathBuf> = e.members.iter().map(|m| m.path.clone()).collect();
+    let activity = store.map(Store::last_activity_by_deck).unwrap_or_default();
     let augment = AugmentCache::open_for_workspace(&e.path).ok();
     // Load each member deck once, deriving its status, whether it has a
     // topology, and its last-used session depth from the same parse.
@@ -579,6 +591,12 @@ pub(super) fn workspace_members(
                     crammable: s.crammable,
                     last_launch,
                     track_confidence,
+                    last_activity_ms: loaded[i]
+                        .3
+                        .as_ref()
+                        .and_then(|deck| deck.deck_token.as_deref())
+                        .and_then(|deck_id| activity.get(deck_id).copied())
+                        .filter(|_| !s.progress_error),
                 },
                 // Mirrors deck_item_dto's failed-load fallback: still
                 // selectable, nothing reviewable.
@@ -616,6 +634,7 @@ pub(super) fn workspace_members(
                     crammable: false,
                     last_launch,
                     track_confidence,
+                    last_activity_ms: None,
                 },
             }
         })
@@ -675,6 +694,7 @@ pub(super) fn deck_catalog(
     let mut workspaces = Vec::new();
     let mut recent_decks = Vec::new();
     let mut folders = Vec::new();
+    let activity = store.last_activity_by_deck();
     let augment = AugmentCache::open_for_workspace(decks_dir)
         .unwrap_or_else(|_| AugmentCache::open(Path::new("")));
     for e in picker::catalog(decks_dir, recent, cache)? {
@@ -696,11 +716,16 @@ pub(super) fn deck_catalog(
                         total: readiness.total,
                     }
                 });
+            let last_activity_ms = members.iter().filter_map(|m| m.last_activity_ms).max();
             let meta = if let Some(error) = &e.error {
                 error.clone()
             } else if is_ws {
-                match picker::workspace_last_progress(&e.path) {
-                    Some(when) => format!("{} decks · {when}", members.len()),
+                match last_activity_ms {
+                    Some(at) => format!(
+                        "{} decks · {}",
+                        members.len(),
+                        picker::progress_age(at, crate::time::now_ms())
+                    ),
                     None => format!("{} decks", members.len()),
                 }
             } else {
@@ -753,6 +778,7 @@ pub(super) fn deck_catalog(
                 last_launch: Launch::default().name(),
                 track_confidence: false,
                 deadline,
+                last_activity_ms,
             };
             if is_ws {
                 workspaces.push(dto);
@@ -767,7 +793,7 @@ pub(super) fn deck_catalog(
             continue;
         }
         recent_decks.push(deck_item_dto(
-            &e, store, decks_dir, with_lock, &augment, review, cache,
+            &e, store, decks_dir, with_lock, &augment, review, cache, &activity,
         ));
     }
     Ok(DeckListDto {

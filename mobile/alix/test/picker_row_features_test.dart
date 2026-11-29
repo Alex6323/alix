@@ -116,7 +116,7 @@ void main() {
       (tester) async {
         await pumpPicker(tester, dueDeckRoot());
 
-        await tester.tap(find.text('D'));
+        await tester.tap(find.text('D').first);
         await tester.pumpAndSettle();
 
         expect(
@@ -150,7 +150,7 @@ void main() {
     ) async {
       await pumpPicker(tester, dueDeckRoot());
 
-      await tester.tap(find.text('D'));
+      await tester.tap(find.text('D').first);
       await tester.pumpAndSettle();
 
       expect(find.text('Recall'), findsOneWidget);
@@ -192,7 +192,7 @@ void main() {
       for (final (row, gesture, destination) in cases) {
         await tester.pumpWidget(const SizedBox.shrink());
         await pumpPicker(tester, root);
-        final target = find.text(row);
+        final target = find.text(row).first;
         if (gesture == 'tap') {
           await tester.tap(target);
         } else {
@@ -224,7 +224,7 @@ void main() {
     ) async {
       await pumpPicker(tester, dueDeckRoot());
 
-      await tester.tap(find.text('D'));
+      await tester.tap(find.text('D').first);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Cram'));
       await tester.pumpAndSettle();
@@ -241,7 +241,7 @@ void main() {
         'session that skips it', (tester) async {
       await pumpPicker(tester, dueDeckRoot());
 
-      await tester.tap(find.text('D'));
+      await tester.tap(find.text('D').first);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Skip introduction'));
       await tester.pumpAndSettle();
@@ -259,13 +259,13 @@ void main() {
       (tester) async {
         await pumpPicker(tester, dueDeckRoot());
 
-        await tester.tap(find.text('D'));
+        await tester.tap(find.text('D').first);
         await tester.pumpAndSettle();
         await tester.tap(find.text('Cram'));
         await tester.pumpAndSettle();
         await tester.tapAt(const Offset(10, 10));
         await tester.pumpAndSettle();
-        await tester.tap(find.text('D'));
+        await tester.tap(find.text('D').first);
         await tester.pumpAndSettle();
         await tester.tap(find.text('Recall'));
         await tester.pumpAndSettle();

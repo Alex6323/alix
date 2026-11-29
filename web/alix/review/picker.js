@@ -486,6 +486,25 @@ export function createPicker({
       return row;
     }
 
+    // Marks the row last worked on (review, introduction, walk, exam) among the rows a
+    // list shows before any filter, and lets the cursor start there.
+    function flagLast(rows) {
+      let last = null;
+      for (const row of rows) {
+        const at = (row._item || row._open).last_activity_ms;
+        if (row._default && at != null && (!last || at > last._lastAt)) {
+          row._lastAt = at;
+          last = row;
+        }
+      }
+      if (!last) return rows;
+      last._last = true;
+      const meta = last.querySelector(".meta");
+      if (meta) meta.textContent = "last \u00b7 " + meta.textContent;
+      else last.appendChild(el("span", "meta", "last"));
+      return rows;
+    }
+
     // Renders a grouped list with a filter, focus-driven primary button, and
     // keyboard navigation. `groups` is [{ title, rows }] (title null = no
     // header). `gated` is informational; `back` (Esc/h) leaves the view;
@@ -1107,7 +1126,8 @@ export function createPicker({
       const want = sessionStorage.getItem("alix.lastDeck");
       sessionStorage.removeItem("alix.lastDeck");
       const target = want && rows.find(r => (r._item && r._item.name === want) || (r._open && r._open.name === want));
-      if (target) target.focus(); else if (rows[0]) rows[0].focus(); else filter.focus();
+      const start = target || rows.find(r => r._last) || rows[0];
+      if (start) start.focus(); else filter.focus();
     }
 
     function renderTop() {
@@ -1119,6 +1139,7 @@ export function createPicker({
         rows: recent.map(d => deckRow(d, true, null, d.state !== "finished" && !d.locked)),
       });
       if (folders.length) groups.push({ title: "Folders", rows: folders.map(openRow) });
+      flagLast(groups.flatMap(g => g.rows));
       renderList({
         headerFilter: true,
         groups, back: null, allowMastered: true,
@@ -1136,7 +1157,7 @@ export function createPicker({
         lede: grp.label || grp.name,
         ledeDesc: grp.description || null,
         deadline: grp.deadline || null,
-        groups: [{ title: null, rows: grp.members.map(m => deckRow(m, true, grp.name, true, true)) }],
+        groups: [{ title: null, rows: flagLast(grp.members.map(m => deckRow(m, true, grp.name, true, true))) }],
         back, allowMastered: false,
       });
     }

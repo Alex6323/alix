@@ -223,7 +223,7 @@ void main() {
       // Step 3c: open the pulled deck, grade one card, reach the summary.
       // The push fires from the review screen itself; nothing here calls it.
       // ---------------------------------------------------------------
-      await tester.tap(find.text('Greek'));
+      await tester.tap(find.text('Greek').first);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Recall'));
       await tester.pumpAndSettle();
@@ -284,7 +284,7 @@ void main() {
       // Step 4b: the phone moves too, at Reconstruct depth. Its summary
       // push is refused (409) and the choice sheet names both sides.
       // ---------------------------------------------------------------
-      await tester.tap(find.text('Greek'));
+      await tester.tap(find.text('Greek').first);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Reconstruct'));
       await tester.pumpAndSettle();
