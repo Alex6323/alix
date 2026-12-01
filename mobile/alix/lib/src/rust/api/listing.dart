@@ -6,8 +6,8 @@
 import '../frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `new`, `profiled`, `with_listing_cache`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `from`, `from`
+// These functions are ignored because they are not marked as `pub`: `at`, `new`, `profiled`, `with_listing_cache`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `from`
 
 void setWorkspaceDeadline({required String dir, String? date}) => RustLib
     .instance
@@ -107,6 +107,9 @@ class DeckEntry {
   final String tree;
   final Deadline? deadline;
   final PlatformInt64? lastActivityMs;
+  final String? lastReview;
+  final String lastLaunch;
+  final bool continuable;
 
   const DeckEntry({
     required this.title,
@@ -130,6 +133,9 @@ class DeckEntry {
     required this.tree,
     this.deadline,
     this.lastActivityMs,
+    this.lastReview,
+    required this.lastLaunch,
+    required this.continuable,
   });
 
   @override
@@ -154,7 +160,10 @@ class DeckEntry {
       indent.hashCode ^
       tree.hashCode ^
       deadline.hashCode ^
-      lastActivityMs.hashCode;
+      lastActivityMs.hashCode ^
+      lastReview.hashCode ^
+      lastLaunch.hashCode ^
+      continuable.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -181,7 +190,10 @@ class DeckEntry {
           indent == other.indent &&
           tree == other.tree &&
           deadline == other.deadline &&
-          lastActivityMs == other.lastActivityMs;
+          lastActivityMs == other.lastActivityMs &&
+          lastReview == other.lastReview &&
+          lastLaunch == other.lastLaunch &&
+          continuable == other.continuable;
 }
 
 class DeckStrip {

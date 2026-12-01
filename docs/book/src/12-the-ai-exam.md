@@ -365,8 +365,8 @@ says the exam must be taken again:
 Neither passed nor mastered is taken back by a later, weaker sitting. The
 results screen and the deck row both name the highest of them with the day
 it was reached, and the row adds the last full sitting's day and points:
-`passed (2 Nov) · last (4 Nov) 12 / 18`, `mastered (4 Nov) · last (4 Nov)
-18 / 18`, or `last (4 Nov) 15 / 18` when examined but not passed. A date
+`passed (2 Nov) · last exam (4 Nov) 12 / 18`, `mastered (4 Nov) · last exam (4 Nov)
+18 / 18`, or `last exam (4 Nov) 15 / 18` when examined but not passed. A date
 outside the current year names the year (`31 Dec 2025`).
 
 A standing names the material it was earned on: the sitting that sets it

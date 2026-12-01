@@ -11,6 +11,7 @@ import 'package:alix_mobile/bridge/sync_bridge.dart' as sync_bridge;
 import 'package:alix_mobile/folder_browser.dart';
 import 'package:alix_mobile/picker/picker_widgets.dart';
 import 'package:alix_mobile/picker_screen.dart';
+import 'package:alix_mobile/review_screen.dart';
 import 'package:alix_mobile/platform_access.dart';
 import 'package:alix_mobile/exam_screen.dart';
 import 'package:alix_mobile/exam_sittings.dart';
@@ -74,8 +75,14 @@ void main() {
     await settlePicker(tester, strips: true);
   }
 
+  Future<void> openMenu(WidgetTester tester) async {
+    await tester.tap(find.byKey(const Key('picker-menu')));
+    await tester.pumpAndSettle();
+  }
+
   Future<void> openSettings(WidgetTester tester) async {
-    await tester.tap(find.byIcon(Icons.menu));
+    await openMenu(tester);
+    await tester.tap(find.text('Settings'));
     await tester.pumpAndSettle();
   }
 
@@ -133,13 +140,17 @@ void main() {
         root: find.byType(PickerScreen),
       );
 
-      await tester.tap(find.text('Mastered · 1'));
-      await tester.pumpAndSettle();
-      await settlePicker(tester, strips: true);
-      await expectWidgetTree(
-        tester,
-        'picker_mastered_window',
-        root: find.byType(PickerScreen).last,
+      expect(
+        find.byWidgetPredicate(
+          (w) => w is PickerDeckRow && w.entry.path.endsWith('mastered.md'),
+        ),
+        findsOneWidget,
+        reason: 'the mastered deck is an ordinary row on the main list',
+      );
+      expect(
+        find.textContaining('Mastered ·'),
+        findsNothing,
+        reason: 'no Mastered affordance tucks it away',
       );
     },
   );
@@ -204,6 +215,15 @@ void main() {
         'picker_settings',
         root: find.byType(SettingsScreen),
       );
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+
+      await openMenu(tester);
+      await expectWidgetTree(
+        tester,
+        'picker_menu',
+        root: find.byType(MaterialApp),
+      );
       await tester.tap(find.text('Support Alix'));
       await tester.pumpAndSettle();
       await expectWidgetTree(
@@ -214,6 +234,7 @@ void main() {
       await tester.tapAt(const Offset(10, 10));
       await tester.pumpAndSettle();
 
+      await openMenu(tester);
       await tester.tap(find.text('Theme'));
       await tester.pumpAndSettle();
       await expectWidgetTree(
@@ -224,6 +245,7 @@ void main() {
       await tester.tapAt(const Offset(10, 10));
       await tester.pumpAndSettle();
 
+      await openSettings(tester);
       await tester.tap(find.text('About'));
       await tester.pumpAndSettle();
       await expectWidgetTree(
@@ -274,16 +296,16 @@ void main() {
       onSetTheme: (_) async {},
       buildClient: (_) => client,
     );
+    expect(
+      find.byKey(const Key('bar-new')),
+      findsNothing,
+      reason: 'before pairing: no New bar item',
+    );
     await openSettings(tester);
     expect(
       find.text('Connected devices'),
       findsOneWidget,
       reason: 'settings before pairing: one Connected devices entry',
-    );
-    expect(
-      find.text('Generate deck'),
-      findsNothing,
-      reason: 'settings before pairing: no Generate deck entry',
     );
     await expectWidgetTree(
       tester,
@@ -317,7 +339,7 @@ void main() {
       reason: 'back from settings: one picker screen',
     );
     expect(
-      find.byIcon(Icons.menu),
+      find.byKey(const Key('picker-menu')),
       findsOneWidget,
       reason: 'back from settings: the root picker shows one menu button',
     );
@@ -326,17 +348,15 @@ void main() {
       findsNothing,
       reason: 'back from settings: the root picker shows no back button',
     );
-    await tester.tap(find.byIcon(Icons.menu));
-    await tester.pumpAndSettle();
     expect(
-      find.text('Generate deck'),
+      find.byKey(const Key('bar-new')),
       findsOneWidget,
-      reason: 'settings after pairing: one Generate deck entry',
+      reason: 'after pairing: one New bar item',
     );
     await expectWidgetTree(
       tester,
       'picker_pairing_reprobed',
-      root: find.byType(SettingsScreen),
+      root: find.byType(PickerScreen),
     );
   });
 
@@ -1726,7 +1746,7 @@ void main() {
         onSetTheme: (_) async {},
         buildClient: (_) => busyClient,
         pollInterval: const Duration(seconds: 10),
-        // A pairing is active (Settings needs it to offer Generate), so the
+        // A pairing is active (the New bar item needs it), so the
         // root screen now also runs the app-open sync cycle; a fake port
         // keeps it off the real network and, listing nothing, leaves no
         // status line for this test's tree to capture.
@@ -1735,8 +1755,7 @@ void main() {
           rootDir: root.path,
         ),
       );
-      await openSettings(tester);
-      await tester.tap(find.text('Generate deck'));
+      await tester.tap(find.byKey(const Key('bar-new')));
       await tester.pumpAndSettle();
       await expectWidgetTree(
         tester,
@@ -2424,8 +2443,8 @@ void main() {
   );
 
   testWidgets(
-    'Continue opens the row last worked on, which carries the lighter '
-    'border, and a workspace searches its own decks',
+    'Continue opens the row last worked on, which shows an orange title and '
+    'a last review line, and a workspace searches its own decks',
     (tester) async {
       final root = tempDir('alix-picker-last-');
       final support = tempDir('alix-picker-last-support-');
@@ -2433,13 +2452,16 @@ void main() {
       File('${root.path}/ws/alix.toml').writeAsStringSync('title = "Ws"\n');
       writeTestDeck(
         '${root.path}/ws/decks/m.md',
-        '---\ntitle: M\n---\n## q?\na\n',
+        '---\ntitle: M\n---\n## q?\na\n## q2?\nb\n',
       );
       writeTestDeck(
         '${root.path}/ws/decks/n.md',
         '---\ntitle: N\n---\n## q?\na\n',
       );
-      writeTestDeck('${root.path}/d.md', '---\ntitle: D\n---\n## q?\na\n');
+      writeTestDeck(
+        '${root.path}/d.md',
+        '---\ntitle: D\n---\n## q?\na\n## q2?\nb\n',
+      );
       final continueItem = find.byKey(const Key('bar-continue')).hitTestable();
       bool continues() =>
           tester.widget<InkWell>(continueItem).onTap != null;
@@ -2449,6 +2471,19 @@ void main() {
         ))
           if (row.isLast) row.entry.title,
       ];
+      Color? titleColor(String title) => tester
+          .widget<Text>(
+            find
+                .descendant(
+                  of: find.byWidgetPredicate(
+                    (w) => w is PickerDeckRow && w.entry.title == title,
+                  ),
+                  matching: find.text(title),
+                )
+                .first,
+          )
+          .style
+          ?.color;
       List<String> labels() => [
         for (final label in tester.widgetList<Text>(
           find.descendant(
@@ -2533,7 +2568,7 @@ void main() {
           2,
           0,
           ['M'],
-          ['Search', 'Settings', 'Continue'],
+          ['Search', 'Configure', 'Continue'],
         ],
         reason: 'Continue on the main list opens the workspace, no deck yet',
       );
@@ -2571,11 +2606,17 @@ void main() {
       await tester.pumpAndSettle();
 
       await tester.tap(continueItem);
-      await tester.pumpAndSettle();
+      await settlePicker(
+        tester,
+        until: () => find.byType(ReviewScreen).evaluate().isNotEmpty,
+      );
       expect(
-        find.text('Reconstruct'),
-        findsOneWidget,
-        reason: 'Continue inside the workspace opens the launch sheet',
+        [
+          find.byType(ReviewScreen).evaluate().length,
+          find.byType(PickerDepthSheet).evaluate().length,
+        ],
+        [1, 0],
+        reason: 'Continue inside the workspace starts the deck directly',
       );
 
       await restart();
@@ -2588,15 +2629,54 @@ void main() {
         ['D'],
         reason: 'a later review of a loose deck takes the mark over',
       );
+      expect(
+        titleColor('D'),
+        pickerMarkColor(Theme.of(tester.element(find.byType(PickerScreen)))),
+        reason: 'the marked row\'s title is orange',
+      );
+      expect(
+        find.textContaining('last review ('),
+        findsOneWidget,
+        reason: 'the marked row shows its last review line',
+      );
+      expect(
+        titleColor('Ws'),
+        isNot(pickerMarkColor(Theme.of(tester.element(find.byType(PickerScreen))))),
+        reason: 'an unmarked row keeps its plain title',
+      );
       await tester.tap(continueItem);
-      await tester.pumpAndSettle();
+      await settlePicker(
+        tester,
+        until: () => find.byType(ReviewScreen).evaluate().isNotEmpty,
+      );
       expect(
         [
-          find.byType(PickerScreen, skipOffstage: false).evaluate().length,
+          find.byType(ReviewScreen).evaluate().length,
+          find.byType(PickerDepthSheet).evaluate().length,
           find.text('Reconstruct').evaluate().length,
         ],
-        [1, 1],
-        reason: 'a loose deck: its launch sheet on the main list',
+        [1, 0, 0],
+        reason: 'a loose deck: Continue starts it directly, no launch sheet',
+      );
+
+      await settlePicker(
+        tester,
+        until: () => find.text('Reveal').evaluate().isNotEmpty,
+      );
+      await tester.tap(find.text('Reveal'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Seen'));
+      await tester.pumpAndSettle();
+      await restart();
+      expect(
+        [continues(), marked()],
+        [
+          false,
+          ['D'],
+        ],
+        reason:
+            'D has no card left at the remembered depth: the mark stays on '
+            'it and Continue is held',
       );
     },
   );

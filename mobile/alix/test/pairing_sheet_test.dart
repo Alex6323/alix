@@ -48,7 +48,9 @@ void main() {
       ),
     ));
     await settlePicker(tester);
-    await tester.tap(find.byIcon(Icons.menu));
+    await tester.tap(find.byKey(const Key('picker-menu')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Settings'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Connected devices'));
     await tester.pumpAndSettle();

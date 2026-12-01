@@ -1,79 +1,13 @@
 Scaffold
   Material
-    SafeArea
-      Padding(EdgeInsets.zero)
-        ListView
-          ListTile(enabled=true, tap=true)
-            InkWell(tap=true, longPress=false)
-              Padding(EdgeInsets.zero) key=[GlobalKey#<id>]
-                SafeArea
-                  Padding(EdgeInsets(16.0, 0.0, 24.0, 0.0))
-                    Icon(e25b)
-                      SizedBox(width=24.0, height=24.0)
-                        Center
-                    Text("Support Alix")
-          ListTile(enabled=true, tap=true)
-            InkWell(tap=true, longPress=false)
-              Padding(EdgeInsets.zero) key=[GlobalKey#<id>]
-                SafeArea
-                  Padding(EdgeInsets(16.0, 0.0, 24.0, 0.0))
-                    Icon(e1cb)
-                      SizedBox(width=24.0, height=24.0)
-                        Center
-                    Text("Connected devices")
-          Divider
-            SizedBox(width=null, height=24.0)
-              Center
-                Container
-                  Padding(EdgeInsetsDirectional(16.0, 0.0, 16.0, 0.0))
-                    ConstrainedBox
-                      Padding(EdgeInsets(0.0, 0.0, 0.0, 1.0))
-                        ConstrainedBox
-          ListTile(enabled=true, tap=true)
-            InkWell(tap=true, longPress=false)
-              Padding(EdgeInsets.zero) key=[GlobalKey#<id>]
-                SafeArea
-                  Padding(EdgeInsets(16.0, 0.0, 24.0, 0.0))
-                    Icon(eea9)
-                      SizedBox(width=24.0, height=24.0)
-                        Center
-                    Text("Generate deck")
-          ListTile(enabled=true, tap=true)
-            InkWell(tap=true, longPress=false)
-              Padding(EdgeInsets.zero) key=[GlobalKey#<id>]
-                SafeArea
-                  Padding(EdgeInsets(16.0, 0.0, 24.0, 0.0))
-                    Icon(e62f)
-                      SizedBox(width=24.0, height=24.0)
-                        Center
-                    Text("Paired server")
-          ListTile(enabled=true, tap=true)
-            InkWell(tap=true, longPress=false)
-              Padding(EdgeInsets.zero) key=[GlobalKey#<id>]
-                SafeArea
-                  Padding(EdgeInsets(16.0, 0.0, 24.0, 0.0))
-                    Icon(f33c)
-                      SizedBox(width=24.0, height=24.0)
-                        Center
-                    Text("Tutorial")
-          ListTile(enabled=true, tap=true)
-            InkWell(tap=true, longPress=false)
-              Padding(EdgeInsets.zero) key=[GlobalKey#<id>]
-                SafeArea
-                  Padding(EdgeInsets(16.0, 0.0, 24.0, 0.0))
-                    Icon(f24f)
-                      SizedBox(width=24.0, height=24.0)
-                        Center
-                    Text("Theme")
-          ListTile(enabled=true, tap=true)
-            InkWell(tap=true, longPress=false)
-              Padding(EdgeInsets.zero) key=[GlobalKey#<id>]
-                SafeArea
-                  Padding(EdgeInsets(16.0, 0.0, 24.0, 0.0))
-                    Icon(e33d)
-                      SizedBox(width=24.0, height=24.0)
-                        Center
-                    Text("About")
+    ListView
+      SizedBox(width=0.0, height=0.0)
+      SizedBox(width=null, height=8.0)
+      Padding(EdgeInsets(2.0, 0.0, 2.0, 10.0))
+        Text("<version>.1:7777")
+      InkWell(tap=true, longPress=false) key=[<'sync-status'>]
+        Padding(EdgeInsets(2.0, 0.0, 2.0, 10.0))
+          Text("could not list what the server serves: status 400")
     ConstrainedBox
       AppBar
         Material
@@ -81,21 +15,23 @@ Scaffold
             SafeArea
               Padding(EdgeInsets.zero)
                 ConstrainedBox
-                  Center
-                    IconButton(enabled=false, tooltip="")
-                      IconButton(enabled=true, tooltip="Back") key=[<StandardComponentType.backButton>]
-                        _IconButtonM3(enabled=true)
-                          ConstrainedBox
-                            Material
-                              CustomPaint
-                                Tooltip("Back")
-                                  InkWell(tap=true, longPress=false)
-                                    Padding(EdgeInsets.all(8.0))
-                                      Align
-                                        Icon(e092)
-                                          SizedBox(width=24.0, height=24.0)
-                                            Center
-                Text("Settings")
+                  SizedBox(width=16.0, height=null)
+                SizedBox(width=null, height=null)
+                  Text("Alix")
+                Padding(EdgeInsets.zero)
+                  Row
+                    IconButton(enabled=true, tooltip="Show menu") key=[<StandardComponentType.moreButton>]
+                      _IconButtonM3(enabled=true)
+                        ConstrainedBox
+                          Material
+                            CustomPaint
+                              Tooltip("Show menu")
+                                InkWell(tap=true, longPress=false)
+                                  Padding(EdgeInsets.all(8.0))
+                                    Align
+                                      Icon(e404)
+                                        SizedBox(width=24.0, height=24.0)
+                                          Center
     SizedBox(width=null, height=null)
       Align
         SafeArea
@@ -109,4 +45,44 @@ Scaffold
                         Expanded
                           Padding(EdgeInsets(0.0, 14.0, 0.0, 14.0))
                             Text("Paired with <version>.1")
+    SafeArea
+      Padding(EdgeInsets.zero)
+        SizedBox(width=null, height=64.0)
+          Row
+            Expanded
+              InkWell(tap=true, longPress=false) key=[<'bar-search'>]
+                Opacity(1.00)
+                  Column
+                    Icon(e567)
+                      SizedBox(width=24.0, height=24.0)
+                        Center
+                    SizedBox(width=null, height=4.0)
+                    Text("Search")
+            Expanded
+              InkWell(tap=true, longPress=false) key=[<'bar-sync'>]
+                Opacity(1.00)
+                  Column
+                    Icon(e62f)
+                      SizedBox(width=24.0, height=24.0)
+                        Center
+                    SizedBox(width=null, height=4.0)
+                    Text("Sync")
+            Expanded
+              InkWell(tap=true, longPress=false) key=[<'bar-new'>]
+                Opacity(1.00)
+                  Column
+                    Icon(e047)
+                      SizedBox(width=24.0, height=24.0)
+                        Center
+                    SizedBox(width=null, height=4.0)
+                    Text("Add")
+            Expanded
+              InkWell(tap=false, longPress=false) key=[<'bar-continue'>]
+                Opacity(0.40)
+                  Column
+                    Icon(f22d)
+                      SizedBox(width=24.0, height=24.0)
+                        Center
+                    SizedBox(width=null, height=4.0)
+                    Text("Continue")
     Stack

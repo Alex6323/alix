@@ -3686,6 +3686,9 @@ impl SseDecode for crate::api::listing::DeckEntry {
         let mut var_tree = <String>::sse_decode(deserializer);
         let mut var_deadline = <Option<crate::api::listing::Deadline>>::sse_decode(deserializer);
         let mut var_lastActivityMs = <Option<i64>>::sse_decode(deserializer);
+        let mut var_lastReview = <Option<String>>::sse_decode(deserializer);
+        let mut var_lastLaunch = <String>::sse_decode(deserializer);
+        let mut var_continuable = <bool>::sse_decode(deserializer);
         return crate::api::listing::DeckEntry {
             title: var_title,
             path: var_path,
@@ -3708,6 +3711,9 @@ impl SseDecode for crate::api::listing::DeckEntry {
             tree: var_tree,
             deadline: var_deadline,
             last_activity_ms: var_lastActivityMs,
+            last_review: var_lastReview,
+            last_launch: var_lastLaunch,
+            continuable: var_continuable,
         };
     }
 }
@@ -5788,6 +5794,9 @@ impl flutter_rust_bridge::IntoDart for crate::api::listing::DeckEntry {
             self.tree.into_into_dart().into_dart(),
             self.deadline.into_into_dart().into_dart(),
             self.last_activity_ms.into_into_dart().into_dart(),
+            self.last_review.into_into_dart().into_dart(),
+            self.last_launch.into_into_dart().into_dart(),
+            self.continuable.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -7167,6 +7176,9 @@ impl SseEncode for crate::api::listing::DeckEntry {
         <String>::sse_encode(self.tree, serializer);
         <Option<crate::api::listing::Deadline>>::sse_encode(self.deadline, serializer);
         <Option<i64>>::sse_encode(self.last_activity_ms, serializer);
+        <Option<String>>::sse_encode(self.last_review, serializer);
+        <String>::sse_encode(self.last_launch, serializer);
+        <bool>::sse_encode(self.continuable, serializer);
     }
 }
 

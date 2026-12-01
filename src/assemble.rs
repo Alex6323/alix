@@ -668,10 +668,9 @@ pub fn select(
     );
     session.set_depth_excluded(depth_excluded);
 
-    // Quirk: this write always fires even when the built session has nothing
-    // due, so a restart still reopens at the last-chosen depth.
-    let resolved_depth = session.depth();
-    store.set_last_launch(deck_id.as_ref(), resolved_depth.into());
+    if !session.is_finished() {
+        store.set_last_launch(deck_id.as_ref(), session.depth().into());
+    }
     if let Some(on) = opts.track_confidence {
         store.set_track_confidence(deck_id.as_ref(), on);
     }
@@ -2682,18 +2681,146 @@ it reads line two\n\
         let cfg = test_config();
 
         let explicit = SelectOptions {
-            depth: Some(Depth::Recognize),
+            depth: Some(Depth::Reconstruct),
             ..Default::default()
         };
         select(vec![deck.clone()], &mut store, &cfg, &explicit).unwrap();
-        assert_eq!(Some(Launch::Recognize), store.last_launch("deck-d"));
+        assert_eq!(Some(Launch::Reconstruct), store.last_launch("deck-d"));
 
         let Selected::Review(build) =
             select(vec![deck], &mut store, &cfg, &SelectOptions::default()).unwrap()
         else {
             panic!("a fact deck must review");
         };
-        assert_eq!(Depth::Recognize, build.session.depth());
+        assert_eq!(Depth::Reconstruct, build.session.depth());
+    }
+
+    #[test]
+    fn a_session_that_opens_empty_is_not_remembered_as_the_last_launch() {
+        use crate::depth::Depth;
+
+        let dir = tempfile::tempdir().unwrap();
+        let deck = dir.path().join("d.md");
+        write_initialized(&deck, "## q\na\n<!-- id: card-q1 -->\n");
+        let mut store = open_store(Some(dir.path().join("p.json"))).unwrap();
+        let cfg = test_config();
+        let at = |depth| SelectOptions {
+            depth: Some(depth),
+            ..Default::default()
+        };
+
+        select(
+            vec![deck.clone()],
+            &mut store,
+            &cfg,
+            &at(Depth::Reconstruct),
+        )
+        .unwrap();
+        let Selected::Review(empty) =
+            select(vec![deck], &mut store, &cfg, &at(Depth::Recognize)).unwrap()
+        else {
+            panic!("a fact deck must review");
+        };
+
+        assert!(
+            empty.session.is_finished(),
+            "an unaugmented deck has nothing to recognize"
+        );
+        assert_eq!(
+            Some(Launch::Reconstruct),
+            store.last_launch("deck-d"),
+            "the empty Recognize open must leave the remembered launch alone"
+        );
+    }
+
+    #[test]
+    fn a_row_is_continuable_exactly_when_its_remembered_launch_opens_with_cards() {
+        let rows = [
+            ("recall, fresh", Launch::Recall, false, true),
+            ("recall, settled", Launch::Recall, true, false),
+            (
+                "reconstruct, recall settled",
+                Launch::Reconstruct,
+                true,
+                true,
+            ),
+            ("recognize, unaugmented", Launch::Recognize, false, false),
+        ];
+        for (label, launch, settle_recall, expected) in rows {
+            let dir = tempfile::tempdir().unwrap();
+            let deck = dir.path().join("d.md");
+            write_initialized(&deck, "## q\na\n<!-- id: card-q1 -->\n");
+            let store_path = crate::workspace::root_store_path(dir.path());
+            let mut store = crate::state::open_store(&deck, &store_path).unwrap();
+            let now = crate::session::now_ms();
+            if settle_recall {
+                let id = crate::deck::Deck::load(&deck).unwrap().cards[0]
+                    .id()
+                    .unwrap();
+                store.get_or_insert(&id).recall = Some(crate::store::FsrsState {
+                    state: 2,
+                    scheduled_days: 30,
+                    due_ms: now + 30 * 86_400_000,
+                    ..Default::default()
+                });
+            }
+            store.set_last_launch("deck-d", launch);
+            store.save().unwrap();
+
+            let listed = crate::listing::list_root(dir.path(), &ReviewConfig::default(), now);
+            let row = listed.iter().find(|r| r.title == "d").expect("listed");
+            let Selected::Review(build) = select(
+                vec![deck],
+                &mut store,
+                &test_config(),
+                &SelectOptions::default(),
+            )
+            .unwrap() else {
+                panic!("{label}: a fact deck must review");
+            };
+
+            assert_eq!(
+                launch.depth(),
+                Some(build.session.depth()),
+                "{label}: the session opens at the remembered depth"
+            );
+            assert_eq!(
+                expected,
+                !build.session.is_finished(),
+                "{label}: whether the session has cards"
+            );
+            assert_eq!(expected, row.continuable, "{label}: the row's flag");
+        }
+    }
+
+    #[test]
+    fn a_walked_deck_is_continuable_and_a_folder_row_never_is() {
+        let dir = tempfile::tempdir().unwrap();
+        let deck = dir.path().join("d.md");
+        write_initialized(&deck, "## q\na\n<!-- id: card-q1 -->\n");
+        std::fs::create_dir(dir.path().join("sub")).unwrap();
+        write_initialized(
+            &dir.path().join("sub/e.md"),
+            "## q\na\n<!-- id: card-q2 -->\n",
+        );
+        let store_path = crate::workspace::root_store_path(dir.path());
+        let mut store = crate::state::open_store(&deck, &store_path).unwrap();
+        store.set_last_launch("deck-d", Launch::Walk);
+        store.save().unwrap();
+
+        let listed = crate::listing::list_root(
+            dir.path(),
+            &ReviewConfig::default(),
+            crate::session::now_ms(),
+        );
+
+        let row = listed.iter().find(|r| r.title == "d").expect("listed");
+        assert!(row.continuable, "a walk always has cards to serve");
+        let folder = listed.iter().find(|r| r.title == "sub").expect("listed");
+        assert!(
+            !folder.continuable,
+            "a folder row opens, it does not continue"
+        );
     }
 
     #[test]

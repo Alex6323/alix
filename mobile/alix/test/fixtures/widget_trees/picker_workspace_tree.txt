@@ -79,7 +79,7 @@ Scaffold
             SafeArea
               Padding(EdgeInsets.zero)
                 ConstrainedBox
-                  SizedBox(width=56.0, height=null)
+                  SizedBox(width=16.0, height=null)
                 Text("PATH")
     SafeArea
       Padding(EdgeInsets.zero)

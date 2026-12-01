@@ -637,14 +637,14 @@ test("a long exam badge truncates inside a narrow row and leaves the deck name s
       state: "finished",
       examable_now: true,
       exam_filter: "none",
-      meta: "mastered (4 Nov) · last (4 Nov) 17.5 / 18 · 12 to drill",
+      meta: "mastered (4 Nov) · last exam (4 Nov) 17.5 / 18 · 12 to drill",
       exam_changed: true,
     },
     "cats.md": {
       state: "finished",
       examable_now: true,
       exam_filter: "none",
-      meta: "mastered (4 Nov) · last (4 Nov) 17.5 / 18 · 12 to drill",
+      meta: "mastered (4 Nov) · last exam (4 Nov) 17.5 / 18 · 12 to drill",
     },
   });
   await page.locator("#navRefresh").click();
@@ -674,7 +674,7 @@ test("a long exam badge truncates inside a narrow row and leaves the deck name s
 
 test("a long deck name ellipsizes inside a narrow row, with or without an exam badge", async ({ page }) => {
   const longName = "A deck name that is far wider than a phone screen can show in one row";
-  const longBadge = "mastered (4 Nov) · last (4 Nov) 17.5 / 18 · 12 to drill";
+  const longBadge = "mastered (4 Nov) · last exam (4 Nov) 17.5 / 18 · 12 to drill";
   await mockExamRows(page, {
     "fronts.md": { state: "new", examable_now: true, exam_filter: "none", label: `${longName} one`, meta: null },
     "source-fact.md": {

@@ -14,7 +14,7 @@ PickerEntry _entry({required bool examChanged}) => PickerEntry(
   isTrace: false,
   mastered: false,
   passed: true,
-  examBadge: 'passed (2 Nov) · last (4 Nov) 15 / 18',
+  examBadge: 'passed (2 Nov) · last exam (4 Nov) 15 / 18',
   examChanged: examChanged,
   examDue: false,
   examable: true,

@@ -13,26 +13,17 @@ class PickerController extends ChangeNotifier {
     required PickerPort port,
     required String root,
     String? dir,
-    Iterable<PickerEntry>? masteredEntries,
   }) {
-    return PickerController._(port, root, dir, masteredEntries);
+    return PickerController._(port, root, dir);
   }
 
-  PickerController._(
-    this._port,
-    this._root,
-    this._dir,
-    Iterable<PickerEntry>? masteredEntries,
-  ) : _masteredEntries = masteredEntries == null
-          ? null
-          : List.unmodifiable(masteredEntries) {
+  PickerController._(this._port, this._root, this._dir) {
     reload();
   }
 
   final PickerPort _port;
   final String _root;
   final String? _dir;
-  final List<PickerEntry>? _masteredEntries;
 
   List<PickerEntry> _entries = const [];
   PickerDeadline? _deadline;
@@ -81,7 +72,6 @@ class PickerController extends ChangeNotifier {
   bool get isLoading => !_listedOnce;
   PickerDeadline? get deadline => _deadline;
   bool get serverReachable => _serverReachable;
-  bool get isMasteredView => _masteredEntries != null;
 
   /// The active paired desktop's own top-level entries, listed alongside
   /// [entries] rather than instead of them: non-empty only once
@@ -242,13 +232,6 @@ class PickerController extends ChangeNotifier {
 
   Future<void> _load() async {
     _listingGeneration++;
-    final fixed = _masteredEntries;
-    if (fixed != null) {
-      _entries = fixed;
-      _notify();
-      _requestStrips(_root, fixed);
-      return;
-    }
     final dir = _dir;
     if (dir == null) {
       if (_searchOpen) _loadSearchable();

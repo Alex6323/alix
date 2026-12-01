@@ -55,27 +55,7 @@ class PickerScreen extends StatefulWidget {
     this.isPairedSubtree = false,
     this.isPushedRoute = false,
     this.hasWorkspaceSheet = false,
-  }) : masteredEntries = null;
-
-  const PickerScreen.mastered({
-    super.key,
-    required this.root,
-    required List<PickerEntry> entries,
-    this.device,
-    this.syncController,
-  }) : masteredEntries = entries,
-       dir = null,
-       title = null,
-       access = null,
-       currentThemeId = null,
-       onSetTheme = null,
-       supportDir = null,
-       buildClient = null,
-       generatePollInterval = null,
-       buildSyncPort = null,
-       isPairedSubtree = false,
-       isPushedRoute = true,
-       hasWorkspaceSheet = false;
+  });
 
   final String root;
   final String? dir;
@@ -87,7 +67,6 @@ class PickerScreen extends StatefulWidget {
   final Directory? supportDir;
   final ServerClient Function(ServerConfig)? buildClient;
   final Duration? generatePollInterval;
-  final List<PickerEntry>? masteredEntries;
 
   /// The active paired root's sync controller, forwarded from the
   /// screen that first built it (the root mount or a root switch) down
@@ -127,7 +106,7 @@ class _PickerScreenState extends State<PickerScreen> {
   late final PickerPort _port;
   late final PickerController _controller;
   SyncController? _syncController;
-  bool _hasPairings = false;
+  final _hasPairings = ValueNotifier<bool>(false);
   final _otherDesktops = ValueNotifier<bool>(false);
 
   /// The active pairing's directory on disk, set once `_loadPairing`
@@ -180,7 +159,6 @@ class _PickerScreenState extends State<PickerScreen> {
       port: _port,
       root: widget.root,
       dir: widget.dir,
-      masteredEntries: widget.masteredEntries,
     );
     final forwarded = widget.syncController;
     if (forwarded != null) _attachSyncController(forwarded);
@@ -195,6 +173,7 @@ class _PickerScreenState extends State<PickerScreen> {
     _heldNotice.dispose();
     _heldChanged.dispose();
     _otherDesktops.dispose();
+    _hasPairings.dispose();
     _examStateClient?.close();
     _syncController?.removeListener(_controller.reload);
     _controller.dispose();
@@ -233,9 +212,7 @@ class _PickerScreenState extends State<PickerScreen> {
   }
 
   void _refreshOtherDesktops({required int pairings}) {
-    if (!mounted || widget.dir != null || widget.masteredEntries != null) {
-      return;
-    }
+    if (!mounted || widget.dir != null) return;
     _otherDesktops.value = pairings > 1;
   }
 
@@ -243,9 +220,8 @@ class _PickerScreenState extends State<PickerScreen> {
     final support = await _support();
     _sittings = StartedSittings.load(support);
     final pairings = readPairings(support).length;
-    _hasPairings = pairings > 0;
-    final isPairedRootScreen =
-        widget.dir == null && widget.masteredEntries == null;
+    if (mounted) _hasPairings.value = pairings > 0;
+    final isPairedRootScreen = widget.dir == null;
     final config = readActivePairing(support);
     if (config == null) {
       _examRootDir = null;
@@ -590,13 +566,8 @@ class _PickerScreenState extends State<PickerScreen> {
         transitionDuration: const Duration(milliseconds: 280),
         reverseTransitionDuration: const Duration(milliseconds: 240),
         pageBuilder: (_, _, _) => SettingsScreen(
-          onSupport: _supportSheet,
           onConnectedDevices: _pairSheet,
-          onTheme: _themeSheet,
           onAbout: _about,
-          onTutorial: _openTutorial,
-          onGenerate: _controller.serverReachable ? _generateSheet : null,
-          onPairedDesktop: _hasPairings ? _rootSwitcherSheet : null,
         ),
         transitionsBuilder: (_, animation, _, child) {
           final curved = CurvedAnimation(
@@ -1196,13 +1167,35 @@ class _PickerScreenState extends State<PickerScreen> {
     await _openDeck(entry, root: root, isPaired: isPaired, launch: launch);
   }
 
-  void _openLast(PickerEntry entry, {required bool paired}) {
-    final root = paired ? _pairedDir : widget.root;
+  void _openLast(PickerEntry entry, {required bool paired, String? hitRoot}) {
+    final root = hitRoot ?? (paired ? _pairedDir : widget.root);
     if (root == null) return;
-    _openEntryIn(
+    final isPaired =
+        paired || root == _pairedDir || widget.isPairedSubtree;
+    if (entry.isWorkspace || entry.isTrace || entry.progressError) {
+      _openEntryIn(entry, root: root, isPaired: isPaired);
+      return;
+    }
+    final conflict = _pendingConflictFor(entry, root: root, isPaired: isPaired);
+    if (conflict != null) {
+      _openConflictChoice(conflict);
+      return;
+    }
+    final depth = switch (entry.lastLaunch) {
+      'recognize' => PickerDepth.recognize,
+      'reconstruct' => PickerDepth.reconstruct,
+      'walk' => null,
+      _ => PickerDepth.recall,
+    };
+    if (depth == null) {
+      _openWalk(entry, root: root);
+      return;
+    }
+    _openDeck(
       entry,
       root: root,
-      isPaired: paired || widget.isPairedSubtree,
+      isPaired: isPaired,
+      launch: (depth: depth, cram: false, skipIntroduction: false),
     );
   }
 
@@ -1386,26 +1379,6 @@ class _PickerScreenState extends State<PickerScreen> {
     );
   }
 
-  void _openMastered(List<PickerEntry> mastered) {
-    _pauseExamPolling();
-    unawaited(
-      Navigator.of(context)
-          .push(
-            MaterialPageRoute(
-              builder: (_) => PickerScreen.mastered(
-                root: widget.root,
-                entries: mastered,
-                device: widget.device,
-                syncController: _syncController,
-              ),
-            ),
-          )
-          .then((_) {
-            if (mounted) unawaited(_loadPairing());
-          }),
-    );
-  }
-
   Future<void> _openTutorial() async {
     final Directory support;
     try {
@@ -1430,33 +1403,35 @@ class _PickerScreenState extends State<PickerScreen> {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: Listenable.merge([_controller, _otherDesktops]),
+      listenable: Listenable.merge([
+        _controller,
+        _otherDesktops,
+        _hasPairings,
+      ]),
       builder: (context, _) {
         // Read fresh on every rebuild (not snapshotted above): this
         // callback re-runs on a plain _controller.reload() forwarded
         // from _syncController, so a stale local would still show the
         // pre-cycle state.
         final syncController = _syncController;
-        final isPairedRootScreen =
-            widget.dir == null && widget.masteredEntries == null;
+        final isPairedRootScreen = widget.dir == null;
         return PickerView(
           entries: _controller.entries,
           isLoading: _controller.isLoading,
           deadline: _controller.deadline,
           isRoot: widget.dir == null,
-          isMasteredView: _controller.isMasteredView,
-          leading: widget.isPushedRoute
-              ? const BackButton()
-              : widget.dir == null && widget.onSetTheme != null
-              ? IconButton(
-                  icon: const Icon(Icons.menu),
-                  tooltip: 'Settings',
-                  onPressed: _openSettings,
-                )
-              : const SizedBox(width: 56),
+          leading: widget.isPushedRoute ? const BackButton() : null,
+          menu: widget.isPushedRoute || widget.dir != null
+              ? const []
+              : [
+                  if (widget.onSetTheme != null)
+                    (label: 'Theme', onSelected: _themeSheet),
+                  (label: 'Tutorial', onSelected: _openTutorial),
+                  (label: 'Support Alix', onSelected: _supportSheet),
+                  (label: 'Settings', onSelected: _openSettings),
+                ],
           title: widget.title,
           onOpenEntry: _openEntry,
-          onOpenMastered: _openMastered,
           onAddTutorial: _openTutorial,
           syncStatus: syncController?.statusLine,
           onOpenSyncReport: syncController == null ? null : _openSyncReport,
@@ -1476,9 +1451,7 @@ class _PickerScreenState extends State<PickerScreen> {
               ? _pullAvailable
               : null,
           stripFor: _controller.stripFor,
-          onOpenSearch: widget.masteredEntries == null
-              ? _controller.openSearch
-              : null,
+          onOpenSearch: _controller.openSearch,
           searchOpen: _controller.searchOpen,
           isSearching: _controller.isSearching,
           searchHits: _controller.searchHits,
@@ -1488,7 +1461,9 @@ class _PickerScreenState extends State<PickerScreen> {
           onSwitchDesktop: isPairedRootScreen && _otherDesktops.value
               ? _rootSwitcherSheet
               : null,
-          onOpenLast: widget.masteredEntries == null ? _openLast : null,
+          onOpenLast: _openLast,
+          onNew: _hasPairings.value ? _generateSheet : null,
+          newEnabled: _controller.serverReachable,
           onWorkspaceSheet: widget.hasWorkspaceSheet ? _workspaceSheet : null,
         );
       },

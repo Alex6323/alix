@@ -90,7 +90,7 @@ class PickerBarItem {
     required this.key,
     required this.label,
     required this.icon,
-    this.accent = false,
+    this.brand = false,
     required this.onPressed,
   });
 
@@ -98,7 +98,8 @@ class PickerBarItem {
   final String label;
   final IconData icon;
 
-  final bool accent;
+  /// Drawn in the wordmark's orange: the item that opens the marked row.
+  final bool brand;
   final VoidCallback? onPressed;
 }
 
@@ -155,7 +156,7 @@ class _PickerBarButton extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(item.icon, color: item.accent ? tokens.bolt : null),
+              Icon(item.icon, color: item.brand ? alixBrand : null),
               const SizedBox(height: 4),
               Text(
                 item.label,
@@ -227,6 +228,7 @@ class PickerDeckRow extends StatelessWidget {
       return _PickerMemberRow(
         entry: entry,
         strip: strip,
+        isLast: isLast,
         onTap: onTap,
         onLongPress: onLongPress,
       );
@@ -246,11 +248,16 @@ class PickerDeckRow extends StatelessWidget {
             onLongPress: onLongPress,
             child: Container(
               constraints: const BoxConstraints(minHeight: 54),
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
-              decoration: BoxDecoration(
-                border: Border.all(color: isLast ? tokens.dim : tokens.line),
-                borderRadius: BorderRadius.circular(11),
+              padding: EdgeInsets.symmetric(
+                horizontal: entry.isWorkspace ? 2 : 16,
+                vertical: 11,
               ),
+              decoration: entry.isWorkspace
+                  ? null
+                  : BoxDecoration(
+                      border: Border.all(color: tokens.line),
+                      borderRadius: BorderRadius.circular(11),
+                    ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -271,9 +278,11 @@ class PickerDeckRow extends StatelessWidget {
                               overflow: TextOverflow.ellipsis,
                               style: theme.textTheme.titleMedium?.copyWith(
                                 fontWeight: FontWeight.w600,
+                                color: isLast ? pickerMarkColor(theme) : null,
                               ),
                             ),
                             ...pickerExamBadgeLine(theme, entry),
+                            if (isLast) ...pickerLastReviewLine(theme, entry),
                             if (entry.deadline case final deadline?)
                               Text(
                                 pickerDeadlineChipText(deadline),
@@ -313,12 +322,14 @@ class _PickerMemberRow extends StatelessWidget {
   const _PickerMemberRow({
     required this.entry,
     required this.strip,
+    required this.isLast,
     required this.onTap,
     this.onLongPress,
   });
 
   final PickerEntry entry;
   final PickerStrip? strip;
+  final bool isLast;
   final VoidCallback onTap;
   final VoidCallback? onLongPress;
 
@@ -359,6 +370,9 @@ class _PickerMemberRow extends StatelessWidget {
                                   overflow: TextOverflow.ellipsis,
                                   style: theme.textTheme.titleMedium?.copyWith(
                                     fontWeight: FontWeight.w600,
+                                    color: isLast
+                                        ? pickerMarkColor(theme)
+                                        : null,
                                   ),
                                 ),
                               ),
@@ -366,6 +380,7 @@ class _PickerMemberRow extends StatelessWidget {
                             ],
                           ),
                           ...pickerExamBadgeLine(theme, entry),
+                          if (isLast) ...pickerLastReviewLine(theme, entry),
                           Padding(
                             padding: const EdgeInsets.only(top: 4),
                             child: PickerTierStrip(strip: strip),
@@ -376,57 +391,6 @@ class _PickerMemberRow extends StatelessWidget {
                   ),
                 ],
               ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class PickerMasteredAffordance extends StatelessWidget {
-  const PickerMasteredAffordance({
-    super.key,
-    required this.count,
-    required this.onTap,
-  });
-
-  final int count;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final tokens = theme.alix;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(11),
-          onTap: onTap,
-          child: Container(
-            constraints: const BoxConstraints(minHeight: 54),
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            decoration: BoxDecoration(
-              border: Border.all(color: tokens.good.withValues(alpha: 0.4)),
-              borderRadius: BorderRadius.circular(11),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    'Mastered · $count',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: tokens.good,
-                    ),
-                  ),
-                ),
-                Icon(Icons.chevron_right, size: 22, color: tokens.good),
-              ],
             ),
           ),
         ),
@@ -1147,6 +1111,23 @@ List<Widget> pickerExamBadgeLine(ThemeData theme, PickerEntry entry) {
         color: theme.alix.dim,
         decoration: entry.examChanged ? TextDecoration.underline : null,
         decorationStyle: TextDecorationStyle.dashed,
+      ),
+    ),
+  ];
+}
+
+List<Widget> pickerLastReviewLine(ThemeData theme, PickerEntry entry) {
+  final line = entry.lastReview;
+  if (line == null || entry.progressError) return const [];
+  return [
+    Text(
+      line,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: TextStyle(
+        fontFamily: 'IBM Plex Mono',
+        fontSize: 11,
+        color: theme.alix.dim,
       ),
     ),
   ];

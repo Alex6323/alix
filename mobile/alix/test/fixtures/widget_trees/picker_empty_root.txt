@@ -24,9 +24,23 @@ Scaffold
             SafeArea
               Padding(EdgeInsets.zero)
                 ConstrainedBox
-                  SizedBox(width=56.0, height=null)
+                  SizedBox(width=16.0, height=null)
                 SizedBox(width=null, height=null)
                   Text("Alix")
+                Padding(EdgeInsets.zero)
+                  Row
+                    IconButton(enabled=true, tooltip="Show menu") key=[<StandardComponentType.moreButton>]
+                      _IconButtonM3(enabled=true)
+                        ConstrainedBox
+                          Material
+                            CustomPaint
+                              Tooltip("Show menu")
+                                InkWell(tap=true, longPress=false)
+                                  Padding(EdgeInsets.all(8.0))
+                                    Align
+                                      Icon(e404)
+                                        SizedBox(width=24.0, height=24.0)
+                                          Center
     SafeArea
       Padding(EdgeInsets.zero)
         SizedBox(width=null, height=64.0)

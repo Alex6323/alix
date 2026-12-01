@@ -8,7 +8,8 @@ small surface: reviewing decks. Pairing it with a running `alix` server on
 your network lends it the tutor, the AI exam, deck generation, and note-taking: see
 [Pairing a device](19-pairing.md).
 
-Settings (the ☰ button) → **Theme** picks from the web gallery’s 18 non-kids
+The main list's menu (the ⋮ button, top right) holds **Theme**,
+**Tutorial**, **Support Alix** and **Settings**. **Theme** picks from the web gallery’s 18 non-kids
 themes (the three Kids palettes are web-only; see
 [Themes](15-the-web-app.md#themes)); the app re-themes live, no restart.
 
@@ -20,10 +21,10 @@ installing outside a store; that is expected for now. The app works on
 Android 7+ and keeps its decks in private app storage. A fresh install's deck
 list is empty and offers a **Tutorial** button (see
 [The tutorial](#the-tutorial)); pairing with a desktop server (see
-[Pairing a device](19-pairing.md)) adds the **Generate deck** row for
-bringing in decks.
+[Pairing a device](19-pairing.md)) adds **Add** to the bottom bar for
+generating a deck from a URL.
 
-Settings → **About** shows two versions, the app's own and the embedded
+The menu's Settings → **About** shows two versions, the app's own and the embedded
 core's, and the commit the app was built from. The app has its own release stream; it does not track the CLI's
 version.
 
@@ -48,19 +49,28 @@ declares one; a workspace shows its own icon or its initial.
 The picker keeps its common controls in a **bottom bar**, within reach of
 the thumb, each with its name under its glyph; the menu stays in the top
 bar. On the main list the bar holds **Search**, **Continue**, and further
-controls as they apply: **Server** once two desktops are paired, and
-**Sync** while paired. Inside a workspace it holds Search, **Settings** (the
-workspace's own) and Continue; inside a plain folder, Search and Continue.
+controls as they apply: **Switch** once two desktops are paired, **Sync**
+while paired, and **Add** while paired (dimmed while the server is out of
+reach), which generates a deck on the server from a URL. Inside a workspace
+it holds Search, **Configure** (the workspace's settings), Add and Continue;
+inside a plain folder, Search, Add and Continue. A mastered deck is listed
+like any other, its exam line naming the standing.
 
-**Continue** opens the row you last worked on among those the screen shows:
-the one with the latest review, introduced or walked card, or exam sitting.
-That row has a lighter border. A mastered deck behind the Mastered row and a
-row a search has filtered out are not shown, so they are never the target. On the main list it is a deck or a
-workspace, and Continue opens the workspace, where Continue then opens that
-workspace's own last deck. It comes from the progress files, so after a
-sync it can be a deck studied on another device. A launch sheet opened and
-closed does not count, and neither does a cram pass over cards that were not
-due. While nothing has been studied Continue is dimmed and does nothing.
+The row you last worked on among those the screen shows has its title in
+orange and a line `last review (1 Dec)` under it: the one with the latest
+review, introduced or walked card, or exam sitting. A row a search has
+filtered out is not shown, so it is never that row. It comes from the
+progress files, so after a sync it can be a deck studied on another device.
+A launch sheet opened and closed does not count, and neither does a cram
+pass over cards that were not due.
+
+**Continue** opens that row. A workspace opens, and Continue there acts on
+the workspace's own last deck. A deck starts at once, without the launch
+sheet, the way it was last studied: the same depth, or a walk after a walk
+(cram and skipping introductions are chosen per launch and are off).
+Continue is dimmed when that depth has no cards now, even if another depth
+has; tap the row to choose another. It is also dimmed while nothing has
+been studied. The phone's back button closes an open search.
 
 On the main list, **Search** opens a search field over everything on
 the phone: its own decks and workspaces, the pulled desktop copy, and every
@@ -87,7 +97,8 @@ both, a first pass over new material wants neither. Like Cram, it belongs to
 the launch and is off again the next time the sheet opens.
 
 The last row of the sheet, below a short centered hairline, is **Walk**: Cram and Skip
-introduction do not apply to it. A walk is an unscheduled read-through of the deck,
+introduction do not apply to it. A walk is a review without the scheduler: you are
+quizzed card by card and grade each answer, and nothing is scheduled. It is
 the same walk the web app runs (see
 [Walking a deck](15-the-web-app.md#walking-a-deck)). Tapping a trace deck
 opens the trace itself, never this sheet. Each item shows its front; pick an
@@ -104,7 +115,7 @@ the next pass.
 
 ## The tutorial
 
-Settings → **Tutorial**, or the **Tutorial** button on an empty deck list,
+The menu's **Tutorial**, or the **Tutorial** button on an empty deck list,
 opens the same tutorial as the web app (see
 [The tutorial](15-the-web-app.md#the-tutorial)) as a walk; leaving it returns
 to the deck list. It teaches the phone's own gestures too: tapping a revealed
@@ -218,10 +229,9 @@ the server** (members inside an entry the desktop could not load) and
 **not on this phone** (entries the desktop serves that this phone has
 never pulled, the same ones shown as rows below the deck list).
 
-Settings gains a **Paired server** row once a pairing is saved, opening a
+With two or more desktops paired, the bottom bar's **Switch** opens a
 sheet to choose which paired desktop's entries the picker shows below the
 phone's own; the phone's own decks stay listed whichever desktop is active.
-With two or more desktops paired, the bottom bar opens the same sheet.
 Choosing another desktop also runs the background cycle against it, as
 opening the app does.
 

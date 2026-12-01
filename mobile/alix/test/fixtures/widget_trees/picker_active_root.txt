@@ -31,6 +31,28 @@ Scaffold
                   Padding(EdgeInsets(17.0, 12.0, 17.0, 12.0))
                     Column
                       Row
+                        Expanded
+                          Column
+                            Text("Mastered")
+                            Text("mastered (1 Jan 1970)")
+                      Padding(EdgeInsets(0.0, 4.0, 0.0, 0.0))
+                        SizedBox(width=null, height=14.0)
+                          Row
+                            Expanded
+                              SizedBox(width=null, height=3.0) key=[<'picker-strip-bar'>]
+                                CustomPaint
+                            SizedBox(width=8.0, height=null)
+                            SizedBox(width=32.0, height=null) key=[<'picker-strip-count'>]
+                              Text("1")
+      Padding(EdgeInsets(0.0, 0.0, 0.0, 6.0))
+        Opacity(1.00)
+          Material
+            InkWell(tap=true, longPress=true)
+              Container
+                ConstrainedBox
+                  Padding(EdgeInsets(2.0, 11.0, 2.0, 11.0))
+                    Column
+                      Row
                         Container
                           ConstrainedBox
                             Padding(EdgeInsets.zero)
@@ -40,18 +62,6 @@ Scaffold
                         Expanded
                           Column
                             Text("Workspace")
-      Padding(EdgeInsets(0.0, 0.0, 0.0, 6.0))
-        Material
-          InkWell(tap=true, longPress=false)
-            Container
-              ConstrainedBox
-                Padding(EdgeInsets(17.0, 15.0, 17.0, 15.0))
-                  Row
-                    Expanded
-                      Text("Mastered · 1")
-                    Icon(e15f)
-                      SizedBox(width=22.0, height=22.0)
-                        Center
     ConstrainedBox
       AppBar
         Material
@@ -59,9 +69,23 @@ Scaffold
             SafeArea
               Padding(EdgeInsets.zero)
                 ConstrainedBox
-                  SizedBox(width=56.0, height=null)
+                  SizedBox(width=16.0, height=null)
                 SizedBox(width=null, height=null)
                   Text("Alix")
+                Padding(EdgeInsets.zero)
+                  Row
+                    IconButton(enabled=true, tooltip="Show menu") key=[<StandardComponentType.moreButton>]
+                      _IconButtonM3(enabled=true)
+                        ConstrainedBox
+                          Material
+                            CustomPaint
+                              Tooltip("Show menu")
+                                InkWell(tap=true, longPress=false)
+                                  Padding(EdgeInsets.all(8.0))
+                                    Align
+                                      Icon(e404)
+                                        SizedBox(width=24.0, height=24.0)
+                                          Center
     SafeArea
       Padding(EdgeInsets.zero)
         SizedBox(width=null, height=64.0)

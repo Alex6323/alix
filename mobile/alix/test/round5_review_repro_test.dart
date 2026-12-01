@@ -338,7 +338,9 @@ void main() {
       await settlePicker(tester);
       expect(builtEndpoints, ['127.0.0.1:7777']);
 
-      await tester.tap(find.byIcon(Icons.menu));
+      await tester.tap(find.byKey(const Key('picker-menu')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Settings'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Connected devices'));
       await tester.pumpAndSettle();
@@ -390,7 +392,9 @@ void main() {
       await settlePicker(tester);
       expect(find.byKey(const Key('sync-status')), findsOneWidget);
 
-      await tester.tap(find.byIcon(Icons.menu));
+      await tester.tap(find.byKey(const Key('picker-menu')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Settings'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Connected devices'));
       await tester.pumpAndSettle();

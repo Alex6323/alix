@@ -3231,8 +3231,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   DeckEntry dco_decode_deck_entry(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 21)
-      throw Exception('unexpected arr length: expect 21 but see ${arr.length}');
+    if (arr.length != 24)
+      throw Exception('unexpected arr length: expect 24 but see ${arr.length}');
     return DeckEntry(
       title: dco_decode_String(arr[0]),
       path: dco_decode_String(arr[1]),
@@ -3255,6 +3255,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       tree: dco_decode_String(arr[18]),
       deadline: dco_decode_opt_box_autoadd_deadline(arr[19]),
       lastActivityMs: dco_decode_opt_box_autoadd_i_64(arr[20]),
+      lastReview: dco_decode_opt_String(arr[21]),
+      lastLaunch: dco_decode_String(arr[22]),
+      continuable: dco_decode_bool(arr[23]),
     );
   }
 
@@ -4834,6 +4837,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_tree = sse_decode_String(deserializer);
     var var_deadline = sse_decode_opt_box_autoadd_deadline(deserializer);
     var var_lastActivityMs = sse_decode_opt_box_autoadd_i_64(deserializer);
+    var var_lastReview = sse_decode_opt_String(deserializer);
+    var var_lastLaunch = sse_decode_String(deserializer);
+    var var_continuable = sse_decode_bool(deserializer);
     return DeckEntry(
       title: var_title,
       path: var_path,
@@ -4856,6 +4862,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       tree: var_tree,
       deadline: var_deadline,
       lastActivityMs: var_lastActivityMs,
+      lastReview: var_lastReview,
+      lastLaunch: var_lastLaunch,
+      continuable: var_continuable,
     );
   }
 
@@ -6855,6 +6864,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_String(self.tree, serializer);
     sse_encode_opt_box_autoadd_deadline(self.deadline, serializer);
     sse_encode_opt_box_autoadd_i_64(self.lastActivityMs, serializer);
+    sse_encode_opt_String(self.lastReview, serializer);
+    sse_encode_String(self.lastLaunch, serializer);
+    sse_encode_bool(self.continuable, serializer);
   }
 
   @protected

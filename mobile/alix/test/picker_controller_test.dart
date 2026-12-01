@@ -160,21 +160,6 @@ void main() {
   });
 
   test(
-    'mastered entries bypass listing',
-    () async {
-      final port = _FakePickerPort(rootEntries: [_entry('from bridge')]);
-      final controller = PickerController(
-        port: port,
-        root: '/decks',
-        masteredEntries: [_entry('mastered', mastered: true)],
-      );
-      await pumpEventQueue();
-
-      expect(controller.entries.single.title, 'mastered');
-      expect(port.listRootCalls, 0);
-    },
-  );
-  test(
     'rows publish before their strips, which fill in when the core answers',
     () async {
       final port = _FakePickerPort(

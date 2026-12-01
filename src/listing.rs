@@ -30,6 +30,7 @@ pub struct DeckSummary {
     pub deadline: Option<DeckDeadline>,
     pub is_trace: bool,
     pub last_launch: Launch,
+    pub continuable: bool,
     pub mastered: bool,
     pub passed: bool,
     pub exam_badge: Option<String>,
@@ -485,6 +486,7 @@ fn folder_summary(
         deadline,
         is_trace: false,
         last_launch: Launch::default(),
+        continuable: false,
         mastered: false,
         passed: false,
         exam_badge: None,
@@ -569,6 +571,12 @@ fn deck_summary(
             .unwrap_or_else(|| depth::default_depth(&d.cards, a, p).into()),
         _ => Launch::default(),
     };
+    let continuable = match (deck, store, augment) {
+        (Some(d), Some(s), Some(a)) => {
+            is_trace || launch_has_cards(d, s, a, review, now_ms, last_launch, due)
+        }
+        _ => false,
+    };
     let progress_error = health.error_for(deck);
     // An error row makes NO progress-derived claims: even "due" would be a
     // fabrication (an empty view of an unreadable document reads as fresh).
@@ -583,6 +591,7 @@ fn deck_summary(
         deadline: None,
         is_trace,
         last_launch,
+        continuable: continuable && !progress_error,
         mastered: mastered && !progress_error,
         passed: exam.passed_at_ms.is_some() && !progress_error,
         exam_badge: exam.badge(now_ms).filter(|_| !progress_error),
@@ -605,6 +614,42 @@ fn deck_summary(
         last_activity_ms: last_activity_ms.filter(|_| !progress_error),
     };
     (row, loaded)
+}
+
+fn launch_has_cards(
+    deck: &Deck,
+    store: &Store,
+    augment: &AugmentCache,
+    review: &ReviewConfig,
+    now_ms: u64,
+    launch: Launch,
+    due: bool,
+) -> bool {
+    let Some(depth) = launch.depth() else {
+        return !deck.cards.is_empty();
+    };
+    if !due {
+        return false;
+    }
+    let scheduler = Fsrs::new(review.retention, review.introduction_cooldown_ms);
+    let retire = review.retire_after_days;
+    if depth != Depth::Recognize {
+        return session::has_eligible(&deck.cards, store, &scheduler, depth, now_ms, retire)
+            || session::has_eligible(
+                &crate::assemble::personal_cards(deck).cards,
+                store,
+                &scheduler,
+                depth,
+                now_ms,
+                retire,
+            );
+    }
+    let locks = session::LockGraph::build(&deck.cards).evaluate(store);
+    let pools = crate::choice::ColumnPools::new(&deck.cards);
+    deck.cards.iter().any(|c| {
+        session::eligible_for_session(c, store, &scheduler, depth, now_ms, retire, &locks)
+            && depth::card_recognizable(c, augment, &pools)
+    })
 }
 
 fn deck_due(
@@ -1320,7 +1365,7 @@ mod tests {
 
         assert!(!row.passed, "one topic still needs work");
         assert_eq!(
-            Some("last (1 Jan) 1.5 / 2"),
+            Some("last exam (1 Jan) 1.5 / 2"),
             row.exam_badge.as_deref(),
             "the badge is the lib's"
         );

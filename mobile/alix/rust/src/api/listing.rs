@@ -24,6 +24,9 @@ pub struct DeckEntry {
     pub tree: String,
     pub deadline: Option<Deadline>,
     pub last_activity_ms: Option<i64>,
+    pub last_review: Option<String>,
+    pub last_launch: String,
+    pub continuable: bool,
 }
 
 pub struct Deadline {
@@ -44,10 +47,15 @@ impl From<alix::listing::DeckDeadline> for Deadline {
     }
 }
 
-impl From<alix::listing::DeckSummary> for DeckEntry {
-    fn from(s: alix::listing::DeckSummary) -> Self {
+impl DeckEntry {
+    fn at(s: alix::listing::DeckSummary, now_ms: u64) -> Self {
         DeckEntry {
             last_activity_ms: s.last_activity_ms.and_then(|at| i64::try_from(at).ok()),
+            last_review: s
+                .last_activity_ms
+                .map(|at| alix::exam_status::last_review_line(at, now_ms)),
+            last_launch: s.last_launch.name().to_string(),
+            continuable: s.continuable,
             title: s.title,
             path: s.path.to_string_lossy().into_owned(),
             is_workspace: s.is_workspace,
@@ -161,7 +169,7 @@ pub fn list_root(root: String, now_ms: Option<u64>, profile: bool) -> RootScreen
             )
         })
         .into_iter()
-        .map(DeckEntry::from)
+        .map(|row| DeckEntry::at(row, now))
         .collect()
     });
     RootScreen { entries, profile }
@@ -184,7 +192,11 @@ pub fn list_members(
         let listing = with_listing_cache(|cache| {
             alix::listing::list_members_with(Path::new(&root), Path::new(&dir), &review, now, cache)
         });
-        let entries: Vec<DeckEntry> = listing.rows.into_iter().map(DeckEntry::from).collect();
+        let entries: Vec<DeckEntry> = listing
+            .rows
+            .into_iter()
+            .map(|row| DeckEntry::at(row, now))
+            .collect();
         (entries, listing.deadline.map(Deadline::from))
     });
     MembersScreen {
@@ -244,7 +256,7 @@ pub fn list_searchable(roots: Vec<String>, now_ms: Option<u64>) -> Vec<SearchEnt
     .into_iter()
     .map(|found| SearchEntry {
         root: found.root.to_string_lossy().into_owned(),
-        entry: DeckEntry::from(found.row),
+        entry: DeckEntry::at(found.row, now),
     })
     .collect()
 }

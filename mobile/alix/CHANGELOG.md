@@ -9,7 +9,7 @@ Release notes, so a release without its section fails loud.
 
 ### Added
 
-- Settings → **Tutorial**, and a **Tutorial** button on an empty deck list,
+- The menu's **Tutorial**, and a **Tutorial** button on an empty deck list,
   open the tutorial as a walk. It keeps its files and progress in a
   `tutorial` folder beside the decks folder and is never listed among the
   decks. Its tutor offers Ask but not notes or cards.

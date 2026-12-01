@@ -120,6 +120,9 @@ PickerEntry _entry(listing_bridge.DeckEntry entry) {
     tree: entry.tree,
     deadline: entry.deadline == null ? null : _deadline(entry.deadline!),
     lastActivityMs: entry.lastActivityMs,
+    lastReview: entry.lastReview,
+    lastLaunch: entry.lastLaunch,
+    continuable: entry.continuable,
   );
 }
 

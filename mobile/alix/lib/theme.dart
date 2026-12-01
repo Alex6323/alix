@@ -149,12 +149,13 @@ const _wordmarkHeroTag = 'alix-wordmark';
 AppBar alixAppBar(
   BuildContext context, {
   Widget? leading,
+  double leadingWidth = 56,
   Widget? title,
   List<Widget>? actions,
 }) {
   return AppBar(
     automaticallyImplyLeading: false,
-    leadingWidth: 56,
+    leadingWidth: leadingWidth,
     leading: leading ??
         (Navigator.of(context).canPop()
             ? const BackButton()
@@ -204,6 +205,13 @@ class AppBarCount extends StatelessWidget {
 
 /// --brand / --brand-ink: the one primary action's fill, never reskinned.
 const _brand = Color(0xFFF0883C);
+const alixBrand = _brand;
+const _brandOnLight = Color(0xFFA84A08);
+
+/// The marked row's title: the wordmark's orange, darkened where a light
+/// surface would leave it under 4.5 to 1.
+Color pickerMarkColor(ThemeData theme) =>
+    theme.brightness == Brightness.light ? _brandOnLight : _brand;
 const _brandInk = Color(0xFF1A1206);
 
 /// One theme's CSS-var vocabulary (an web/shared/theme.css `[data-theme]`

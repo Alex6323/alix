@@ -14,21 +14,23 @@ CustomPaint
               SafeArea
                 Padding(EdgeInsets.zero)
                   ConstrainedBox
-                    Center
-                      IconButton(enabled=true, tooltip="Settings")
+                    SizedBox(width=16.0, height=null)
+                  SizedBox(width=null, height=null)
+                    Text("Alix")
+                  Padding(EdgeInsets.zero)
+                    Row
+                      IconButton(enabled=true, tooltip="Show menu") key=[<StandardComponentType.moreButton>]
                         _IconButtonM3(enabled=true)
                           ConstrainedBox
                             Material
                               CustomPaint
-                                Tooltip("Settings")
+                                Tooltip("Show menu")
                                   InkWell(tap=true, longPress=false)
                                     Padding(EdgeInsets.all(8.0))
                                       Align
-                                        Icon(e3dc)
+                                        Icon(e404)
                                           SizedBox(width=24.0, height=24.0)
                                             Center
-                  SizedBox(width=null, height=null)
-                    Text("Alix")
       SafeArea
         Padding(EdgeInsets.zero)
           SizedBox(width=null, height=64.0)
@@ -51,6 +53,15 @@ CustomPaint
                           Center
                       SizedBox(width=null, height=4.0)
                       Text("Sync")
+              Expanded
+                InkWell(tap=true, longPress=false) key=[<'bar-new'>]
+                  Opacity(1.00)
+                    Column
+                      Icon(e047)
+                        SizedBox(width=24.0, height=24.0)
+                          Center
+                      SizedBox(width=null, height=4.0)
+                      Text("Add")
               Expanded
                 InkWell(tap=false, longPress=false) key=[<'bar-continue'>]
                   Opacity(0.40)

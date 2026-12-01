@@ -1,4 +1,5 @@
 CustomPaint
+  ConstrainedBox
   Scaffold
     Material
       ListView
@@ -29,7 +30,7 @@ CustomPaint
               InkWell(tap=true, longPress=true)
                 Container
                   ConstrainedBox
-                    Padding(EdgeInsets(17.0, 12.0, 17.0, 12.0))
+                    Padding(EdgeInsets(2.0, 11.0, 2.0, 11.0))
                       Column
                         Row
                           Container
@@ -48,21 +49,23 @@ CustomPaint
               SafeArea
                 Padding(EdgeInsets.zero)
                   ConstrainedBox
-                    Center
-                      IconButton(enabled=true, tooltip="Settings")
+                    SizedBox(width=16.0, height=null)
+                  SizedBox(width=null, height=null)
+                    Text("Alix")
+                  Padding(EdgeInsets.zero)
+                    Row
+                      IconButton(enabled=true, tooltip="Show menu") key=[<StandardComponentType.moreButton>]
                         _IconButtonM3(enabled=true)
                           ConstrainedBox
                             Material
                               CustomPaint
-                                Tooltip("Settings")
+                                Tooltip("Show menu")
                                   InkWell(tap=true, longPress=false)
                                     Padding(EdgeInsets.all(8.0))
                                       Align
-                                        Icon(e3dc)
+                                        Icon(e404)
                                           SizedBox(width=24.0, height=24.0)
                                             Center
-                  SizedBox(width=null, height=null)
-                    Text("Alix")
       SafeArea
         Padding(EdgeInsets.zero)
           SizedBox(width=null, height=64.0)
@@ -85,88 +88,6 @@ CustomPaint
                           Center
                       SizedBox(width=null, height=4.0)
                       Text("Continue")
-      Stack
-  ConstrainedBox
-  Scaffold
-    Material
-      SafeArea
-        Padding(EdgeInsets.zero)
-          ListView
-            ListTile(enabled=true, tap=true)
-              InkWell(tap=true, longPress=false)
-                Padding(EdgeInsets.zero) key=[GlobalKey#<id>]
-                  SafeArea
-                    Padding(EdgeInsets(16.0, 0.0, 24.0, 0.0))
-                      Icon(e25b)
-                        SizedBox(width=24.0, height=24.0)
-                          Center
-                      Text("Support Alix")
-            ListTile(enabled=true, tap=true)
-              InkWell(tap=true, longPress=false)
-                Padding(EdgeInsets.zero) key=[GlobalKey#<id>]
-                  SafeArea
-                    Padding(EdgeInsets(16.0, 0.0, 24.0, 0.0))
-                      Icon(e1cb)
-                        SizedBox(width=24.0, height=24.0)
-                          Center
-                      Text("Connected devices")
-            Divider
-              SizedBox(width=null, height=24.0)
-                Center
-                  Container
-                    Padding(EdgeInsetsDirectional(16.0, 0.0, 16.0, 0.0))
-                      ConstrainedBox
-                        Padding(EdgeInsets(0.0, 0.0, 0.0, 1.0))
-                          ConstrainedBox
-            ListTile(enabled=true, tap=true)
-              InkWell(tap=true, longPress=false)
-                Padding(EdgeInsets.zero) key=[GlobalKey#<id>]
-                  SafeArea
-                    Padding(EdgeInsets(16.0, 0.0, 24.0, 0.0))
-                      Icon(f33c)
-                        SizedBox(width=24.0, height=24.0)
-                          Center
-                      Text("Tutorial")
-            ListTile(enabled=true, tap=true)
-              InkWell(tap=true, longPress=false)
-                Padding(EdgeInsets.zero) key=[GlobalKey#<id>]
-                  SafeArea
-                    Padding(EdgeInsets(16.0, 0.0, 24.0, 0.0))
-                      Icon(f24f)
-                        SizedBox(width=24.0, height=24.0)
-                          Center
-                      Text("Theme")
-            ListTile(enabled=true, tap=true)
-              InkWell(tap=true, longPress=false)
-                Padding(EdgeInsets.zero) key=[GlobalKey#<id>]
-                  SafeArea
-                    Padding(EdgeInsets(16.0, 0.0, 24.0, 0.0))
-                      Icon(e33d)
-                        SizedBox(width=24.0, height=24.0)
-                          Center
-                      Text("About")
-      ConstrainedBox
-        AppBar
-          Material
-            Align
-              SafeArea
-                Padding(EdgeInsets.zero)
-                  ConstrainedBox
-                    Center
-                      IconButton(enabled=false, tooltip="")
-                        IconButton(enabled=true, tooltip="Back") key=[<StandardComponentType.backButton>]
-                          _IconButtonM3(enabled=true)
-                            ConstrainedBox
-                              Material
-                                CustomPaint
-                                  Tooltip("Back")
-                                    InkWell(tap=true, longPress=false)
-                                      Padding(EdgeInsets.all(8.0))
-                                        Align
-                                          Icon(e092)
-                                            SizedBox(width=24.0, height=24.0)
-                                              Center
-                  Text("Settings")
       Stack
   ConstrainedBox
   Padding(EdgeInsets.zero)

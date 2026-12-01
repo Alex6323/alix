@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:alix_mobile/picker/picker_widgets.dart';
 import 'package:alix_mobile/picker_screen.dart';
 import 'package:alix_mobile/picker/tree_guides.dart';
 import 'package:alix_mobile/review/review_models.dart';
@@ -426,7 +427,7 @@ void main() {
     });
   });
 
-  group('item 13: mastered window', () {
+  group('item 13: mastered rows', () {
     /// Two active decks plus one already mastered. There is no frb setter
     /// for mastered progress (it is normally earned by passing the AI
     /// exam); the store is a plain, unversioned JSON file
@@ -467,8 +468,8 @@ void main() {
     }
 
     testWidgets(
-        'the active list tucks a mastered deck behind a Mastered affordance, '
-        'and it stays openable from the mastered view', (tester) async {
+        'a mastered deck is an ordinary row on the main list, with no '
+        'Mastered affordance, and stays openable', (tester) async {
       final root = mixedRoot();
       await tester.pumpWidget(MaterialApp(
         theme: alixDark(),
@@ -478,16 +479,15 @@ void main() {
 
       expect(find.text('Active A'), findsOneWidget);
       expect(find.text('Active B'), findsOneWidget);
-      expect(find.text('Mastered Z'), findsNothing);
-      expect(find.text('Mastered · 1'), findsOneWidget);
-
-      await tester.tap(find.text('Mastered · 1'));
-      await tester.pumpAndSettle();
-
-      // The mastered view: only the mastered deck, under its own eyebrow.
       expect(find.text('Mastered Z'), findsOneWidget);
-      expect(find.text('Active A'), findsNothing);
-      expect(find.text('MASTERED 🎉'), findsOneWidget);
+      expect(
+        find.byWidgetPredicate(
+          (w) => w is PickerDeckRow && w.entry.title == 'Mastered Z',
+        ),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Mastered ·'), findsNothing);
+      expect(find.text('MASTERED 🎉'), findsNothing);
 
       // Still openable, to re-review or cram.
       await tester.tap(find.text('Mastered Z'));

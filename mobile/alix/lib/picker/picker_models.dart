@@ -54,6 +54,9 @@ class PickerEntry {
     required this.tree,
     this.deadline,
     this.lastActivityMs,
+    this.lastReview,
+    this.lastLaunch = 'recall',
+    this.continuable = false,
   });
 
   final String title;
@@ -80,6 +83,15 @@ class PickerEntry {
   /// When this row was last reviewed, introduced, walked or examined; for a
   /// workspace or folder, the latest among its decks.
   final int? lastActivityMs;
+
+  /// The line a marked row shows for [lastActivityMs], worded by the core.
+  final String? lastReview;
+
+  /// `recognize`, `recall`, `reconstruct` or `walk`.
+  final String lastLaunch;
+
+  /// Whether [lastLaunch] would open with at least one card.
+  final bool continuable;
 }
 
 class PickerStrip {

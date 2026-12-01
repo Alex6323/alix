@@ -49,7 +49,7 @@ for the wire contract if you're building against it.
 On your computer, run `alix --lan` and note the URL it prints (the same one
 `[serve] token` can pin, above). On the [mobile app](18-the-mobile-app.md):
 
-1. Open **Settings** (the ☰ button on the deck list) and tap
+1. Open the deck list's menu (the ⋮ button), then **Settings**, and tap
    **Connected devices**.
 2. Paste the printed URL into the sheet and tap **Pair**.
 
@@ -131,13 +131,12 @@ Once paired, review gains things it doesn't have offline:
 A [trace deck](13-trace-decks.md) runs entirely on-device: predict, reveal,
 and self-grade each checkpoint. It has no AI exam or paired-only capstone.
 
-The Settings page also gains a **Generate deck** row: give it a URL and
+The bottom bar also gains **Add**: give it a URL and
 optional guidance, the desktop generates the deck text the same way
 `alix deck generate` does, then the phone asks where to save it (an in-app
-folder browser) and writes it under a collision-free file name. It follows
-the same liveness rule as the two chips: the row
-appears only while the phone has confirmed the paired desktop is reachable
-and new enough, and is simply absent otherwise.
+folder browser) and writes it under a collision-free file name. Add shows
+while a pairing is saved and stays dimmed until the phone has confirmed the
+paired desktop is reachable and new enough.
 
 The Ask button and writing an exam both depend on the phone having confirmed
 the paired desktop is reachable and running at least version 0.6.0; there is no

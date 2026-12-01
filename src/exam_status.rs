@@ -112,7 +112,7 @@ impl ExamRow {
         let standing = standing_text(self.mastered_at_ms, self.passed_at_ms, now_ms);
         let last = self.full_exam_result.map(|result| {
             format!(
-                "last ({}) {} / {}",
+                "last exam ({}) {} / {}",
                 day(result.at_ms),
                 points(result.pass, result.partial),
                 result.total
@@ -141,6 +141,14 @@ fn standing_text(mastered_at: Option<u64>, passed_at: Option<u64>, now_ms: u64) 
         (None, Some(at)) => Some(format!("passed ({})", day(at))),
         (None, None) => None,
     }
+}
+
+pub fn last_review_line(at_ms: u64, now_ms: u64) -> String {
+    let day = day_label(
+        crate::time::local_date(at_ms),
+        crate::time::local_date(now_ms),
+    );
+    format!("last review ({day})")
 }
 
 fn day_label(date: chrono::NaiveDate, today: chrono::NaiveDate) -> String {
@@ -647,6 +655,22 @@ mod tests {
     };
 
     #[test]
+    fn the_last_review_line_names_the_day_as_the_exam_line_does() {
+        let now = 1_780_000_000_000;
+        let year_ago = now - 400 * 86_400_000;
+        let day = |at| day_label(crate::time::local_date(at), crate::time::local_date(now));
+
+        assert_eq!(
+            format!("last review ({})", day(now)),
+            last_review_line(now, now)
+        );
+        assert_eq!(
+            format!("last review ({})", day(year_ago)),
+            last_review_line(year_ago, now)
+        );
+    }
+
+    #[test]
     fn the_status_line_shows_the_standing_with_its_date_then_the_last_full_sitting() {
         const DAY_MS: u64 = 86_400_000;
         let now = 400 * DAY_MS;
@@ -669,7 +693,7 @@ mod tests {
                     full_exam_result: full(15, 0, 18),
                     ..ExamRow::default()
                 },
-                Some(format!("last ({}) 15 / 18", day(sat_at))),
+                Some(format!("last exam ({}) 15 / 18", day(sat_at))),
             ),
             (
                 "a partial is half a point",
@@ -677,7 +701,7 @@ mod tests {
                     full_exam_result: full(15, 1, 18),
                     ..ExamRow::default()
                 },
-                Some(format!("last ({}) 15.5 / 18", day(sat_at))),
+                Some(format!("last exam ({}) 15.5 / 18", day(sat_at))),
             ),
             (
                 "passed",
@@ -691,7 +715,7 @@ mod tests {
                     ..ExamRow::default()
                 },
                 Some(format!(
-                    "passed ({}) · last ({}) 12 / 18",
+                    "passed ({}) · last exam ({}) 12 / 18",
                     day(passed_at),
                     day(sat_at)
                 )),
@@ -713,7 +737,7 @@ mod tests {
                     ..ExamRow::default()
                 },
                 Some(format!(
-                    "mastered ({}) · last ({}) 18 / 18",
+                    "mastered ({}) · last exam ({}) 18 / 18",
                     day(mastered_at),
                     day(sat_at)
                 )),

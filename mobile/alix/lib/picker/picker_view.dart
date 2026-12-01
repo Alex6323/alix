@@ -5,6 +5,10 @@ import 'package:alix_mobile/picker/picker_widgets.dart';
 import 'package:alix_mobile/sync_client.dart' show SyncEntry;
 import 'package:alix_mobile/theme.dart';
 
+typedef PickerMenuEntry = ({String label, VoidCallback onSelected});
+
+typedef _LastRow = ({String path, VoidCallback? open});
+
 class PickerView extends StatelessWidget {
   const PickerView({
     super.key,
@@ -12,11 +16,10 @@ class PickerView extends StatelessWidget {
     this.isLoading = false,
     required this.deadline,
     required this.isRoot,
-    required this.isMasteredView,
-    required this.leading,
+    this.leading,
+    this.menu = const [],
     this.title,
     required this.onOpenEntry,
-    required this.onOpenMastered,
     required this.onAddTutorial,
     this.syncStatus,
     this.onOpenSyncReport,
@@ -38,17 +41,21 @@ class PickerView extends StatelessWidget {
     this.onSwitchDesktop,
     this.onOpenLast,
     this.onWorkspaceSheet,
+    this.onNew,
+    this.newEnabled = false,
   });
 
   final List<PickerEntry> entries;
   final bool isLoading;
   final PickerDeadline? deadline;
   final bool isRoot;
-  final bool isMasteredView;
-  final Widget leading;
+  /// Null on the main list, where the wordmark sits at the left edge.
+  final Widget? leading;
+
+  /// The main list's three-dot menu, in order; empty hides the button.
+  final List<PickerMenuEntry> menu;
   final String? title;
   final ValueChanged<PickerEntry> onOpenEntry;
-  final ValueChanged<List<PickerEntry>> onOpenMastered;
   final VoidCallback onAddTutorial;
 
   /// One line under the paired heading while a sync cycle runs or its
@@ -89,29 +96,46 @@ class PickerView extends StatelessWidget {
 
   /// The bottom bar's further controls, each shown only while set.
   final VoidCallback? onSwitchDesktop;
-  final void Function(PickerEntry entry, {required bool paired})? onOpenLast;
+  final void Function(
+    PickerEntry entry, {
+    required bool paired,
+    String? hitRoot,
+  })?
+  onOpenLast;
   final VoidCallback? onWorkspaceSheet;
 
-  /// The row Continue opens: the latest among the rows the screen shows.
-  ({String path, VoidCallback open})? _lastRow(List<PickerEntry> active) {
+  /// Generates a deck on the paired server; shown while a pairing exists
+  /// and held while [newEnabled] is false (the server is out of reach).
+  final VoidCallback? onNew;
+  final bool newEnabled;
+
+  /// The marked row: the latest among the rows the screen shows. Continue
+  /// opens it while [_LastRow.open] is set.
+  _LastRow? _lastRow() {
     final open = onOpenLast;
     if (open == null) return null;
-    ({String path, VoidCallback open})? last;
+    _LastRow? last;
     var lastAt = -1;
     void offer(PickerEntry entry, VoidCallback open) {
       final at = entry.lastActivityMs;
       if (at == null || at <= lastAt) return;
       lastAt = at;
-      last = (path: entry.path, open: open);
+      last = (
+        path: entry.path,
+        open: entry.isWorkspace || entry.continuable ? open : null,
+      );
     }
 
     if (isSearching) {
       for (final hit in searchHits ?? const <PickerSearchHit>[]) {
-        offer(hit.entry, () => onOpenSearchHit?.call(hit));
+        offer(
+          hit.entry,
+          () => open(hit.entry, paired: false, hitRoot: hit.root),
+        );
       }
       return last;
     }
-    for (final entry in active) {
+    for (final entry in entries) {
       offer(entry, () => open(entry, paired: false));
     }
     for (final entry in pairedEntries) {
@@ -123,15 +147,8 @@ class PickerView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final splitMastered = isRoot && !isMasteredView;
-    final active = splitMastered
-        ? entries.where((entry) => !entry.mastered).toList()
-        : entries;
-    final mastered = splitMastered
-        ? entries.where((entry) => entry.mastered).toList()
-        : const <PickerEntry>[];
-    final barTitle = isMasteredView ? 'Mastered 🎉' : (isRoot ? null : title);
-    final last = _lastRow(active);
+    final barTitle = isRoot ? null : title;
+    final last = _lastRow();
     final lastPath = last?.path;
     final barItems = [
       if (onOpenSearch case final open?)
@@ -144,8 +161,8 @@ class PickerView extends StatelessWidget {
       if (onSwitchDesktop case final open?)
         PickerBarItem(
           key: const Key('bar-desktop'),
-          label: 'Server',
-          icon: Icons.dns_outlined,
+          label: 'Switch',
+          icon: Icons.swap_horiz,
           onPressed: open,
         ),
       if (onSyncAll case final sync?)
@@ -153,29 +170,65 @@ class PickerView extends StatelessWidget {
           key: const Key('bar-sync'),
           label: 'Sync',
           icon: Icons.sync,
-          accent: true,
           onPressed: syncBusy ? null : sync,
         ),
       if (onWorkspaceSheet case final open?)
         PickerBarItem(
           key: const Key('bar-workspace'),
-          label: 'Settings',
+          label: 'Configure',
           icon: Icons.tune,
           onPressed: open,
+        ),
+      if (onNew case final open?)
+        PickerBarItem(
+          key: const Key('bar-new'),
+          label: 'Add',
+          icon: Icons.add,
+          onPressed: newEnabled ? open : null,
         ),
       if (onOpenLast != null)
         PickerBarItem(
           key: const Key('bar-continue'),
           label: 'Continue',
           icon: Icons.not_started_outlined,
+          brand: true,
           onPressed: last?.open,
         ),
     ];
+    return PopScope(
+      canPop: !searchOpen,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) onCloseSearch?.call();
+      },
+      child: _scaffold(context, theme, barTitle, barItems, lastPath),
+    );
+  }
+
+  Widget _scaffold(
+    BuildContext context,
+    ThemeData theme,
+    String? barTitle,
+    List<PickerBarItem> barItems,
+    String? lastPath,
+  ) {
     return Scaffold(
       appBar: alixAppBar(
         context,
-        leading: leading,
+        leading: leading ?? const SizedBox(width: 16),
+        leadingWidth: leading == null ? 16 : 56,
         title: barTitle == null ? null : PickerTitle(text: barTitle),
+        actions: [
+          if (menu.isNotEmpty)
+            PopupMenuButton<VoidCallback>(
+              key: const Key('picker-menu'),
+              icon: const Icon(Icons.more_vert),
+              onSelected: (open) => open(),
+              itemBuilder: (_) => [
+                for (final entry in menu)
+                  PopupMenuItem(value: entry.onSelected, child: Text(entry.label)),
+              ],
+            ),
+        ],
       ),
       bottomNavigationBar: barItems.isEmpty
           ? null
@@ -193,7 +246,7 @@ class PickerView extends StatelessWidget {
           if (isSearching)
             ..._searchResults(lastPath)
           else
-            ..._listing(theme, active, mastered, lastPath),
+            ..._listing(theme, lastPath),
         ],
       ),
     );
@@ -216,35 +269,22 @@ class PickerView extends StatelessWidget {
     ];
   }
 
-  List<Widget> _listing(
-    ThemeData theme,
-    List<PickerEntry> active,
-    List<PickerEntry> mastered,
-    String? lastPath,
-  ) {
+  List<Widget> _listing(ThemeData theme, String? lastPath) {
     return [
       if (deadline case final value? when !isRoot)
         PickerDeadlineLede(deadline: value),
       if (isLoading || (entries.isEmpty && isRoot && pairedLabel != null))
         const SizedBox.shrink()
       else if (entries.isEmpty)
-        PickerEmptyHint(
-          atRoot: isRoot && !isMasteredView,
-          onAddTutorial: onAddTutorial,
-        )
+        PickerEmptyHint(atRoot: isRoot, onAddTutorial: onAddTutorial)
       else ...[
-        for (final entry in active)
+        for (final entry in entries)
           PickerDeckRow(
             entry: entry,
             strip: stripFor?.call(entry.path),
             isLast: entry.path == lastPath,
             onTap: () => onOpenEntry(entry),
             onLongPress: _longPress(entry),
-          ),
-        if (mastered.isNotEmpty)
-          PickerMasteredAffordance(
-            count: mastered.length,
-            onTap: () => onOpenMastered(mastered),
           ),
       ],
       if (pairedLabel case final label?) ...[

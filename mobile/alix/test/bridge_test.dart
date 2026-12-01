@@ -634,7 +634,9 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.menu));
+    await tester.tap(find.byKey(const Key('picker-menu')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Settings'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('About'));
     await tester.pumpAndSettle();
@@ -642,7 +644,7 @@ void main() {
   });
 
   testWidgets(
-    'the one quiet Support line lives behind the Settings heart, not on a study surface',
+    'the one quiet Support line lives behind the main list menu, not on a study surface',
     (tester) async {
       final root = makeRoot();
       addTearDown(() => root.deleteSync(recursive: true));
@@ -657,10 +659,10 @@ void main() {
       // Not on the picker (a study surface).
       expect(find.textContaining('sponsors/Alex6323'), findsNothing);
 
-      await tester.tap(find.byIcon(Icons.menu));
+      await tester.tap(find.byKey(const Key('picker-menu')));
       await tester.pumpAndSettle();
 
-      // Opening Settings shows only the row's label, not the ask copy/link.
+      // Opening the menu shows only the item's label, not the ask copy/link.
       expect(find.text('Support Alix'), findsOneWidget);
       expect(find.textContaining('sponsors/Alex6323'), findsNothing);
 
@@ -751,7 +753,7 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        await tester.tap(find.byIcon(Icons.menu));
+        await tester.tap(find.byKey(const Key('picker-menu')));
         await tester.pumpAndSettle();
         await tester.tap(find.text('Theme'));
         await tester.pumpAndSettle();

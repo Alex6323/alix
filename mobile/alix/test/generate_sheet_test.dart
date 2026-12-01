@@ -1,5 +1,5 @@
-// Widget tests for the generate sheet (PickerScreen's hamburger drawer ->
-// "Generate deck"): the reachability-gated menu item, the local http(s)-only
+// Widget tests for the generate sheet (PickerScreen's bottom bar "Add"
+// item): the reachability-gated bar item, the local http(s)-only
 // URL gate, the poll -> dest pick -> apply_generated_deck happy path, and
 // the error/cancel paths' generateClose bookkeeping. Driven with an injected
 // fake ServerClient, a real temp support Directory (settings.json), and a
@@ -37,9 +37,9 @@ void main() {
       );
 
   // A paired desktop that answers the picker's mount-time liveness probe with
-  // a compatible version, so the "Generate deck" item (gated on a live probe,
-  // not merely a saved config) is present. A test that wants the item absent
-  // uses a plain FakeServerClient (version null) and/or omits the pairing.
+  // a compatible version, so the "Add" bar item (enabled only on a live probe,
+  // not merely a saved config) is enabled. A plain FakeServerClient (version
+  // null) leaves it disabled, and no pairing leaves it absent.
   FakeServerClient reachable({
     List<RemoteGenerate>? generateGetReplies,
     bool expireOnGenerateStart = false,
@@ -70,49 +70,40 @@ void main() {
     await settlePicker(tester);
   }
 
-  Future<void> openMenu(WidgetTester tester) async {
-    await tester.tap(find.byIcon(Icons.menu));
-    await tester.pumpAndSettle();
-  }
-
   Future<void> openGenerateSheet(WidgetTester tester) async {
-    await openMenu(tester);
-    await tester.tap(find.text('Generate deck'));
+    await tester.tap(find.byKey(const Key('bar-new')));
     await tester.pumpAndSettle();
   }
 
-  testWidgets('the Generate deck item is absent when unpaired', (tester) async {
+  VoidCallback? newItemOnTap(WidgetTester tester) =>
+      tester.widget<InkWell>(find.byKey(const Key('bar-new'))).onTap;
+
+  testWidgets('the New item is absent when unpaired', (tester) async {
     final support = temp('alix-gen-support-');
     final root = temp('alix-gen-decks-');
     await openPicker(tester, root: root.path, support: support, buildClient: (_) => FakeServerClient());
 
-    await openMenu(tester);
-
-    expect(find.text('Generate deck'), findsNothing);
+    expect(find.byKey(const Key('bar-new')), findsNothing);
   });
 
-  testWidgets('the Generate deck item is absent when paired but the desktop is unreachable', (tester) async {
+  testWidgets('the New item is present but disabled when paired and the desktop is unreachable', (tester) async {
     final support = temp('alix-gen-support-');
     final root = temp('alix-gen-decks-');
     await pair(support);
-    // A saved pairing but a dead server (version null): the live-probe gate
-    // hides the item rather than offering a dead button.
     await openPicker(tester, root: root.path, support: support, buildClient: (_) => FakeServerClient());
 
-    await openMenu(tester);
-
-    expect(find.text('Generate deck'), findsNothing);
+    expect(find.byKey(const Key('bar-new')), findsOneWidget);
+    expect(newItemOnTap(tester), isNull);
   });
 
-  testWidgets('the Generate deck item appears when paired and the desktop is reachable', (tester) async {
+  testWidgets('the New item is present and enabled when paired and the desktop is reachable', (tester) async {
     final support = temp('alix-gen-support-');
     final root = temp('alix-gen-decks-');
     await pair(support);
     await openPicker(tester, root: root.path, support: support, buildClient: (_) => reachable());
 
-    await openMenu(tester);
-
-    expect(find.text('Generate deck'), findsOneWidget);
+    expect(find.byKey(const Key('bar-new')), findsOneWidget);
+    expect(newItemOnTap(tester), isNotNull);
   });
 
   testWidgets('a non-http URL is refused locally: no generateStart call, a calm message shown', (tester) async {

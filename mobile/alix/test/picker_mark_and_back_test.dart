@@ -1,0 +1,77 @@
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:alix_mobile/picker/picker_view.dart';
+import 'package:alix_mobile/theme.dart';
+
+double _luminance(Color color) {
+  double channel(double value) => value <= 0.03928
+      ? value / 12.92
+      : math.pow((value + 0.055) / 1.055, 2.4).toDouble();
+  return 0.2126 * channel(color.r) +
+      0.7152 * channel(color.g) +
+      0.0722 * channel(color.b);
+}
+
+double _contrast(Color a, Color b) {
+  final hi = math.max(_luminance(a), _luminance(b));
+  final lo = math.min(_luminance(a), _luminance(b));
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+void main() {
+  test('the marked title reads at 4.5 to 1 or better on every theme', () {
+    final failing = [
+      for (final theme in alixThemes)
+        if (_contrast(
+              pickerMarkColor(theme.data),
+              theme.data.scaffoldBackgroundColor,
+            ) <
+            4.5)
+          '${theme.id}: '
+              '${_contrast(pickerMarkColor(theme.data), theme.data.scaffoldBackgroundColor).toStringAsFixed(2)}',
+    ];
+    expect(failing, isEmpty);
+  });
+
+  testWidgets('back closes an open search and leaves the route alone; with '
+      'no search open it pops', (tester) async {
+    for (final searchOpen in [true, false]) {
+      var closed = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          key: ValueKey(searchOpen),
+          theme: alixDark(),
+          home: const Scaffold(body: Text('below')),
+        ),
+      );
+      final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+      navigator.push(
+        MaterialPageRoute<void>(
+          builder: (_) => PickerView(
+            entries: const [],
+            deadline: null,
+            isRoot: true,
+            onOpenEntry: (_) {},
+            onAddTutorial: () {},
+            onOpenSearch: () {},
+            searchOpen: searchOpen,
+            onCloseSearch: () => closed++,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+
+      expect(
+        [closed, find.byType(PickerView).evaluate().length],
+        searchOpen ? [1, 1] : [0, 0],
+        reason: 'search open: $searchOpen',
+      );
+    }
+  });
+}

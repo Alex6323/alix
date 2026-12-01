@@ -64,24 +64,24 @@ void main() {
             '$step: the tutorial lives in the support dir\'s tutorial folder');
   }
 
-  testWidgets('the Settings Tutorial row opens the tutorial walk over the '
+  testWidgets('the main list menu Tutorial item opens the tutorial walk over the '
       'picker', (tester) async {
     final support = temp('alix-tut-support-');
     final root = temp('alix-tut-decks-');
     writeTestDeck('${root.path}/mine.md', '---\ntitle: Mine\n---\n## q\na\n');
     await pumpPicker(tester, root: root, support: support);
 
-    await tester.tap(find.byIcon(Icons.menu));
+    await tester.tap(find.byKey(const Key('picker-menu')));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ListTile, 'Tutorial'));
+    await tester.tap(find.text('Tutorial'));
     await tester.pumpAndSettle();
 
-    expectTutorialWalk(support, 'settings row');
+    expectTutorialWalk(support, 'menu item');
     expect(find.byType(SettingsScreen), findsNothing,
-        reason: 'settings row: Settings pops before the walk is pushed');
+        reason: 'menu item: no Settings page is pushed');
     expect(Directory(root.path).listSync().map((e) => e.path),
         ['${root.path}/mine.md'],
-        reason: 'settings row: nothing lands in the decks folder');
+        reason: 'menu item: nothing lands in the decks folder');
 
     Navigator.of(tester.element(sheetTitle)).pop();
     await tester.pumpAndSettle();

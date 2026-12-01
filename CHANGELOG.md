@@ -18,10 +18,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - The pickers show what you last worked on: the deck with the latest review,
   introduced or walked card, or exam sitting, per workspace, read from the
-  progress files (so it follows a sync). On the phone that row has a lighter
-  border and a "Continue" item in the bottom bar opens it: from the main
-  list a deck or a workspace, inside a workspace its own last deck. In the
-  web app that row carries a "last" mark and the cursor starts on it.
+  progress files (so it follows a sync). On the phone that row has an orange
+  title and a `last review (1 Dec)` line, and a "Continue" item in the
+  bottom bar opens it: a workspace opens, a deck starts at once the way it
+  was last studied (same depth, or a walk), without the launch sheet.
+  Continue is dimmed when that depth has no cards now. In the web app that
+  row carries a "last" mark and the cursor starts on it.
   `GET /api/decks` rows and members gain `last_activity_ms`.
 
 - Mobile: every item in the picker's bottom bar has its name under its
@@ -312,6 +314,25 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   notice; decks reach the phone through the paired desktop instead.
 
 ### Changed
+
+- Mobile: the main list's top bar has the app's name at the left and a
+  three-dot menu at the right holding Theme, Tutorial, Support Alix and
+  Settings. The Settings page keeps Connected devices and About; its
+  "Paired server" row is gone (the bottom bar's Switch item opens the same
+  sheet) and "Generate deck" is now the bottom bar's "Add" item, shown while
+  a pairing is saved and dimmed while the server is out of reach. The bar's
+  labels are verbs: "Switch" (was "Server", with a swap glyph) and, inside
+  a workspace, "Configure" (was "Settings").
+
+- Mobile: mastered decks are listed in place like any other deck; the
+  separate Mastered row and screen are gone. Workspace rows have no border.
+  The sync item is no longer tinted. The back button closes an open search.
+
+- The deck row's exam line says `last exam (4 Nov) 15 / 18` where it said
+  `last (4 Nov) 15 / 18`, web and phone.
+
+- A session that opens with no cards no longer becomes the deck's remembered
+  launch, so the next plain open returns to the depth last actually studied.
 
 - Mobile: the app no longer calls the paired machine a desktop, since it may
   be any machine that runs alix. Messages say "the server", or the server's
@@ -645,8 +666,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - The deck row badge, on the web and the phone, shows an examined deck's
   highest exam standing and the day it was reached, then the last full
-  sitting's day and points (`passed (2 Nov) · last (4 Nov) 15.5 / 18`,
-  `last (4 Nov) 15 / 18` when not passed). The exam results screen, web and
+  sitting's day and points (`passed (2 Nov) · last exam (4 Nov) 15.5 / 18`,
+  `last exam (4 Nov) 15 / 18` when not passed). The exam results screen, web and
   phone, names the same standing (`mastered (4 Nov)`), carried by
   `ExamDto.exam_high_mark`.
 
