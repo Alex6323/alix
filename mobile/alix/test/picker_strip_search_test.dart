@@ -263,7 +263,7 @@ void main() {
         ),
         until: () => find.text('Gamma ALPHA').evaluate().isNotEmpty,
       );
-      await tester.tap(find.byTooltip('Search'));
+      await tester.tap(find.byKey(const Key('bar-search')));
       await tester.pump();
 
       for (final query in ['alpha', 'ALPHA ', 'ta', 'e', 'chained']) {

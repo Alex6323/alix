@@ -46,24 +46,25 @@ later, so a large deck never holds the list back. A deck has no icon unless it
 declares one; a workspace shows its own icon or its initial.
 
 The picker keeps its common controls in a **bottom bar**, within reach of
-the thumb; the menu stays in the top bar. On the main list the bar holds
-search, and further controls as they apply: the paired-desktop switch once
-two desktops are paired, and **sync** while paired.
+the thumb, each with its name under its glyph; the menu stays in the top
+bar. On the main list the bar holds **Search**, **Continue**, and further
+controls as they apply: **Server** once two desktops are paired, and
+**Sync** while paired. Inside a workspace it holds Search, **Settings** (the
+workspace's own) and Continue; inside a plain folder, Search and Continue.
 
-Above the bar, a **last** row names the deck you last worked on among
-those the screen lists: the one with the latest review, introduced or walked
-card, or exam sitting. A tap opens that deck's launch sheet. On the main
-list the row adds the deck's workspace after its title and opens the
-workspace first, so going back lands there; inside a workspace it names that
-workspace's own last deck. The row comes from the progress files, so after a
-sync it can name a deck studied on another device. A launch sheet opened and
+**Continue** opens the row you last worked on among those the screen lists:
+the one with the latest review, introduced or walked card, or exam sitting.
+That row has a lighter border. On the main list it is a deck or a
+workspace, and Continue opens the workspace, where Continue then opens that
+workspace's own last deck. It comes from the progress files, so after a
+sync it can be a deck studied on another device. A launch sheet opened and
 closed does not count, and neither does a cram pass over cards that were not
-due. The row is absent while nothing has been studied, in the mastered view,
-and while search is open.
+due. While nothing has been studied Continue is dimmed and does nothing.
 
-The **search** button in the bottom bar opens a search field over everything on
+On the main list, **Search** opens a search field over everything on
 the phone: its own decks and workspaces, the pulled desktop copy, and every
-deck inside a workspace. A row matches when its name contains the query,
+deck inside a workspace. Inside a workspace or folder it searches the rows
+that screen lists. A row matches when its name contains the query,
 ignoring case. While a query is active the matching rows are listed flat,
 without the workspace tree, and "No decks match." shows when nothing does.
 Tapping a result opens it exactly as tapping it in the list would.

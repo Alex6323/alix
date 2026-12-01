@@ -85,87 +85,17 @@ class PickerPairedHeading extends StatelessWidget {
   }
 }
 
-/// One line above the bottom bar naming the deck last worked on (reviewed,
-/// introduced, walked or examined) among the rows the screen lists.
-class PickerLastRow extends StatelessWidget {
-  const PickerLastRow({
-    super.key,
-    required this.title,
-    this.workspace,
-    required this.onTap,
-    required this.atScreenBottom,
-  });
-
-  final String title;
-  final String? workspace;
-  final VoidCallback onTap;
-
-  /// No bottom bar sits below, so this row keeps clear of the system inset.
-  final bool atScreenBottom;
-
-  static const double height = 58;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final tokens = theme.alix;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: theme.scaffoldBackgroundColor,
-        border: Border(top: BorderSide(color: tokens.line)),
-      ),
-      child: SafeArea(
-        top: false,
-        bottom: atScreenBottom,
-        child: InkWell(
-          key: const Key('last-row'),
-          onTap: onTap,
-          child: SizedBox(
-            height: height,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 18),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    workspace == null
-                        ? 'LAST'
-                        : 'LAST \u00b7 ${workspace!.toUpperCase()}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: _ledeStyle(context, tokens.dim).copyWith(fontSize: 11),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodyLarge?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class PickerBarItem {
   const PickerBarItem({
     required this.key,
-    required this.tooltip,
+    required this.label,
     required this.icon,
     this.accent = false,
     required this.onPressed,
   });
 
   final Key key;
-  final String tooltip;
+  final String label;
   final IconData icon;
 
   final bool accent;
@@ -177,7 +107,7 @@ class PickerBottomBar extends StatelessWidget {
 
   final List<PickerBarItem> items;
 
-  static const double height = 56;
+  static const double height = 64;
 
   @override
   Widget build(BuildContext context) {
@@ -193,16 +123,49 @@ class PickerBottomBar extends StatelessWidget {
         child: SizedBox(
           height: height,
           child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
               for (final item in items)
-                IconButton(
-                  key: item.key,
-                  icon: Icon(item.icon),
-                  color: item.accent ? tokens.bolt : null,
-                  tooltip: item.tooltip,
-                  onPressed: item.onPressed,
+                Expanded(child: _PickerBarButton(item: item)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PickerBarButton extends StatelessWidget {
+  const _PickerBarButton({required this.item});
+
+  final PickerBarItem item;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final tokens = theme.alix;
+    final enabled = item.onPressed != null;
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      child: InkWell(
+        key: item.key,
+        onTap: item.onPressed,
+        child: Opacity(
+          opacity: enabled ? 1 : 0.4,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(item.icon, color: item.accent ? tokens.bolt : null),
+              const SizedBox(height: 4),
+              Text(
+                item.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  fontSize: 11,
+                  color: tokens.dim,
                 ),
+              ),
             ],
           ),
         ),
@@ -245,6 +208,7 @@ class PickerDeckRow extends StatelessWidget {
     this.onLongPress,
     this.strip,
     this.flat = false,
+    this.isLast = false,
   });
 
   final PickerEntry entry;
@@ -253,6 +217,9 @@ class PickerDeckRow extends StatelessWidget {
   final PickerStrip? strip;
 
   final bool flat;
+
+  /// The row the bottom bar's Continue item opens.
+  final bool isLast;
 
   @override
   Widget build(BuildContext context) {
@@ -281,7 +248,7 @@ class PickerDeckRow extends StatelessWidget {
               constraints: const BoxConstraints(minHeight: 54),
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
               decoration: BoxDecoration(
-                border: Border.all(color: tokens.line),
+                border: Border.all(color: isLast ? tokens.dim : tokens.line),
                 borderRadius: BorderRadius.circular(11),
               ),
               child: Column(

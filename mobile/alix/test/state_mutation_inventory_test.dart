@@ -46,7 +46,7 @@ void main() {
         'lib/picker/picker_controller.dart',
         'notifyListeners();',
       ),
-      [87, 209],
+      [94, 216],
       reason:
           'setServerReachable and _notifyIfLive own every picker mutation; '
           'listing, strip, and search transitions notify through it, and '
@@ -93,8 +93,8 @@ void main() {
       ],
       [
         'lib/review_screen.dart:391',
-        'lib/picker_screen.dart:1113',
-        'lib/picker_screen.dart:1456',
+        'lib/picker_screen.dart:1092',
+        'lib/picker_screen.dart:1432',
         'lib/picker/generate_sheet.dart:42',
         'lib/trace_screen.dart:129',
         'lib/walk_screen.dart:226',
@@ -164,7 +164,7 @@ void main() {
           ..._sites(path, 'Timer.periodic('),
         ],
       ],
-      ['lib/picker_screen.dart:451', 'lib/picker/generate_controller.dart:142'],
+      ['lib/picker_screen.dart:430', 'lib/picker/generate_controller.dart:142'],
     );
     expect([
       for (final path in paths) ..._sites(path, 'StreamSubscription'),

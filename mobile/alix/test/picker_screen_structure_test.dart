@@ -248,7 +248,7 @@ void main() {
 
       await tester.tap(find.text('Workspace'));
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('Workspace settings'));
+      await tester.tap(find.byKey(const Key('bar-workspace')));
       await tester.pumpAndSettle();
       await expectWidgetTree(
         tester,
@@ -2375,7 +2375,7 @@ void main() {
         until: () => find.byType(BackButton).evaluate().isNotEmpty,
       );
       expect(
-        find.byTooltip('Workspace settings'),
+        find.byKey(const Key('bar-workspace')),
         findsNothing,
         reason: 'a plain folder of decks offers no workspace sheet',
       );
@@ -2385,11 +2385,11 @@ void main() {
       await tester.tap(find.text('ws'));
       await settlePicker(
         tester,
-        until: () => find.byTooltip('Workspace settings').evaluate().isNotEmpty,
+        until: () => find.byKey(const Key('bar-workspace')).evaluate().isNotEmpty,
       );
 
       Future<void> clearDeadline({required int untilCalls}) async {
-        await tester.tap(find.byTooltip('Workspace settings'));
+        await tester.tap(find.byKey(const Key('bar-workspace')));
         await tester.pumpAndSettle();
         await tester.tap(find.text('Clear deadline'));
         await settlePicker(
@@ -2424,8 +2424,8 @@ void main() {
   );
 
   testWidgets(
-    'the last row names the deck last reviewed and opens its launch sheet, '
-    'from the main list inside its workspace',
+    'Continue opens the row last worked on, which carries the lighter '
+    'border, and a workspace searches its own decks',
     (tester) async {
       final root = tempDir('alix-picker-last-');
       final support = tempDir('alix-picker-last-support-');
@@ -2440,9 +2440,24 @@ void main() {
         '---\ntitle: N\n---\n## q?\na\n',
       );
       writeTestDeck('${root.path}/d.md', '---\ntitle: D\n---\n## q?\na\n');
-      final lastRow = find.byKey(const Key('last-row'));
-      Finder lastNames(String text) =>
-          find.descendant(of: lastRow, matching: find.textContaining(text));
+      final continueItem = find.byKey(const Key('bar-continue')).hitTestable();
+      bool continues() =>
+          tester.widget<InkWell>(continueItem).onTap != null;
+      List<String> marked() => [
+        for (final row in tester.widgetList<PickerDeckRow>(
+          find.byType(PickerDeckRow).hitTestable(),
+        ))
+          if (row.isLast) row.entry.title,
+      ];
+      List<String> labels() => [
+        for (final label in tester.widgetList<Text>(
+          find.descendant(
+            of: find.byType(PickerBottomBar).hitTestable(),
+            matching: find.byType(Text),
+          ),
+        ))
+          label.data!,
+      ];
 
       Future<void> restart() async {
         await tester.pumpWidget(const SizedBox.shrink());
@@ -2462,7 +2477,15 @@ void main() {
       }
 
       await pumpPicker(tester, root: root, support: support);
-      expect(lastRow, findsNothing, reason: 'nothing reviewed: no last row');
+      expect(
+        [continues(), marked(), labels()],
+        [
+          false,
+          <String>[],
+          ['Search', 'Continue'],
+        ],
+        reason: 'nothing reviewed: Continue is held and no row is marked',
+      );
 
       await tester.tap(find.text('D'));
       await tester.pumpAndSettle();
@@ -2471,8 +2494,8 @@ void main() {
       await tester.pumpAndSettle();
       await restart();
       expect(
-        lastRow,
-        findsNothing,
+        [continues(), marked()],
+        [false, <String>[]],
         reason: 'a launch sheet opened and closed is no review',
       );
 
@@ -2487,40 +2510,56 @@ void main() {
 
       await restart();
       expect(
+        [continues(), marked()],
         [
-          lastNames('M').evaluate().length,
-          lastNames('LAST \u00b7 WS').evaluate().length,
+          true,
+          ['Ws'],
         ],
-        [1, 1],
-        reason: 'main list: the deck, under its workspace',
+        reason: 'main list: the workspace holding the reviewed deck',
       );
-      await tester.tap(lastRow);
+      await tester.tap(continueItem);
       await settlePicker(
         tester,
-        until: () => find.text('Reconstruct').evaluate().isNotEmpty,
+        until: () => find.text('M').evaluate().isNotEmpty,
       );
       expect(
         [
           find.byType(PickerScreen, skipOffstage: false).evaluate().length,
-          find.byTooltip('Workspace settings').evaluate().length,
           find.text('Reconstruct').evaluate().length,
+          marked(),
+          labels(),
         ],
-        [2, 1, 1],
-        reason: 'one tap: the workspace is opened and the launch sheet is up',
+        [
+          2,
+          0,
+          ['M'],
+          ['Search', 'Settings', 'Continue'],
+        ],
+        reason: 'Continue on the main list opens the workspace, no deck yet',
       );
-      await tester.tapAt(const Offset(10, 10));
+
+      await tester.tap(find.byKey(const Key('bar-search')).hitTestable());
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).hitTestable(), 'n');
       await tester.pumpAndSettle();
       expect(
-        [lastNames('M').evaluate().length, lastNames('WS').evaluate().length],
-        [1, 0],
-        reason: 'inside the workspace: the deck alone',
+        [
+          find.text('N').hitTestable().evaluate().length,
+          find.text('M').hitTestable().evaluate().length,
+          find.text('D').hitTestable().evaluate().length,
+        ],
+        [1, 0, 0],
+        reason: 'search in the workspace: its own matching deck alone',
       );
-      await tester.tap(lastRow.hitTestable());
+      await tester.tap(find.byKey(const Key('bar-search')).hitTestable());
+      await tester.pumpAndSettle();
+
+      await tester.tap(continueItem);
       await tester.pumpAndSettle();
       expect(
         find.text('Reconstruct'),
         findsOneWidget,
-        reason: 'inside the workspace: the tap opens the launch sheet',
+        reason: 'Continue inside the workspace opens the launch sheet',
       );
 
       await restart();
@@ -2529,11 +2568,11 @@ void main() {
       await reviewOneCard();
       await restart();
       expect(
-        [lastNames('D').evaluate().length, lastNames('WS').evaluate().length],
-        [1, 0],
-        reason: 'a later review of a loose deck takes the row over',
+        marked(),
+        ['D'],
+        reason: 'a later review of a loose deck takes the mark over',
       );
-      await tester.tap(lastRow);
+      await tester.tap(continueItem);
       await tester.pumpAndSettle();
       expect(
         [
@@ -2543,12 +2582,6 @@ void main() {
         [1, 1],
         reason: 'a loose deck: its launch sheet on the main list',
       );
-      await tester.tapAt(const Offset(10, 10));
-      await tester.pumpAndSettle();
-
-      await tester.tap(find.byTooltip('Search'));
-      await tester.pumpAndSettle();
-      expect(lastRow, findsNothing, reason: 'search open: no last row');
     },
   );
 
@@ -2634,7 +2667,7 @@ void main() {
       unanswered.complete();
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byTooltip('Paired server'));
+      await tester.tap(find.byKey(const Key('bar-desktop')));
       await tester.pumpAndSettle();
       expect(
         find.text('rust@anna-laptop'),
@@ -2669,8 +2702,8 @@ void main() {
       }
 
       List<int> bar() => [
-        find.byTooltip('Search').evaluate().length,
-        find.byTooltip('Paired server').evaluate().length,
+        find.byKey(const Key('bar-search')).evaluate().length,
+        find.byKey(const Key('bar-desktop')).evaluate().length,
         find.byKey(const Key('bar-sync')).evaluate().length,
       ];
 

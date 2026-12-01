@@ -55,7 +55,6 @@ class PickerScreen extends StatefulWidget {
     this.isPairedSubtree = false,
     this.isPushedRoute = false,
     this.hasWorkspaceSheet = false,
-    this.openDeckPath,
   }) : masteredEntries = null;
 
   const PickerScreen.mastered({
@@ -76,8 +75,7 @@ class PickerScreen extends StatefulWidget {
        buildSyncPort = null,
        isPairedSubtree = false,
        isPushedRoute = true,
-       hasWorkspaceSheet = false,
-       openDeckPath = null;
+       hasWorkspaceSheet = false;
 
   final String root;
   final String? dir;
@@ -120,10 +118,6 @@ class PickerScreen extends StatefulWidget {
   /// with a manifest, and under a paired root only a top-level one, since
   /// the desktop takes a deadline for no other.
   final bool hasWorkspaceSheet;
-
-  /// A deck among this screen's entries whose launch sheet opens once they
-  /// are listed.
-  final String? openDeckPath;
 
   @override
   State<PickerScreen> createState() => _PickerScreenState();
@@ -190,9 +184,6 @@ class _PickerScreenState extends State<PickerScreen> {
     );
     final forwarded = widget.syncController;
     if (forwarded != null) _attachSyncController(forwarded);
-    if (widget.openDeckPath != null) {
-      _controller.addListener(_openRequestedDeck);
-    }
     _loadPairing();
   }
 
@@ -239,18 +230,6 @@ class _PickerScreenState extends State<PickerScreen> {
     }
     _syncController = null;
     _syncControllerKey = null;
-  }
-
-  void _openRequestedDeck() {
-    if (_controller.isLoading) return;
-    _controller.removeListener(_openRequestedDeck);
-    for (final entry in _controller.entries) {
-      if (entry.path != widget.openDeckPath) continue;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _openEntry(entry);
-      });
-      return;
-    }
   }
 
   void _refreshOtherDesktops({required int pairings}) {
@@ -1220,13 +1199,11 @@ class _PickerScreenState extends State<PickerScreen> {
   void _openLast(PickerEntry entry, {required bool paired}) {
     final root = paired ? _pairedDir : widget.root;
     if (root == null) return;
-    final isPaired = paired || widget.isPairedSubtree;
-    final deckPath = entry.lastDeckPath;
-    if (entry.isWorkspace && deckPath != null) {
-      _drillInto(entry, root: root, isPaired: isPaired, openDeckPath: deckPath);
-    } else {
-      _openEntryIn(entry, root: root, isPaired: isPaired);
-    }
+    _openEntryIn(
+      entry,
+      root: root,
+      isPaired: paired || widget.isPairedSubtree,
+    );
   }
 
   String _ymd(DateTime value) =>
@@ -1324,8 +1301,11 @@ class _PickerScreenState extends State<PickerScreen> {
     _openEntryIn(entry, root: pairedDir, isPaired: true);
   }
 
-  void _openSearchHit(PickerSearchHit hit) =>
-      _openEntryIn(hit.entry, root: hit.root, isPaired: hit.root == _pairedDir);
+  void _openSearchHit(PickerSearchHit hit) => _openEntryIn(
+    hit.entry,
+    root: hit.root,
+    isPaired: hit.root == _pairedDir || widget.isPairedSubtree,
+  );
 
   void _openEntryIn(
     PickerEntry entry, {
@@ -1357,7 +1337,6 @@ class _PickerScreenState extends State<PickerScreen> {
     PickerEntry entry, {
     required String root,
     required bool isPaired,
-    String? openDeckPath,
   }) {
     final below = entry.path.startsWith(root)
         ? entry.path
@@ -1371,7 +1350,6 @@ class _PickerScreenState extends State<PickerScreen> {
       title: entry.title,
       isPaired: isPaired,
       hasWorkspaceSheet: entry.canSetDeadline && (!isPaired || topLevel),
-      openDeckPath: openDeckPath,
     );
   }
 
@@ -1381,7 +1359,6 @@ class _PickerScreenState extends State<PickerScreen> {
     required String? title,
     required bool isPaired,
     required bool hasWorkspaceSheet,
-    String? openDeckPath,
   }) {
     _pauseExamPolling();
     unawaited(
@@ -1400,7 +1377,6 @@ class _PickerScreenState extends State<PickerScreen> {
                 isPairedSubtree: isPaired,
                 isPushedRoute: true,
                 hasWorkspaceSheet: hasWorkspaceSheet,
-                openDeckPath: openDeckPath,
               ),
             ),
           )
@@ -1500,7 +1476,9 @@ class _PickerScreenState extends State<PickerScreen> {
               ? _pullAvailable
               : null,
           stripFor: _controller.stripFor,
-          onOpenSearch: isPairedRootScreen ? _controller.openSearch : null,
+          onOpenSearch: widget.masteredEntries == null
+              ? _controller.openSearch
+              : null,
           searchOpen: _controller.searchOpen,
           isSearching: _controller.isSearching,
           searchHits: _controller.searchHits,
@@ -1510,7 +1488,7 @@ class _PickerScreenState extends State<PickerScreen> {
           onSwitchDesktop: isPairedRootScreen && _otherDesktops.value
               ? _rootSwitcherSheet
               : null,
-          onOpenLast: _openLast,
+          onOpenLast: widget.masteredEntries == null ? _openLast : null,
           onWorkspaceSheet: widget.hasWorkspaceSheet ? _workspaceSheet : null,
         );
       },

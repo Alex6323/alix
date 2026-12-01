@@ -18,11 +18,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - The pickers show what you last worked on: the deck with the latest review,
   introduced or walked card, or exam sitting, per workspace, read from the
-  progress files (so it follows a sync). On the phone a "last" row above the
-  bottom bar names it and opens its launch sheet in one tap, from the main
-  list inside its workspace. In the web app that row carries a "last" mark
-  and the cursor starts on it. `GET /api/decks` rows and members gain
-  `last_activity_ms`.
+  progress files (so it follows a sync). On the phone that row has a lighter
+  border and a "Continue" item in the bottom bar opens it: from the main
+  list a deck or a workspace, inside a workspace its own last deck. In the
+  web app that row carries a "last" mark and the cursor starts on it.
+  `GET /api/decks` rows and members gain `last_activity_ms`.
+
+- Mobile: every item in the picker's bottom bar has its name under its
+  glyph, and search is also available inside a workspace or folder, where it
+  covers the rows that screen lists.
 
 - `alix deck guide` prints the deck-authoring guide built into this alix (the
   deck format, card shapes, diagrams, authoring practice, the init and doctor

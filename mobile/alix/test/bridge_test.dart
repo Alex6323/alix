@@ -564,9 +564,9 @@ void main() {
         await settlePicker(
           tester,
           until: () =>
-              find.byTooltip('Workspace settings').evaluate().isNotEmpty,
+              find.byKey(const Key('bar-workspace')).evaluate().isNotEmpty,
         );
-        await tester.tap(find.byTooltip('Workspace settings'));
+        await tester.tap(find.byKey(const Key('bar-workspace')));
         await tester.pumpAndSettle();
       }
 
@@ -575,7 +575,7 @@ void main() {
         await settlePicker(
           tester,
           until: () =>
-              find.byTooltip('Workspace settings').evaluate().isEmpty &&
+              find.byKey(const Key('bar-workspace')).evaluate().isEmpty &&
               find.textContaining('🎯').evaluate().isNotEmpty == chip,
         );
       }

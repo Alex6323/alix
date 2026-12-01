@@ -184,7 +184,7 @@ void main() {
         reason: 'the launch cycle pulls only entries on the phone',
       );
       expect(
-        tester.widget<IconButton>(find.byKey(const Key('bar-sync'))).onPressed,
+        tester.widget<InkWell>(find.byKey(const Key('bar-sync'))).onTap,
         isNotNull,
       );
 

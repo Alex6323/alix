@@ -3231,8 +3231,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   DeckEntry dco_decode_deck_entry(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 23)
-      throw Exception('unexpected arr length: expect 23 but see ${arr.length}');
+    if (arr.length != 21)
+      throw Exception('unexpected arr length: expect 21 but see ${arr.length}');
     return DeckEntry(
       title: dco_decode_String(arr[0]),
       path: dco_decode_String(arr[1]),
@@ -3255,8 +3255,6 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       tree: dco_decode_String(arr[18]),
       deadline: dco_decode_opt_box_autoadd_deadline(arr[19]),
       lastActivityMs: dco_decode_opt_box_autoadd_i_64(arr[20]),
-      lastDeckPath: dco_decode_opt_String(arr[21]),
-      lastDeckTitle: dco_decode_opt_String(arr[22]),
     );
   }
 
@@ -4836,8 +4834,6 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_tree = sse_decode_String(deserializer);
     var var_deadline = sse_decode_opt_box_autoadd_deadline(deserializer);
     var var_lastActivityMs = sse_decode_opt_box_autoadd_i_64(deserializer);
-    var var_lastDeckPath = sse_decode_opt_String(deserializer);
-    var var_lastDeckTitle = sse_decode_opt_String(deserializer);
     return DeckEntry(
       title: var_title,
       path: var_path,
@@ -4860,8 +4856,6 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       tree: var_tree,
       deadline: var_deadline,
       lastActivityMs: var_lastActivityMs,
-      lastDeckPath: var_lastDeckPath,
-      lastDeckTitle: var_lastDeckTitle,
     );
   }
 
@@ -6861,8 +6855,6 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_String(self.tree, serializer);
     sse_encode_opt_box_autoadd_deadline(self.deadline, serializer);
     sse_encode_opt_box_autoadd_i_64(self.lastActivityMs, serializer);
-    sse_encode_opt_String(self.lastDeckPath, serializer);
-    sse_encode_opt_String(self.lastDeckTitle, serializer);
   }
 
   @protected

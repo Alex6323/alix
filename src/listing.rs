@@ -49,14 +49,6 @@ pub struct DeckSummary {
     pub indent: usize,
     pub tree: String,
     pub last_activity_ms: Option<u64>,
-    /// On a folder row, the member deck `last_activity_ms` comes from.
-    pub last_deck: Option<LastDeck>,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct LastDeck {
-    pub path: PathBuf,
-    pub title: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -478,18 +470,11 @@ fn folder_summary(
     let due = rows.iter().any(|(m, _)| m.due);
     let can_recognize = rows.iter().any(|(m, _)| m.can_recognize);
     let deadline = deadline_for(dir, &rows, review, now_ms);
-    let last = rows
-        .iter()
-        .rev()
-        .map(|(row, _)| row)
-        .filter(|row| row.last_activity_ms.is_some())
-        .max_by_key(|row| row.last_activity_ms);
     DeckSummary {
-        last_activity_ms: last.and_then(|row| row.last_activity_ms),
-        last_deck: last.map(|row| LastDeck {
-            path: row.path.clone(),
-            title: row.title.clone(),
-        }),
+        last_activity_ms: rows
+            .iter()
+            .filter_map(|(row, _)| row.last_activity_ms)
+            .max(),
         title,
         path: dir.to_path_buf(),
         is_workspace: true,
@@ -618,7 +603,6 @@ fn deck_summary(
         indent: 0,
         tree: String::new(),
         last_activity_ms: last_activity_ms.filter(|_| !progress_error),
-        last_deck: None,
     };
     (row, loaded)
 }
@@ -3564,12 +3548,7 @@ mod tests {
             let top = list_root(root, &ReviewConfig::default(), T0);
             let folder = top.iter().find(|row| row.is_workspace).expect("ws row");
             let loose = top.iter().find(|row| !row.is_workspace).expect("loose row");
-            (
-                by_title,
-                folder.last_activity_ms,
-                folder.last_deck.as_ref().map(|last| last.title.clone()),
-                loose.last_activity_ms,
-            )
+            (by_title, folder.last_activity_ms, loose.last_activity_ms)
         };
         let rows = |a, b, c| {
             vec![
@@ -3580,19 +3559,14 @@ mod tests {
         };
 
         assert_eq!(
-            (rows(None, None, None), None, None, None),
+            (rows(None, None, None), None, None),
             seen(),
             "untouched: no row reports activity"
         );
 
         review(&member("a"), &ws_store, &ids(&member("a"))[0], 100);
         assert_eq!(
-            (
-                rows(Some(100), None, None),
-                Some(100),
-                Some("a".to_string()),
-                None
-            ),
+            (rows(Some(100), None, None), Some(100), None),
             seen(),
             "a review at 100 on a"
         );
@@ -3601,12 +3575,7 @@ mod tests {
         store.get_or_insert(&ids(&member("b"))[0]).walked_ms = Some(200);
         store.save().unwrap();
         assert_eq!(
-            (
-                rows(Some(100), Some(200), None),
-                Some(200),
-                Some("b".to_string()),
-                None
-            ),
+            (rows(Some(100), Some(200), None), Some(200), None),
             seen(),
             "a walked card at 200 on b counts without a review"
         );
@@ -3615,12 +3584,7 @@ mod tests {
         store.get_or_insert(&ids(&member("b"))[0]).introduced_ms = Some(250);
         store.save().unwrap();
         assert_eq!(
-            (
-                rows(Some(100), Some(250), None),
-                Some(250),
-                Some("b".to_string()),
-                None
-            ),
+            (rows(Some(100), Some(250), None), Some(250), None),
             seen(),
             "a card introduced at 250 on b counts without a review"
         );
@@ -3633,12 +3597,7 @@ mod tests {
         );
         review(&member("c"), &ws_store, &halves[1], 300);
         assert_eq!(
-            (
-                rows(Some(100), Some(250), Some(300)),
-                Some(300),
-                Some("c".to_string()),
-                None
-            ),
+            (rows(Some(100), Some(250), Some(300)), Some(300), None),
             seen(),
             "a review at 300 on the reversed half of c"
         );
@@ -3661,12 +3620,7 @@ mod tests {
         );
         store.save().unwrap();
         assert_eq!(
-            (
-                rows(Some(400), Some(250), Some(300)),
-                Some(400),
-                Some("a".to_string()),
-                None
-            ),
+            (rows(Some(400), Some(250), Some(300)), Some(400), None),
             seen(),
             "an exam sitting at 400 on a"
         );
@@ -3679,12 +3633,7 @@ mod tests {
             50,
         );
         assert_eq!(
-            (
-                rows(Some(400), Some(250), Some(300)),
-                Some(400),
-                Some("a".to_string()),
-                Some(50)
-            ),
+            (rows(Some(400), Some(250), Some(300)), Some(400), Some(50)),
             seen(),
             "a loose deck reads the root store and leaves the workspace alone"
         );

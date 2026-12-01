@@ -24,8 +24,6 @@ pub struct DeckEntry {
     pub tree: String,
     pub deadline: Option<Deadline>,
     pub last_activity_ms: Option<i64>,
-    pub last_deck_path: Option<String>,
-    pub last_deck_title: Option<String>,
 }
 
 pub struct Deadline {
@@ -48,14 +46,8 @@ impl From<alix::listing::DeckDeadline> for Deadline {
 
 impl From<alix::listing::DeckSummary> for DeckEntry {
     fn from(s: alix::listing::DeckSummary) -> Self {
-        let (last_deck_path, last_deck_title) = s
-            .last_deck
-            .map(|last| (last.path.to_string_lossy().into_owned(), last.title))
-            .unzip();
         DeckEntry {
             last_activity_ms: s.last_activity_ms.and_then(|at| i64::try_from(at).ok()),
-            last_deck_path,
-            last_deck_title,
             title: s.title,
             path: s.path.to_string_lossy().into_owned(),
             is_workspace: s.is_workspace,

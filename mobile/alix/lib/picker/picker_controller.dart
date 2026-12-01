@@ -60,8 +60,15 @@ class PickerController extends ChangeNotifier {
   bool get searchOpen => _searchOpen;
   bool get isSearching => _query.trim().isNotEmpty;
 
+  /// On the main list, every deck under the listed roots; on a drilled
+  /// screen, the rows that screen lists.
   List<PickerSearchHit>? get searchHits {
-    final searchable = _searchable;
+    final searchable = _dir == null
+        ? _searchable
+        : [
+            for (final entry in _entries)
+              PickerSearchHit(root: _root, entry: entry),
+          ];
     if (searchable == null) return null;
     return [
       for (final hit in searchable)
@@ -114,7 +121,7 @@ class PickerController extends ChangeNotifier {
   void openSearch() {
     if (_searchOpen) return;
     _searchOpen = true;
-    _loadSearchable();
+    if (_dir == null) _loadSearchable();
     _notifyIfLive();
   }
 

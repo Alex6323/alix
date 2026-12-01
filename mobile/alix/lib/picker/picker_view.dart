@@ -117,25 +117,27 @@ class PickerView extends StatelessWidget {
         ? entries.where((entry) => entry.mastered).toList()
         : const <PickerEntry>[];
     final barTitle = isMasteredView ? 'Mastered 🎉' : (isRoot ? null : title);
+    final last = onOpenLast == null ? null : _lastRow();
+    final lastPath = last?.entry.path;
     final barItems = [
       if (onOpenSearch case final open?)
         PickerBarItem(
           key: const Key('bar-search'),
-          tooltip: 'Search',
+          label: 'Search',
           icon: Icons.search,
           onPressed: searchOpen ? onCloseSearch : open,
         ),
       if (onSwitchDesktop case final open?)
         PickerBarItem(
           key: const Key('bar-desktop'),
-          tooltip: 'Paired server',
+          label: 'Server',
           icon: Icons.dns_outlined,
           onPressed: open,
         ),
       if (onSyncAll case final sync?)
         PickerBarItem(
           key: const Key('bar-sync'),
-          tooltip: 'Sync',
+          label: 'Sync',
           icon: Icons.sync,
           accent: true,
           onPressed: syncBusy ? null : sync,
@@ -143,42 +145,29 @@ class PickerView extends StatelessWidget {
       if (onWorkspaceSheet case final open?)
         PickerBarItem(
           key: const Key('bar-workspace'),
-          tooltip: 'Workspace settings',
+          label: 'Settings',
           icon: Icons.tune,
           onPressed: open,
         ),
+      if (onOpenLast case final open?)
+        PickerBarItem(
+          key: const Key('bar-continue'),
+          label: 'Continue',
+          icon: Icons.not_started_outlined,
+          onPressed: last == null
+              ? null
+              : () => open(last.entry, paired: last.paired),
+        ),
     ];
-    final last = isMasteredView || searchOpen || onOpenLast == null
-        ? null
-        : _lastRow();
     return Scaffold(
       appBar: alixAppBar(
         context,
         leading: leading,
         title: barTitle == null ? null : PickerTitle(text: barTitle),
       ),
-      bottomNavigationBar: last == null && barItems.isEmpty
+      bottomNavigationBar: barItems.isEmpty
           ? null
-          : Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (last case final last?)
-                  PickerLastRow(
-                    title: last.entry.isWorkspace
-                        ? last.entry.lastDeckTitle ?? last.entry.title
-                        : last.entry.title,
-                    workspace:
-                        last.entry.isWorkspace &&
-                            last.entry.lastDeckTitle != null
-                        ? last.entry.title
-                        : null,
-                    onTap: () =>
-                        onOpenLast?.call(last.entry, paired: last.paired),
-                    atScreenBottom: barItems.isEmpty,
-                  ),
-                if (barItems.isNotEmpty) PickerBottomBar(items: barItems),
-              ],
-            ),
+          : PickerBottomBar(items: barItems),
       body: ListView(
         // The first row sits off the bar by the same 6 that separates rows
         // from each other, so the bar reads as one more edge in the rhythm.
@@ -190,15 +179,15 @@ class PickerView extends StatelessWidget {
               onClose: () => onCloseSearch?.call(),
             ),
           if (isSearching)
-            ..._searchResults()
+            ..._searchResults(lastPath)
           else
-            ..._listing(theme, active, mastered),
+            ..._listing(theme, active, mastered, lastPath),
         ],
       ),
     );
   }
 
-  List<Widget> _searchResults() {
+  List<Widget> _searchResults(String? lastPath) {
     final hits = searchHits;
     if (hits == null) return const [];
     if (hits.isEmpty) return const [PickerSearchEmpty()];
@@ -208,6 +197,7 @@ class PickerView extends StatelessWidget {
           entry: hit.entry,
           strip: stripFor?.call(hit.entry.path),
           flat: true,
+          isLast: hit.entry.path == lastPath,
           onTap: () => onOpenSearchHit?.call(hit),
           onLongPress: _longPress(hit.entry),
         ),
@@ -218,6 +208,7 @@ class PickerView extends StatelessWidget {
     ThemeData theme,
     List<PickerEntry> active,
     List<PickerEntry> mastered,
+    String? lastPath,
   ) {
     return [
       if (deadline case final value? when !isRoot)
@@ -234,6 +225,7 @@ class PickerView extends StatelessWidget {
           PickerDeckRow(
             entry: entry,
             strip: stripFor?.call(entry.path),
+            isLast: entry.path == lastPath,
             onTap: () => onOpenEntry(entry),
             onLongPress: _longPress(entry),
           ),
@@ -264,6 +256,7 @@ class PickerView extends StatelessWidget {
           PickerDeckRow(
             entry: entry,
             strip: stripFor?.call(entry.path),
+            isLast: entry.path == lastPath,
             onTap: () => onOpenPairedEntry?.call(entry),
             onLongPress: _longPress(entry),
           ),

@@ -63,23 +63,28 @@ CustomPaint
                                             Center
                   SizedBox(width=null, height=null)
                     Text("Alix")
-      Column
-        SafeArea
-          Padding(EdgeInsets.zero)
-            SizedBox(width=null, height=56.0)
-              Row
-                IconButton(enabled=true, tooltip="Search") key=[<'bar-search'>]
-                  _IconButtonM3(enabled=true)
-                    ConstrainedBox
-                      Material
-                        CustomPaint
-                          Tooltip("Search")
-                            InkWell(tap=true, longPress=false)
-                              Padding(EdgeInsets.all(8.0))
-                                Align
-                                  Icon(e567)
-                                    SizedBox(width=24.0, height=24.0)
-                                      Center
+      SafeArea
+        Padding(EdgeInsets.zero)
+          SizedBox(width=null, height=64.0)
+            Row
+              Expanded
+                InkWell(tap=true, longPress=false) key=[<'bar-search'>]
+                  Opacity(1.00)
+                    Column
+                      Icon(e567)
+                        SizedBox(width=24.0, height=24.0)
+                          Center
+                      SizedBox(width=null, height=4.0)
+                      Text("Search")
+              Expanded
+                InkWell(tap=false, longPress=false) key=[<'bar-continue'>]
+                  Opacity(0.40)
+                    Column
+                      Icon(f22d)
+                        SizedBox(width=24.0, height=24.0)
+                          Center
+                      SizedBox(width=null, height=4.0)
+                      Text("Continue")
       Stack
   ConstrainedBox
   Scaffold
