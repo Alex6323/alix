@@ -965,9 +965,15 @@ class _PickerScreenState extends State<PickerScreen> {
     PickerEntry entry, {
     required String root,
     required String deckId,
+    required bool isPaired,
   }) async {
     final support = await _support();
     if (!mounted) return;
+    final conflict = _pendingConflictFor(entry, root: root, isPaired: isPaired);
+    if (conflict != null) {
+      await _openConflictChoice(conflict);
+      return;
+    }
     final config = readActivePairing(support);
     final client = config == null
         ? null
@@ -1160,7 +1166,12 @@ class _PickerScreenState extends State<PickerScreen> {
       return;
     }
     if (openHeld && deckId != null) {
-      await _openHeldExam(entry, root: root, deckId: deckId);
+      await _openHeldExam(
+        entry,
+        root: root,
+        deckId: deckId,
+        isPaired: isPaired,
+      );
       return;
     }
     if (launch == null) return;
@@ -1183,7 +1194,7 @@ class _PickerScreenState extends State<PickerScreen> {
     }
     final deckId = entry.examInProgress ? _examDeckId(entry.path) : null;
     if (deckId != null) {
-      _openHeldExam(entry, root: root, deckId: deckId);
+      _openHeldExam(entry, root: root, deckId: deckId, isPaired: isPaired);
       return;
     }
     final depth = switch (entry.lastLaunch) {
