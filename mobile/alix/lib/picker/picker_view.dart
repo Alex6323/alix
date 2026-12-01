@@ -92,16 +92,30 @@ class PickerView extends StatelessWidget {
   final void Function(PickerEntry entry, {required bool paired})? onOpenLast;
   final VoidCallback? onWorkspaceSheet;
 
-  ({PickerEntry entry, bool paired})? _lastRow() {
-    ({PickerEntry entry, bool paired})? last;
-    for (final (rows, paired) in [(entries, false), (pairedEntries, true)]) {
-      for (final entry in rows) {
-        final at = entry.lastActivityMs;
-        if (at == null) continue;
-        if (last == null || at > last.entry.lastActivityMs!) {
-          last = (entry: entry, paired: paired);
-        }
+  /// The row Continue opens: the latest among the rows the screen shows.
+  ({String path, VoidCallback open})? _lastRow(List<PickerEntry> active) {
+    final open = onOpenLast;
+    if (open == null) return null;
+    ({String path, VoidCallback open})? last;
+    var lastAt = -1;
+    void offer(PickerEntry entry, VoidCallback open) {
+      final at = entry.lastActivityMs;
+      if (at == null || at <= lastAt) return;
+      lastAt = at;
+      last = (path: entry.path, open: open);
+    }
+
+    if (isSearching) {
+      for (final hit in searchHits ?? const <PickerSearchHit>[]) {
+        offer(hit.entry, () => onOpenSearchHit?.call(hit));
       }
+      return last;
+    }
+    for (final entry in active) {
+      offer(entry, () => open(entry, paired: false));
+    }
+    for (final entry in pairedEntries) {
+      offer(entry, () => open(entry, paired: true));
     }
     return last;
   }
@@ -117,8 +131,8 @@ class PickerView extends StatelessWidget {
         ? entries.where((entry) => entry.mastered).toList()
         : const <PickerEntry>[];
     final barTitle = isMasteredView ? 'Mastered 🎉' : (isRoot ? null : title);
-    final last = onOpenLast == null ? null : _lastRow();
-    final lastPath = last?.entry.path;
+    final last = _lastRow(active);
+    final lastPath = last?.path;
     final barItems = [
       if (onOpenSearch case final open?)
         PickerBarItem(
@@ -149,14 +163,12 @@ class PickerView extends StatelessWidget {
           icon: Icons.tune,
           onPressed: open,
         ),
-      if (onOpenLast case final open?)
+      if (onOpenLast != null)
         PickerBarItem(
           key: const Key('bar-continue'),
           label: 'Continue',
           icon: Icons.not_started_outlined,
-          onPressed: last == null
-              ? null
-              : () => open(last.entry, paired: last.paired),
+          onPressed: last?.open,
         ),
     ];
     return Scaffold(

@@ -2551,6 +2551,22 @@ void main() {
         [1, 0, 0],
         reason: 'search in the workspace: its own matching deck alone',
       );
+      expect(
+        [continues(), marked()],
+        [false, <String>[]],
+        reason:
+            'search excludes the last row: Continue cannot open a hidden row',
+      );
+      await tester.enterText(find.byType(TextField).hitTestable(), 'm');
+      await tester.pumpAndSettle();
+      expect(
+        [continues(), marked()],
+        [
+          true,
+          ['M'],
+        ],
+        reason: 'search shows the last row: Continue opens it again',
+      );
       await tester.tap(find.byKey(const Key('bar-search')).hitTestable());
       await tester.pumpAndSettle();
 

@@ -52,9 +52,10 @@ controls as they apply: **Server** once two desktops are paired, and
 **Sync** while paired. Inside a workspace it holds Search, **Settings** (the
 workspace's own) and Continue; inside a plain folder, Search and Continue.
 
-**Continue** opens the row you last worked on among those the screen lists:
+**Continue** opens the row you last worked on among those the screen shows:
 the one with the latest review, introduced or walked card, or exam sitting.
-That row has a lighter border. On the main list it is a deck or a
+That row has a lighter border. A mastered deck behind the Mastered row and a
+row a search has filtered out are not shown, so they are never the target. On the main list it is a deck or a
 workspace, and Continue opens the workspace, where Continue then opens that
 workspace's own last deck. It comes from the progress files, so after a
 sync it can be a deck studied on another device. A launch sheet opened and
