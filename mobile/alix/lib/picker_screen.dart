@@ -1181,6 +1181,11 @@ class _PickerScreenState extends State<PickerScreen> {
       _openConflictChoice(conflict);
       return;
     }
+    final deckId = entry.examInProgress ? _examDeckId(entry.path) : null;
+    if (deckId != null) {
+      _openHeldExam(entry, root: root, deckId: deckId);
+      return;
+    }
     final depth = switch (entry.lastLaunch) {
       'recognize' => PickerDepth.recognize,
       'reconstruct' => PickerDepth.reconstruct,

@@ -110,6 +110,7 @@ class DeckEntry {
   final String? lastReview;
   final String lastLaunch;
   final bool continuable;
+  final bool examInProgress;
 
   const DeckEntry({
     required this.title,
@@ -136,6 +137,7 @@ class DeckEntry {
     this.lastReview,
     required this.lastLaunch,
     required this.continuable,
+    required this.examInProgress,
   });
 
   @override
@@ -163,7 +165,8 @@ class DeckEntry {
       lastActivityMs.hashCode ^
       lastReview.hashCode ^
       lastLaunch.hashCode ^
-      continuable.hashCode;
+      continuable.hashCode ^
+      examInProgress.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -193,7 +196,8 @@ class DeckEntry {
           lastActivityMs == other.lastActivityMs &&
           lastReview == other.lastReview &&
           lastLaunch == other.lastLaunch &&
-          continuable == other.continuable;
+          continuable == other.continuable &&
+          examInProgress == other.examInProgress;
 }
 
 class DeckStrip {

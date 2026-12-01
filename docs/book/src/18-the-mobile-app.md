@@ -70,7 +70,10 @@ sheet, the way it was last studied: the same depth, or a walk after a walk
 (cram and skipping introductions are chosen per launch and are off).
 Continue is dimmed when that depth has no cards now, even if another depth
 has; tap the row to choose another. It is also dimmed while nothing has
-been studied. The phone's back button closes an open search.
+been studied. When the last thing you did on a deck was answering an exam
+the phone holds, its line reads `exam in progress (1 Dec)` and Continue
+reopens that exam with your answers so far; an exam that already has its
+result does not count. The phone's back button closes an open search.
 
 On the main list, **Search** opens a search field over everything on
 the phone: its own decks and workspaces, the pulled desktop copy, and every

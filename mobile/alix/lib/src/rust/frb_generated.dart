@@ -3231,8 +3231,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   DeckEntry dco_decode_deck_entry(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 24)
-      throw Exception('unexpected arr length: expect 24 but see ${arr.length}');
+    if (arr.length != 25)
+      throw Exception('unexpected arr length: expect 25 but see ${arr.length}');
     return DeckEntry(
       title: dco_decode_String(arr[0]),
       path: dco_decode_String(arr[1]),
@@ -3258,6 +3258,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       lastReview: dco_decode_opt_String(arr[21]),
       lastLaunch: dco_decode_String(arr[22]),
       continuable: dco_decode_bool(arr[23]),
+      examInProgress: dco_decode_bool(arr[24]),
     );
   }
 
@@ -4840,6 +4841,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_lastReview = sse_decode_opt_String(deserializer);
     var var_lastLaunch = sse_decode_String(deserializer);
     var var_continuable = sse_decode_bool(deserializer);
+    var var_examInProgress = sse_decode_bool(deserializer);
     return DeckEntry(
       title: var_title,
       path: var_path,
@@ -4865,6 +4867,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       lastReview: var_lastReview,
       lastLaunch: var_lastLaunch,
       continuable: var_continuable,
+      examInProgress: var_examInProgress,
     );
   }
 
@@ -6867,6 +6870,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_opt_String(self.lastReview, serializer);
     sse_encode_String(self.lastLaunch, serializer);
     sse_encode_bool(self.continuable, serializer);
+    sse_encode_bool(self.examInProgress, serializer);
   }
 
   @protected

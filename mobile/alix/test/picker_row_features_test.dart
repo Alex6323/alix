@@ -10,11 +10,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:alix_mobile/exam_screen.dart';
 import 'package:alix_mobile/picker/picker_widgets.dart';
 import 'package:alix_mobile/picker_screen.dart';
 import 'package:alix_mobile/picker/tree_guides.dart';
 import 'package:alix_mobile/review/review_models.dart';
 import 'package:alix_mobile/review_screen.dart';
+import 'package:alix_mobile/src/rust/api/exam.dart' as exam_bridge;
 import 'package:alix_mobile/src/rust/api/review.dart';
 import 'package:alix_mobile/src/rust/frb_generated.dart';
 import 'package:alix_mobile/theme.dart';
@@ -680,6 +682,60 @@ void main() {
       find.byType(ReviewScreen),
       findsNothing,
       reason: 'the red row is a diagnostic state, not a dead review action',
+    );
+  });
+
+  testWidgets('a deck whose held exam was worked on last says so, and '
+      'Continue opens the exam', (tester) async {
+    final root = Directory.systemTemp.createTempSync('alix-picker-held-');
+    addTearDown(() => root.deleteSync(recursive: true));
+    final deck = File('${root.path}/rust.md')
+      ..writeAsStringSync(
+        '---\nformat-version: 1\nid: deck-rust\n---\n## q\na\n'
+        '<!-- id: card-q -->\n',
+      );
+    final start = exam_bridge.examSittingStart(
+      deckPath: deck.path,
+      rootDir: root.path,
+      needsWorkOnly: false,
+      nowMs: BigInt.from(1000),
+    );
+    exam_bridge.heldExamReceive(
+      rootDir: root.path,
+      carriedJson: File(
+        '../../tests/contracts/CarriedReplyDto.json',
+      ).readAsStringSync(),
+      start: start,
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(theme: alixDark(), home: PickerScreen(root: root.path)),
+    );
+    await settlePicker(tester);
+
+    final continueItem = find.byKey(const Key('bar-continue'));
+    expect(
+      [
+        find.textContaining('exam in progress (').evaluate().length,
+        find.textContaining('last review (').evaluate().length,
+        tester.widget<InkWell>(continueItem).onTap != null,
+      ],
+      [1, 0, true],
+      reason: 'the row names the exam, and Continue is live with no review',
+    );
+
+    await tester.tap(continueItem);
+    await settlePicker(
+      tester,
+      until: () => find.byType(ExamScreen).evaluate().isNotEmpty,
+    );
+    expect(
+      [
+        find.byType(ExamScreen).evaluate().length,
+        find.byType(PickerDepthSheet).evaluate().length,
+      ],
+      [1, 0],
+      reason: 'Continue opens the held exam, not the launch sheet',
     );
   });
 }

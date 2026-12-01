@@ -22,7 +22,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   title and a `last review (1 Dec)` line, and a "Continue" item in the
   bottom bar opens it: a workspace opens, a deck starts at once the way it
   was last studied (same depth, or a walk), without the launch sheet.
-  Continue is dimmed when that depth has no cards now. In the web app that
+  Continue is dimmed when that depth has no cards now. A deck whose held
+  exam was worked on last reads `exam in progress (1 Dec)` and Continue
+  reopens that exam. In the web app that
   row carries a "last" mark and the cursor starts on it.
   `GET /api/decks` rows and members gain `last_activity_ms`.
 

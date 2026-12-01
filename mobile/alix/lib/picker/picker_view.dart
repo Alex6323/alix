@@ -122,7 +122,9 @@ class PickerView extends StatelessWidget {
       lastAt = at;
       last = (
         path: entry.path,
-        open: entry.isWorkspace || entry.continuable ? open : null,
+        open: entry.isWorkspace || entry.continuable || entry.examInProgress
+            ? open
+            : null,
       );
     }
 

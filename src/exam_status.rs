@@ -143,12 +143,16 @@ fn standing_text(mastered_at: Option<u64>, passed_at: Option<u64>, now_ms: u64) 
     }
 }
 
-pub fn last_review_line(at_ms: u64, now_ms: u64) -> String {
+pub fn last_review_line(at_ms: u64, now_ms: u64, exam_in_progress: bool) -> String {
     let day = day_label(
         crate::time::local_date(at_ms),
         crate::time::local_date(now_ms),
     );
-    format!("last review ({day})")
+    if exam_in_progress {
+        format!("exam in progress ({day})")
+    } else {
+        format!("last review ({day})")
+    }
 }
 
 fn day_label(date: chrono::NaiveDate, today: chrono::NaiveDate) -> String {
@@ -662,11 +666,15 @@ mod tests {
 
         assert_eq!(
             format!("last review ({})", day(now)),
-            last_review_line(now, now)
+            last_review_line(now, now, false)
         );
         assert_eq!(
             format!("last review ({})", day(year_ago)),
-            last_review_line(year_ago, now)
+            last_review_line(year_ago, now, false)
+        );
+        assert_eq!(
+            format!("exam in progress ({})", day(now)),
+            last_review_line(now, now, true)
         );
     }
 

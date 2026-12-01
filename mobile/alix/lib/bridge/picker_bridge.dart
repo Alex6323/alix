@@ -123,6 +123,7 @@ PickerEntry _entry(listing_bridge.DeckEntry entry) {
     lastReview: entry.lastReview,
     lastLaunch: entry.lastLaunch,
     continuable: entry.continuable,
+    examInProgress: entry.examInProgress,
   );
 }
 

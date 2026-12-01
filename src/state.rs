@@ -61,10 +61,13 @@ impl UserFiles {
             .join(format!("{deck_id}.prepared.json"))
     }
 
+    pub fn exam_dir(&self) -> PathBuf {
+        self.private_root().join("exam")
+    }
+
     pub fn exam_carried_for(&self, deck_id: &str) -> PathBuf {
-        self.private_root()
-            .join("exam")
-            .join(format!("{deck_id}.carried.json"))
+        self.exam_dir()
+            .join(crate::exam_carried::held_file_name(deck_id))
     }
 
     pub fn exam_kept(&self) -> PathBuf {

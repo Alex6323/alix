@@ -50,6 +50,9 @@ pub struct DeckSummary {
     pub indent: usize,
     pub tree: String,
     pub last_activity_ms: Option<u64>,
+    /// The phone holds an ungraded exam for this deck, written to later than
+    /// any review of it.
+    pub exam_in_progress: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -99,7 +102,7 @@ pub fn list_root_with(
         return vec![folder_summary(root, root, true, review, now_ms, cache)];
     }
     let (root_store, health) = open_listing_store(&workspace::root_store_path(root));
-    let root_activity = activity_of(root_store.as_ref());
+    let root_activity = activity_of(root_store.as_ref(), root);
     let augment = AugmentCache::open_for_workspace(root).ok();
     let mut names: Vec<PathBuf> = std::fs::read_dir(root)
         .map(|entries| entries.flatten().map(|e| e.path()).collect())
@@ -224,7 +227,7 @@ fn member_rows(
 ) -> (LoadedMembers, Vec<(DeckSummary, bool)>, deck::LoadedDecks) {
     let dir = ws.path.as_path();
     let (store, health) = member_store(root, dir);
-    let activity = activity_of(store.as_ref());
+    let activity = activity_of(store.as_ref(), root);
     let augment = AugmentCache::open_for_workspace(dir).ok();
     let mut table = deck::LoadedDecks::for_workspace(ws);
     let in_workspace = workspace::has_manifest(dir);
@@ -433,8 +436,18 @@ fn open_listing_store(path: &Path) -> (Option<Store>, ProgressHealth) {
     }
 }
 
-fn activity_of(store: Option<&Store>) -> HashMap<String, u64> {
-    store.map(Store::last_activity_by_deck).unwrap_or_default()
+#[derive(Default)]
+struct Activity {
+    reviewed: HashMap<String, u64>,
+    held_exams: HashMap<String, u64>,
+}
+
+fn activity_of(store: Option<&Store>, root: &Path) -> Activity {
+    let files = crate::state::UserFiles::new(workspace::root_store_path(root));
+    Activity {
+        reviewed: store.map(Store::last_activity_by_deck).unwrap_or_default(),
+        held_exams: crate::exam_carried::held_in_progress(&files.exam_dir()),
+    }
 }
 
 fn member_store(root: &Path, dir: &Path) -> (Option<Store>, ProgressHealth) {
@@ -476,6 +489,7 @@ fn folder_summary(
             .iter()
             .filter_map(|(row, _)| row.last_activity_ms)
             .max(),
+        exam_in_progress: false,
         title,
         path: dir.to_path_buf(),
         is_workspace: true,
@@ -513,7 +527,7 @@ fn deck_summary(
     path: &Path,
     deck: Option<&Deck>,
     store: Option<&Store>,
-    activity: &HashMap<String, u64>,
+    activity: &Activity,
     health: &ProgressHealth,
     augment: Option<&AugmentCache>,
     decks_dir: &Path,
@@ -536,9 +550,11 @@ fn deck_summary(
         (Some(d), Some(s), Some(a)) => deck_due(d, s, a, review, now_ms),
         _ => false,
     };
-    let last_activity_ms = deck
-        .and_then(|d| d.deck_token.as_deref())
-        .and_then(|deck_id| activity.get(deck_id).copied());
+    let deck_id = deck.and_then(|d| d.deck_token.as_deref());
+    let reviewed_ms = deck_id.and_then(|id| activity.reviewed.get(id).copied());
+    let held_exam_ms = deck_id.and_then(|id| activity.held_exams.get(id).copied());
+    let last_activity_ms = reviewed_ms.max(held_exam_ms);
+    let exam_in_progress = held_exam_ms.is_some() && held_exam_ms >= reviewed_ms;
     let pools = deck.map(|d| crate::choice::ColumnPools::new(&d.cards));
     let can_recognize = match (deck, augment, &pools) {
         (Some(d), Some(a), Some(p)) => depth::deck_recognizable(&d.cards, a, p),
@@ -612,6 +628,7 @@ fn deck_summary(
         indent: 0,
         tree: String::new(),
         last_activity_ms: last_activity_ms.filter(|_| !progress_error),
+        exam_in_progress: exam_in_progress && !progress_error,
     };
     (row, loaded)
 }
@@ -3055,7 +3072,7 @@ mod tests {
             &deck_path,
             Deck::load(&deck_path).ok().as_ref(),
             Some(&store),
-            &HashMap::new(),
+            &Activity::default(),
             &healthy,
             Some(&no_augment()),
             dir.path(),
@@ -3071,7 +3088,7 @@ mod tests {
             &deck_path,
             Deck::load(&deck_path).ok().as_ref(),
             Some(&store),
-            &HashMap::new(),
+            &Activity::default(),
             &healthy,
             Some(&augment),
             dir.path(),

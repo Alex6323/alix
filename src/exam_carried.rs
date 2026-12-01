@@ -1,5 +1,5 @@
 use std::{
-    collections::{BTreeMap, HashSet},
+    collections::{BTreeMap, HashMap, HashSet},
     path::Path,
 };
 
@@ -414,6 +414,40 @@ pub struct HeldExam {
     pub result: Option<HeldResult>,
     pub outcome: Option<HeldOutcome>,
     pub remediated: BTreeMap<String, u32>,
+}
+
+const HELD_SUFFIX: &str = ".carried.json";
+
+pub fn held_file_name(deck_id: &str) -> String {
+    format!("{deck_id}{HELD_SUFFIX}")
+}
+
+/// Deck id to the time its held exam was last written, for every held exam
+/// in `exam_dir` that has no result yet. An unreadable file is skipped: the
+/// exam screen reports it when opened.
+pub fn held_in_progress(exam_dir: &Path) -> HashMap<String, u64> {
+    let Ok(entries) = std::fs::read_dir(exam_dir) else {
+        return HashMap::new();
+    };
+    entries
+        .flatten()
+        .filter_map(|entry| {
+            let name = entry.file_name();
+            let deck_id = name.to_str()?.strip_suffix(HELD_SUFFIX)?.to_string();
+            let held = HeldExam::load(&entry.path()).ok()??;
+            if held.result.is_some() {
+                return None;
+            }
+            let written = entry
+                .metadata()
+                .ok()?
+                .modified()
+                .ok()?
+                .duration_since(std::time::UNIX_EPOCH)
+                .ok()?;
+            Some((deck_id, u64::try_from(written.as_millis()).ok()?))
+        })
+        .collect()
 }
 
 fn check_verdicts(grades: &[GradedAnswer]) -> Result<()> {
@@ -1346,6 +1380,82 @@ mod tests {
         let path = dir.path().join("held.json");
         std::fs::write(&path, text).unwrap();
         HeldExam::load(&path)
+    }
+
+    #[test]
+    fn held_exams_in_progress_are_listed_by_deck_with_the_time_last_written() {
+        let dir = tempfile::tempdir().unwrap();
+        assert!(
+            held_in_progress(&dir.path().join("absent")).is_empty(),
+            "no exam folder: nothing held"
+        );
+        held()
+            .save(&dir.path().join("deck-open.carried.json"))
+            .unwrap();
+        graded_held()
+            .save(&dir.path().join("deck-graded.carried.json"))
+            .unwrap();
+        std::fs::write(dir.path().join("deck-broken.carried.json"), "{").unwrap();
+        std::fs::write(dir.path().join("deck-other.json"), "{}").unwrap();
+        let written = std::fs::metadata(dir.path().join("deck-open.carried.json"))
+            .unwrap()
+            .modified()
+            .unwrap()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_millis() as u64;
+
+        let listed = held_in_progress(dir.path());
+
+        assert_eq!(
+            listed,
+            HashMap::from([("deck-open".to_string(), written)]),
+            "only the ungraded held exam counts, at its file's modification time"
+        );
+    }
+
+    #[test]
+    fn a_deck_row_counts_its_held_exam_as_activity_until_the_exam_has_a_result() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        std::fs::write(
+            root.join("d.md"),
+            "---\nformat-version: 1\nid: \"deck-d\"\n---\n## q\na\n<!-- id: card-qd -->\n",
+        )
+        .unwrap();
+        let files = crate::state::UserFiles::new(crate::workspace::root_store_path(root));
+        let held_path = files.exam_carried_for("deck-d");
+        std::fs::create_dir_all(files.exam_dir()).unwrap();
+        let row = |label: &str| {
+            crate::listing::list_root(root, &crate::config::ReviewConfig::default(), 0)
+                .into_iter()
+                .find(|row| row.title == "d")
+                .unwrap_or_else(|| panic!("{label}: the deck is listed"))
+        };
+
+        let untouched = row("no held exam");
+        assert_eq!(
+            (untouched.exam_in_progress, untouched.last_activity_ms),
+            (false, None),
+            "no held exam"
+        );
+
+        held().save(&held_path).unwrap();
+        let written = held_in_progress(&files.exam_dir())["deck-d"];
+        let working = row("held, ungraded");
+        assert_eq!(
+            (working.exam_in_progress, working.last_activity_ms),
+            (true, Some(written)),
+            "an ungraded held exam is the deck's latest activity"
+        );
+
+        graded_held().save(&held_path).unwrap();
+        let graded = row("held, graded");
+        assert_eq!(
+            (graded.exam_in_progress, graded.last_activity_ms),
+            (false, None),
+            "a held exam with its result is not in progress"
+        );
     }
 
     #[test]

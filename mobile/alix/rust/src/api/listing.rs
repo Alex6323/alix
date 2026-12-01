@@ -27,6 +27,7 @@ pub struct DeckEntry {
     pub last_review: Option<String>,
     pub last_launch: String,
     pub continuable: bool,
+    pub exam_in_progress: bool,
 }
 
 pub struct Deadline {
@@ -51,11 +52,12 @@ impl DeckEntry {
     fn at(s: alix::listing::DeckSummary, now_ms: u64) -> Self {
         DeckEntry {
             last_activity_ms: s.last_activity_ms.and_then(|at| i64::try_from(at).ok()),
-            last_review: s
-                .last_activity_ms
-                .map(|at| alix::exam_status::last_review_line(at, now_ms)),
+            last_review: s.last_activity_ms.map(|at| {
+                alix::exam_status::last_review_line(at, now_ms, s.exam_in_progress)
+            }),
             last_launch: s.last_launch.name().to_string(),
             continuable: s.continuable,
+            exam_in_progress: s.exam_in_progress,
             title: s.title,
             path: s.path.to_string_lossy().into_owned(),
             is_workspace: s.is_workspace,

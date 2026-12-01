@@ -57,6 +57,7 @@ class PickerEntry {
     this.lastReview,
     this.lastLaunch = 'recall',
     this.continuable = false,
+    this.examInProgress = false,
   });
 
   final String title;
@@ -92,6 +93,10 @@ class PickerEntry {
 
   /// Whether [lastLaunch] would open with at least one card.
   final bool continuable;
+
+  /// The phone holds an ungraded exam for this deck, worked on later than
+  /// any review of it.
+  final bool examInProgress;
 }
 
 class PickerStrip {
