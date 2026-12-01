@@ -327,6 +327,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Mobile: mastered decks are listed in place like any other deck; the
   separate Mastered row and screen are gone. Workspace rows have no border.
   The sync item is no longer tinted. The back button closes an open search.
+  The paired desktop's heading stays under the top bar while its rows scroll.
 
 - The deck row's exam line says `last exam (4 Nov) 15 / 18` where it said
   `last (4 Nov) 15 / 18`, web and phone.

@@ -2,11 +2,11 @@ CustomPaint
   ConstrainedBox
   Scaffold
     Material
-      ListView
-        SizedBox(width=0.0, height=0.0)
-        SizedBox(width=null, height=8.0)
-        Padding(EdgeInsets(2.0, 0.0, 2.0, 10.0))
-          Text("<version>.1:7777")
+      SizedBox(width=0.0, height=0.0)
+      Padding(EdgeInsets(16.0, 8.0, 16.0, 0.0))
+        Column
+          Padding(EdgeInsets(2.0, 0.0, 2.0, 10.0))
+            Text("<version>.1:7777")
       ConstrainedBox
         AppBar
           Material

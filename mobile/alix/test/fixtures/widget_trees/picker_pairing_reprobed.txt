@@ -1,13 +1,13 @@
 Scaffold
   Material
-    ListView
-      SizedBox(width=0.0, height=0.0)
-      SizedBox(width=null, height=8.0)
-      Padding(EdgeInsets(2.0, 0.0, 2.0, 10.0))
-        Text("<version>.1:7777")
-      InkWell(tap=true, longPress=false) key=[<'sync-status'>]
+    SizedBox(width=0.0, height=0.0)
+    Padding(EdgeInsets(16.0, 8.0, 16.0, 0.0))
+      Column
         Padding(EdgeInsets(2.0, 0.0, 2.0, 10.0))
-          Text("could not list what the server serves: status 400")
+          Text("<version>.1:7777")
+        InkWell(tap=true, longPress=false) key=[<'sync-status'>]
+          Padding(EdgeInsets(2.0, 0.0, 2.0, 10.0))
+            Text("could not list what the server serves: status 400")
     ConstrainedBox
       AppBar
         Material

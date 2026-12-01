@@ -233,23 +233,89 @@ class PickerView extends StatelessWidget {
       bottomNavigationBar: barItems.isEmpty
           ? null
           : PickerBottomBar(items: barItems),
-      body: ListView(
-        // The first row sits off the bar by the same 6 that separates rows
-        // from each other, so the bar reads as one more edge in the rhythm.
-        padding: const EdgeInsets.fromLTRB(16, 6, 16, 24),
-        children: [
-          if (searchOpen)
-            PickerSearchField(
-              onChanged: (query) => onQueryChanged?.call(query),
-              onClose: () => onCloseSearch?.call(),
+      body: CustomScrollView(
+        slivers: [
+          SliverPadding(
+            // The first row sits off the bar by the same 6 that separates
+            // rows from each other, so the bar reads as one more edge in
+            // the rhythm.
+            padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+            sliver: SliverList.list(
+              children: [
+                if (searchOpen)
+                  PickerSearchField(
+                    onChanged: (query) => onQueryChanged?.call(query),
+                    onClose: () => onCloseSearch?.call(),
+                  ),
+                if (isSearching)
+                  ..._searchResults(lastPath)
+                else
+                  ..._listing(lastPath),
+              ],
             ),
-          if (isSearching)
-            ..._searchResults(lastPath)
-          else
-            ..._listing(theme, lastPath),
+          ),
+          if (pairedLabel case final label? when !isSearching)
+            SliverMainAxisGroup(
+              slivers: [
+                PinnedHeaderSliver(child: _pairedHeader(theme, label)),
+                SliverPadding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  sliver: SliverList.list(children: _pairedRows(lastPath)),
+                ),
+              ],
+            ),
+          const SliverPadding(padding: EdgeInsets.only(bottom: 24)),
         ],
       ),
     );
+  }
+
+  Widget _pairedHeader(ThemeData theme, String label) {
+    return ColoredBox(
+      color: theme.scaffoldBackgroundColor,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            PickerPairedHeading(label: label),
+            if (syncStatus case final status?)
+              InkWell(
+                key: const Key('sync-status'),
+                onTap: onOpenSyncReport,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(2, 0, 2, 10),
+                  child: Text(
+                    status,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 12, color: theme.alix.dim),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _pairedRows(String? lastPath) {
+    return [
+      for (final entry in pairedEntries)
+        PickerDeckRow(
+          entry: entry,
+          strip: stripFor?.call(entry.path),
+          isLast: entry.path == lastPath,
+          onTap: () => onOpenPairedEntry?.call(entry),
+          onLongPress: _longPress(entry),
+        ),
+      for (final entry in availableEntries)
+        PickerAvailableEntryRow(
+          entry: entry,
+          onTap: () => onPullAvailable?.call(entry.name),
+        ),
+    ];
   }
 
   List<Widget> _searchResults(String? lastPath) {
@@ -269,7 +335,7 @@ class PickerView extends StatelessWidget {
     ];
   }
 
-  List<Widget> _listing(ThemeData theme, String? lastPath) {
+  List<Widget> _listing(String? lastPath) {
     return [
       if (deadline case final value? when !isRoot)
         PickerDeadlineLede(deadline: value),
@@ -285,37 +351,6 @@ class PickerView extends StatelessWidget {
             isLast: entry.path == lastPath,
             onTap: () => onOpenEntry(entry),
             onLongPress: _longPress(entry),
-          ),
-      ],
-      if (pairedLabel case final label?) ...[
-        const SizedBox(height: 8),
-        PickerPairedHeading(label: label),
-        if (syncStatus case final status?)
-          InkWell(
-            key: const Key('sync-status'),
-            onTap: onOpenSyncReport,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(2, 0, 2, 10),
-              child: Text(
-                status,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 12, color: theme.alix.dim),
-              ),
-            ),
-          ),
-        for (final entry in pairedEntries)
-          PickerDeckRow(
-            entry: entry,
-            strip: stripFor?.call(entry.path),
-            isLast: entry.path == lastPath,
-            onTap: () => onOpenPairedEntry?.call(entry),
-            onLongPress: _longPress(entry),
-          ),
-        for (final entry in availableEntries)
-          PickerAvailableEntryRow(
-            entry: entry,
-            onTap: () => onPullAvailable?.call(entry.name),
           ),
       ],
     ];

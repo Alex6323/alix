@@ -3,7 +3,9 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:alix_mobile/picker/picker_models.dart';
 import 'package:alix_mobile/picker/picker_view.dart';
+import 'package:alix_mobile/picker/picker_widgets.dart';
 import 'package:alix_mobile/theme.dart';
 
 double _luminance(Color color) {
@@ -73,5 +75,58 @@ void main() {
         reason: 'search open: $searchOpen',
       );
     }
+  });
+
+  testWidgets('the server heading scrolls up with the list, then stays under '
+      'the top bar while its rows pass beneath it', (tester) async {
+    PickerEntry row(String title) => PickerEntry(
+      title: title,
+      path: '/d/$title',
+      isWorkspace: true,
+      canSetDeadline: false,
+      due: false,
+      canRecognize: false,
+      isTrace: false,
+      mastered: false,
+      examDue: false,
+      examable: false,
+      locked: false,
+      progressError: false,
+      indent: 0,
+      tree: '',
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: alixDark(),
+        home: PickerView(
+          entries: [for (var i = 0; i < 3; i++) row('own $i')],
+          deadline: null,
+          isRoot: true,
+          onOpenEntry: (_) {},
+          onAddTutorial: () {},
+          pairedLabel: 'srv',
+          pairedEntries: [for (var i = 0; i < 30; i++) row('far $i')],
+        ),
+      ),
+    );
+    final heading = find.byType(PickerPairedHeading);
+    final listTop = tester.getTopLeft(find.byType(CustomScrollView)).dy;
+    final before = tester.getTopLeft(heading).dy;
+
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -900));
+    await tester.pump();
+
+    expect(before, greaterThan(listTop + 100), reason: 'starts below own rows');
+    expect(heading, findsOneWidget, reason: 'still built after the scroll');
+    expect(
+      tester.getTopLeft(heading).dy,
+      closeTo(listTop + 8, 0.5),
+      reason: 'pinned under the top bar',
+    );
+    expect(
+      find.text('far 0').hitTestable(),
+      findsNothing,
+      reason: 'its first row has scrolled beneath it',
+    );
   });
 }

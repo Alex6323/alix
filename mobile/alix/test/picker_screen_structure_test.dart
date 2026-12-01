@@ -2824,7 +2824,7 @@ void main() {
       await pump();
       expect(bar(), [1, 1, 1], reason: 'two desktops: the switch joins');
       final syncTop = tester.getTopLeft(find.byKey(const Key('bar-sync'))).dy;
-      final listBottom = tester.getBottomLeft(find.byType(ListView)).dy;
+      final listBottom = tester.getBottomLeft(find.byType(CustomScrollView)).dy;
       expect(
         syncTop >= listBottom,
         isTrue,
