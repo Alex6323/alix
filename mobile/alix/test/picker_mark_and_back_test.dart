@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:alix_mobile/picker/picker_models.dart';
@@ -128,5 +129,65 @@ void main() {
       findsNothing,
       reason: 'its first row has scrolled beneath it',
     );
+  });
+
+  testWidgets('the list tells accessibility how many items it holds: its own '
+      'rows, the server heading and the server rows', (tester) async {
+    PickerEntry row(String title) => PickerEntry(
+      title: title,
+      path: '/d/$title',
+      isWorkspace: true,
+      canSetDeadline: false,
+      due: false,
+      canRecognize: false,
+      isTrace: false,
+      mastered: false,
+      examDue: false,
+      examable: false,
+      locked: false,
+      progressError: false,
+      indent: 0,
+      tree: '',
+    );
+    final semantics = tester.ensureSemantics();
+    try {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: alixDark(),
+          home: PickerView(
+            entries: [for (var i = 0; i < 10; i++) row('own $i')],
+            deadline: null,
+            isRoot: true,
+            onOpenEntry: (_) {},
+            onAddTutorial: () {},
+            pairedLabel: 'srv',
+            pairedEntries: [for (var i = 0; i < 10; i++) row('far $i')],
+            onOpenPairedEntry: (_) {},
+          ),
+        ),
+      );
+
+      SemanticsNode? scrollNode(SemanticsNode node) {
+        if (node.getSemanticsData().hasAction(SemanticsAction.scrollToOffset)) {
+          return node;
+        }
+        SemanticsNode? result;
+        node.visitChildren((child) {
+          result ??= scrollNode(child);
+          return result == null;
+        });
+        return result;
+      }
+
+      final root =
+          tester.binding.renderViews.first.owner!.semanticsOwner!.rootSemanticsNode!;
+      expect(
+        scrollNode(root)!.getSemanticsData().scrollChildCount,
+        21,
+        reason: 'ten own rows, one heading, ten server rows',
+      );
+    } finally {
+      semantics.dispose();
+    }
   });
 }

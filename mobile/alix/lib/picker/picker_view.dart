@@ -211,6 +211,18 @@ class PickerView extends StatelessWidget {
     List<PickerBarItem> barItems,
     String? lastPath,
   ) {
+    final own = [
+      if (searchOpen)
+        PickerSearchField(
+          onChanged: (query) => onQueryChanged?.call(query),
+          onClose: () => onCloseSearch?.call(),
+        ),
+      if (isSearching) ..._searchResults(lastPath) else ..._listing(lastPath),
+    ];
+    final pairedLabel = isSearching ? null : this.pairedLabel;
+    final paired = pairedLabel == null
+        ? const <Widget>[]
+        : _pairedRows(lastPath);
     return Scaffold(
       appBar: alixAppBar(
         context,
@@ -234,33 +246,33 @@ class PickerView extends StatelessWidget {
           ? null
           : PickerBottomBar(items: barItems),
       body: CustomScrollView(
+        semanticChildCount:
+            own.length + (pairedLabel == null ? 0 : 1 + paired.length),
         slivers: [
           SliverPadding(
             // The first row sits off the bar by the same 6 that separates
             // rows from each other, so the bar reads as one more edge in
             // the rhythm.
             padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
-            sliver: SliverList.list(
-              children: [
-                if (searchOpen)
-                  PickerSearchField(
-                    onChanged: (query) => onQueryChanged?.call(query),
-                    onClose: () => onCloseSearch?.call(),
-                  ),
-                if (isSearching)
-                  ..._searchResults(lastPath)
-                else
-                  ..._listing(lastPath),
-              ],
-            ),
+            sliver: SliverList.list(children: own),
           ),
-          if (pairedLabel case final label? when !isSearching)
+          if (pairedLabel != null)
             SliverMainAxisGroup(
               slivers: [
-                PinnedHeaderSliver(child: _pairedHeader(theme, label)),
+                PinnedHeaderSliver(
+                  child: IndexedSemantics(
+                    index: own.length,
+                    child: _pairedHeader(theme, pairedLabel),
+                  ),
+                ),
                 SliverPadding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
-                  sliver: SliverList.list(children: _pairedRows(lastPath)),
+                  sliver: SliverList(
+                    delegate: SliverChildListDelegate(
+                      paired,
+                      semanticIndexOffset: own.length + 1,
+                    ),
+                  ),
                 ),
               ],
             ),
