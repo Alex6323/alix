@@ -1251,16 +1251,22 @@ void main() {
     );
   }
 
-  testWidgets('a long question shows a scrollbar and fills the screen down to the answer box', (tester) async {
+  testWidgets('a long question shows no scrollbar and fills the screen down to the answer box', (tester) async {
     tester.view.physicalSize = const Size(1080, 2280);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
     await pumpExam(tester, held: longQuestions(1));
 
-    final scrollbar = tester.widget<Scrollbar>(
+    expect(
       find.ancestor(of: find.byKey(const ValueKey('exam-question')), matching: find.byType(Scrollbar)),
+      findsNothing,
+      reason: 'no scrollbar is drawn beside the question',
     );
-    expect(scrollbar.thumbVisibility, isTrue, reason: 'the scrollbar shows without a touch');
+    final question = tester.getRect(find.byKey(const ValueKey('exam-question')));
+    final text = tester.getRect(
+      find.descendant(of: find.byKey(const ValueKey('exam-question')), matching: find.byType(Column)).first,
+    );
+    expect(text.right, question.right, reason: 'the question text $text uses the full width of $question');
     final counter = find.descendant(of: find.byType(AppBar), matching: find.byKey(const ValueKey('exam-counter')));
     expect(tester.widget<Text>(counter).data, '1/1', reason: 'the question counter sits in the header');
     final box = tester.getRect(find.byKey(const ValueKey('exam-answer-box')));

@@ -841,35 +841,16 @@ class _ExamScreenState extends State<ExamScreen> with WidgetsBindingObserver {
 
 }
 
-class _QuestionScroll extends StatefulWidget {
+class _QuestionScroll extends StatelessWidget {
   const _QuestionScroll({super.key, required this.child});
 
   final Widget child;
 
   @override
-  State<_QuestionScroll> createState() => _QuestionScrollState();
-}
-
-class _QuestionScrollState extends State<_QuestionScroll> {
-  final _controller = ScrollController();
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    return Scrollbar(
-      controller: _controller,
-      thumbVisibility: true,
-      child: SingleChildScrollView(
-        key: const ValueKey('exam-question'),
-        controller: _controller,
-        padding: const EdgeInsets.only(right: 12),
-        child: widget.child,
-      ),
+    return SingleChildScrollView(
+      key: const ValueKey('exam-question'),
+      child: child,
     );
   }
 }
