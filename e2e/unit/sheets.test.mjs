@@ -386,13 +386,12 @@ test("the picker shortcuts sheet names the configured keys", () => {
     recall: key("s"),
     reconstruct: key("<"),
     cram: key("z"),
-    mastered: key("w"),
   });
 
   run.sheets.openShortcuts();
   const html = run.panel.innerHTML;
 
-  for (const shown of ["ctrl-f", "d", "a", "s", "&lt;", "z", "w"]) {
+  for (const shown of ["ctrl-f", "d", "a", "s", "&lt;", "z"]) {
     assert.ok(html.includes(`<kbd>${shown}</kbd>`), `the sheet shows ${shown}: ${html}`);
   }
   for (const literal of ["/", "v", "1", "2", "3", "c", "m"]) {

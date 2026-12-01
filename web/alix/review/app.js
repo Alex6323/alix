@@ -45,13 +45,11 @@ const legendLeft = document.getElementById("legendLeft");
 const legendRight = document.getElementById("legendRight");
 const menuWrap = document.getElementById("menuWrap");
 const barFilter = document.getElementById("barFilter");
-const masteredBtn = document.getElementById("masteredBtn");
 // The centered header slot shows the picker search (#barFilter) or a breadcrumb
-// (#deck, during review/exam), or neither (a drill-in / mastered sub-view). The
-// Mastered jump (right side) only shows on the top picker; renderList sets it.
+// (#deck, during review/exam), or neither.
 function headerSearch() { deckEl.style.display = "none"; barFilter.style.display = ""; }
-function headerBreadcrumb() { barFilter.style.display = "none"; deckEl.style.display = ""; masteredBtn.style.display = "none"; }
-function headerNone() { barFilter.style.display = "none"; deckEl.style.display = "none"; masteredBtn.style.display = "none"; }
+function headerBreadcrumb() { barFilter.style.display = "none"; deckEl.style.display = ""; }
+function headerNone() { barFilter.style.display = "none"; deckEl.style.display = "none"; }
 // Picker nav: ⟳ re-scans the decks (same as the `r` key) and busts the icon
 // cache so regenerated emblems show without an app reload. Going back is the
 // footer's Back chip (esc), consistent with the sessions' Leave chip.
@@ -161,7 +159,6 @@ const picker = createPicker({
     legend,
     legendLeft,
     legendRight,
-    masteredBtn,
     menuWrap,
     navRefresh,
     replayLogo,

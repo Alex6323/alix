@@ -225,7 +225,6 @@ pub struct PickerKeys {
     pub open: Vec<KeyPattern>,
     pub back: Vec<KeyPattern>,
     pub filter: Vec<KeyPattern>,
-    pub mastered: Vec<KeyPattern>,
     pub depth: Vec<KeyPattern>,
     pub recognize: Vec<KeyPattern>,
     pub recall: Vec<KeyPattern>,
@@ -244,7 +243,6 @@ impl Default for PickerKeys {
             open: keys(&["l"]),
             back: keys(&["h"]),
             filter: keys(&["/", "ctrl-f"]),
-            mastered: keys(&["m"]),
             depth: keys(&["v"]),
             recognize: keys(&["1"]),
             recall: keys(&["2"]),
@@ -808,7 +806,6 @@ struct RawPicker {
     open: Option<Vec<String>>,
     back: Option<Vec<String>>,
     filter: Option<Vec<String>>,
-    mastered: Option<Vec<String>>,
     depth: Option<Vec<String>>,
     recognize: Option<Vec<String>>,
     recall: Option<Vec<String>>,
@@ -916,11 +913,6 @@ impl Config {
         assign(&mut picker.open, raw.keys.picker.open, "picker.open")?;
         assign(&mut picker.back, raw.keys.picker.back, "picker.back")?;
         assign(&mut picker.filter, raw.keys.picker.filter, "picker.filter")?;
-        assign(
-            &mut picker.mastered,
-            raw.keys.picker.mastered,
-            "picker.mastered",
-        )?;
         assign(&mut picker.depth, raw.keys.picker.depth, "picker.depth")?;
         assign(
             &mut picker.recognize,
@@ -1409,7 +1401,6 @@ pub fn default_config_toml() -> &'static str {
 # open = ["l"]                  # open the focused row
 # back = ["h"]                  # step back / cancel
 # filter = ["/", "ctrl-f"]      # start filtering
-# mastered = ["m"]              # open the Mastered window
 # depth = ["v"]                 # open the focused deck's depth menu (Esc closes it too)
 # recognize = ["1"]             # with the menu open, start at that depth;
 # recall = ["2"]                #   Enter always starts the highlighted
@@ -2209,7 +2200,6 @@ mod tests {
             open,
             back,
             filter,
-            mastered,
             depth,
             recognize,
             recall,
@@ -2246,7 +2236,6 @@ mod tests {
             ("picker.open", open),
             ("picker.back", back),
             ("picker.filter", filter),
-            ("picker.mastered", mastered),
             ("picker.depth", depth),
             ("picker.recognize", recognize),
             ("picker.recall", recall),
@@ -2292,7 +2281,7 @@ mod tests {
         assert_eq!(vec![parse_key("n").unwrap()], config.picker.down);
         assert_eq!(vec![parse_key("o").unwrap()], config.picker.open);
         assert_eq!(PickerKeys::default().up, config.picker.up);
-        assert_eq!(PickerKeys::default().mastered, config.picker.mastered);
+        assert_eq!(PickerKeys::default().depth, config.picker.depth);
     }
 
     #[test]
@@ -2399,7 +2388,6 @@ mod tests {
                     "open",
                     "back",
                     "filter",
-                    "mastered",
                     "depth",
                     "recognize",
                     "recall",

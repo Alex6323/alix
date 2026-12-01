@@ -38,7 +38,6 @@ export function createPicker({
     legend,
     legendLeft,
     legendRight,
-    masteredBtn,
     menuWrap,
     navRefresh,
     replayLogo,
@@ -64,7 +63,6 @@ export function createPicker({
     open: [{ k: "l", ctrl: false }],
     back: [{ k: "h", ctrl: false }],
     filter: [{ k: "/", ctrl: false }, { k: "f", ctrl: true }],
-    mastered: [{ k: "m", ctrl: false }],
     depth: [{ k: "v", ctrl: false }],
     recognize: [{ k: "1", ctrl: false }],
     recall: [{ k: "2", ctrl: false }],
@@ -223,9 +221,8 @@ export function createPicker({
   // Workspaces (each with its last-progress time), loose Decks, and
   // Folders and single-launch: click a deck to start its trace or review, or
   // open a workspace/folder to drill
-  // into its unlock dependency tree. 🔒 exam locked (still drillable) · 🕒 nothing due ·
-  // mastered 🎉 decks live in the Mastered window (m). The filter searches every
-  // loose deck.
+  // into its unlock dependency tree. 🔒 exam locked (still drillable) · 🕒 nothing due.
+  // The filter searches every loose deck.
   // `preloaded`, when given, skips the GET — used after a POST (e.g. setting a
   // workspace deadline) whose response is already the refreshed decks payload,
   // so the round trip stays singular instead of following up with a fetch.
@@ -278,17 +275,11 @@ export function createPicker({
       return;
     }
 
-    // Every mastered (exam-passed) deck across the catalog, for the m window.
-    const mastered = recent.filter(d => d.mastered);
-    for (const g of workspaces.concat(folders)) for (const m of g.members) if (m.mastered) mastered.push(m);
-
     // Can a row be started now, at *any* depth? Drilling is never gated by the
     // prerequisite lock (only the exam is - an exam-locked deck's `examable_now` is
     // false), so a gated view refuses only a deck with nothing due at any depth.
     // `reviewable` already folds in trace handling alongside the per-depth
-    // due-ness, so this reads as "any depth or trace is startable". The
-    // Mastered window is
-    // ungated — a finished deck can be reopened to cram or re-examine.
+    // due-ness, so this reads as "any depth or trace is startable".
     // An "error" row (unreadable progress document) is never startable, even
     // ungated: the server refuses the select, so offering it is a dead click.
     const canStart = (it, gated) => it.state !== "error" && (it.reviewable || !gated);
@@ -507,8 +498,7 @@ export function createPicker({
 
     // Renders a grouped list with a filter, focus-driven primary button, and
     // keyboard navigation. `groups` is [{ title, rows }] (title null = no
-    // header). `gated` is informational; `back` (Esc/h) leaves the view;
-    // `allowMastered` binds the m key + a chip to the Mastered window.
+    // header). `gated` is informational; `back` (Esc/h) leaves the view.
     function renderList(opts) {
       selectEsc = opts.back || null;
       stage.innerHTML = ""; legend.innerHTML = "";
@@ -533,17 +523,11 @@ export function createPicker({
       if (opts.ledeDesc) wrap.appendChild(el("div", "lede-desc", opts.ledeDesc));
       let filter;
       if (opts.headerFilter) {
-        // The picker's search and Mastered jump live in the header; no in-content box.
+        // The picker's search lives in the header; no in-content box.
         headerSearch();
         filter = barFilter;
         filter.value = sessionStorage.getItem("alix.lastFilter") || "";
         sessionStorage.removeItem("alix.lastFilter");
-        if (opts.allowMastered && mastered.length) {
-          masteredBtn.style.display = "";
-          masteredBtn.onclick = renderMastered;
-        } else {
-          masteredBtn.style.display = "none";
-        }
       } else {
         headerNone();
         filter = el("input", "deck-filter");
@@ -1096,7 +1080,7 @@ export function createPicker({
         // g/G/Home/End jump to ends; / or Ctrl-F focus the filter; b browses;
         // a augments; d opens "Ready by…" (a real workspace only); the depth
         // key (v) opens the depth menu (same gate as its ▾ chip, and only when
-        // that chip is enabled); m opens Mastered.
+        // that chip is enabled).
         if (e.key === "ArrowDown" || hit(e, keys.down)) { e.preventDefault(); if (idx < v.length - 1) v[idx + 1].focus(); }
         else if (e.key === "ArrowUp" || hit(e, keys.up)) { e.preventDefault(); if (idx > 0) v[idx - 1].focus(); } // stays on the first row; the filter is only reachable via / or Ctrl-F
         else if (e.key === "g" || e.key === "Home") { e.preventDefault(); if (v.length) v[0].focus(); }
@@ -1109,7 +1093,6 @@ export function createPicker({
         else if (e.key === "d" && cur && cur._open && cur._open.state === "workspace") { e.preventDefault(); deadlinePromptOpen = true; syncPrimary(); }
         else if (hit(e, keys.depth) && hasDepthSplit(cur) && canOpenDepths(cur._item, cur._gated)) { e.preventDefault(); depthMenuOpen = true; cramOn = false; trackOn = null; skipIntroOn = false; syncPrimary(); }
         else if (e.key === "r") { e.preventDefault(); refresh(); } // re-scan the decks (also the ⟳ nav button)
-        else if (opts.allowMastered && hit(e, keys.mastered)) { e.preventDefault(); renderMastered(); }
         else if (e.key === "x" && cur && cur._item && cur._item.examable_now) {
           e.preventDefault(); launchExam(cur);
         }
@@ -1135,14 +1118,14 @@ export function createPicker({
       if (workspaces.length) groups.push({ title: "Workspaces", rows: workspaces.map(openRow) });
       if (recent.length) groups.push({
         title: "Decks",
-        // Finished and locked decks remain reachable through search.
-        rows: recent.map(d => deckRow(d, true, null, d.state !== "finished" && !d.locked)),
+        // Locked decks remain reachable through search.
+        rows: recent.map(d => deckRow(d, true, null, !d.locked)),
       });
       if (folders.length) groups.push({ title: "Folders", rows: folders.map(openRow) });
       flagLast(groups.flatMap(g => g.rows));
       renderList({
         headerFilter: true,
-        groups, back: null, allowMastered: true,
+        groups, back: null,
       });
     }
 
@@ -1158,18 +1141,7 @@ export function createPicker({
         ledeDesc: grp.description || null,
         deadline: grp.deadline || null,
         groups: [{ title: null, rows: flagLast(grp.members.map(m => deckRow(m, true, grp.name, true, true))) }],
-        back, allowMastered: false,
-      });
-    }
-
-    // The Mastered window: every exam-passed deck, ungated so it can be reopened.
-    // A flat list — drop the tree guides a workspace member would otherwise carry.
-    function renderMastered() {
-      renderList({
-        headerFilter: true,
-        lede: "mastered \u{1F389} (reopen a deck to cram or re-examine)",
-        groups: [{ title: null, rows: mastered.map(d => deckRow({ ...d, tree: "" }, false, null, true, false)) }],
-        back: renderTop, allowMastered: false,
+        back,
       });
     }
 

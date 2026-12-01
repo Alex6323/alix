@@ -133,8 +133,9 @@ latest review, introduced or walked card, or exam sitting), or on the top
 list the workspace or folder that holds it. The cursor starts on that row
 when the picker opens, so Enter continues there. Inside a workspace the mark
 is on that workspace's own last deck. A row hidden from the list until you
-search (a finished or locked loose deck) is not marked; the mark then goes
-to the latest row that is shown.
+search (a locked loose deck) is not marked; the mark then goes to the
+latest row that is shown. A mastered deck is an ordinary row: it stays in
+the list, and you can cram it from the depth menu or sit its exam again.
 
 ## Library actions
 

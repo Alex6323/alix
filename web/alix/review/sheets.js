@@ -436,7 +436,6 @@ export function createSheets({
       kbd(keys.reconstruct) + ' (' + kbd(keys.cram) + ' crams)</span>' +
       '<kbd>b</kbd><span>browse the deck</span>' +
       '<kbd>x</kbd><span>take the exam</span>' +
-      kbd(keys.mastered) + '<span>mastered decks</span>' +
       '<kbd>g / G</kbd><span>top / bottom</span>' +
       '<kbd>← →</kbd><span>step regions (in the focus drawer)</span>' +
       '<kbd>r</kbd><span>refresh the deck list</span>' +

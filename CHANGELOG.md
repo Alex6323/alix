@@ -305,6 +305,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Removed
 
+- Web picker: the Mastered window, its header button and its key (`m`)
+  are gone. A mastered deck is an ordinary row and stays in the main list
+  without a search; cram it from the depth menu or sit its exam again from
+  there. The `[keys.picker]` key `mastered` no longer exists; a config file
+  that sets it fails to load as an unknown key.
+
 - Breaking: the deck frontmatter key `source` and the workspace `alix.toml`
   key `source` are gone, and with them URL exam material. A deck that still
   declares `source:` gets the ordinary unknown-key lint; an `alix.toml` that
