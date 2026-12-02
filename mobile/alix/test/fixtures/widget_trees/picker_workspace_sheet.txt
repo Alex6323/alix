@@ -40,6 +40,7 @@ CustomPaint
                         Expanded
                           Column
                             Text("Workspace")
+      SizedBox(width=null, height=0.0)
       ConstrainedBox
         AppBar
           Material
@@ -91,6 +92,7 @@ CustomPaint
   Scaffold
     Material
       SizedBox(width=0.0, height=0.0)
+      SizedBox(width=null, height=0.0)
       ConstrainedBox
         AppBar
           Material

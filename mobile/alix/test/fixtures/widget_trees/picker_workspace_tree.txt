@@ -71,6 +71,7 @@ Scaffold
                             SizedBox(width=8.0, height=null)
                             SizedBox(width=32.0, height=null) key=[<'picker-strip-count'>]
                               Text("1")
+    SizedBox(width=null, height=0.0)
     ConstrainedBox
       AppBar
         Material

@@ -16,6 +16,7 @@ Scaffold
                           Center
                       Flexible
                         Text("Tutorial")
+    SizedBox(width=null, height=0.0)
     ConstrainedBox
       AppBar
         Material

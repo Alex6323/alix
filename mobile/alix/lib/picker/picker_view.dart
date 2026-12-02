@@ -295,7 +295,20 @@ class PickerView extends StatelessWidget {
                 ),
               ],
             ),
-          const SliverPadding(padding: EdgeInsets.only(bottom: 24)),
+          // Breathing room after the last row, only where the rows already
+          // need scrolling: on a list that fits it would be the one thing
+          // that scrolls.
+          SliverLayoutBuilder(
+            builder: (_, constraints) => SliverToBoxAdapter(
+              child: SizedBox(
+                height:
+                    constraints.precedingScrollExtent >
+                        constraints.viewportMainAxisExtent
+                    ? 24
+                    : 0,
+              ),
+            ),
+          ),
         ],
       ),
     );

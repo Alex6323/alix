@@ -61,6 +61,7 @@ Scaffold
                       Expanded
                         Column
                           Text("Workspace")
+    SizedBox(width=null, height=0.0)
     ConstrainedBox
       AppBar
         Material
