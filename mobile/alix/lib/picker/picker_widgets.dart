@@ -108,8 +108,14 @@ class PickerBottomBar extends StatelessWidget {
 
   final List<PickerBarItem> items;
 
-  /// Held on the screen's centre line; [items] split to its left and right.
+  /// Placed in the middle of [items]; with an odd number of them it follows
+  /// the extra one.
   final PickerBarItem? centre;
+
+  List<PickerBarItem> get _ordered => switch (centre) {
+    null => items,
+    final centre => [...items]..insert((items.length + 1) ~/ 2, centre),
+  };
 
   static const double height = 64;
 
@@ -126,40 +132,13 @@ class PickerBottomBar extends StatelessWidget {
         top: false,
         child: SizedBox(
           height: height,
-          child: switch (centre) {
-            null => _side(items),
-            final centre => _aroundCentre(centre),
-          },
-        ),
-      ),
-    );
-  }
-}
-
-Widget _side(List<PickerBarItem> items) => Row(
-  children: [
-    for (final item in items) Expanded(child: _PickerBarButton(item: item)),
-  ],
-);
-
-extension on PickerBottomBar {
-  /// Both sides get the same width, so the centre item stays centred. The
-  /// centre takes the width its label needs, up to half the bar.
-  Widget _aroundCentre(PickerBarItem centre) {
-    final leftCount = (items.length + 1) ~/ 2;
-    return LayoutBuilder(
-      builder: (context, constraints) => Row(
-        children: [
-          Expanded(child: _side(items.sublist(0, leftCount))),
-          ConstrainedBox(
-            constraints: BoxConstraints(
-              minWidth: 72,
-              maxWidth: constraints.maxWidth / 2,
-            ),
-            child: _PickerBarButton(item: centre),
+          child: Row(
+            children: [
+              for (final item in _ordered)
+                Expanded(child: _PickerBarButton(item: item)),
+            ],
           ),
-          Expanded(child: _side(items.sublist(leftCount))),
-        ],
+        ),
       ),
     );
   }

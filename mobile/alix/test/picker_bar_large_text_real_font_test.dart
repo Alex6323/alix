@@ -45,11 +45,7 @@ void main() {
         ),
       );
 
-      expect(
-        tester.getCenter(find.byKey(const Key('bar-continue'))).dx,
-        width / 2,
-      );
-      for (final key in ['bar-search', 'bar-sync', 'bar-new']) {
+      for (final key in ['bar-search', 'bar-sync', 'bar-new', 'bar-continue']) {
         expect(
           tester.getSize(find.byKey(Key(key))).width,
           greaterThanOrEqualTo(48),

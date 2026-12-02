@@ -53,8 +53,8 @@ controls as they apply: **Switch** once two desktops are paired, **Sync**
 while paired, and **Add** while paired (dimmed while the server is out of
 reach), which generates a deck on the server from a URL. Inside a workspace
 it holds Search, **Configure** (the workspace's settings), Add and Continue;
-inside a plain folder, Search, Add and Continue. Continue sits in the middle
-of the bar, the other controls to its left and right. A mastered deck is listed
+inside a plain folder, Search, Add and Continue. The items are
+spaced evenly, with Continue in the middle place (the third of four). A mastered deck is listed
 like any other, its exam line naming the standing.
 
 The row you last worked on among those the screen shows has its title in
