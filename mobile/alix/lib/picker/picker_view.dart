@@ -5,7 +5,7 @@ import 'package:alix_mobile/picker/picker_widgets.dart';
 import 'package:alix_mobile/sync_client.dart' show SyncEntry;
 import 'package:alix_mobile/theme.dart';
 
-typedef PickerMenuEntry = ({String label, VoidCallback onSelected});
+typedef PickerMenuEntry = ({String label, IconData icon, VoidCallback onSelected});
 
 typedef _LastRow = ({String path, VoidCallback? open});
 
@@ -239,7 +239,16 @@ class PickerView extends StatelessWidget {
               onSelected: (open) => open(),
               itemBuilder: (_) => [
                 for (final entry in menu)
-                  PopupMenuItem(value: entry.onSelected, child: Text(entry.label)),
+                  PopupMenuItem(
+                    value: entry.onSelected,
+                    child: Row(
+                      children: [
+                        Icon(entry.icon, size: 22),
+                        const SizedBox(width: 16),
+                        Text(entry.label),
+                      ],
+                    ),
+                  ),
               ],
             ),
         ],

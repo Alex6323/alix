@@ -1441,10 +1441,10 @@ class _PickerScreenState extends State<PickerScreen> {
               ? const []
               : [
                   if (widget.onSetTheme != null)
-                    (label: 'Theme', onSelected: _themeSheet),
-                  (label: 'Tutorial', onSelected: _openTutorial),
-                  (label: 'Support Alix', onSelected: _supportSheet),
-                  (label: 'Settings', onSelected: _openSettings),
+                    (label: 'Theme', icon: Icons.palette_outlined, onSelected: _themeSheet),
+                  (label: 'Tutorial', icon: Icons.school_outlined, onSelected: _openTutorial),
+                  (label: 'Support Alix', icon: Icons.favorite_border, onSelected: _supportSheet),
+                  (label: 'Settings', icon: Icons.settings_outlined, onSelected: _openSettings),
                 ],
           title: widget.title,
           onOpenEntry: _openEntry,

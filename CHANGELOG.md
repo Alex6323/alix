@@ -325,7 +325,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Mobile: the main list's top bar has the app's name at the left and a
   three-dot menu at the right holding Theme, Tutorial, Support Alix and
-  Settings. The Settings page keeps Connected devices and About; its
+  Settings, each with its glyph. The Settings page keeps Connected devices and
+  About; its
   "Paired server" row is gone (the bottom bar's Switch item opens the same
   sheet) and "Generate deck" is now the bottom bar's "Add" item, shown while
   a pairing is saved and dimmed while the server is out of reach. The bar's

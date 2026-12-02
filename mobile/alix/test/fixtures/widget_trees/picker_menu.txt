@@ -99,19 +99,39 @@ CustomPaint
                 ConstrainedBox
                   Padding(EdgeInsets(12.0, 0.0, 12.0, 0.0))
                     Align
-                      Text("Theme")
+                      Row
+                        Icon(f24f)
+                          SizedBox(width=22.0, height=22.0)
+                            Center
+                        SizedBox(width=16.0, height=null)
+                        Text("Theme")
               InkWell(tap=true, longPress=false)
                 ConstrainedBox
                   Padding(EdgeInsets(12.0, 0.0, 12.0, 0.0))
                     Align
-                      Text("Tutorial")
+                      Row
+                        Icon(f33c)
+                          SizedBox(width=22.0, height=22.0)
+                            Center
+                        SizedBox(width=16.0, height=null)
+                        Text("Tutorial")
               InkWell(tap=true, longPress=false)
                 ConstrainedBox
                   Padding(EdgeInsets(12.0, 0.0, 12.0, 0.0))
                     Align
-                      Text("Support Alix")
+                      Row
+                        Icon(e25c)
+                          SizedBox(width=22.0, height=22.0)
+                            Center
+                        SizedBox(width=16.0, height=null)
+                        Text("Support Alix")
               InkWell(tap=true, longPress=false)
                 ConstrainedBox
                   Padding(EdgeInsets(12.0, 0.0, 12.0, 0.0))
                     Align
-                      Text("Settings")
+                      Row
+                        Icon(f36e)
+                          SizedBox(width=22.0, height=22.0)
+                            Center
+                        SizedBox(width=16.0, height=null)
+                        Text("Settings")
