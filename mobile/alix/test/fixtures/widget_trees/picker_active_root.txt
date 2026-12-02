@@ -100,7 +100,7 @@ Scaffold
                             Center
                         SizedBox(width=null, height=4.0)
                         Text("Search")
-            SizedBox(width=84.0, height=null)
+            ConstrainedBox
               InkWell(tap=false, longPress=false) key=[<'bar-continue'>]
                 Opacity(0.40)
                   Column

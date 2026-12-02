@@ -111,8 +111,6 @@ class PickerBottomBar extends StatelessWidget {
   /// Held on the screen's centre line; [items] split to its left and right.
   final PickerBarItem? centre;
 
-  static const double _centreWidth = 84;
-
   static const double height = 64;
 
   @override
@@ -130,16 +128,7 @@ class PickerBottomBar extends StatelessWidget {
           height: height,
           child: switch (centre) {
             null => _side(items),
-            final centre => Row(
-              children: [
-                Expanded(child: _side(items.sublist(0, (items.length + 1) ~/ 2))),
-                SizedBox(
-                  width: _centreWidth,
-                  child: _PickerBarButton(item: centre),
-                ),
-                Expanded(child: _side(items.sublist((items.length + 1) ~/ 2))),
-              ],
-            ),
+            final centre => _aroundCentre(centre),
           },
         ),
       ),
@@ -152,6 +141,29 @@ Widget _side(List<PickerBarItem> items) => Row(
     for (final item in items) Expanded(child: _PickerBarButton(item: item)),
   ],
 );
+
+extension on PickerBottomBar {
+  /// Both sides get the same width, so the centre item stays centred. The
+  /// centre takes the width its label needs, up to half the bar.
+  Widget _aroundCentre(PickerBarItem centre) {
+    final leftCount = (items.length + 1) ~/ 2;
+    return LayoutBuilder(
+      builder: (context, constraints) => Row(
+        children: [
+          Expanded(child: _side(items.sublist(0, leftCount))),
+          ConstrainedBox(
+            constraints: BoxConstraints(
+              minWidth: 72,
+              maxWidth: constraints.maxWidth / 2,
+            ),
+            child: _PickerBarButton(item: centre),
+          ),
+          Expanded(child: _side(items.sublist(leftCount))),
+        ],
+      ),
+    );
+  }
+}
 
 class _PickerBarButton extends StatelessWidget {
   const _PickerBarButton({required this.item});
