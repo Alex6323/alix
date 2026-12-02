@@ -218,10 +218,8 @@ void main() {
       await tester.runAsync(() async {
         await tester.tap(find.byKey(const Key('bar-sync')));
         final deadline = DateTime.now().add(const Duration(seconds: 2));
-        while ((port.pullCalls.isEmpty || !syncIdle()) &&
-            DateTime.now().isBefore(deadline)) {
+        while (port.pullCalls.isEmpty && DateTime.now().isBefore(deadline)) {
           await Future<void>.delayed(const Duration(milliseconds: 5));
-          await tester.pump(const Duration(milliseconds: 50));
         }
         await tester.pumpAndSettle();
       });
@@ -345,10 +343,8 @@ void main() {
       await tester.runAsync(() async {
         await tester.tap(find.text('Biology'));
         final deadline = DateTime.now().add(const Duration(seconds: 2));
-        while ((port.pullCalls.isEmpty || !syncIdle()) &&
-            DateTime.now().isBefore(deadline)) {
+        while (port.pullCalls.isEmpty && DateTime.now().isBefore(deadline)) {
           await Future<void>.delayed(const Duration(milliseconds: 5));
-          await tester.pump(const Duration(milliseconds: 50));
         }
         await tester.pumpAndSettle();
       });

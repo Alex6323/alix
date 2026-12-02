@@ -91,7 +91,6 @@ class PickerBarItem {
     required this.label,
     required this.icon,
     this.brand = false,
-    this.spinning = false,
     required this.onPressed,
   });
 
@@ -101,9 +100,6 @@ class PickerBarItem {
 
   /// Drawn in the wordmark's orange: the item that opens the marked row.
   final bool brand;
-
-  /// The glyph turns for as long as this holds: the item's work is running.
-  final bool spinning;
   final VoidCallback? onPressed;
 }
 
@@ -161,7 +157,6 @@ class _PickerBarButton extends StatelessWidget {
     final theme = Theme.of(context);
     final tokens = theme.alix;
     final enabled = item.onPressed != null;
-    final spins = item.spinning && !MediaQuery.disableAnimationsOf(context);
     return Semantics(
       button: true,
       enabled: enabled,
@@ -169,14 +164,11 @@ class _PickerBarButton extends StatelessWidget {
         key: item.key,
         onTap: item.onPressed,
         child: Opacity(
-          opacity: enabled || spins ? 1 : 0.4,
+          opacity: enabled ? 1 : 0.4,
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              _SpinningGlyph(
-                spinning: spins,
-                child: Icon(item.icon, color: item.brand ? alixBrand : null),
-              ),
+              Icon(item.icon, color: item.brand ? alixBrand : null),
               const SizedBox(height: 4),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 2),
@@ -199,60 +191,6 @@ class _PickerBarButton extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-class _SpinningGlyph extends StatefulWidget {
-  const _SpinningGlyph({required this.spinning, required this.child});
-
-  final bool spinning;
-  final Widget child;
-
-  @override
-  State<_SpinningGlyph> createState() => _SpinningGlyphState();
-}
-
-class _SpinningGlyphState extends State<_SpinningGlyph>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _turn = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 1200),
-  )..addStatusListener(_onTurnEnd);
-
-  @override
-  void initState() {
-    super.initState();
-    if (widget.spinning) _turn.forward();
-  }
-
-  @override
-  void didUpdateWidget(_SpinningGlyph old) {
-    super.didUpdateWidget(old);
-    if (widget.spinning && !_turn.isAnimating) _turn.forward(from: 0);
-  }
-
-  // A turn under way always finishes, so the glyph never jumps upright.
-  void _onTurnEnd(AnimationStatus status) {
-    if (status != AnimationStatus.completed) return;
-    if (widget.spinning) {
-      _turn.forward(from: 0);
-    } else {
-      _turn.value = 0;
-    }
-  }
-
-  @override
-  void dispose() {
-    _turn.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return RotationTransition(
-      turns: ReverseAnimation(_turn),
-      child: widget.child,
     );
   }
 }

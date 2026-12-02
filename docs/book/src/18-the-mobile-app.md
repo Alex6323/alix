@@ -232,8 +232,7 @@ needs you (an error, a conflict, a deck the server left out, or a replaced,
 refused or orphaned entry) leaves a status line above the deck list until
 you open it. The notice belongs to the list: it goes when you open a deck
 or leave the list. While a cycle runs nothing is added to the screen: the
-**Sync** glyph in the bottom bar turns until it ends (with the system's
-animations switched off it is dimmed instead). Tapping
+**Sync** glyph in the bottom bar is dimmed until it ends. Tapping
 **Details** or the status line opens the
 full report: landed, pushed, kept,
 phone-only, removed, replaced, renamed, and refused categories, plus **left out on

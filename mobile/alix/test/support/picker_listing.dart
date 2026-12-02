@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/services.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:alix_mobile/picker/picker_view.dart';
@@ -16,13 +16,6 @@ import 'package:alix_mobile/picker/picker_widgets.dart' show PickerTierStrip;
 /// `runAsync`, bounded so a stalled core fails the test instead of hanging
 /// it. A test that builds a picker without a `supportDir` registers
 /// [answerPathProvider] in `setUp` first.
-/// A running cycle turns the Sync glyph without end, so nothing settles
-/// until it is over.
-bool syncIdle() {
-  final sync = find.byKey(const Key('bar-sync')).evaluate();
-  return sync.every((element) => (element.widget as InkWell).onTap != null);
-}
-
 Future<void> settlePicker(
   WidgetTester tester, {
   bool Function()? until,
@@ -32,10 +25,10 @@ Future<void> settlePicker(
     final deadline = DateTime.now().add(const Duration(seconds: 5));
     while (DateTime.now().isBefore(deadline)) {
       await tester.pump(const Duration(milliseconds: 50));
-      final listed =
-          until?.call() ??
-          (_everyPickerListed() && (!strips || _everyStripFilled()));
-      if (listed && syncIdle()) return;
+      if (until?.call() ??
+          (_everyPickerListed() && (!strips || _everyStripFilled()))) {
+        return;
+      }
       await Future<void>.delayed(const Duration(milliseconds: 5));
     }
     fail('a picker never finished its listing');
