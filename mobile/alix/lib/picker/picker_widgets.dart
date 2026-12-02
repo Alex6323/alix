@@ -104,9 +104,14 @@ class PickerBarItem {
 }
 
 class PickerBottomBar extends StatelessWidget {
-  const PickerBottomBar({super.key, required this.items});
+  const PickerBottomBar({super.key, required this.items, this.centre});
 
   final List<PickerBarItem> items;
+
+  /// Held on the screen's centre line; [items] split to its left and right.
+  final PickerBarItem? centre;
+
+  static const double _centreWidth = 84;
 
   static const double height = 64;
 
@@ -123,17 +128,30 @@ class PickerBottomBar extends StatelessWidget {
         top: false,
         child: SizedBox(
           height: height,
-          child: Row(
-            children: [
-              for (final item in items)
-                Expanded(child: _PickerBarButton(item: item)),
-            ],
-          ),
+          child: switch (centre) {
+            null => _side(items),
+            final centre => Row(
+              children: [
+                Expanded(child: _side(items.sublist(0, (items.length + 1) ~/ 2))),
+                SizedBox(
+                  width: _centreWidth,
+                  child: _PickerBarButton(item: centre),
+                ),
+                Expanded(child: _side(items.sublist((items.length + 1) ~/ 2))),
+              ],
+            ),
+          },
         ),
       ),
     );
   }
 }
+
+Widget _side(List<PickerBarItem> items) => Row(
+  children: [
+    for (final item in items) Expanded(child: _PickerBarButton(item: item)),
+  ],
+);
 
 class _PickerBarButton extends StatelessWidget {
   const _PickerBarButton({required this.item});

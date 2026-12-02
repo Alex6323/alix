@@ -36,33 +36,26 @@ CustomPaint
           SizedBox(width=null, height=64.0)
             Row
               Expanded
-                InkWell(tap=true, longPress=false) key=[<'bar-search'>]
-                  Opacity(1.00)
-                    Column
-                      Icon(e567)
-                        SizedBox(width=24.0, height=24.0)
-                          Center
-                      SizedBox(width=null, height=4.0)
-                      Text("Search")
-              Expanded
-                InkWell(tap=true, longPress=false) key=[<'bar-sync'>]
-                  Opacity(1.00)
-                    Column
-                      Icon(e62f)
-                        SizedBox(width=24.0, height=24.0)
-                          Center
-                      SizedBox(width=null, height=4.0)
-                      Text("Sync")
-              Expanded
-                InkWell(tap=true, longPress=false) key=[<'bar-new'>]
-                  Opacity(1.00)
-                    Column
-                      Icon(e047)
-                        SizedBox(width=24.0, height=24.0)
-                          Center
-                      SizedBox(width=null, height=4.0)
-                      Text("Add")
-              Expanded
+                Row
+                  Expanded
+                    InkWell(tap=true, longPress=false) key=[<'bar-search'>]
+                      Opacity(1.00)
+                        Column
+                          Icon(e567)
+                            SizedBox(width=24.0, height=24.0)
+                              Center
+                          SizedBox(width=null, height=4.0)
+                          Text("Search")
+                  Expanded
+                    InkWell(tap=true, longPress=false) key=[<'bar-sync'>]
+                      Opacity(1.00)
+                        Column
+                          Icon(e62f)
+                            SizedBox(width=24.0, height=24.0)
+                              Center
+                          SizedBox(width=null, height=4.0)
+                          Text("Sync")
+              SizedBox(width=84.0, height=null)
                 InkWell(tap=false, longPress=false) key=[<'bar-continue'>]
                   Opacity(0.40)
                     Column
@@ -71,6 +64,17 @@ CustomPaint
                           Center
                       SizedBox(width=null, height=4.0)
                       Text("Continue")
+              Expanded
+                Row
+                  Expanded
+                    InkWell(tap=true, longPress=false) key=[<'bar-new'>]
+                      Opacity(1.00)
+                        Column
+                          Icon(e047)
+                            SizedBox(width=24.0, height=24.0)
+                              Center
+                          SizedBox(width=null, height=4.0)
+                          Text("Add")
       Stack
   ConstrainedBox
   Padding(EdgeInsets.zero)

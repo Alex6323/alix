@@ -188,21 +188,22 @@ class PickerView extends StatelessWidget {
           icon: Icons.add,
           onPressed: newEnabled ? open : null,
         ),
-      if (onOpenLast != null)
-        PickerBarItem(
-          key: const Key('bar-continue'),
-          label: 'Continue',
-          icon: Icons.not_started_outlined,
-          brand: true,
-          onPressed: last?.open,
-        ),
     ];
+    final continueItem = onOpenLast == null
+        ? null
+        : PickerBarItem(
+            key: const Key('bar-continue'),
+            label: 'Continue',
+            icon: Icons.not_started_outlined,
+            brand: true,
+            onPressed: last?.open,
+          );
     return PopScope(
       canPop: !searchOpen,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) onCloseSearch?.call();
       },
-      child: _scaffold(context, theme, barTitle, barItems, lastPath),
+      child: _scaffold(context, theme, barTitle, barItems, continueItem, lastPath),
     );
   }
 
@@ -211,6 +212,7 @@ class PickerView extends StatelessWidget {
     ThemeData theme,
     String? barTitle,
     List<PickerBarItem> barItems,
+    PickerBarItem? continueItem,
     String? lastPath,
   ) {
     final own = [
@@ -253,9 +255,9 @@ class PickerView extends StatelessWidget {
             ),
         ],
       ),
-      bottomNavigationBar: barItems.isEmpty
+      bottomNavigationBar: barItems.isEmpty && continueItem == null
           ? null
-          : PickerBottomBar(items: barItems),
+          : PickerBottomBar(items: barItems, centre: continueItem),
       body: CustomScrollView(
         semanticChildCount:
             own.length + (pairedLabel == null ? 0 : 1 + paired.length),

@@ -2568,7 +2568,7 @@ void main() {
           2,
           0,
           ['M'],
-          ['Search', 'Configure', 'Continue'],
+          ['Search', 'Continue', 'Configure'],
         ],
         reason: 'Continue on the main list opens the workspace, no deck yet',
       );
