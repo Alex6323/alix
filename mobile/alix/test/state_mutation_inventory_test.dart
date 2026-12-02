@@ -93,8 +93,8 @@ void main() {
       ],
       [
         'lib/review_screen.dart:391',
-        'lib/picker_screen.dart:1069',
-        'lib/picker_screen.dart:1421',
+        'lib/picker_screen.dart:1085',
+        'lib/picker_screen.dart:1437',
         'lib/picker/generate_sheet.dart:42',
         'lib/trace_screen.dart:129',
         'lib/walk_screen.dart:226',
@@ -145,6 +145,7 @@ void main() {
           'the paired deadline added two methods above the second site; '
           'the bottom bar added the workspace sheet above both; the last '
           'row replaced the continue opener and its stored deck, removing '
+          'lines above both; the sync notice added a method and listener '
           'lines above both; '
           'generate_sheet.dart is unchanged',
     );
@@ -164,7 +165,7 @@ void main() {
           ..._sites(path, 'Timer.periodic('),
         ],
       ],
-      ['lib/picker_screen.dart:406', 'lib/picker/generate_controller.dart:142'],
+      ['lib/picker_screen.dart:422', 'lib/picker/generate_controller.dart:142'],
     );
     expect([
       for (final path in paths) ..._sites(path, 'StreamSubscription'),

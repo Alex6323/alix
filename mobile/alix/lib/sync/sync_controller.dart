@@ -86,15 +86,28 @@ class SyncController extends ChangeNotifier {
   List<SyncEntryState> _pairedEntriesCache = const [];
 
   /// One line for the picker's status readout while a cycle runs or its
-  /// last report is unread; null the rest of the time.
+  /// last report is unread and needs attention; null the rest of the time.
   String? get statusLine {
     if (_running) {
       return _runningEntry == null
           ? 'Syncing your decks…'
           : 'Syncing $_runningEntry…';
     }
-    if (_reportUnread && _lastReport != null) return _lastReport!.summary();
+    final report = _lastReport;
+    if (_reportUnread && report != null && report.needsAttention) {
+      return report.summary();
+    }
     return null;
+  }
+
+  /// The summary of an unread report that needs no attention, which this
+  /// call marks read; null while a cycle runs or when there is none.
+  String? takeNotice() {
+    final report = _lastReport;
+    if (_running || !_reportUnread || report == null) return null;
+    if (report.needsAttention) return null;
+    _reportUnread = false;
+    return report.summary();
   }
 
   /// Marks the last report read; the picker's status line clears.

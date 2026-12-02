@@ -125,6 +125,9 @@ class _YieldingHeldConflictController extends ChangeNotifier
   String? get statusLine => null;
 
   @override
+  String? takeNotice() => null;
+
+  @override
   List<SyncEntryState> get pairedEntries => [
     SyncEntryState(
       entry: 'ws',

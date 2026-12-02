@@ -296,7 +296,9 @@ void main() {
         isTrue,
         reason: 'the spec requires the sync report to list pushed decks',
       );
-      expect(controller.statusLine, contains('pushed'));
+      expect(controller.statusLine, isNull);
+      expect(controller.takeNotice(), contains('pushed'));
+      expect(controller.reportUnread, isFalse);
     });
 
     test('a pairing-expired push ends the cycle', () async {
@@ -1588,7 +1590,7 @@ void main() {
   });
 
   group('statusLine', () {
-    test('names the tapped entry while running, then the report', () async {
+    test('names the tapped entry while running, then the notice', () async {
       final gate = Completer<void>();
       final port = FakeSyncPort(rootId: 'root-a', rootDir: scratch.path);
       port.entriesImpl = () async {
@@ -1609,9 +1611,9 @@ void main() {
       gate.complete();
       await future;
 
-      expect(controller.statusLine, 'Synced: up to date');
-      controller.markReportRead();
       expect(controller.statusLine, isNull);
+      expect(controller.takeNotice(), 'Synced: up to date');
+      expect(controller.takeNotice(), isNull);
     });
 
     test(

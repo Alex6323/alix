@@ -176,6 +176,7 @@ class _PickerScreenState extends State<PickerScreen> {
     _hasPairings.dispose();
     _examStateClient?.close();
     _syncController?.removeListener(_controller.reload);
+    _syncController?.removeListener(_announceSync);
     _controller.dispose();
     // Only dispose a controller this screen built itself; one forwarded
     // through widget.syncController is still owned by whichever screen
@@ -194,6 +195,20 @@ class _PickerScreenState extends State<PickerScreen> {
   void _attachSyncController(SyncController controller) {
     _syncController = controller;
     controller.addListener(_controller.reload);
+    controller.addListener(_announceSync);
+  }
+
+  void _announceSync() {
+    if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? true)) return;
+    final notice = _syncController?.takeNotice();
+    if (notice == null) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        key: const Key('sync-notice'),
+        content: Text(notice, maxLines: 1, overflow: TextOverflow.ellipsis),
+        action: SnackBarAction(label: 'Details', onPressed: _openSyncReport),
+      ),
+    );
   }
 
   /// Detaches [_syncController] from `_controller.reload`, disposes it
@@ -205,6 +220,7 @@ class _PickerScreenState extends State<PickerScreen> {
     final stale = _syncController;
     if (stale != null) {
       stale.removeListener(_controller.reload);
+      stale.removeListener(_announceSync);
       stale.dispose();
     }
     _syncController = null;

@@ -90,22 +90,46 @@ void main() {
   }
 
   testWidgets(
-    'the app-open cycle leaves an unread one-line status that truncates '
-    'and opens the report sheet on tap',
+    'a cycle that needs no attention shows a brief notice, never a status '
+    'line, and the notice opens the report sheet',
     (tester) async {
       final support = tempDir('alix-sync-status-support-');
       final root = await pairedRoot(support);
       final port = FakeSyncPort(rootId: 'root-test0000000000000000000000', rootDir: root.path);
-      // A renamed pair makes the cycle non-empty (an empty cycle now leaves
-      // no status line at all) without changing the summary text: only
-      // landed/conflicts/refused/orphaned feed it.
       port.tidyRenamedImpl = (listed) => const [
         SyncRenamedEntry(old: 'A', new_: 'B'),
       ];
 
       await pumpPaired(tester, root: root, support: support, port: port);
 
-      expect(find.text('Synced: up to date'), findsOneWidget);
+      expect(find.byKey(const Key('sync-status')), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('sync-notice')),
+          matching: find.text('Synced: up to date'),
+        ),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.text('Details'));
+      await tester.pumpAndSettle();
+      expect(find.byType(SyncReportSheet), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'a cycle that needs attention leaves a one-line status that truncates '
+    'and opens the report sheet on tap',
+    (tester) async {
+      final support = tempDir('alix-sync-status-attention-support-');
+      final root = await pairedRoot(support);
+      final port = FakeSyncPort(rootId: 'root-test0000000000000000000000', rootDir: root.path);
+      port.pairedOrphansImpl = (listed) => const ['Gone'];
+
+      await pumpPaired(tester, root: root, support: support, port: port);
+
+      expect(find.byKey(const Key('sync-notice')), findsNothing);
+      expect(find.text('Synced: 1 orphaned'), findsOneWidget);
       final statusText = tester.widget<Text>(
         find.descendant(
           of: find.byKey(const Key('sync-status')),

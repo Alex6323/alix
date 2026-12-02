@@ -370,9 +370,7 @@ void main() {
       final phoneRoot = tempDir('alix-round5-unpair-controller-phone-');
       final pairedDir = await pairedRoot(support);
       final port = FakeSyncPort(rootId: 'root-test0000000000000000000000', rootDir: pairedDir.path);
-      port.tidyRenamedImpl = (_) => const [
-        SyncRenamedEntry(old: 'A', new_: 'B'),
-      ];
+      port.pairedOrphansImpl = (_) => const ['Gone'];
 
       await tester.pumpWidget(
         MaterialApp(

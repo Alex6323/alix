@@ -226,8 +226,12 @@ review action. Tapping it pulls just that entry for the first time (**sync**
 pulls it along with the rest); once it lands it becomes an ordinary entry,
 reviewable like any other.
 
-Tapping the status line above the deck list (shown while a cycle runs, or
-its last report is unread) opens the full report: landed, pushed, kept,
+A cycle that ends without needing you shows its one-line result as a brief
+notice at the bottom of the screen, with a **Details** button. A cycle that
+needs you (an error, a conflict, or a replaced, refused or orphaned entry)
+leaves a status line above the deck list until you open it. Tapping
+**Details** or the status line (also shown while a cycle runs) opens the
+full report: landed, pushed, kept,
 phone-only, removed, replaced, renamed, and refused categories, plus **left out on
 the server** (members inside an entry the desktop could not load) and
 **not on this phone** (entries the desktop serves that this phone has

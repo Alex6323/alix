@@ -329,6 +329,15 @@ class SyncReport {
     );
   }
 
+  /// Whether the report asks something of the learner or lost something of
+  /// theirs, so it must stay on screen until opened.
+  bool get needsAttention =>
+      error != null ||
+      conflicts.isNotEmpty ||
+      replaced.isNotEmpty ||
+      refused.isNotEmpty ||
+      orphaned.isNotEmpty;
+
   /// The picker's one-line status once a cycle ends and its report is
   /// unread. Names the categories that actually happened with their
   /// counts; a cycle that changed nothing reads as "up to date". No
