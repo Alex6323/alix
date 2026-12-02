@@ -93,7 +93,8 @@ Scaffold
                       SizedBox(width=24.0, height=24.0)
                         Center
                     SizedBox(width=null, height=4.0)
-                    Text("Search")
+                    Padding(EdgeInsets(2.0, 0.0, 2.0, 0.0))
+                      Text("Search")
             Expanded
               InkWell(tap=false, longPress=false) key=[<'bar-continue'>]
                 Opacity(0.40)
@@ -102,5 +103,6 @@ Scaffold
                       SizedBox(width=24.0, height=24.0)
                         Center
                     SizedBox(width=null, height=4.0)
-                    Text("Continue")
+                    Padding(EdgeInsets(2.0, 0.0, 2.0, 0.0))
+                      Text("Continue")
     Stack

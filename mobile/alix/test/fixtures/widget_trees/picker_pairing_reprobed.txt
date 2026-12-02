@@ -58,7 +58,8 @@ Scaffold
                       SizedBox(width=24.0, height=24.0)
                         Center
                     SizedBox(width=null, height=4.0)
-                    Text("Search")
+                    Padding(EdgeInsets(2.0, 0.0, 2.0, 0.0))
+                      Text("Search")
             Expanded
               InkWell(tap=true, longPress=false) key=[<'bar-sync'>]
                 Opacity(1.00)
@@ -67,7 +68,8 @@ Scaffold
                       SizedBox(width=24.0, height=24.0)
                         Center
                     SizedBox(width=null, height=4.0)
-                    Text("Sync")
+                    Padding(EdgeInsets(2.0, 0.0, 2.0, 0.0))
+                      Text("Sync")
             Expanded
               InkWell(tap=false, longPress=false) key=[<'bar-continue'>]
                 Opacity(0.40)
@@ -76,7 +78,8 @@ Scaffold
                       SizedBox(width=24.0, height=24.0)
                         Center
                     SizedBox(width=null, height=4.0)
-                    Text("Continue")
+                    Padding(EdgeInsets(2.0, 0.0, 2.0, 0.0))
+                      Text("Continue")
             Expanded
               InkWell(tap=true, longPress=false) key=[<'bar-new'>]
                 Opacity(1.00)
@@ -85,5 +88,6 @@ Scaffold
                       SizedBox(width=24.0, height=24.0)
                         Center
                     SizedBox(width=null, height=4.0)
-                    Text("Add")
+                    Padding(EdgeInsets(2.0, 0.0, 2.0, 0.0))
+                      Text("Add")
     Stack

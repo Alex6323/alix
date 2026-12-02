@@ -149,6 +149,9 @@ class _PickerBarButton extends StatelessWidget {
 
   final PickerBarItem item;
 
+  /// Five labels of one size fit a 320 wide bar up to this scale.
+  static const double _maxLabelScale = 1.2;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -167,13 +170,21 @@ class _PickerBarButton extends StatelessWidget {
             children: [
               Icon(item.icon, color: item.brand ? alixBrand : null),
               const SizedBox(height: 4),
-              Text(
-                item.label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.labelSmall?.copyWith(
-                  fontSize: 11,
-                  color: tokens.dim,
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 2),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    item.label,
+                    maxLines: 1,
+                    textScaler: MediaQuery.textScalerOf(
+                      context,
+                    ).clamp(maxScaleFactor: _maxLabelScale),
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      fontSize: 11,
+                      color: tokens.dim,
+                    ),
+                  ),
                 ),
               ),
             ],

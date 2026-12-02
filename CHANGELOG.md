@@ -1106,6 +1106,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Mobile: with large system text the picker bar's labels are drawn whole and at
+  one size (their scaling stops at 1.2x) instead of being cut off.
+
 - Mobile: a deck list whose rows all fit on the screen no longer scrolls by a
   few pixels, which let the first row slide under the server's heading.
 
