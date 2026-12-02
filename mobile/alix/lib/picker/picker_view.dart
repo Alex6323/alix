@@ -247,7 +247,13 @@ class PickerView extends StatelessWidget {
                       children: [
                         Icon(entry.icon, size: 22),
                         const SizedBox(width: 16),
-                        Text(entry.label),
+                        Flexible(
+                          child: Text(
+                            entry.label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
                       ],
                     ),
                   ),
