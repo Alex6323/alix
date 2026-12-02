@@ -199,19 +199,23 @@ class _PickerScreenState extends State<PickerScreen> {
     controller.addListener(_announceSync);
   }
 
-  ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? _syncNotice;
+  ScaffoldMessengerState? _syncNoticeMessenger;
+  Object? _syncNotice;
 
   void _announceSync() {
     if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? true)) return;
     final notice = _syncController?.takeNotice();
     if (notice == null) return;
-    final shown = ScaffoldMessenger.of(context).showSnackBar(
+    final messenger = ScaffoldMessenger.of(context);
+    if (_syncNotice != null) messenger.clearSnackBars();
+    final shown = messenger.showSnackBar(
       SnackBar(
         key: const Key('sync-notice'),
         content: Text(notice, maxLines: 1, overflow: TextOverflow.ellipsis),
         action: SnackBarAction(label: 'Details', onPressed: _openSyncReport),
       ),
     );
+    _syncNoticeMessenger = messenger;
     _syncNotice = shown;
     shown.closed.whenComplete(() {
       if (identical(_syncNotice, shown)) _syncNotice = null;
@@ -222,10 +226,12 @@ class _PickerScreenState extends State<PickerScreen> {
   /// covers the list or the list is popped, so it never sits over a card
   /// or outlives the screen its Details button opens a sheet on.
   void _closeSyncNotice() {
-    final shown = _syncNotice;
-    if (shown == null) return;
+    if (_syncNotice == null) return;
     _syncNotice = null;
-    WidgetsBinding.instance.addPostFrameCallback((_) => shown.close());
+    final messenger = _syncNoticeMessenger;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (messenger != null && messenger.mounted) messenger.clearSnackBars();
+    });
   }
 
   @override

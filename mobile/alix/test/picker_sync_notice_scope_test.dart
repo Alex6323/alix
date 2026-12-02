@@ -173,4 +173,66 @@ void main() {
       expect(find.byKey(const Key('sync-notice')), findsNothing);
     },
   );
+
+  testWidgets(
+    'covering a picker closes every queued sync notice without targeting a '
+    'controller that is not current',
+    (tester) async {
+      final support = tempDir('alix-548758d5-queued-support-');
+      final root = tempDir('alix-548758d5-queued-root-');
+      final port = FakeSyncPort(rootId: 'root-a', rootDir: root.path);
+      port.tidyRenamedImpl = (_) => const [
+        SyncRenamedEntry(old: 'Before', new_: 'After'),
+      ];
+      final controller = SyncController(port: port);
+      addTearDown(controller.dispose);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: TextButton(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => PickerScreen(
+                      root: root.path,
+                      dir: root.path,
+                      title: 'Nested',
+                      supportDir: support,
+                      syncController: controller,
+                      isPairedSubtree: true,
+                      isPushedRoute: true,
+                    ),
+                  ),
+                ),
+                child: const Text('Open nested picker'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Open nested picker'));
+      await settlePicker(tester);
+
+      await controller.cycle();
+      await tester.pump();
+      await controller.cycle();
+      await tester.pump();
+      expect(find.byKey(const Key('sync-notice')), findsOneWidget);
+
+      tester
+          .state<NavigatorState>(find.byType(Navigator))
+          .push(
+            MaterialPageRoute<void>(
+              builder: (_) => const Scaffold(body: Text('a card')),
+            ),
+          );
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.text('a card'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(const Key('sync-notice')), findsNothing);
+    },
+  );
 }
