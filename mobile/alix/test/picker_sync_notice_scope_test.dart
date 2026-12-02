@@ -175,6 +175,57 @@ void main() {
   );
 
   testWidgets(
+    'a notice dismissed by opening a deck does not return with the list',
+    (tester) async {
+      final support = tempDir('alix-3c966cfd-return-support-');
+      final root = tempDir('alix-3c966cfd-return-root-');
+      final port = FakeSyncPort(rootId: 'root-a', rootDir: root.path);
+      port.tidyRenamedImpl = (_) => const [
+        SyncRenamedEntry(old: 'Before', new_: 'After'),
+      ];
+      final controller = SyncController(port: port);
+      addTearDown(controller.dispose);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: PickerScreen(
+            root: root.path,
+            dir: root.path,
+            supportDir: support,
+            syncController: controller,
+            isPairedSubtree: true,
+          ),
+        ),
+      );
+      await settlePicker(tester);
+
+      await controller.cycle();
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('sync-notice')), findsOneWidget);
+
+      final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+      navigator.push(
+        MaterialPageRoute<void>(
+          builder: (_) => const Scaffold(body: Text('a card')),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('sync-notice')), findsNothing);
+
+      navigator.pop();
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const Key('sync-notice')),
+        findsNothing,
+        reason:
+            'the documented list notice goes when a learner opens a deck; '
+            'returning before its original timeout must not resurrect it',
+      );
+    },
+  );
+
+  testWidgets(
     'two quick sync results leave no notice over the screen that then '
     'covers the list',
     (tester) async {

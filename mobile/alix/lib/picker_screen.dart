@@ -219,6 +219,17 @@ class _PickerScreenState extends State<PickerScreen> {
       );
   }
 
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (ModalRoute.of(context)?.isCurrent ?? true) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _syncNotices.currentState
+        ?..clearSnackBars()
+        ..removeCurrentSnackBar();
+    });
+  }
+
   /// Detaches [_syncController] from `_controller.reload`, disposes it
   /// (closing its port), and clears it and [_syncControllerKey]. Shared by
   /// a re-pair (before attaching the freshly built replacement) and an
