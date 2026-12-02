@@ -336,7 +336,8 @@ class SyncReport {
       conflicts.isNotEmpty ||
       replaced.isNotEmpty ||
       refused.isNotEmpty ||
-      orphaned.isNotEmpty;
+      orphaned.isNotEmpty ||
+      leftOut.isNotEmpty;
 
   /// The picker's one-line status once a cycle ends and its report is
   /// unread. Names the categories that actually happened with their
@@ -352,6 +353,7 @@ class SyncReport {
       if (replaced.isNotEmpty) '${replaced.length} replaced',
       if (refused.isNotEmpty) '${refused.length} refused',
       if (orphaned.isNotEmpty) '${orphaned.length} orphaned',
+      if (leftOut.isNotEmpty) '${leftOut.length} left out',
     ];
     if (parts.isEmpty) return 'Synced: up to date';
     return 'Synced: ${parts.join(', ')}';

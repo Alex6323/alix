@@ -177,6 +177,7 @@ class _PickerScreenState extends State<PickerScreen> {
     _examStateClient?.close();
     _syncController?.removeListener(_controller.reload);
     _syncController?.removeListener(_announceSync);
+    _closeSyncNotice();
     _controller.dispose();
     // Only dispose a controller this screen built itself; one forwarded
     // through widget.syncController is still owned by whichever screen
@@ -198,17 +199,39 @@ class _PickerScreenState extends State<PickerScreen> {
     controller.addListener(_announceSync);
   }
 
+  ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? _syncNotice;
+
   void _announceSync() {
     if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? true)) return;
     final notice = _syncController?.takeNotice();
     if (notice == null) return;
-    ScaffoldMessenger.of(context).showSnackBar(
+    final shown = ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         key: const Key('sync-notice'),
         content: Text(notice, maxLines: 1, overflow: TextOverflow.ellipsis),
         action: SnackBarAction(label: 'Details', onPressed: _openSyncReport),
       ),
     );
+    _syncNotice = shown;
+    shown.closed.whenComplete(() {
+      if (identical(_syncNotice, shown)) _syncNotice = null;
+    });
+  }
+
+  /// The notice belongs to this list alone: it goes when another route
+  /// covers the list or the list is popped, so it never sits over a card
+  /// or outlives the screen its Details button opens a sheet on.
+  void _closeSyncNotice() {
+    final shown = _syncNotice;
+    if (shown == null) return;
+    _syncNotice = null;
+    WidgetsBinding.instance.addPostFrameCallback((_) => shown.close());
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!(ModalRoute.of(context)?.isCurrent ?? true)) _closeSyncNotice();
   }
 
   /// Detaches [_syncController] from `_controller.reload`, disposes it
