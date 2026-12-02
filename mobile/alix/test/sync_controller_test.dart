@@ -1590,7 +1590,7 @@ void main() {
   });
 
   group('statusLine', () {
-    test('names the tapped entry while running, then the notice', () async {
+    test('stays clear while a cycle runs, then hands out the notice', () async {
       final gate = Completer<void>();
       final port = FakeSyncPort(rootId: 'root-a', rootDir: scratch.path);
       port.entriesImpl = () async {
@@ -1607,7 +1607,8 @@ void main() {
       final controller = SyncController(port: port);
 
       final future = controller.cycle(entry: 'Biology');
-      expect(controller.statusLine, 'Syncing Biology…');
+      expect(controller.running, isTrue);
+      expect(controller.statusLine, isNull);
       gate.complete();
       await future;
 

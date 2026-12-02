@@ -231,8 +231,10 @@ notice at the bottom of the screen, with a **Details** button. A cycle that
 needs you (an error, a conflict, a deck the server left out, or a replaced,
 refused or orphaned entry) leaves a status line above the deck list until
 you open it. The notice belongs to the list: it goes when you open a deck
-or leave the list. Tapping
-**Details** or the status line (also shown while a cycle runs) opens the
+or leave the list. While a cycle runs nothing is added to the screen: the
+**Sync** glyph in the bottom bar turns until it ends (with the system's
+animations switched off it is dimmed instead). Tapping
+**Details** or the status line opens the
 full report: landed, pushed, kept,
 phone-only, removed, replaced, renamed, and refused categories, plus **left out on
 the server** (members inside an entry the desktop could not load) and

@@ -177,6 +177,7 @@ class PickerView extends StatelessWidget {
           key: const Key('bar-sync'),
           label: 'Sync',
           icon: Icons.sync,
+          spinning: syncBusy,
           onPressed: syncBusy ? null : sync,
         ),
       if (onWorkspaceSheet case final open?)

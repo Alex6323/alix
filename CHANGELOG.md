@@ -328,7 +328,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   line above the deck list. Its result shows as a brief notice with a
   Details button; the line stays only for a sync that needs attention (an
   error, a conflict, a deck the server left out, or a replaced, refused or
-  orphaned entry).
+  orphaned entry). A running sync no longer shows a "Syncing" line either:
+  the Sync glyph in the bottom bar turns until it ends.
 
 - Mobile: the main list's top bar has the app's name at the left and a
   three-dot menu at the right holding Theme, Tutorial, Support Alix and

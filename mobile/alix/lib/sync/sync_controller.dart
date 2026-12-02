@@ -42,7 +42,6 @@ class SyncController extends ChangeNotifier {
   final SyncPort _port;
 
   bool _running = false;
-  String? _runningEntry;
   SyncReport? _lastReport;
   bool _reportUnread = false;
   bool _disposed = false;
@@ -85,14 +84,11 @@ class SyncController extends ChangeNotifier {
   List<SyncEntryState> get pairedEntries => _pairedEntriesCache;
   List<SyncEntryState> _pairedEntriesCache = const [];
 
-  /// One line for the picker's status readout while a cycle runs or its
-  /// last report is unread and needs attention; null the rest of the time.
+  /// One line for the picker's status readout while the last report is
+  /// unread and needs attention; null the rest of the time, a running
+  /// cycle included.
   String? get statusLine {
-    if (_running) {
-      return _runningEntry == null
-          ? 'Syncing your decks…'
-          : 'Syncing $_runningEntry…';
-    }
+    if (_running) return null;
     final report = _lastReport;
     if (_reportUnread && report != null && report.needsAttention) {
       return report.summary();
@@ -189,7 +185,6 @@ class SyncController extends ChangeNotifier {
   Future<void> cycle({String? entry, bool everyListed = false}) async {
     if (_running) return;
     _running = true;
-    _runningEntry = entry;
     _notify();
     SyncReport report;
     try {
@@ -197,7 +192,6 @@ class SyncController extends ChangeNotifier {
     } on Object catch (error) {
       report = SyncReport(error: 'sync failed: $error');
     } finally {
-      _runningEntry = null;
       try {
         await _drainPendingPushes();
       } finally {
