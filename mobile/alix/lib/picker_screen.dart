@@ -222,7 +222,9 @@ class _PickerScreenState extends State<PickerScreen> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (ModalRoute.of(context)?.isCurrent ?? true) return;
+    // Off only once an opaque route fully covers the list; a sheet or a
+    // menu over it leaves tickers running.
+    if (TickerMode.valuesOf(context).enabled) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _syncNotices.currentState
         ?..clearSnackBars()

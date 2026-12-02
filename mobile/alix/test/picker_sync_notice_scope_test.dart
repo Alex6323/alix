@@ -225,6 +225,53 @@ void main() {
     },
   );
 
+  testWidgets('opening and closing the workspace sheet keeps the sync notice', (
+    tester,
+  ) async {
+    final support = tempDir('alix-b1dfa660-sheet-support-');
+    final root = tempDir('alix-b1dfa660-sheet-root-');
+    final port = FakeSyncPort(rootId: 'root-a', rootDir: root.path);
+    port.tidyRenamedImpl = (_) => const [
+      SyncRenamedEntry(old: 'Before', new_: 'After'),
+    ];
+    final controller = SyncController(port: port);
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PickerScreen(
+          root: root.path,
+          dir: root.path,
+          supportDir: support,
+          syncController: controller,
+          isPairedSubtree: true,
+          hasWorkspaceSheet: true,
+        ),
+      ),
+    );
+    await settlePicker(tester);
+
+    await controller.cycle();
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('sync-notice')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('bar-workspace')));
+    await tester.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsOneWidget);
+
+    tester.state<NavigatorState>(find.byType(Navigator)).pop();
+    await tester.pumpAndSettle();
+
+    expect(
+      find.byKey(const Key('sync-notice')),
+      findsOneWidget,
+      reason:
+          'the workspace sheet overlays the list without opening study '
+          'content or navigating away, so it must not consume the only '
+          'successful-sync notice',
+    );
+  });
+
   testWidgets(
     'two quick sync results leave no notice over the screen that then '
     'covers the list',
