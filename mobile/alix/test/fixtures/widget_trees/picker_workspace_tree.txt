@@ -1,77 +1,80 @@
 Scaffold
   Material
-    Padding(EdgeInsets(2.0, 0.0, 2.0, 16.0))
-      Text("🎯 2100-01-05 · 0/3 mastered")
-    Padding(EdgeInsets(0.0, 0.0, 0.0, 6.0))
-      Opacity(1.00)
-        Material
-          InkWell(tap=true, longPress=true)
-            Container
-              ConstrainedBox
-                Padding(EdgeInsets(17.0, 12.0, 17.0, 12.0))
-                  Column
-                    Row
-                      Expanded
-                        Column
-                          Text("Base")
-                    Padding(EdgeInsets(0.0, 4.0, 0.0, 0.0))
-                      SizedBox(width=null, height=14.0)
+    Scaffold
+      Material
+        Padding(EdgeInsets(2.0, 0.0, 2.0, 16.0))
+          Text("🎯 2100-01-05 · 0/3 mastered")
+        Padding(EdgeInsets(0.0, 0.0, 0.0, 6.0))
+          Opacity(1.00)
+            Material
+              InkWell(tap=true, longPress=true)
+                Container
+                  ConstrainedBox
+                    Padding(EdgeInsets(17.0, 12.0, 17.0, 12.0))
+                      Column
                         Row
                           Expanded
-                            SizedBox(width=null, height=3.0) key=[<'picker-strip-bar'>]
-                              CustomPaint
-                          SizedBox(width=8.0, height=null)
-                          SizedBox(width=32.0, height=null) key=[<'picker-strip-count'>]
-                            Text("1")
-    Opacity(0.50)
-      Material
-        InkWell(tap=true, longPress=true)
-          ConstrainedBox
-            IntrinsicHeight
-              Row
-                Padding(EdgeInsets(8.0, 0.0, 0.0, 0.0))
-                  SizedBox(width=15.0, height=null)
-                    CustomPaint
-                Expanded
-                  Padding(EdgeInsets(8.0, 12.0, 16.0, 12.0))
-                    Column
-                      Row
-                        Expanded
-                          Text("Mid")
-                      Padding(EdgeInsets(0.0, 4.0, 0.0, 0.0))
-                        SizedBox(width=null, height=14.0)
+                            Column
+                              Text("Base")
+                        Padding(EdgeInsets(0.0, 4.0, 0.0, 0.0))
+                          SizedBox(width=null, height=14.0)
+                            Row
+                              Expanded
+                                SizedBox(width=null, height=3.0) key=[<'picker-strip-bar'>]
+                                  CustomPaint
+                              SizedBox(width=8.0, height=null)
+                              SizedBox(width=32.0, height=null) key=[<'picker-strip-count'>]
+                                Text("1")
+        Opacity(0.50)
+          Material
+            InkWell(tap=true, longPress=true)
+              ConstrainedBox
+                IntrinsicHeight
+                  Row
+                    Padding(EdgeInsets(8.0, 0.0, 0.0, 0.0))
+                      SizedBox(width=15.0, height=null)
+                        CustomPaint
+                    Expanded
+                      Padding(EdgeInsets(8.0, 12.0, 16.0, 12.0))
+                        Column
                           Row
                             Expanded
-                              SizedBox(width=null, height=3.0) key=[<'picker-strip-bar'>]
-                                CustomPaint
-                            SizedBox(width=8.0, height=null)
-                            SizedBox(width=32.0, height=null) key=[<'picker-strip-count'>]
-                              Text("1")
-    Opacity(0.50)
-      Material
-        InkWell(tap=true, longPress=true)
-          ConstrainedBox
-            IntrinsicHeight
-              Row
-                Padding(EdgeInsets(8.0, 0.0, 0.0, 0.0))
-                  SizedBox(width=30.0, height=null)
-                    CustomPaint
-                Expanded
-                  Padding(EdgeInsets(8.0, 12.0, 16.0, 12.0))
-                    Column
-                      Row
-                        Expanded
-                          Text("Tip")
-                      Padding(EdgeInsets(0.0, 4.0, 0.0, 0.0))
-                        SizedBox(width=null, height=14.0)
+                              Text("Mid")
+                          Padding(EdgeInsets(0.0, 4.0, 0.0, 0.0))
+                            SizedBox(width=null, height=14.0)
+                              Row
+                                Expanded
+                                  SizedBox(width=null, height=3.0) key=[<'picker-strip-bar'>]
+                                    CustomPaint
+                                SizedBox(width=8.0, height=null)
+                                SizedBox(width=32.0, height=null) key=[<'picker-strip-count'>]
+                                  Text("1")
+        Opacity(0.50)
+          Material
+            InkWell(tap=true, longPress=true)
+              ConstrainedBox
+                IntrinsicHeight
+                  Row
+                    Padding(EdgeInsets(8.0, 0.0, 0.0, 0.0))
+                      SizedBox(width=30.0, height=null)
+                        CustomPaint
+                    Expanded
+                      Padding(EdgeInsets(8.0, 12.0, 16.0, 12.0))
+                        Column
                           Row
                             Expanded
-                              SizedBox(width=null, height=3.0) key=[<'picker-strip-bar'>]
-                                CustomPaint
-                            SizedBox(width=8.0, height=null)
-                            SizedBox(width=32.0, height=null) key=[<'picker-strip-count'>]
-                              Text("1")
-    SizedBox(width=null, height=0.0)
+                              Text("Tip")
+                          Padding(EdgeInsets(0.0, 4.0, 0.0, 0.0))
+                            SizedBox(width=null, height=14.0)
+                              Row
+                                Expanded
+                                  SizedBox(width=null, height=3.0) key=[<'picker-strip-bar'>]
+                                    CustomPaint
+                                SizedBox(width=8.0, height=null)
+                                SizedBox(width=32.0, height=null) key=[<'picker-strip-count'>]
+                                  Text("1")
+        SizedBox(width=null, height=0.0)
+        Stack
     ConstrainedBox
       AppBar
         Material

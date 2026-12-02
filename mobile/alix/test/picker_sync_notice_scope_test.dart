@@ -175,8 +175,8 @@ void main() {
   );
 
   testWidgets(
-    'covering a picker closes every queued sync notice without targeting a '
-    'controller that is not current',
+    'two quick sync results leave no notice over the screen that then '
+    'covers the list',
     (tester) async {
       final support = tempDir('alix-548758d5-queued-support-');
       final root = tempDir('alix-548758d5-queued-root-');
@@ -227,12 +227,61 @@ void main() {
               builder: (_) => const Scaffold(body: Text('a card')),
             ),
           );
-      await tester.pump();
-      await tester.pump();
+      await tester.pumpAndSettle();
 
       expect(find.text('a card'), findsOneWidget);
       expect(tester.takeException(), isNull);
       expect(find.byKey(const Key('sync-notice')), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'a newer sync result does not clear an unrelated picker message',
+    (tester) async {
+      final support = tempDir('alix-2e61fad5-message-support-');
+      final root = tempDir('alix-2e61fad5-message-root-');
+      final port = FakeSyncPort(rootId: 'root-a', rootDir: root.path);
+      port.tidyRenamedImpl = (_) => const [
+        SyncRenamedEntry(old: 'Before', new_: 'After'),
+      ];
+      final controller = SyncController(port: port);
+      addTearDown(controller.dispose);
+      final messengerKey = GlobalKey<ScaffoldMessengerState>();
+
+      await tester.pumpWidget(
+        MaterialApp(
+          scaffoldMessengerKey: messengerKey,
+          home: PickerScreen(
+            root: root.path,
+            dir: root.path,
+            supportDir: support,
+            syncController: controller,
+            isPairedSubtree: true,
+          ),
+        ),
+      );
+      await settlePicker(tester);
+
+      messengerKey.currentState!.showSnackBar(
+        const SnackBar(
+          key: Key('unrelated-notice'),
+          content: Text('Paired with desk'),
+        ),
+      );
+      await tester.pump();
+      await controller.cycle();
+      await tester.pump();
+      await controller.cycle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(
+        find.byKey(const Key('unrelated-notice')),
+        findsOneWidget,
+        reason:
+            'replacing this picker\'s queued sync result must not remove a '
+            'pairing, review, or save message owned by another producer',
+      );
     },
   );
 }

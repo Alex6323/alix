@@ -1,14 +1,17 @@
 Scaffold
   Material
-    SizedBox(width=0.0, height=0.0)
-    Padding(EdgeInsets(16.0, 8.0, 16.0, 0.0))
-      Column
-        Padding(EdgeInsets(2.0, 0.0, 2.0, 10.0))
-          Text("<version>.1:7777")
-        InkWell(tap=true, longPress=false) key=[<'sync-status'>]
-          Padding(EdgeInsets(2.0, 0.0, 2.0, 10.0))
-            Text("could not list what the server serves: status 400")
-    SizedBox(width=null, height=0.0)
+    Scaffold
+      Material
+        SizedBox(width=0.0, height=0.0)
+        Padding(EdgeInsets(16.0, 8.0, 16.0, 0.0))
+          Column
+            Padding(EdgeInsets(2.0, 0.0, 2.0, 10.0))
+              Text("<version>.1:7777")
+            InkWell(tap=true, longPress=false) key=[<'sync-status'>]
+              Padding(EdgeInsets(2.0, 0.0, 2.0, 10.0))
+                Text("could not list what the server serves: status 400")
+        SizedBox(width=null, height=0.0)
+        Stack
     ConstrainedBox
       AppBar
         Material

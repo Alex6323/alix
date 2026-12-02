@@ -177,7 +177,6 @@ class _PickerScreenState extends State<PickerScreen> {
     _examStateClient?.close();
     _syncController?.removeListener(_controller.reload);
     _syncController?.removeListener(_announceSync);
-    _closeSyncNotice();
     _controller.dispose();
     // Only dispose a controller this screen built itself; one forwarded
     // through widget.syncController is still owned by whichever screen
@@ -199,45 +198,25 @@ class _PickerScreenState extends State<PickerScreen> {
     controller.addListener(_announceSync);
   }
 
-  ScaffoldMessengerState? _syncNoticeMessenger;
-  Object? _syncNotice;
+  final _syncNotices = GlobalKey<ScaffoldMessengerState>();
 
+  /// Shown through the list's own messenger, so the notice is covered with
+  /// the list, goes with it, and shares no queue with other messages.
   void _announceSync() {
     if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? true)) return;
+    final messenger = _syncNotices.currentState;
+    if (messenger == null) return;
     final notice = _syncController?.takeNotice();
     if (notice == null) return;
-    final messenger = ScaffoldMessenger.of(context);
-    if (_syncNotice != null) messenger.clearSnackBars();
-    final shown = messenger.showSnackBar(
-      SnackBar(
-        key: const Key('sync-notice'),
-        content: Text(notice, maxLines: 1, overflow: TextOverflow.ellipsis),
-        action: SnackBarAction(label: 'Details', onPressed: _openSyncReport),
-      ),
-    );
-    _syncNoticeMessenger = messenger;
-    _syncNotice = shown;
-    shown.closed.whenComplete(() {
-      if (identical(_syncNotice, shown)) _syncNotice = null;
-    });
-  }
-
-  /// The notice belongs to this list alone: it goes when another route
-  /// covers the list or the list is popped, so it never sits over a card
-  /// or outlives the screen its Details button opens a sheet on.
-  void _closeSyncNotice() {
-    if (_syncNotice == null) return;
-    _syncNotice = null;
-    final messenger = _syncNoticeMessenger;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (messenger != null && messenger.mounted) messenger.clearSnackBars();
-    });
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (!(ModalRoute.of(context)?.isCurrent ?? true)) _closeSyncNotice();
+    messenger
+      ..clearSnackBars()
+      ..showSnackBar(
+        SnackBar(
+          key: const Key('sync-notice'),
+          content: Text(notice, maxLines: 1, overflow: TextOverflow.ellipsis),
+          action: SnackBarAction(label: 'Details', onPressed: _openSyncReport),
+        ),
+      );
   }
 
   /// Detaches [_syncController] from `_controller.reload`, disposes it
@@ -1495,6 +1474,7 @@ class _PickerScreenState extends State<PickerScreen> {
           onOpenEntry: _openEntry,
           onAddTutorial: _openTutorial,
           syncStatus: syncController?.statusLine,
+          syncNotices: _syncNotices,
           onOpenSyncReport: syncController == null ? null : _openSyncReport,
           pairedLabel: isPairedRootScreen ? _pairedLabel : null,
           pairedEntries: isPairedRootScreen

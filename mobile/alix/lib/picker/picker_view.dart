@@ -22,6 +22,7 @@ class PickerView extends StatelessWidget {
     required this.onOpenEntry,
     required this.onAddTutorial,
     this.syncStatus,
+    this.syncNotices,
     this.onOpenSyncReport,
     this.onSyncAll,
     this.syncBusy = false,
@@ -61,6 +62,10 @@ class PickerView extends StatelessWidget {
   /// One line under the paired heading while a sync cycle runs or its
   /// report is unread; tapping it opens the report.
   final String? syncStatus;
+
+  /// The messenger a finished sync's brief notice is shown through. It
+  /// wraps the list alone, so a notice never joins the app-wide queue.
+  final GlobalKey<ScaffoldMessengerState>? syncNotices;
   final VoidCallback? onOpenSyncReport;
 
   /// Syncs every entry under [pairedLabel] at once, from the bottom bar;
@@ -264,7 +269,7 @@ class PickerView extends StatelessWidget {
       bottomNavigationBar: barItems.isEmpty && continueItem == null
           ? null
           : PickerBottomBar(items: barItems, centre: continueItem),
-      body: CustomScrollView(
+      body: _withNotices(CustomScrollView(
         semanticChildCount:
             own.length + (pairedLabel == null ? 0 : 1 + paired.length),
         slivers: [
@@ -310,6 +315,19 @@ class PickerView extends StatelessWidget {
             ),
           ),
         ],
+      )),
+    );
+  }
+
+  Widget _withNotices(Widget list) {
+    final notices = syncNotices;
+    if (notices == null) return list;
+    return ScaffoldMessenger(
+      key: notices,
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        resizeToAvoidBottomInset: false,
+        body: list,
       ),
     );
   }

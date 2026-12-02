@@ -1,46 +1,49 @@
 CustomPaint
   Scaffold
     Material
-      Padding(EdgeInsets(0.0, 0.0, 0.0, 6.0))
-        Opacity(1.00)
-          Material
-            InkWell(tap=true, longPress=true)
-              Container
-                ConstrainedBox
-                  Padding(EdgeInsets(17.0, 12.0, 17.0, 12.0))
-                    Column
-                      Row
-                        Expanded
-                          Column
-                            Text("Deck")
-                      Padding(EdgeInsets(0.0, 4.0, 0.0, 0.0))
-                        SizedBox(width=null, height=14.0)
+      Scaffold
+        Material
+          Padding(EdgeInsets(0.0, 0.0, 0.0, 6.0))
+            Opacity(1.00)
+              Material
+                InkWell(tap=true, longPress=true)
+                  Container
+                    ConstrainedBox
+                      Padding(EdgeInsets(17.0, 12.0, 17.0, 12.0))
+                        Column
                           Row
                             Expanded
-                              SizedBox(width=null, height=3.0) key=[<'picker-strip-bar'>]
-                                CustomPaint
-                            SizedBox(width=8.0, height=null)
-                            SizedBox(width=32.0, height=null) key=[<'picker-strip-count'>]
-                              Text("1")
-      Padding(EdgeInsets(0.0, 0.0, 0.0, 6.0))
-        Opacity(1.00)
-          Material
-            InkWell(tap=true, longPress=true)
-              Container
-                ConstrainedBox
-                  Padding(EdgeInsets(2.0, 11.0, 2.0, 11.0))
-                    Column
-                      Row
-                        Container
-                          ConstrainedBox
-                            Padding(EdgeInsets.zero)
-                              Align
-                                Text("W")
-                        SizedBox(width=12.0, height=null)
-                        Expanded
-                          Column
-                            Text("Workspace")
-      SizedBox(width=null, height=0.0)
+                              Column
+                                Text("Deck")
+                          Padding(EdgeInsets(0.0, 4.0, 0.0, 0.0))
+                            SizedBox(width=null, height=14.0)
+                              Row
+                                Expanded
+                                  SizedBox(width=null, height=3.0) key=[<'picker-strip-bar'>]
+                                    CustomPaint
+                                SizedBox(width=8.0, height=null)
+                                SizedBox(width=32.0, height=null) key=[<'picker-strip-count'>]
+                                  Text("1")
+          Padding(EdgeInsets(0.0, 0.0, 0.0, 6.0))
+            Opacity(1.00)
+              Material
+                InkWell(tap=true, longPress=true)
+                  Container
+                    ConstrainedBox
+                      Padding(EdgeInsets(2.0, 11.0, 2.0, 11.0))
+                        Column
+                          Row
+                            Container
+                              ConstrainedBox
+                                Padding(EdgeInsets.zero)
+                                  Align
+                                    Text("W")
+                            SizedBox(width=12.0, height=null)
+                            Expanded
+                              Column
+                                Text("Workspace")
+          SizedBox(width=null, height=0.0)
+          Stack
       ConstrainedBox
         AppBar
           Material
@@ -93,8 +96,11 @@ CustomPaint
   ConstrainedBox
   Scaffold
     Material
-      SizedBox(width=0.0, height=0.0)
-      SizedBox(width=null, height=0.0)
+      Scaffold
+        Material
+          SizedBox(width=0.0, height=0.0)
+          SizedBox(width=null, height=0.0)
+          Stack
       ConstrainedBox
         AppBar
           Material
