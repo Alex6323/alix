@@ -342,15 +342,13 @@ class SyncReport {
       orphaned.isNotEmpty ||
       leftOut.isNotEmpty;
 
-  /// The picker's one-line status once a cycle ends and its report is
-  /// unread. Names the categories that actually happened with their
-  /// counts; a cycle that changed nothing reads as "up to date". No
-  /// "unchanged" part: silence is the calm default, not a category.
   String summary() {
     if (error != null) return error!;
     final parts = <String>[
-      if (landed.isNotEmpty) '${landed.length} landed',
-      if (pushed.isNotEmpty) '${pushed.length} pushed',
+      if (landed.isNotEmpty) '${landed.length} received',
+      if (pushed.isNotEmpty) '${pushed.length} sent',
+      if (removed.isNotEmpty) '${removed.length} removed',
+      if (renamed.isNotEmpty) '${renamed.length} renamed',
       if (conflicts.isNotEmpty)
         '${conflicts.length} conflict${conflicts.length == 1 ? '' : 's'}',
       if (replaced.isNotEmpty) '${replaced.length} replaced',

@@ -207,7 +207,7 @@ void main() {
     );
     await pump(tester, report: report);
 
-    expect(find.text('Landed'), findsOneWidget);
+    expect(find.text('Received'), findsOneWidget);
     expect(find.text('German/Verbs.md'), findsOneWidget);
     expect(find.text('Refused'), findsOneWidget);
     expect(find.text('French/Nouns.md: too large to push'), findsOneWidget);

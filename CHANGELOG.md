@@ -288,7 +288,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   one in the background once the desktop answers with the same root, and a
   review session's summary silently pushes that deck's progress. A one-line
   status shows under that heading while a cycle runs
-  or its report is unread; tapping it opens the report (landed, pushed, kept,
+  or its report is unread; tapping it opens the report (received, sent, kept,
   phone-only, removed, renamed, left out, not on this phone, orphaned,
   refused), and a push or pull conflict surfaces a choice naming what each
   side discards. A desktop entry the phone has never pulled now shows as
@@ -326,7 +326,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Mobile: a sync that needs nothing from you no longer leaves a "Synced:"
   line above the deck list. When it changed what the phone holds, its
-  result shows as a brief notice with a Details button; a sync that only
+  result shows as a brief notice with a Details button, in plain words
+  ("Synced: 3 received, 2 sent, 1 removed, 1 renamed"); a sync that only
   sent progress to the desktop shows nothing. The line stays only for a sync
   that needs attention (an
   error, a conflict, a deck the server left out, or a replaced, refused or

@@ -128,8 +128,8 @@ class _SyncReportSheetState extends State<SyncReportSheet> {
               for (final conflict in _conflicts)
                 _ConflictChoice(conflict: conflict, onResolve: _resolve),
               if (report != null) ...[
-                _Section(title: 'Landed', lines: report.landed),
-                _Section(title: 'Pushed', lines: report.pushed),
+                _Section(title: 'Received', lines: report.landed),
+                _Section(title: 'Sent', lines: report.pushed),
                 _Section(title: 'Kept (unpushed)', lines: report.kept),
                 _Section(title: 'Phone-only', lines: report.phoneOnly),
                 _Section(title: 'Removed', lines: report.removed),

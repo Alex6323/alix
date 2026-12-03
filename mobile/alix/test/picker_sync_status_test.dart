@@ -106,7 +106,7 @@ void main() {
       expect(
         find.descendant(
           of: find.byKey(const Key('sync-notice')),
-          matching: find.text('Synced: up to date'),
+          matching: find.text('Synced: 1 renamed'),
         ),
         findsOneWidget,
       );

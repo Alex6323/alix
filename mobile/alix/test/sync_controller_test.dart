@@ -1597,10 +1597,6 @@ void main() {
         await gate.future;
         return const SyncEntries(rootId: 'root-a', entries: []);
       };
-      // A renamed pair makes the cycle non-empty (so reportUnread stays
-      // true) without changing summary()'s text: only landed/conflicts/
-      // refused/orphaned feed the summary line, so this keeps the wording
-      // 'Synced: up to date' below while still exercising the report phase.
       port.tidyRenamedImpl = (listed) => const [
         SyncRenamedEntry(old: 'A', new_: 'B'),
       ];
@@ -1613,7 +1609,7 @@ void main() {
       await future;
 
       expect(controller.statusLine, isNull);
-      expect(controller.takeNotice(), 'Synced: up to date');
+      expect(controller.takeNotice(), 'Synced: 1 renamed');
       expect(controller.takeNotice(), isNull);
     });
 

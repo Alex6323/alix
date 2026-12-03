@@ -226,17 +226,18 @@ review action. Tapping it pulls just that entry for the first time (**sync**
 pulls it along with the rest); once it lands it becomes an ordinary entry,
 reviewable like any other.
 
-A cycle that changed what the phone holds (decks landed, were removed or
+A cycle that changed what the phone holds (decks were received, removed or
 renamed) and ends without needing you shows its one-line result as a brief
-notice at the bottom of the screen, with a **Details** button. A cycle that
-only sent your progress to the desktop shows nothing. A cycle that
+notice at the bottom of the screen, with a **Details** button: for example
+"Synced: 3 received, 2 sent, 1 removed". A cycle that only sent your
+progress to the desktop shows nothing. A cycle that
 needs you (an error, a conflict, a deck the server left out, or a replaced,
 refused or orphaned entry) leaves a status line above the deck list until
 you open it. The notice belongs to the list: it goes when you open a deck
 or leave the list. While a cycle runs nothing is added to the screen: the
 **Sync** glyph in the bottom bar is dimmed until it ends. Tapping
 **Details** or the status line opens the
-full report: landed, pushed, kept,
+full report: received, sent, kept,
 phone-only, removed, replaced, renamed, and refused categories, plus **left out on
 the server** (members inside an entry the desktop could not load) and
 **not on this phone** (entries the desktop serves that this phone has

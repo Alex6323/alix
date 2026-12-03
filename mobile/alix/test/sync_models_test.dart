@@ -93,7 +93,20 @@ void main() {
         conflicts: const ['Biology/organs.md', 'Chemistry/atoms.md'],
         orphaned: const ['Old Deck'],
       );
-      expect(report.summary(), 'Synced: 1 landed, 2 conflicts, 1 orphaned');
+      expect(report.summary(), 'Synced: 1 received, 2 conflicts, 1 orphaned');
+    });
+
+    test('names what was received, sent, removed and renamed', () {
+      final report = SyncReport(
+        landed: const ['Biology/cells.md', 'Biology/organs.md', 'Atoms'],
+        pushed: const ['Verbs', 'Nouns'],
+        removed: const ['Old Deck'],
+        renamed: const ['A -> B'],
+      );
+      expect(
+        report.summary(),
+        'Synced: 3 received, 2 sent, 1 removed, 1 renamed',
+      );
     });
 
     test('an error line replaces the category summary', () {
