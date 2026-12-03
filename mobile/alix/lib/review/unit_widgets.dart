@@ -7,11 +7,12 @@ import 'package:flutter/material.dart';
 
 import 'package:alix_mobile/review/masked_image.dart';
 import 'package:alix_mobile/review/review_models.dart';
+import 'package:alix_mobile/shared/code_block.dart';
 import 'package:alix_mobile/shared/inline_models.dart';
 import 'package:alix_mobile/shared/inline_runs.dart';
 import 'package:alix_mobile/theme.dart';
 
-const monoFontFamily = 'IBM Plex Mono';
+const monoFontFamily = codeBlockFontFamily;
 
 Widget unitWidget(
   ReviewContentUnitModel unit,
@@ -27,6 +28,7 @@ Widget unitWidget(
       style: style,
       textAlign: textAlign,
       askedHoleSpanBuilder: askedHoleSpanBuilder,
+      wholeCode: true,
     ),
     ReviewCodeModel(:final lines) => codeBlock(
       lines,
@@ -184,6 +186,7 @@ Widget runsOrText(
   AlixTokens? tokens,
   AskedHoleSpanBuilder? askedHoleSpanBuilder,
   int? maxLines,
+  bool wholeCode = false,
 }) {
   final effectiveStyle = style ?? const TextStyle();
   if (runs == null) {
@@ -204,6 +207,7 @@ Widget runsOrText(
     mutedBlankColor: tokens?.dim,
     askedHoleSpanBuilder: askedHoleSpanBuilder,
     maxLines: maxLines,
+    wholeCode: wholeCode,
   );
 }
 
@@ -257,20 +261,9 @@ Widget codeBlock(
   Color foreground, {
   AlixTokens? blankTokens,
 }) {
-  final style = TextStyle(
-    fontFamily: monoFontFamily,
-    fontSize: 13,
-    height: 1.45,
-    color: foreground,
-  );
+  final style = codeBlockStyle(foreground);
   final text = lines.join('\n');
-  return Container(
-    width: double.infinity,
-    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-    decoration: BoxDecoration(
-      color: Colors.black.withValues(alpha: 0.32),
-      borderRadius: BorderRadius.circular(8),
-    ),
+  return codeBlockBox(
     child: blankTokens == null
         ? Text(text, style: style)
         : runsOrText(

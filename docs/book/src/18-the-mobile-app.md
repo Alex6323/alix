@@ -140,7 +140,10 @@ down to a third of the card. A long question takes the room the answer and
 note are not using, so before the reveal it can fill the card; beside a long
 answer it keeps 38% of the card. Each of the three scrolls on its own past
 its space: an edge that hides something fades out, with a small chevron
-under the fade while there is more below. Question and answer prose follows the web's alignment
+under the fade while there is more below. Inline code in a question, an
+answer or a note is never broken across lines when it fits on one: it moves
+to the next line whole. Inline code longer than one line is shown as a code
+block between the text before and after it. Question and answer prose follows the web's alignment
 rule: left-aligned inside a block that shrinks to its content and is centred
 in the card, so a short question or answer sits in the middle and a wrapped
 paragraph reads as a left-aligned block; a note is always left-aligned at the

@@ -19,6 +19,7 @@ const _sans = 'IBM Plex Sans';
 // One measure for the whole card, so the question, the answer and the note
 // wrap on the same column instead of each finding its own.
 const _cardMeasure = 560.0;
+const _noteInset = 18.0;
 
 /// A note is prose dimmer than the answer, marked by a hairline in its badge's
 /// colour with the badge word above the text: no box, no wash, nothing that
@@ -34,7 +35,7 @@ class NoteBlock extends StatelessWidget {
     final accent = badgeColour(badge, Theme.of(context).brightness);
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(17, 2, 0, 2),
+      padding: const EdgeInsets.fromLTRB(_noteInset - 1, 2, 0, 2),
       decoration: BoxDecoration(
         border: Border(left: BorderSide(color: accent, width: 1)),
       ),
@@ -402,10 +403,25 @@ class ReviewCardView extends StatelessWidget {
         child: SingleChildScrollView(
           primary: true,
           child: _measured(
-            Padding(key: contentKey, padding: padding, child: child),
+            Padding(
+              key: contentKey,
+              padding: padding,
+              child: _lineWidth(padding.horizontal, child),
+            ),
           ),
         ),
       ),
+    );
+  }
+
+  Widget _lineWidth(double inset, Widget child) {
+    return Builder(
+      builder: (context) {
+        final outer =
+            CodeLineWidth.maybeOf(context) ??
+            MediaQuery.sizeOf(context).width.clamp(0.0, _cardMeasure);
+        return CodeLineWidth(width: outer - inset, child: child);
+      },
     );
   }
 
@@ -418,7 +434,11 @@ class ReviewCardView extends StatelessWidget {
     return KeyedSubtree(
       key: key,
       child: _measured(
-        Padding(key: contentKey, padding: padding, child: child),
+        Padding(
+          key: contentKey,
+          padding: padding,
+          child: _lineWidth(padding.horizontal, child),
+        ),
       ),
     );
   }
@@ -559,6 +579,7 @@ class ReviewCardView extends StatelessWidget {
         contextHoles: true,
         tokens: tokens,
         askedHoleSpanBuilder: askedHoleSpanBuilder,
+        wholeCode: true,
       );
     }
     return Column(
@@ -575,6 +596,7 @@ class ReviewCardView extends StatelessWidget {
               contextHoles: true,
               tokens: tokens,
               askedHoleSpanBuilder: askedHoleSpanBuilder,
+              wholeCode: true,
             ),
             ReviewCodeModel(:final lines) => codeBlock(
               lines,
@@ -1445,10 +1467,9 @@ class ReviewCardView extends StatelessWidget {
         for (final (index, note) in entry.units.indexed) ...[
           if (index > 0) const SizedBox(height: 10),
           switch (note) {
-            ReviewSentenceModel(:final text, :final runs) => runsOrText(
-              runs,
-              text,
-              style: body,
+            ReviewSentenceModel(:final text, :final runs) => _lineWidth(
+              _noteInset,
+              runsOrText(runs, text, style: body, wholeCode: true),
             ),
             ReviewCodeModel(:final lines) => codeBlock(lines, tokens.text),
             ReviewDiagramModel() => diagramWidget(note, answered: true),

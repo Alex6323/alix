@@ -2,10 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import 'package:alix_mobile/shared/blank_pill.dart';
+import 'package:alix_mobile/shared/code_block.dart';
 import 'package:alix_mobile/shared/inline_models.dart';
 import 'package:alix_mobile/theme.dart';
 
-const _mono = 'IBM Plex Mono';
+const _mono = codeBlockFontFamily;
 
 final _codeToken = RegExp(r'[^\p{L}\p{M}\p{N}_\s]+', unicode: true);
 final _space = RegExp(r'\s', unicode: true);
@@ -24,6 +25,21 @@ List<String> codeSegments(String code) {
   return segments;
 }
 
+/// The width of one line of the text below it. An [InlineRuns] that sets
+/// `wholeCode` uses it to keep a code span that fits on a line unbroken and
+/// to show a longer one as a block.
+class CodeLineWidth extends InheritedWidget {
+  const CodeLineWidth({super.key, required this.width, required super.child});
+
+  final double width;
+
+  static double? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<CodeLineWidth>()?.width;
+
+  @override
+  bool updateShouldNotify(CodeLineWidth oldWidget) => oldWidget.width != width;
+}
+
 class InlineRuns extends StatelessWidget {
   const InlineRuns({
     super.key,
@@ -35,6 +51,7 @@ class InlineRuns extends StatelessWidget {
     this.mutedBlankColor,
     this.askedHoleSpanBuilder,
     this.maxLines,
+    this.wholeCode = false,
   });
 
   final List<InlineRunModel> runs;
@@ -45,6 +62,7 @@ class InlineRuns extends StatelessWidget {
   final Color? mutedBlankColor;
   final AskedHoleSpanBuilder? askedHoleSpanBuilder;
   final int? maxLines;
+  final bool wholeCode;
 
   @override
   Widget build(BuildContext context) {
@@ -52,18 +70,48 @@ class InlineRuns extends StatelessWidget {
     final blocks = <Widget>[];
     var inline = <InlineRunModel>[];
 
+    final lineWidth = wholeCode ? CodeLineWidth.maybeOf(context) : null;
+    final keepWhole = lineWidth != null;
+    final scaler = MediaQuery.textScalerOf(context);
+
     void flushInline() {
       if (inline.isEmpty) return;
-      blocks.add(_inlineText(inline, codeColor));
+      blocks.add(_inlineText(inline, codeColor, keepWhole: keepWhole));
       inline = <InlineRunModel>[];
     }
 
+    var afterBlock = false;
     for (final run in runs) {
       if (run.math?.display ?? false) {
         flushInline();
         blocks.add(_displayMath(run));
+        afterBlock = false;
+      } else if (lineWidth != null &&
+          _isWholeCode(run) &&
+          _codeWidth(run, codeColor, scaler) > lineWidth) {
+        if (inline.isNotEmpty && _isPlainText(inline.last)) {
+          final last = inline.removeLast();
+          final trimmed = last.text.trimRight();
+          if (trimmed.isNotEmpty) inline.add(_withText(last, trimmed));
+        }
+        flushInline();
+        blocks.add(
+          codeBlockBox(
+            key: const ValueKey('inline-code-block'),
+            child: Text(
+              run.text,
+              style: codeBlockStyle(style.color ?? Colors.black),
+            ),
+          ),
+        );
+        afterBlock = true;
+      } else if (afterBlock && _isPlainText(run)) {
+        final trimmed = run.text.trimLeft();
+        if (trimmed.isNotEmpty) inline.add(_withText(run, trimmed));
+        afterBlock = false;
       } else {
         inline.add(run);
+        afterBlock = false;
       }
     }
     flushInline();
@@ -82,7 +130,44 @@ class InlineRuns extends StatelessWidget {
     );
   }
 
-  Widget _inlineText(List<InlineRunModel> inline, Color codeColor) {
+  bool _isPlainText(InlineRunModel run) =>
+      !run.code && run.math == null && !run.sub && !run.sup;
+
+  bool _isWholeCode(InlineRunModel run) =>
+      run.code &&
+      run.math == null &&
+      !run.sub &&
+      !run.sup &&
+      !(contextHoles && _holeMarker.hasMatch(run.text));
+
+  double _codeWidth(InlineRunModel run, Color codeColor, TextScaler scaler) {
+    final painter = TextPainter(
+      text: TextSpan(text: run.text, style: _runStyle(run, codeColor)),
+      textDirection: TextDirection.ltr,
+      textScaler: scaler,
+      maxLines: 1,
+    )..layout();
+    final width = painter.width;
+    painter.dispose();
+    return width;
+  }
+
+  InlineRunModel _withText(InlineRunModel run, String text) => InlineRunModel(
+    text: text,
+    bold: run.bold,
+    italic: run.italic,
+    strike: run.strike,
+    code: run.code,
+    link: run.link,
+    ins: run.ins,
+    answer: run.answer,
+  );
+
+  Widget _inlineText(
+    List<InlineRunModel> inline,
+    Color codeColor, {
+    required bool keepWhole,
+  }) {
     final standaloneMath = inline.length == 1 && inline.single.math != null;
     return Text.rich(
       TextSpan(
@@ -93,6 +178,7 @@ class InlineRuns extends StatelessWidget {
               run,
               standaloneMath: standaloneMath,
               codeColor: codeColor,
+              keepWhole: keepWhole,
             ),
         ],
       ),
@@ -115,6 +201,7 @@ class InlineRuns extends StatelessWidget {
     InlineRunModel run, {
     required bool standaloneMath,
     required Color codeColor,
+    required bool keepWhole,
   }) {
     final math = run.math;
     if (math != null) {
@@ -147,23 +234,19 @@ class InlineRuns extends StatelessWidget {
     if (run.sub || run.sup) {
       return [_scriptSpan(run, codeColor)];
     }
-    final breakable = run.code ? _withCodeBreaks(run) : run;
+    final breakable = !run.code
+        ? run
+        : keepWhole && _isWholeCode(run)
+        ? _withText(run, run.text.replaceAll(' ', '\u00A0'))
+        : _withCodeBreaks(run);
     if (!contextHoles) {
       return [_text(breakable.text, _runStyle(run, codeColor))];
     }
     return _contextSpans(breakable, codeColor);
   }
 
-  InlineRunModel _withCodeBreaks(InlineRunModel run) => InlineRunModel(
-    text: codeSegments(run.text).join('\u200B'),
-    bold: run.bold,
-    italic: run.italic,
-    strike: run.strike,
-    code: run.code,
-    link: run.link,
-    ins: run.ins,
-    answer: run.answer,
-  );
+  InlineRunModel _withCodeBreaks(InlineRunModel run) =>
+      _withText(run, codeSegments(run.text).join('\u200B'));
 
   InlineSpan _scriptSpan(InlineRunModel run, Color codeColor) {
     final Widget text = contextHoles && _holeMarker.hasMatch(run.text)

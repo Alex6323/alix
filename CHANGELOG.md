@@ -324,6 +324,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Mobile: inline code on a review card is no longer broken in the middle. A
+  span that fits on one line moves to the next line whole; a span longer than
+  one line is shown as a code block between the text around it. This holds
+  for questions, answers and notes.
+
 - Mobile: a long question is no longer cut at 38% of the review card while the
   room below it is empty. It takes what the answer and note are not using,
   and keeps 38% only beside a long answer. A card region that hides content
