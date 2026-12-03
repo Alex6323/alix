@@ -782,7 +782,9 @@ ThemeData _theme(ColorScheme scheme, AlixTokens tokens) {
         fontFamily: 'IBM Plex Sans',
         color: scheme.onSurface,
       ),
-      actionTextColor: scheme.primary,
+      actionTextColor: scheme.brightness == Brightness.light
+          ? _brandOnLight
+          : scheme.primary,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(10),
         side: BorderSide(color: tokens.line),

@@ -123,8 +123,41 @@ void main() {
           reason: '${theme.id}: a hairline separates it from the same ground');
       expect(snack.contentTextStyle?.fontFamily, 'IBM Plex Sans',
           reason: '${theme.id}: its text is set in the app typeface');
-      expect(snack.actionTextColor, data.colorScheme.primary,
-          reason: '${theme.id}: its action reads in the brand colour');
+      expect(snack.actionTextColor, pickerMarkColor(data),
+          reason: '${theme.id}: its action reads in the brand colour, '
+              'darkened on a light ground');
     }
+  });
+
+  test('the SnackBar action remains readable on every palette', () {
+    double contrast(Color first, Color second) {
+      final firstLuminance = first.computeLuminance();
+      final secondLuminance = second.computeLuminance();
+      final bright = firstLuminance > secondLuminance
+          ? firstLuminance
+          : secondLuminance;
+      final dark = firstLuminance > secondLuminance
+          ? secondLuminance
+          : firstLuminance;
+      return (bright + 0.05) / (dark + 0.05);
+    }
+
+    final failing = <String>[];
+    for (final theme in alixThemes) {
+      final data = theme.data;
+      final action = data.snackBarTheme.actionTextColor!;
+      final surface = data.snackBarTheme.backgroundColor!;
+      final ratio = contrast(action, surface);
+      if (ratio < 4.5) {
+        failing.add('${theme.id}: ${ratio.toStringAsFixed(2)}:1');
+      }
+    }
+
+    expect(
+      failing,
+      isEmpty,
+      reason: 'SnackBar actions are normal-sized text and must not disappear '
+          'against a light palette',
+    );
   });
 }
