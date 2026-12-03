@@ -21,6 +21,7 @@ ReviewCitationModel _citation(String line) => ReviewCitationModel(
     path: 'source.rs',
     lines: [ReviewExcerptLineModel(number: 7, text: line)],
     truncated: false,
+    prose: false,
   ),
 );
 

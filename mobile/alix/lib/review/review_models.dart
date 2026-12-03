@@ -230,11 +230,13 @@ class ReviewExcerptModel {
     required this.path,
     required Iterable<ReviewExcerptLineModel> lines,
     required this.truncated,
+    required this.prose,
   }) : lines = List.unmodifiable(lines);
 
   final String path;
   final List<ReviewExcerptLineModel> lines;
   final bool truncated;
+  final bool prose;
 }
 
 class ReviewCitationModel {

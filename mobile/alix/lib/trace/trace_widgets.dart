@@ -230,6 +230,7 @@ class TraceSessionPhaseBody extends StatelessWidget {
       path: excerpt.path,
       lines: [for (final line in excerpt.lines) (line.number, line.text)],
       truncated: excerpt.truncated,
+      prose: excerpt.prose,
       spansForLine: (text) => _sourceSpans(text, terms, tokens),
     );
   }

@@ -1189,7 +1189,10 @@ the fence's mermaid source as `alt`. Example payload:
 ### ExcerptDto / LineDto
 
 `ExcerptDto`: `path: string`, `lines: [{n: number, text: string}]`,
-`truncated: bool`.
+`truncated: bool`, `prose: bool`. `prose` is true when the cited file's
+extension is `md`, `markdown`, `txt`, `rst`, `adoc`, `org` or `tex`
+(compared without case); a client may wrap the lines of a prose excerpt and
+keeps the lines of any other excerpt unbroken.
 
 ### CrumbDto
 

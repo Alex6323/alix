@@ -3182,6 +3182,7 @@ const _: fn() = || {
         let _: String = ExcerptView.path;
         let _: Vec<crate::api::review::ExcerptLine> = ExcerptView.lines;
         let _: bool = ExcerptView.truncated;
+        let _: bool = ExcerptView.prose;
     }
     {
         let FrontStep = None::<crate::api::review::FrontStep>.unwrap();
@@ -3795,10 +3796,12 @@ impl SseDecode for crate::api::review::ExcerptView {
         let mut var_path = <String>::sse_decode(deserializer);
         let mut var_lines = <Vec<crate::api::review::ExcerptLine>>::sse_decode(deserializer);
         let mut var_truncated = <bool>::sse_decode(deserializer);
+        let mut var_prose = <bool>::sse_decode(deserializer);
         return crate::api::review::ExcerptView {
             path: var_path,
             lines: var_lines,
             truncated: var_truncated,
+            prose: var_prose,
         };
     }
 }
@@ -5022,10 +5025,12 @@ impl SseDecode for crate::api::review::TraceSessionExcerpt {
         let mut var_path = <String>::sse_decode(deserializer);
         let mut var_lines = <Vec<crate::api::review::TraceSessionLine>>::sse_decode(deserializer);
         let mut var_truncated = <bool>::sse_decode(deserializer);
+        let mut var_prose = <bool>::sse_decode(deserializer);
         return crate::api::review::TraceSessionExcerpt {
             path: var_path,
             lines: var_lines,
             truncated: var_truncated,
+            prose: var_prose,
         };
     }
 }
@@ -5926,6 +5931,7 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::review::ExcerptVie
             self.0.path.into_into_dart().into_dart(),
             self.0.lines.into_into_dart().into_dart(),
             self.0.truncated.into_into_dart().into_dart(),
+            self.0.prose.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -6629,6 +6635,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::review::TraceSessionExcerpt {
             self.path.into_into_dart().into_dart(),
             self.lines.into_into_dart().into_dart(),
             self.truncated.into_into_dart().into_dart(),
+            self.prose.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -7245,6 +7252,7 @@ impl SseEncode for crate::api::review::ExcerptView {
         <String>::sse_encode(self.path, serializer);
         <Vec<crate::api::review::ExcerptLine>>::sse_encode(self.lines, serializer);
         <bool>::sse_encode(self.truncated, serializer);
+        <bool>::sse_encode(self.prose, serializer);
     }
 }
 
@@ -8216,6 +8224,7 @@ impl SseEncode for crate::api::review::TraceSessionExcerpt {
         <String>::sse_encode(self.path, serializer);
         <Vec<crate::api::review::TraceSessionLine>>::sse_encode(self.lines, serializer);
         <bool>::sse_encode(self.truncated, serializer);
+        <bool>::sse_encode(self.prose, serializer);
     }
 }
 

@@ -138,6 +138,7 @@ pub struct ExcerptView {
     pub path: String,
     pub lines: Vec<ExcerptLine>,
     pub truncated: bool,
+    pub prose: bool,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
@@ -182,6 +183,7 @@ pub fn excerpt_view(excerpt: &crate::source::Excerpt) -> ExcerptView {
             })
             .collect(),
         truncated: excerpt.truncated,
+        prose: excerpt.is_prose(),
     }
 }
 

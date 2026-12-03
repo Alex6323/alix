@@ -16,11 +16,13 @@ class TraceSessionExcerptModel {
     required this.path,
     required Iterable<TraceSessionLineModel> lines,
     required this.truncated,
+    required this.prose,
   }) : lines = List.unmodifiable(lines);
 
   final String path;
   final List<TraceSessionLineModel> lines;
   final bool truncated;
+  final bool prose;
 }
 
 class TraceSessionSummaryModel {

@@ -14,6 +14,7 @@
       }
     ],
     "path": "src/lib.rs",
+    "prose": true,
     "truncated": true
   },
   "excerpt_error": null,

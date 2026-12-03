@@ -73,6 +73,7 @@ TraceSessionStateModel _stateFromBridge(bridge.TraceSessionState state) {
                 TraceSessionLineModel(number: line.n, text: line.text),
             ],
             truncated: state.excerpt!.truncated,
+            prose: state.excerpt!.prose,
           ),
     excerptError: state.excerptError,
     points: state.points,

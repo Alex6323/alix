@@ -1109,6 +1109,7 @@ pub(super) struct ExcerptDto {
     pub(super) path: String,
     pub(super) lines: Vec<LineDto>,
     pub(super) truncated: bool,
+    pub(super) prose: bool,
 }
 
 #[derive(Debug, Serialize)]
@@ -1178,6 +1179,7 @@ pub(super) fn excerpt_dto(excerpt: &Excerpt) -> ExcerptDto {
             })
             .collect(),
         truncated: excerpt.truncated,
+        prose: excerpt.is_prose(),
     }
 }
 
@@ -1444,6 +1446,7 @@ fn citation_dto(view: review::CitationView) -> CitationDto {
                 })
                 .collect(),
             truncated: excerpt.truncated,
+            prose: excerpt.prose,
         }),
         error: view.error,
     }

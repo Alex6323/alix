@@ -3324,12 +3324,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ExcerptView dco_decode_excerpt_view(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 3)
-      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    if (arr.length != 4)
+      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
     return ExcerptView(
       path: dco_decode_String(arr[0]),
       lines: dco_decode_list_excerpt_line(arr[1]),
       truncated: dco_decode_bool(arr[2]),
+      prose: dco_decode_bool(arr[3]),
     );
   }
 
@@ -4090,12 +4091,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   TraceSessionExcerpt dco_decode_trace_session_excerpt(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 3)
-      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    if (arr.length != 4)
+      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
     return TraceSessionExcerpt(
       path: dco_decode_String(arr[0]),
       lines: dco_decode_list_trace_session_line(arr[1]),
       truncated: dco_decode_bool(arr[2]),
+      prose: dco_decode_bool(arr[3]),
     );
   }
 
@@ -4930,10 +4932,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_path = sse_decode_String(deserializer);
     var var_lines = sse_decode_list_excerpt_line(deserializer);
     var var_truncated = sse_decode_bool(deserializer);
+    var var_prose = sse_decode_bool(deserializer);
     return ExcerptView(
       path: var_path,
       lines: var_lines,
       truncated: var_truncated,
+      prose: var_prose,
     );
   }
 
@@ -6086,10 +6090,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_path = sse_decode_String(deserializer);
     var var_lines = sse_decode_list_trace_session_line(deserializer);
     var var_truncated = sse_decode_bool(deserializer);
+    var var_prose = sse_decode_bool(deserializer);
     return TraceSessionExcerpt(
       path: var_path,
       lines: var_lines,
       truncated: var_truncated,
+      prose: var_prose,
     );
   }
 
@@ -6917,6 +6923,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_String(self.path, serializer);
     sse_encode_list_excerpt_line(self.lines, serializer);
     sse_encode_bool(self.truncated, serializer);
+    sse_encode_bool(self.prose, serializer);
   }
 
   @protected
@@ -7933,6 +7940,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_String(self.path, serializer);
     sse_encode_list_trace_session_line(self.lines, serializer);
     sse_encode_bool(self.truncated, serializer);
+    sse_encode_bool(self.prose, serializer);
   }
 
   @protected

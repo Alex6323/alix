@@ -34,6 +34,7 @@ void main() {
                 bridge.ExcerptLine(n: BigInt.from(7), text: 'return evidence;'),
               ],
               truncated: false,
+              prose: false,
             ),
           ),
         ],

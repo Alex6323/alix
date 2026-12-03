@@ -1183,7 +1183,7 @@ export function createStudy({
 
   // One editor-style source excerpt shared by fact citations and trace reveals.
   function renderSourceExcerpt(parent, ex, terms) {
-    const panel = el("div", "source-excerpt");
+    const panel = el("div", ex.prose ? "source-excerpt prose" : "source-excerpt");
     panel.appendChild(el("div", "source-file", ex.path));
     const code = el("div", "source-code");
     for (const ln of ex.lines) {

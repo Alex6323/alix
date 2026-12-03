@@ -18,6 +18,8 @@ use crate::{
 /// freezing, and fingerprints are never capped.
 const MAX_EXCERPT_LINES: usize = 60;
 
+const PROSE_EXTENSIONS: [&str; 7] = ["md", "markdown", "txt", "rst", "adoc", "org", "tex"];
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Excerpt {
     pub path: PathBuf,
@@ -36,6 +38,17 @@ impl Excerpt {
             self.truncated = true;
         }
         self
+    }
+
+    pub fn is_prose(&self) -> bool {
+        self.path
+            .extension()
+            .and_then(|extension| extension.to_str())
+            .is_some_and(|extension| {
+                PROSE_EXTENSIONS
+                    .iter()
+                    .any(|prose| extension.eq_ignore_ascii_case(prose))
+            })
     }
 }
 
@@ -385,6 +398,35 @@ fn excerpt_from_lines(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn law_an_excerpt_is_prose_by_its_file_extension_alone() {
+        let cases = [
+            ("book/declare.md", true),
+            ("NOTES.MARKDOWN", true),
+            ("dump/6-expressions.txt", true),
+            ("docs/index.rst", true),
+            ("guide.adoc", true),
+            ("plan.org", true),
+            ("paper.tex", true),
+            ("src/render.rs", false),
+            ("web/study.js", false),
+            ("data.json", false),
+            ("page.html", false),
+            ("README", false),
+            ("Makefile", false),
+            ("notes.md.bak", false),
+            ("md", false),
+        ];
+        for (path, expected) in cases {
+            let excerpt = Excerpt {
+                path: PathBuf::from(path),
+                lines: vec![(1, "a line".to_string())],
+                truncated: false,
+            };
+            assert_eq!(expected, excerpt.is_prose(), "{path}");
+        }
+    }
     use crate::cite::DeckPlace;
 
     fn write(directory: &Path, name: &str, body: &str) -> PathBuf {

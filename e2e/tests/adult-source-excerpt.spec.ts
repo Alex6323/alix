@@ -27,6 +27,7 @@ test("fact citations use the editor-style source panel", async ({ page }) => {
   const panels = page.locator(".source-stack .source-excerpt");
   await expect(panels).toHaveCount(2);
   await expect(panels.nth(0).locator(".source-file")).toContainText("source-fact.rs");
+  await expect(panels.nth(0)).not.toHaveClass(/prose/);
   await expect(panels.nth(0).locator(".source-line")).toHaveCount(4);
   await expect(panels.nth(0).locator(".source-number")).toHaveText(["1", "2", "3", "4"]);
   await expect(panels.nth(0).locator(".source-text").nth(1)).toContainText("reserve(1)");

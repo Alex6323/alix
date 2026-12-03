@@ -32,8 +32,17 @@ Widget sourceExcerptBlock(
   required String path,
   required List<(int, String)> lines,
   required bool truncated,
+  required bool prose,
   SourceLineSpans? spansForLine,
 }) {
+  final body = _sourceLines(
+    lines,
+    truncated,
+    tokens,
+    TextStyle(fontFamily: _mono, fontSize: 13, color: tokens.text),
+    spansForLine,
+    wrap: prose,
+  );
   return Container(
     decoration: BoxDecoration(
       border: Border.all(color: tokens.line),
@@ -58,17 +67,13 @@ Widget sourceExcerptBlock(
         Divider(height: 1, color: tokens.line),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          child: SingleChildScrollView(
-            key: const ValueKey('source-code'),
-            scrollDirection: Axis.horizontal,
-            child: _sourceLines(
-              lines,
-              truncated,
-              tokens,
-              TextStyle(fontFamily: _mono, fontSize: 13, color: tokens.text),
-              spansForLine,
-            ),
-          ),
+          child: prose
+              ? KeyedSubtree(key: const ValueKey('source-code'), child: body)
+              : SingleChildScrollView(
+                  key: const ValueKey('source-code'),
+                  scrollDirection: Axis.horizontal,
+                  child: body,
+                ),
         ),
       ],
     ),
@@ -80,8 +85,9 @@ Widget _sourceLines(
   bool truncated,
   AlixTokens tokens,
   TextStyle codeStyle,
-  SourceLineSpans? spansForLine,
-) {
+  SourceLineSpans? spansForLine, {
+  required bool wrap,
+}) {
   return Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
@@ -92,6 +98,7 @@ Widget _sourceLines(
           tokens,
           codeStyle,
           spansForLine?.call(line.$2),
+          wrap: wrap,
         ),
       if (truncated)
         Padding(
@@ -114,11 +121,13 @@ Widget _gutterLine(
   String text,
   AlixTokens tokens,
   TextStyle style,
-  List<TextSpan>? spans,
-) {
-  final body = spans == null
-      ? Text(text, style: style, softWrap: false)
-      : Text.rich(TextSpan(style: style, children: spans), softWrap: false);
+  List<TextSpan>? spans, {
+  required bool wrap,
+}) {
+  final line = spans == null
+      ? Text(text, style: style, softWrap: wrap)
+      : Text.rich(TextSpan(style: style, children: spans), softWrap: wrap);
+  final body = wrap ? Expanded(child: line) : line;
   return Padding(
     padding: const EdgeInsets.symmetric(vertical: 1),
     child: Row(

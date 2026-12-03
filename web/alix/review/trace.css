@@ -25,6 +25,8 @@
   .source-line { display: flex; font-family: var(--mono); font-size: 0.8rem; line-height: 1.55; }
   .source-number { flex: none; width: 3.2em; padding-right: 13px; text-align: right; color: var(--dim); opacity: 0.55; user-select: none; }
   .source-text { white-space: pre; color: var(--ink); padding-right: 16px; }
+  .source-excerpt.prose .source-code { overflow-x: hidden; }
+  .source-excerpt.prose .source-text { white-space: pre-wrap; overflow-wrap: anywhere; min-width: 0; }
   mark.source-term { color: var(--bolt-hi); background: transparent; font-weight: 600; text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--bolt) 55%, transparent); text-underline-offset: 0.18em; }
   .source-truncated { font-family: var(--mono); font-size: 0.7rem; color: var(--dim); padding: 5px 13px 0; }
   .excerpt-miss { color: var(--dim); font-size: 0.86rem; font-style: italic; padding: 13px 15px; border: 1px dashed var(--line); border-radius: 12px; }

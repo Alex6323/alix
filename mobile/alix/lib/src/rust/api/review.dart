@@ -456,15 +456,18 @@ class ExcerptView {
   final String path;
   final List<ExcerptLine> lines;
   final bool truncated;
+  final bool prose;
 
   const ExcerptView({
     required this.path,
     required this.lines,
     required this.truncated,
+    required this.prose,
   });
 
   @override
-  int get hashCode => path.hashCode ^ lines.hashCode ^ truncated.hashCode;
+  int get hashCode =>
+      path.hashCode ^ lines.hashCode ^ truncated.hashCode ^ prose.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -473,7 +476,8 @@ class ExcerptView {
           runtimeType == other.runtimeType &&
           path == other.path &&
           lines == other.lines &&
-          truncated == other.truncated;
+          truncated == other.truncated &&
+          prose == other.prose;
 }
 
 class FrontStep {
@@ -858,15 +862,18 @@ class TraceSessionExcerpt {
   final String path;
   final List<TraceSessionLine> lines;
   final bool truncated;
+  final bool prose;
 
   const TraceSessionExcerpt({
     required this.path,
     required this.lines,
     required this.truncated,
+    required this.prose,
   });
 
   @override
-  int get hashCode => path.hashCode ^ lines.hashCode ^ truncated.hashCode;
+  int get hashCode =>
+      path.hashCode ^ lines.hashCode ^ truncated.hashCode ^ prose.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -875,7 +882,8 @@ class TraceSessionExcerpt {
           runtimeType == other.runtimeType &&
           path == other.path &&
           lines == other.lines &&
-          truncated == other.truncated;
+          truncated == other.truncated &&
+          prose == other.prose;
 }
 
 class TraceSessionLine {

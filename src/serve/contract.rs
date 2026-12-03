@@ -221,6 +221,7 @@ fn statedto_review_phase_wire_shape() {
                         text: "let s = String::new();".to_string(),
                     }],
                     truncated: false,
+                    prose: false,
                 }),
                 error: None,
             }],
@@ -335,7 +336,8 @@ fn statedto_review_phase_wire_shape() {
                     "excerpt": {
                         "path": "src/string.rs",
                         "lines": [{"n": 120, "text": "let s = String::new();"}],
-                        "truncated": false
+                        "truncated": false,
+                        "prose": false
                     },
                     "error": null
                 }],
@@ -627,6 +629,7 @@ fn tracesessiondto_done_phase_wire_shape() {
                 text: "self.grow();".to_string(),
             }],
             truncated: true,
+            prose: true,
         }),
         excerpt_error: None,
         points: vec!["amortized doubling".to_string()],
@@ -663,7 +666,8 @@ fn tracesessiondto_done_phase_wire_shape() {
             "excerpt": {
                 "path": "src/lib.rs",
                 "lines": [{"n": 40, "text": "self.grow();"}],
-                "truncated": true
+                "truncated": true,
+                "prose": true
             },
             "excerpt_error": null,
             "points": ["amortized doubling"],

@@ -324,6 +324,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- A source excerpt from a prose file (`.md`, `.markdown`, `.txt`, `.rst`,
+  `.adoc`, `.org`, `.tex`) now wraps its long lines in the web app and the
+  phone app, on fact cards and trace reveals; a code excerpt still scrolls
+  sideways. `ExcerptDto` gains `prose: bool` for it.
+
 - The deck-authoring guide (`alix deck guide`, and the deck generator's
   prompt) now says which of its rules are hard, which are judgement, and that
   a card which cannot meet them is left out. It also defines what one expected

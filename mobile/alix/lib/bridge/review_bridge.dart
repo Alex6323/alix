@@ -246,6 +246,7 @@ ReviewCardModel reviewCardFromBridge(bridge.CardView card) {
                       ),
                   ],
                   truncated: citation.excerpt!.truncated,
+                  prose: citation.excerpt!.prose,
                 ),
           error: citation.error,
         ),

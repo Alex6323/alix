@@ -208,6 +208,7 @@ pub struct _ExcerptView {
     pub path: String,
     pub lines: Vec<ExcerptLine>,
     pub truncated: bool,
+    pub prose: bool,
 }
 
 #[flutter_rust_bridge::frb(mirror(ExcerptLine))]
@@ -693,6 +694,7 @@ pub struct TraceSessionExcerpt {
     pub path: String,
     pub lines: Vec<TraceSessionLine>,
     pub truncated: bool,
+    pub prose: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -739,6 +741,7 @@ fn trace_excerpt(excerpt: &alix::source::Excerpt) -> TraceSessionExcerpt {
             })
             .collect(),
         truncated: excerpt.truncated,
+        prose: excerpt.is_prose(),
     }
 }
 
