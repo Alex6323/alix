@@ -64,7 +64,9 @@ the answer and reveals with it.
 hint instead of a note: offered while the learner answers, and a review in
 which the learner opened it counts as at best partly right. A card with a
 hint always has the `---` line, with a blank line above it. The order is
-then: front, hint, a blank line, `---`, answer, note.
+then: front, hint, a blank line, `---`, answer, note. The answer is never
+above the `---` line: a `> [!TIP]` block below an answer is a note, and a
+`---` after it leaves the card without an answer.
 
 **Comment lines.** Every `<!-- ... -->` line is alix machinery, never
 prose. Each sits on its own line directly below the block it belongs to
@@ -348,7 +350,11 @@ heading write a short paragraph, the way a textbook paragraph precedes its
 exercises: what the thing is, why it exists, the words the cards will use,
 and the problem the cards below resolve. Pose the problem and stop; never
 state an answer a card asks for: "two threads can update one counter at
-once" poses the problem, "so a lock guards it" states the answer. A bare
+once" poses the problem, "so a lock guards it" states the answer. Defining
+a term or showing an example is not stating an answer, unless a card asks
+for that term or its definition: then the prose uses the word without
+defining it. Giving the conclusion a card asks the learner to reach is
+stating an answer. A bare
 heading is not context, and neither
 is a list of the subjects the cards touch. The heading itself is a short
 phrase naming what its cards cover, not the deck's title. A deck of a few
@@ -364,7 +370,9 @@ cards takes one topic; a long deck takes one per group of related cards.
 - Give each important idea two or more cards from different angles: its
   cause, how it differs from a neighbour, what it does in a case. An angle
   is not a rephrasing: each angle has a different answer (see the revise
-  pass below).
+  pass below). An idea is important when later cards or the argument of
+  the sources depend on it. A detail no source dwells on gets one card or
+  none; an idea that is neither gets one card.
 - Each important idea also gets at least one card that applies it to a new
   concrete case or asks to predict an outcome, besides any definition
   card. The case may be new; the rule it applies and its answer follow
@@ -382,12 +390,21 @@ cards takes one topic; a long deck takes one per group of related cards.
 
 - One idea per card. The answer must cover exactly what the front asks;
   move anything extra into the note, or split the card.
-- One expected answer per front. Name the scope (which version, which
-  case) when the answer would otherwise be ambiguous.
+- One expected answer per front. That means one fact, not one wording: a
+  front fails only when two answers stating different facts both fit. A
+  front that asks for two things at once, in an order the learner has to
+  guess ("what binds to what"), is such a front: ask for one of them. Name
+  the scope (which version, which case) when the answer would otherwise be
+  ambiguous.
 - Cards are answerable from memory but not trivial. A hint may make a
   hard card answerable, never guessable.
 - No yes/no or true/false fronts, and never let the layout hint at the
-  answer (such as how many items it has).
+  answer (such as how many items it has). A front that names or implies
+  both alternatives, so the learner only picks one, is a yes/no front. A
+  fact that can only be asked that way is not asked directly: put it in a
+  note or the topic prose, or ask why it holds or what follows from it. A
+  front that makes the learner work out the outcome of a concrete case is
+  not a yes/no front, even when only two outcomes are possible.
 - A list of several items becomes several cards, one per item. Keep a list
   as one card only when its order is the thing to learn, with one item per
   answer line and `<!-- reveal: line -->`.
@@ -414,6 +431,24 @@ distractor represents, use a plain card instead. The card's note names each
 distractor by its content and states the mistaken premise behind it, not
 just that it is wrong.
 
+A select-all card has at least two correct and at least two wrong
+options. Every wrong option is a distractor as above. Every option, right or
+wrong, matches the others in form and length, so a correct one does not
+stand out.
+
+On either kind of choice card, no option refers to the other options
+("none of them", "all of the above").
+
+**When rules pull against each other.** Four rules are hard, and a deck
+that breaks one is wrong: the layouts of the format part, "invent no fact
+the source does not support", "no two cards may test the same fact", and
+"no yes/no or true/false fronts". The coverage rules are judgement: how
+many angles an idea gets, whether it gets an application card, whether a
+plain card gets a note. When a coverage rule can only be met by breaking a
+hard rule, leave the card out. Every other rule here is craft: a breach is
+fixed. When the fix would break a hard rule, or two craft rules cannot
+both be met on one card, leave the card out.
+
 **Revise before finishing.** Re-read the whole deck as a set. Write each
 card's answer in a few words beside it. Two cards with the same answer
 test the same fact, whatever their fronts say, and the same answer in
@@ -422,9 +457,9 @@ tests each of its options. Two cards whose answers differ are two angles,
 not a repeat, even when they concern one idea. The repeat that slips
 through is a case card whose answer is the fact another card already asks:
 "how long is the wait?" (48 hours), then a case that ends in "the full 48
-hours". Delete the plain fact card and keep the case, or change the case
-until its answer is one no other card has. A shorter deck without
-repeats is better than a long one with them.
+hours". Change the case until its answer is one no other card has; if it
+cannot be changed, delete the plain fact card and keep the case. A
+shorter deck without repeats is better than a long one with them.
 
 **Self-check before you hand it over.**
 
@@ -432,6 +467,8 @@ repeats is better than a long one with them.
   nothing follows the last card.
 - Every `<!-- ... -->` line has its block directly above it. None sits
   between a `## ` line and its answer, and none is written twice.
+- On every card with a `---` line, the answer lines are below it and
+  nothing above it but the front and a hint.
 - No `<` directly followed by a letter outside inline code or a fenced
   code block, in fronts, answers, notes and topic prose alike, math
   included: write `` `Vec<u8>` `` or `` `Box<dyn Any>` `` in backticks, and
@@ -443,7 +480,13 @@ permanent id when the deck is initialized, and the learner's review history
 hangs on those ids. Write no `id:` key and no `<!-- id: ... -->` line, and
 never invent one: alix keeps a made-up id without complaint, and a copied
 one can collide with another deck. When you edit a deck that already has
-such lines, keep them exactly as they are.
+such lines, keep them exactly as they are, with one exception: a card
+rewritten to test a different fact loses its `<!-- id: ... -->` line, so
+alix gives it a new id and the old question's review history and personal
+notes do not attach to the new one. When a card is split, the piece that
+still tests the original fact keeps the line and the other pieces get
+none. The same holds one level down: a blank or a table row rewritten to
+test a different fact loses the `b:` or `r:` stamp alix wrote on it.
 
 **Where the file goes.** A deck the learner wants examined (see sources
 below) must live in a workspace, a folder alix manages; any other deck may

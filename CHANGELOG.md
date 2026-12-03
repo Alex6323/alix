@@ -324,6 +324,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- The deck-authoring guide (`alix deck guide`, and the deck generator's
+  prompt) now says which of its rules are hard, which are judgement, and that
+  a card which cannot meet them is left out. It also defines what one expected
+  answer means, what counts as a yes/no front, what topic prose may say, how
+  select-all cards are built, and when a rewritten card keeps its id.
+
 - Mobile: inline code on a review card is no longer broken in the middle. A
   span that fits on one line moves to the next line whole; a span longer than
   one line is shown as a code block between the text around it. This holds
