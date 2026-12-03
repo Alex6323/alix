@@ -7,41 +7,34 @@ Scaffold
           Expanded
             Column
               Expanded
-                Column key=[<'card-body'>]
-                  ConstrainedBox
-                    Stack
-                      SingleChildScrollView
-                        Center
-                          ConstrainedBox
-                            SizedBox(width=Infinity, height=null)
-                              Padding(EdgeInsets(20.0, 8.0, 20.0, 14.0))
-                                Column
-                                  Text("First question?")
-                      Center
-                        Container
-                          Padding(EdgeInsets(11.0, 4.0, 11.0, 4.0))
-                            Text("⌵ more")
+                Stack
+                  SingleChildScrollView
+                    Center
+                      ConstrainedBox
+                        SizedBox(width=Infinity, height=null)
+                          Padding(EdgeInsets(20.0, 8.0, 20.0, 14.0)) key=[<'question-content'>]
+                            Column
+                              Text("First question?")
                   Center
-                    ConstrainedBox
-                      SizedBox(width=Infinity, height=null)
-                        Padding(EdgeInsets(20.0, 0.0, 20.0, 0.0))
-                          Container key=[<'card-divider'>]
-                            ConstrainedBox
-                              Padding(EdgeInsets.zero)
-                                ConstrainedBox
-                  Expanded
-                    Stack
-                      SingleChildScrollView
-                        Center
+                    CustomPaint
+                Center
+                  ConstrainedBox
+                    SizedBox(width=Infinity, height=null)
+                      Padding(EdgeInsets(20.0, 0.0, 20.0, 0.0))
+                        Container key=[<'card-divider'>]
                           ConstrainedBox
-                            SizedBox(width=Infinity, height=null)
-                              Padding(EdgeInsets(20.0, 22.0, 20.0, 8.0)) key=[<'answer-content'>]
-                                Column
-                                  SizedBox(width=0.0, height=0.0)
-                      Center
-                        Container
-                          Padding(EdgeInsets(11.0, 4.0, 11.0, 4.0))
-                            Text("⌵ more")
+                            Padding(EdgeInsets.zero)
+                              ConstrainedBox
+                Stack
+                  SingleChildScrollView
+                    Center
+                      ConstrainedBox
+                        SizedBox(width=Infinity, height=null)
+                          Padding(EdgeInsets(20.0, 22.0, 20.0, 8.0)) key=[<'answer-content'>]
+                            Column
+                              SizedBox(width=0.0, height=0.0)
+                  Center
+                    CustomPaint
               Padding(EdgeInsets(12.0, 10.0, 12.0, 12.0))
                 SizedBox(width=0.0, height=0.0)
                 Wrap

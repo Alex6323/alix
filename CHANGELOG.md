@@ -324,6 +324,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Mobile: a long question is no longer cut at 38% of the review card while the
+  room below it is empty. It takes what the answer and note are not using,
+  and keeps 38% only beside a long answer. A card region that hides content
+  now fades at that edge, with a small chevron while there is more below;
+  the "more" pill that sat on top of the text is gone.
+
 - Mobile: a sync that needs nothing from you no longer leaves a "Synced:"
   line above the deck list. When it changed what the phone holds, its
   result shows as a brief notice with a Details button, in plain words

@@ -7,51 +7,44 @@ Scaffold
           Expanded
             Column
               Expanded
-                Column key=[<'card-body'>]
-                  ConstrainedBox
-                    Stack
-                      SingleChildScrollView
-                        Center
-                          ConstrainedBox
-                            SizedBox(width=Infinity, height=null)
-                              Padding(EdgeInsets(20.0, 8.0, 20.0, 14.0))
-                                Column
-                                  Text("Ordered?")
-                      Center
-                        Container
-                          Padding(EdgeInsets(11.0, 4.0, 11.0, 4.0))
-                            Text("⌵ more")
+                Stack
+                  SingleChildScrollView
+                    Center
+                      ConstrainedBox
+                        SizedBox(width=Infinity, height=null)
+                          Padding(EdgeInsets(20.0, 8.0, 20.0, 14.0)) key=[<'question-content'>]
+                            Column
+                              Text("Ordered?")
                   Center
-                    ConstrainedBox
-                      SizedBox(width=Infinity, height=null)
-                        Padding(EdgeInsets(20.0, 0.0, 20.0, 0.0))
-                          Container key=[<'card-divider'>]
-                            ConstrainedBox
-                              Padding(EdgeInsets.zero)
-                                ConstrainedBox
-                  Expanded
-                    Stack
-                      SingleChildScrollView
-                        Center
+                    CustomPaint
+                Center
+                  ConstrainedBox
+                    SizedBox(width=Infinity, height=null)
+                      Padding(EdgeInsets(20.0, 0.0, 20.0, 0.0))
+                        Container key=[<'card-divider'>]
                           ConstrainedBox
-                            SizedBox(width=Infinity, height=null)
-                              Padding(EdgeInsets(20.0, 22.0, 20.0, 8.0)) key=[<'answer-content'>]
-                                Column
+                            Padding(EdgeInsets.zero)
+                              ConstrainedBox
+                Stack
+                  SingleChildScrollView
+                    Center
+                      ConstrainedBox
+                        SizedBox(width=Infinity, height=null)
+                          Padding(EdgeInsets(20.0, 22.0, 20.0, 8.0)) key=[<'answer-content'>]
+                            Column
+                              Column
+                                Padding(EdgeInsets(0.0, 3.0, 0.0, 3.0))
                                   Column
-                                    Padding(EdgeInsets(0.0, 3.0, 0.0, 3.0))
-                                      Column
-                                        Opacity(0.50)
-                                          Text("wrong ✗")
-                                        Text("first")
-                                    SizedBox(width=null, height=10.0)
-                                    ConstrainedBox
-                                      TextField(enabled=true, label="", hint="", value="")
-                                        SizedBox(width=0.0, height=0.0)
-                                        CustomPaint
-                      Center
-                        Container
-                          Padding(EdgeInsets(11.0, 4.0, 11.0, 4.0))
-                            Text("⌵ more")
+                                    Opacity(0.50)
+                                      Text("wrong ✗")
+                                    Text("first")
+                                SizedBox(width=null, height=10.0)
+                                ConstrainedBox
+                                  TextField(enabled=true, label="", hint="", value="")
+                                    SizedBox(width=0.0, height=0.0)
+                                    CustomPaint
+                  Center
+                    CustomPaint
               Padding(EdgeInsets(12.0, 10.0, 12.0, 12.0))
                 SizedBox(width=0.0, height=0.0)
                 Wrap

@@ -275,46 +275,32 @@ class ReviewCardView extends StatelessWidget {
     required bool showNote,
     required bool hideable,
   }) {
-    return LayoutBuilder(
-      builder: (context, box) {
-        final body = box.maxHeight;
-        return Column(
-          key: const ValueKey('card-body'),
-          children: [
-            ConstrainedBox(
-              constraints: BoxConstraints(maxHeight: body * 0.38),
-              child: _region(
-                key: const ValueKey('question-region'),
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 14),
-                child: _head(context, card, tokens, answered: answered),
-              ),
-            ),
-            _measured(_divider(tokens)),
-            Expanded(
-              child: _AnswerNoteLayout(
-                floor: body / 3,
-                answer: _answerTap(
-                  hideable,
-                  _region(
-                    key: const ValueKey('answer-region'),
-                    contentKey: const ValueKey('answer-content'),
-                    padding: const EdgeInsets.fromLTRB(20, 22, 20, 8),
-                    child: _answer(context, card, tokens, answered: answered),
-                  ),
-                ),
-                note: showNote
-                    ? _region(
-                        key: const ValueKey('note-region'),
-                        contentKey: const ValueKey('note-content'),
-                        padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
-                        child: _note(context, card, tokens),
-                      )
-                    : null,
-              ),
-            ),
-          ],
-        );
-      },
+    return _CardBodyLayout(
+      key: const ValueKey('card-body'),
+      question: _region(
+        key: const ValueKey('question-region'),
+        contentKey: const ValueKey('question-content'),
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 14),
+        child: _head(context, card, tokens, answered: answered),
+      ),
+      divider: _measured(_divider(tokens), heightFactor: 1),
+      answer: _answerTap(
+        hideable,
+        _region(
+          key: const ValueKey('answer-region'),
+          contentKey: const ValueKey('answer-content'),
+          padding: const EdgeInsets.fromLTRB(20, 22, 20, 8),
+          child: _answer(context, card, tokens, answered: answered),
+        ),
+      ),
+      note: showNote
+          ? _region(
+              key: const ValueKey('note-region'),
+              contentKey: const ValueKey('note-content'),
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
+              child: _note(context, card, tokens),
+            )
+          : null,
     );
   }
 
@@ -437,8 +423,9 @@ class ReviewCardView extends StatelessWidget {
     );
   }
 
-  Widget _measured(Widget child) {
+  Widget _measured(Widget child, {double? heightFactor}) {
     return Center(
+      heightFactor: heightFactor,
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: _cardMeasure),
         child: SizedBox(width: double.infinity, child: child),
@@ -1872,50 +1859,37 @@ class ReviewChip extends StatelessWidget {
   }
 }
 
-/// The room under the divider, shared by the answer and the note: the note
-/// takes what it needs out of the space the answer is not using, and the
-/// answer yields only down to [floor] when its own content needs more.
-class _AnswerNoteLayout extends MultiChildRenderObjectWidget {
-  _AnswerNoteLayout({
-    required this.floor,
+/// The card body: question, divider, answer and note share its height.
+/// The question takes what it needs out of the room the answer and note
+/// are not using, and yields only down to [_questionCap] of the body. Under
+/// the divider the note takes what it needs out of the room the answer is
+/// not using, and the answer yields only down to [_answerFloor].
+class _CardBodyLayout extends MultiChildRenderObjectWidget {
+  _CardBodyLayout({
+    super.key,
+    required Widget question,
+    required Widget divider,
     required Widget answer,
     Widget? note,
-  }) : super(children: [answer, ?note]);
-
-  final double floor;
+  }) : super(children: [question, divider, answer, ?note]);
 
   @override
-  RenderObject createRenderObject(BuildContext context) =>
-      _RenderAnswerNote(floor);
-
-  @override
-  void updateRenderObject(
-    BuildContext context,
-    _RenderAnswerNote renderObject,
-  ) {
-    renderObject.floor = floor;
-  }
+  RenderObject createRenderObject(BuildContext context) => _RenderCardBody();
 }
 
-class _AnswerNoteParentData extends ContainerBoxParentData<RenderBox> {}
+const double _questionCap = 0.38;
+const double _answerFloor = 1 / 3;
 
-class _RenderAnswerNote extends RenderBox
+class _CardBodyParentData extends ContainerBoxParentData<RenderBox> {}
+
+class _RenderCardBody extends RenderBox
     with
-        ContainerRenderObjectMixin<RenderBox, _AnswerNoteParentData>,
-        RenderBoxContainerDefaultsMixin<RenderBox, _AnswerNoteParentData> {
-  _RenderAnswerNote(this._floor);
-
-  double _floor;
-  set floor(double value) {
-    if (value == _floor) return;
-    _floor = value;
-    markNeedsLayout();
-  }
-
+        ContainerRenderObjectMixin<RenderBox, _CardBodyParentData>,
+        RenderBoxContainerDefaultsMixin<RenderBox, _CardBodyParentData> {
   @override
   void setupParentData(RenderBox child) {
-    if (child.parentData is! _AnswerNoteParentData) {
-      child.parentData = _AnswerNoteParentData();
+    if (child.parentData is! _CardBodyParentData) {
+      child.parentData = _CardBodyParentData();
     }
   }
 
@@ -1925,33 +1899,54 @@ class _RenderAnswerNote extends RenderBox
   @override
   void performLayout() {
     final width = constraints.maxWidth;
-    final rest = constraints.maxHeight;
-    final answer = firstChild!;
+    final body = constraints.maxHeight;
+    final question = firstChild!;
+    final divider = childAfter(question)!;
+    final answer = childAfter(divider)!;
     final note = childAfter(answer);
+
+    divider.layout(
+      BoxConstraints(minWidth: width, maxWidth: width, maxHeight: body),
+      parentUsesSize: true,
+    );
+    final available = body - divider.size.height;
     final loose = BoxConstraints(
       minWidth: width,
       maxWidth: width,
-      maxHeight: rest,
+      maxHeight: available,
     );
-    var noteHeight = 0.0;
-    if (note != null) {
-      answer.layout(loose, parentUsesSize: true);
-      note.layout(loose, parentUsesSize: true);
-      final answerFloor = answer.size.height.clamp(0.0, _floor);
-      final room = (rest - answerFloor).clamp(0.0, rest);
-      noteHeight = note.size.height.clamp(0.0, room);
-    }
+    question.layout(loose, parentUsesSize: true);
+    answer.layout(loose, parentUsesSize: true);
+    note?.layout(loose, parentUsesSize: true);
+    final questionNeed = question.size.height;
+    final answerNeed = answer.size.height;
+    final noteNeed = note?.size.height ?? 0.0;
+
+    final questionFloor = questionNeed.clamp(0.0, body * _questionCap);
+    final questionHeight = (available - answerNeed - noteNeed).clamp(
+      questionFloor,
+      questionNeed,
+    );
+    final rest = available - questionHeight;
+    final answerFloor = answerNeed.clamp(0.0, body * _answerFloor);
+    final noteHeight = noteNeed.clamp(
+      0.0,
+      (rest - answerFloor).clamp(0.0, rest),
+    );
     final answerHeight = rest - noteHeight;
-    answer.layout(BoxConstraints.tight(Size(width, answerHeight)));
-    (answer.parentData! as _AnswerNoteParentData).offset = Offset.zero;
-    if (note != null) {
-      note.layout(BoxConstraints.tight(Size(width, noteHeight)));
-      (note.parentData! as _AnswerNoteParentData).offset = Offset(
-        0,
-        answerHeight,
-      );
+
+    var top = 0.0;
+    void place(RenderBox child, double height) {
+      child.layout(BoxConstraints.tight(Size(width, height)));
+      (child.parentData! as _CardBodyParentData).offset = Offset(0, top);
+      top += height;
     }
-    size = Size(width, rest);
+
+    place(question, questionHeight);
+    place(divider, divider.size.height);
+    place(answer, answerHeight);
+    if (note != null) place(note, noteHeight);
+    size = Size(width, body);
   }
 
   @override
@@ -1963,10 +1958,8 @@ class _RenderAnswerNote extends RenderBox
       defaultHitTestChildren(result, position: position);
 }
 
-/// Overlays a quiet "more" pill while its scrollable child extends below the
-/// viewport, mirroring the web client's "more below" hint. The pill reacts to
-/// content growth too (a reveal adding the note), via metrics notifications,
-/// and disappears once the reader reaches the bottom.
+/// Fades the edge of its scrollable child that hides content, with a chevron
+/// under the fade while content extends below the viewport.
 class ScrollWithMoreHint extends StatefulWidget {
   const ScrollWithMoreHint({super.key, required this.child});
 
@@ -1979,6 +1972,7 @@ class ScrollWithMoreHint extends StatefulWidget {
 class _ScrollWithMoreHintState extends State<ScrollWithMoreHint> {
   final ScrollController _controller = ScrollController();
   bool _moreBelow = false;
+  bool _moreAbove = false;
 
   @override
   void dispose() {
@@ -1991,7 +1985,12 @@ class _ScrollWithMoreHintState extends State<ScrollWithMoreHint> {
         metrics.hasContentDimensions &&
         metrics.maxScrollExtent > 4 &&
         metrics.pixels < metrics.maxScrollExtent - 4;
-    if (more != _moreBelow) setState(() => _moreBelow = more);
+    final above = metrics.hasContentDimensions && metrics.pixels > 4;
+    if (more == _moreBelow && above == _moreAbove) return;
+    setState(() {
+      _moreBelow = more;
+      _moreAbove = above;
+    });
   }
 
   @override
@@ -2011,35 +2010,24 @@ class _ScrollWithMoreHintState extends State<ScrollWithMoreHint> {
           },
           child: Stack(
             children: [
-              widget.child,
+              _EdgeFade(
+                above: _moreAbove,
+                below: _moreBelow,
+                child: widget.child,
+              ),
               Positioned(
                 left: 0,
                 right: 0,
-                bottom: 6,
+                bottom: 0,
                 child: IgnorePointer(
                   child: AnimatedOpacity(
+                    key: const ValueKey('more-below'),
                     opacity: _moreBelow ? 1 : 0,
                     duration: const Duration(milliseconds: 150),
                     child: Center(
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 3,
-                        ),
-                        decoration: BoxDecoration(
-                          color: theme.colorScheme.surface.withValues(
-                            alpha: 0.9,
-                          ),
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: theme.dividerColor),
-                        ),
-                        child: Text(
-                          '⌵ more',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: theme.alix.faint,
-                          ),
-                        ),
+                      child: CustomPaint(
+                        size: const Size(14, _chevronBand),
+                        painter: _ChevronPainter(theme.alix.faint),
                       ),
                     ),
                   ),
@@ -2051,6 +2039,103 @@ class _ScrollWithMoreHintState extends State<ScrollWithMoreHint> {
       ),
     );
   }
+}
+
+const double _fadeBand = 36;
+const double _chevronBand = 12;
+
+/// Paints its child with the edges that hide content faded to nothing; with
+/// neither edge set it paints the child directly, without a layer.
+class _EdgeFade extends SingleChildRenderObjectWidget {
+  const _EdgeFade({required this.above, required this.below, super.child});
+
+  final bool above;
+  final bool below;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderEdgeFade(above, below);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderEdgeFade renderObject) {
+    renderObject.setEdges(above, below);
+  }
+}
+
+class _RenderEdgeFade extends RenderProxyBox {
+  _RenderEdgeFade(this._above, this._below);
+
+  bool _above;
+  bool _below;
+
+  void setEdges(bool above, bool below) {
+    if (above == _above && below == _below) return;
+    _above = above;
+    _below = below;
+    markNeedsCompositingBitsUpdate();
+    markNeedsPaint();
+  }
+
+  bool get _fades => _above || _below;
+
+  @override
+  bool get alwaysNeedsCompositing => child != null && _fades;
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    if (child == null || !_fades) {
+      layer = null;
+      super.paint(context, offset);
+      return;
+    }
+    const shown = Color(0xFFFFFFFF);
+    const hidden = Color(0x00FFFFFF);
+    final height = size.height < 1 ? 1.0 : size.height;
+    final fade = (_fadeBand / height).clamp(0.0, 0.5);
+    final clear = (_chevronBand / height).clamp(0.0, fade);
+    final mask = (layer as ShaderMaskLayer?) ?? ShaderMaskLayer();
+    mask
+      ..shader = LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [
+          _above ? hidden : shown,
+          shown,
+          shown,
+          _below ? hidden : shown,
+          _below ? hidden : shown,
+        ],
+        stops: [0, fade, 1 - fade, 1 - clear, 1],
+      ).createShader(Offset.zero & size)
+      ..maskRect = offset & size
+      ..blendMode = BlendMode.dstIn;
+    layer = mask;
+    context.pushLayer(mask, super.paint, offset);
+  }
+}
+
+class _ChevronPainter extends CustomPainter {
+  _ChevronPainter(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawPath(
+      Path()
+        ..moveTo(1, 2)
+        ..lineTo(size.width / 2, 8)
+        ..lineTo(size.width - 1, 2),
+      Paint()
+        ..color = color
+        ..strokeWidth = 1.6
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_ChevronPainter oldDelegate) => oldDelegate.color != color;
 }
 
 void _walkContextBlocks(

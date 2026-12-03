@@ -1,0 +1,213 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:alix_mobile/review/review_card.dart';
+import 'package:alix_mobile/review/review_models.dart';
+import 'package:alix_mobile/review/sketch.dart';
+import 'package:alix_mobile/shared/inline_models.dart';
+import 'package:alix_mobile/theme.dart';
+
+
+ReviewSentenceModel _sentence(String text) => ReviewSentenceModel(
+  text: text,
+  runs: [InlineRunModel(text: text, bold: false, italic: false, code: false)],
+);
+
+List<String> _lines(int count, String Function(int) text) =>
+    List.generate(count, (index) => text(index + 1));
+
+Widget _card({
+  required String question,
+  required bool revealed,
+  required List<String> answer,
+  required int noteParagraphs,
+  required TextEditingController attempt,
+}) {
+  final note = ReviewNoteModel(
+    badge: ReviewBadge.note,
+    units: [
+      for (final text in _lines(
+        noteParagraphs,
+        (n) => 'Note paragraph $n explains one more thing the learner asked.',
+      ))
+        _sentence(text),
+    ],
+  );
+  final card = ReviewCardModel(
+    front: question,
+    frontRuns: [
+      InlineRunModel(text: question, bold: false, italic: false, code: false),
+    ],
+    back: answer,
+    backRuns: [for (final _ in answer) const []],
+    backUnits: [for (final text in answer) _sentence(text)],
+    answerSteps: [ReviewAnswerLineModel(backFrom: 0, backTo: answer.length)],
+    reshaped: false,
+    note: [if (noteParagraphs > 0) note],
+    images: const [],
+    imagesBack: const [],
+  );
+  final state = ReviewStateModel(
+    card: card,
+    mode: ReviewMode.flip,
+    depth: ReviewDepth.recall,
+    introducing: false,
+    finished: false,
+    remaining: 1,
+    reviews: 0,
+    passed: 0,
+    failed: 0,
+    introduced: 0,
+    partial: 0,
+    canRestart: false,
+    dueLeft: 1,
+    newLeft: 0,
+  );
+  return MaterialApp(
+    theme: alixDark(),
+    home: Scaffold(
+      body: ReviewCardView(
+        state: state,
+        revealed: revealed,
+        revealedLines: 0,
+        choice: null,
+        multiChoice: null,
+        multiSelected: const {},
+        checkFeedback: null,
+        typelineChecked: const [],
+        tickedKeypoints: const {},
+        sketch: Sketch(),
+        onSketchBegin: (_, _) {},
+        onSketchExtend: (_) {},
+        onSketchEnd: () {},
+        onSketchTool: (_) {},
+        onSketchUndo: () {},
+        onSketchClear: () {},
+        attemptOpen: false,
+        attemptController: attempt,
+        typedControllers: const [],
+        serverLive: false,
+        tutorCard: null,
+        verdictGrade: ReviewGrade.pass,
+        onChoose: (_) {},
+        onToggleChoice: (_) {},
+        onSubmitChoices: () {},
+        onCheck: (_) {},
+        onOpenAttempt: () {},
+        onToggleKeypoint: (_) {},
+        onReveal: () {},
+        onRevealNextLine: () {},
+        onIntroduce: () {},
+        onGrade: (_) {},
+        onOpenTutor: (_) {},
+        onOpenTopic: (_) {},
+      ),
+    ),
+  );
+}
+
+Rect _rect(WidgetTester tester, String key) =>
+    tester.getRect(find.byKey(ValueKey(key)));
+
+bool _moreHintShown(WidgetTester tester, String regionKey) {
+  final hint = tester.widget<AnimatedOpacity>(
+    find.descendant(
+      of: find.byKey(ValueKey(regionKey)),
+      matching: find.byType(AnimatedOpacity),
+    ),
+  );
+  return hint.opacity > 0;
+}
+
+
+// The test font draws every glyph as a square, so one word fills a line.
+String _words(int count) =>
+    List.filled(count, 'question').join(' ');
+
+double _height(WidgetTester tester, String key) {
+  final found = find.byKey(ValueKey(key));
+  return found.evaluate().isEmpty ? 0 : tester.getRect(found).height;
+}
+
+enum _Regime { fits, clipped, cap, yields }
+
+void main() {
+  final longAnswer = _lines(
+    40,
+    (n) => 'Answer line $n keeps the explanation long enough to overflow.',
+  );
+  for (final (name, words, revealed, answer, paragraphs, regime) in [
+    ('a long question before the reveal', 12, false, ['Short.'], 0, _Regime.fits),
+    ('a question longer than the body', 400, false, ['Short.'], 0, _Regime.clipped),
+    ('a long question beside a long answer and note', 40, true, longAnswer, 16, _Regime.cap),
+    ('a long question beside a short answer', 8, true, ['Short.'], 1, _Regime.fits),
+    ('a longer question beside a short answer', 14, true, ['Short.'], 1, _Regime.yields),
+  ]) {
+    testWidgets(
+      'law: the question takes the room it needs, less what the answer and '
+      'note need, and never less than 38% of the body: $name',
+      (tester) async {
+        addTearDown(tester.view.reset);
+        tester.view.physicalSize = const Size(1080, 2280);
+        tester.view.devicePixelRatio = 3.0;
+        final attempt = TextEditingController();
+        addTearDown(attempt.dispose);
+
+        await tester.pumpWidget(
+          _card(
+            question: _words(words),
+            revealed: revealed,
+            answer: answer,
+            noteParagraphs: paragraphs,
+            attempt: attempt,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final body = _rect(tester, 'card-body');
+        final question = _rect(tester, 'question-region');
+        final need = _height(tester, 'question-content');
+        final others =
+            _height(tester, 'answer-content') + _height(tester, 'note-content');
+        final available = body.height - _height(tester, 'card-divider');
+        final cap = body.height * 0.38;
+        final floor = need < cap ? need : cap;
+        final left = available - others;
+        final expected = [need, left > floor ? left : floor, available]
+            .reduce((a, b) => a < b ? a : b);
+
+        expect(
+          (question.height - expected).abs(),
+          lessThanOrEqualTo(1),
+          reason:
+              '$name: question region ${question.height}, expected $expected '
+              '(needs $need, others need $others, available $available, '
+              'cap $cap)',
+        );
+        final shown = _moreHintShown(tester, 'question-region');
+        switch (regime) {
+          case _Regime.fits:
+            expect(need, greaterThan(cap + 1),
+                reason: '$name fixture: the question $need exceeds the cap $cap');
+            expect((question.height - need).abs(), lessThanOrEqualTo(1),
+                reason: '$name: region ${question.height} is its content $need');
+            expect(shown, isFalse, reason: '$name: nothing is hidden');
+          case _Regime.clipped:
+            expect(need, greaterThan(available + 1),
+                reason: '$name fixture: $need exceeds the body $available');
+            expect(shown, isTrue, reason: '$name: the hidden rest is announced');
+          case _Regime.cap:
+            expect((question.height - cap).abs(), lessThanOrEqualTo(1),
+                reason: '$name: region ${question.height} is the cap $cap');
+            expect(shown, isTrue, reason: '$name: the hidden rest is announced');
+          case _Regime.yields:
+            expect(question.height, greaterThan(cap + 1),
+                reason: '$name: region ${question.height} is above the cap $cap');
+            expect(question.height, lessThan(need - 1),
+                reason: '$name: region ${question.height} yields below $need');
+            expect(shown, isTrue, reason: '$name: the hidden rest is announced');
+        }
+      },
+    );
+  }
+}

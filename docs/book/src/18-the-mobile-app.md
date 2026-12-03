@@ -136,8 +136,11 @@ and the quiet extras. The card is laid out as on the web: the question at
 the top, the answer below it, and a revealed note at the bottom, directly
 above the legend row, taking only the height its text needs; a long note
 takes the room the answer is not using, and room the answer is using only
-down to a third of the card, and each of the three scrolls on its own past
-its space, with a "more" marker at the edge that hides something. Question and answer prose follows the web's alignment
+down to a third of the card. A long question takes the room the answer and
+note are not using, so before the reveal it can fill the card; beside a long
+answer it keeps 38% of the card. Each of the three scrolls on its own past
+its space: an edge that hides something fades out, with a small chevron
+under the fade while there is more below. Question and answer prose follows the web's alignment
 rule: left-aligned inside a block that shrinks to its content and is centred
 in the card, so a short question or answer sits in the middle and a wrapped
 paragraph reads as a left-aligned block; a note is always left-aligned at the
