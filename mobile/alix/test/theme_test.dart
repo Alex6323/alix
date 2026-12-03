@@ -109,7 +109,7 @@ void main() {
     expect(data.colorScheme.onSecondary, const Color(0xFF998877));
   });
 
-  test('every palette draws a SnackBar on its ground in its ink, no action colour', () {
+  test('every palette draws a SnackBar on its ground in its ink and typeface, its action in the brand colour', () {
     for (final theme in alixThemes) {
       final data = theme.data;
       final tokens = data.extension<AlixTokens>()!;
@@ -121,8 +121,10 @@ void main() {
       final shape = snack.shape as RoundedRectangleBorder;
       expect(shape.side.color, tokens.line,
           reason: '${theme.id}: a hairline separates it from the same ground');
-      expect(snack.actionTextColor, isNull,
-          reason: '${theme.id}: no action colour is themed');
+      expect(snack.contentTextStyle?.fontFamily, 'IBM Plex Sans',
+          reason: '${theme.id}: its text is set in the app typeface');
+      expect(snack.actionTextColor, data.colorScheme.primary,
+          reason: '${theme.id}: its action reads in the brand colour');
     }
   });
 }

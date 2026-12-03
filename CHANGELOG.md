@@ -325,8 +325,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Changed
 
 - Mobile: a sync that needs nothing from you no longer leaves a "Synced:"
-  line above the deck list. Its result shows as a brief notice with a
-  Details button; the line stays only for a sync that needs attention (an
+  line above the deck list. When it changed what the phone holds, its
+  result shows as a brief notice with a Details button; a sync that only
+  sent progress to the desktop shows nothing. The line stays only for a sync
+  that needs attention (an
   error, a conflict, a deck the server left out, or a replaced, refused or
   orphaned entry). A running sync no longer shows a "Syncing" line either:
   the Sync glyph in the bottom bar is dimmed until it ends.

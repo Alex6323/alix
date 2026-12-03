@@ -96,14 +96,14 @@ class SyncController extends ChangeNotifier {
     return null;
   }
 
-  /// The summary of an unread report that needs no attention, which this
-  /// call marks read; null while a cycle runs or when there is none.
+  /// The summary of an unread report that needs no attention and changed
+  /// what the phone holds; the call marks such a report read either way.
   String? takeNotice() {
     final report = _lastReport;
     if (_running || !_reportUnread || report == null) return null;
     if (report.needsAttention) return null;
     _reportUnread = false;
-    return report.summary();
+    return report.changedPhone ? report.summary() : null;
   }
 
   /// Marks the last report read; the picker's status line clears.

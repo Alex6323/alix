@@ -291,13 +291,13 @@ void main() {
       await controller.cycle();
 
       expect(port.pushCalls, ['deck-a']);
-      expect(
-        controller.reportUnread,
-        isTrue,
-        reason: 'the spec requires the sync report to list pushed decks',
-      );
+      expect(controller.lastReport?.pushed, hasLength(1));
       expect(controller.statusLine, isNull);
-      expect(controller.takeNotice(), contains('pushed'));
+      expect(
+        controller.takeNotice(),
+        isNull,
+        reason: 'a push changes nothing on the phone, so it is not announced',
+      );
       expect(controller.reportUnread, isFalse);
     });
 

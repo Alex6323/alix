@@ -226,8 +226,10 @@ review action. Tapping it pulls just that entry for the first time (**sync**
 pulls it along with the rest); once it lands it becomes an ordinary entry,
 reviewable like any other.
 
-A cycle that ends without needing you shows its one-line result as a brief
+A cycle that changed what the phone holds (decks landed, were removed or
+renamed) and ends without needing you shows its one-line result as a brief
 notice at the bottom of the screen, with a **Details** button. A cycle that
+only sent your progress to the desktop shows nothing. A cycle that
 needs you (an error, a conflict, a deck the server left out, or a replaced,
 refused or orphaned entry) leaves a status line above the deck list until
 you open it. The notice belongs to the list: it goes when you open a deck

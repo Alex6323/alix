@@ -329,6 +329,9 @@ class SyncReport {
     );
   }
 
+  bool get changedPhone =>
+      landed.isNotEmpty || removed.isNotEmpty || renamed.isNotEmpty;
+
   /// Whether the report asks something of the learner or lost something of
   /// theirs, so it must stay on screen until opened.
   bool get needsAttention =>

@@ -778,7 +778,11 @@ ThemeData _theme(ColorScheme scheme, AlixTokens tokens) {
     ),
     snackBarTheme: SnackBarThemeData(
       backgroundColor: scheme.surface,
-      contentTextStyle: TextStyle(color: scheme.onSurface),
+      contentTextStyle: TextStyle(
+        fontFamily: 'IBM Plex Sans',
+        color: scheme.onSurface,
+      ),
+      actionTextColor: scheme.primary,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(10),
         side: BorderSide(color: tokens.line),
