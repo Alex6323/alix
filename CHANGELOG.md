@@ -1127,6 +1127,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- A note or answer sentence with a quoted or bracketed question or exclamation
+  in the middle (`No runtime "is it set yet?" flag is needed`) no longer
+  splits into two paragraphs after the closing quote.
+
 - Mobile: with large system text the picker bar's labels are drawn whole and at
   one size (their scaling stops at 1.2x) instead of being cut off.
 

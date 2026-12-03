@@ -1025,7 +1025,10 @@ pub fn split_sentences(text: &str) -> Vec<String> {
             continue;
         }
         match sentences.last_mut() {
-            Some(previous) if !sentence.chars().any(char::is_alphanumeric) => {
+            Some(previous)
+                if !sentence.chars().any(char::is_alphanumeric)
+                    || continues_after_quoted_mark(previous, sentence) =>
+            {
                 previous.push(' ');
                 previous.push_str(sentence);
             }
@@ -1033,6 +1036,13 @@ pub fn split_sentences(text: &str) -> Vec<String> {
         }
     }
     sentences
+}
+
+fn continues_after_quoted_mark(previous: &str, next: &str) -> bool {
+    let closed = previous.trim_end_matches(['"', '\'', '”', '’', '»', ')', ']']);
+    closed.len() < previous.len()
+        && closed.ends_with(['?', '!'])
+        && next.chars().next().is_some_and(char::is_lowercase)
 }
 
 fn mask_code_and_math(text: &str) -> String {
@@ -1175,6 +1185,15 @@ mod tests {
             ("✅", 1),
             ("A complete note. ...", 1),
             ("Use `code`. )", 1),
+            (
+                "No runtime \"is it set yet?\" flag is needed, so it costs nothing.",
+                1,
+            ),
+            ("No runtime “is it set yet?” flag is needed.", 1),
+            ("He shouted \"stop!\" and left. Then silence.", 2),
+            ("Ask (why?) before you answer.", 1),
+            ("Is it \"done?\" Then it shows.", 2),
+            ("Why? iter() is lazy.", 2),
         ];
         for (body, expected) in cases {
             let units = note_units(&card_with_note(body));
