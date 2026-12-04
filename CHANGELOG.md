@@ -324,6 +324,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Deck-authoring guide: a front names a document or its author only when
+  that document is itself what is being learned, and a statement too general
+  to decide a concrete case is not asked directly. Both steer generated decks.
+
 - Phone: a tap on the hide sheet brings the answer back; its close mark is
   gone. Hide and Source each open their own sheet, and the switch between
   them in the sheet's header is gone. The Source sheet closes with a Close

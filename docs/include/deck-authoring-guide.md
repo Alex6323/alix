@@ -395,7 +395,9 @@ cards takes one topic; a long deck takes one per group of related cards.
   front that asks for two things at once, in an order the learner has to
   guess ("what binds to what"), is such a front: ask for one of them. Name
   the scope (which version, which case) when the answer would otherwise be
-  ambiguous.
+  ambiguous. Who said it is not a scope: a front names a document or its
+  author only when that document is itself what is being learned (a law, a
+  specification, a guideline, a quotation).
 - Cards are answerable from memory but not trivial. A hint may make a
   hard card answerable, never guessable.
 - No yes/no or true/false fronts, and never let the layout hint at the
@@ -409,7 +411,10 @@ cards takes one topic; a long deck takes one per group of related cards.
   as one card only when its order is the thing to learn, with one item per
   answer line and `<!-- reveal: line -->`.
 - Write in your own words, grounded in the source. Invent no fact the
-  source does not support.
+  source does not support. A statement too general to decide any concrete
+  case (a benefit, a purpose or a judgement given without its reason) is not
+  asked directly: ask for the reason if the source gives one, otherwise put
+  it in a note or the topic prose.
 - A note explains why the answer holds, or how it connects to another
   idea; on a choice card, why each distractor is wrong.
 
