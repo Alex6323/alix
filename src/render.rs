@@ -1039,10 +1039,21 @@ pub fn split_sentences(text: &str) -> Vec<String> {
 }
 
 fn continues_after_quoted_mark(previous: &str, next: &str) -> bool {
-    let closed = previous.trim_end_matches(['"', '\'', '”', '’', '»', ')', ']']);
-    closed.len() < previous.len()
-        && closed.ends_with(['?', '!'])
-        && next.chars().next().is_some_and(char::is_lowercase)
+    let closed = previous.trim_end_matches(['"', '\'', '”', '“', '’', '»', ')', ']']);
+    if closed.len() == previous.len() || !closed.ends_with(['?', '!']) {
+        return false;
+    }
+    let first_word = next.split_whitespace().next().unwrap_or_default();
+    let next_is_lowercase = first_word.chars().next().is_some_and(char::is_lowercase)
+        && !first_word.chars().any(char::is_uppercase);
+    next_is_lowercase || quotes_a_fragment(closed)
+}
+
+fn quotes_a_fragment(closed: &str) -> bool {
+    closed
+        .rfind(['"', '„', '“', '«'])
+        .and_then(|opener| closed[opener..].chars().nth(1))
+        .is_some_and(char::is_lowercase)
 }
 
 fn mask_code_and_math(text: &str) -> String {
@@ -1192,7 +1203,11 @@ mod tests {
             ("No runtime “is it set yet?” flag is needed.", 1),
             ("He shouted \"stop!\" and left. Then silence.", 2),
             ("Ask (why?) before you answer.", 1),
-            ("Is it \"done?\" Then it shows.", 2),
+            ("Is it \"Done?\" Then it shows.", 2),
+            ("Is it \"done?\" Then it shows.", 1),
+            ("He asked \"Why?\" eBay answered.", 2),
+            ("Kein Laufzeit-„schon gesetzt?“ Flag ist nötig.", 1),
+            ("Er rief „halt!“ und ging. Dann Stille.", 2),
             ("Why? iter() is lazy.", 2),
         ];
         for (body, expected) in cases {

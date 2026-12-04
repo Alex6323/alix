@@ -58,6 +58,9 @@ Widget unitWidget(
   };
 }
 
+const _quoteGap = 12.0;
+const _quoteRule = 3.0;
+
 /// A quoted block, its own units stacked behind a rule. `surface` is the
 /// alignment of what the quotation sits in, not of its own prose.
 Widget quoteWidget(
@@ -68,11 +71,13 @@ Widget quoteWidget(
   AskedHoleSpanBuilder? askedHoleSpanBuilder,
 }) {
   return Container(
-    padding: const EdgeInsets.only(left: 12),
+    padding: const EdgeInsets.only(left: _quoteGap),
     decoration: BoxDecoration(
-      border: Border(left: BorderSide(color: tokens.dim, width: 3)),
+      border: Border(left: BorderSide(color: tokens.dim, width: _quoteRule)),
     ),
-    child: Column(
+    child: CodeLineWidth.narrowed(
+      by: _quoteGap + _quoteRule,
+      child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         for (final unit in units)
@@ -84,6 +89,7 @@ Widget quoteWidget(
             askedHoleSpanBuilder: askedHoleSpanBuilder,
           ),
       ],
+      ),
     ),
   );
 }

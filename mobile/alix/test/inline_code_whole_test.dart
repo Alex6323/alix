@@ -3,7 +3,10 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:alix_mobile/shared/inline_models.dart';
+import 'package:alix_mobile/review/review_models.dart';
+import 'package:alix_mobile/review/unit_widgets.dart';
 import 'package:alix_mobile/shared/inline_runs.dart';
+import 'package:alix_mobile/theme.dart';
 
 InlineRunModel _run(String text, {bool code = false}) =>
     InlineRunModel(text: text, bold: false, italic: false, code: code);
@@ -28,6 +31,32 @@ Widget _host(String code, {required bool measured}) {
         child: SizedBox(
           width: _line,
           child: measured ? CodeLineWidth(width: _line, child: runs) : runs,
+        ),
+      ),
+    ),
+  );
+}
+
+Widget _quoteHost(String code) {
+  final theme = alixDark();
+  return MaterialApp(
+    theme: theme,
+    home: Scaffold(
+      body: Align(
+        alignment: Alignment.topLeft,
+        child: SizedBox(
+          width: _line,
+          child: CodeLineWidth(
+            width: _line,
+            child: quoteWidget(
+              [
+                ReviewSentenceModel(text: code, runs: [_run(code, code: true)]),
+              ],
+              theme.extension<AlixTokens>()!,
+              _style,
+              TextAlign.start,
+            ),
+          ),
         ),
       ),
     ),
@@ -59,7 +88,7 @@ Set<double> _codeLineTops(WidgetTester tester, String code) {
 void main() {
   const fits = 'let polarity = 1;';
   const tooLong = 'let total: u64 = items.iter().sum();';
-  final block = find.byKey(const ValueKey('inline-code-block'));
+  final block = find.byType(InlineCodeBlock);
 
   testWidgets('a code span that fits on one line is never broken; it moves '
       'to the next line whole', (tester) async {
@@ -112,5 +141,55 @@ void main() {
         .toPlainText();
     expect(tailText, 'and the rest',
         reason: 'the space that joined the span to the tail is dropped');
+  });
+
+  testWidgets('a quotation uses its narrower line when deciding whether '
+      'code needs a block', (tester) async {
+    const code = '123456789 123456789 123456789';
+    expect(
+      code.length * 10,
+      lessThanOrEqualTo(_line),
+      reason: 'fixture: the span fits the inherited line',
+    );
+    expect(
+      code.length * 10,
+      greaterThan(_line - 15),
+      reason: 'fixture: the span does not fit after the quote inset',
+    );
+
+    await tester.pumpWidget(_quoteHost(code));
+
+    expect(
+      find.descendant(of: block, matching: find.text(code)),
+      findsOneWidget,
+      reason: 'a span wider than the nested line must become a block',
+    );
+  });
+
+  testWidgets('two long inline code spans become two sibling blocks', (
+    tester,
+  ) async {
+    final runs = InlineRuns(
+      runs: [
+        _run(tooLong, code: true),
+        _run(' and '),
+        _run('$tooLong again', code: true),
+      ],
+      style: _style,
+      wholeCode: true,
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: CodeLineWidth(
+            width: _line,
+            child: SizedBox(width: _line, child: runs),
+          ),
+        ),
+      ),
+    );
+
+    expect(tester.takeException(), isNull);
+    expect(block, findsNWidgets(2));
   });
 }

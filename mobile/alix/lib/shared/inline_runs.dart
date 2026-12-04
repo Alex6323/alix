@@ -36,8 +36,33 @@ class CodeLineWidth extends InheritedWidget {
   static double? maybeOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<CodeLineWidth>()?.width;
 
+  static Widget narrowed({required double by, required Widget child}) {
+    return Builder(
+      builder: (context) {
+        final outer = maybeOf(context);
+        if (outer == null) return child;
+        return CodeLineWidth(width: outer - by, child: child);
+      },
+    );
+  }
+
   @override
   bool updateShouldNotify(CodeLineWidth oldWidget) => oldWidget.width != width;
+}
+
+class InlineCodeBlock extends StatelessWidget {
+  const InlineCodeBlock({
+    super.key,
+    required this.code,
+    required this.foreground,
+  });
+
+  final String code;
+  final Color foreground;
+
+  @override
+  Widget build(BuildContext context) =>
+      codeBlockBox(child: Text(code, style: codeBlockStyle(foreground)));
 }
 
 class InlineRuns extends StatelessWidget {
@@ -96,12 +121,9 @@ class InlineRuns extends StatelessWidget {
         }
         flushInline();
         blocks.add(
-          codeBlockBox(
-            key: const ValueKey('inline-code-block'),
-            child: Text(
-              run.text,
-              style: codeBlockStyle(style.color ?? Colors.black),
-            ),
+          InlineCodeBlock(
+            code: run.text,
+            foreground: style.color ?? Colors.black,
           ),
         );
         afterBlock = true;
