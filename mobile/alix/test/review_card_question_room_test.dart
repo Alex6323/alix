@@ -22,6 +22,8 @@ Widget _card({
   required List<String> answer,
   required int noteParagraphs,
   required TextEditingController attempt,
+  ReviewMode mode = ReviewMode.flip,
+  bool attemptOpen = false,
 }) {
   final note = ReviewNoteModel(
     badge: ReviewBadge.note,
@@ -49,9 +51,12 @@ Widget _card({
   );
   final state = ReviewStateModel(
     card: card,
-    mode: ReviewMode.flip,
-    depth: ReviewDepth.recall,
+    mode: mode,
+    depth: mode == ReviewMode.explain
+        ? ReviewDepth.reconstruct
+        : ReviewDepth.recall,
     introducing: false,
+    keypoints: mode == ReviewMode.explain ? const ['the answer'] : null,
     finished: false,
     remaining: 1,
     reviews: 0,
@@ -83,7 +88,7 @@ Widget _card({
         onSketchTool: (_) {},
         onSketchUndo: () {},
         onSketchClear: () {},
-        attemptOpen: false,
+        attemptOpen: attemptOpen,
         attemptController: attempt,
         typedControllers: const [],
         serverLive: false,
@@ -241,6 +246,65 @@ void main() {
           reason: '$step: question region $region, its content needs $need',
         );
       }
+    },
+  );
+
+  testWidgets(
+    'law: a typed attempt gaining lines takes room back from the question',
+    (tester) async {
+      addTearDown(tester.view.reset);
+      tester.view.physicalSize = const Size(1080, 2280);
+      tester.view.devicePixelRatio = 3.0;
+      final attempt = TextEditingController();
+      addTearDown(attempt.dispose);
+
+      await tester.pumpWidget(
+        _card(
+          question: _words(40),
+          revealed: false,
+          answer: const ['Short.'],
+          noteParagraphs: 0,
+          attempt: attempt,
+          mode: ReviewMode.explain,
+          attemptOpen: true,
+        ),
+      );
+      await tester.pumpAndSettle();
+      final fieldBefore = tester.getSize(find.byType(TextField)).height;
+      final questionBefore = _rect(tester, 'question-region').height;
+      final answerBefore = _rect(tester, 'answer-region').height;
+
+      await tester.enterText(
+        find.byType(TextField),
+        'first line\nsecond line\nthird line\nfourth line\nfifth line',
+      );
+      await tester.pumpAndSettle();
+
+      final fieldAfter = tester.getSize(find.byType(TextField)).height;
+      final questionAfter = _rect(tester, 'question-region').height;
+      final answerAfter = _rect(tester, 'answer-region').height;
+      expect(
+        fieldAfter,
+        greaterThan(fieldBefore + 1),
+        reason:
+            'the attempt field grows from its two-line height toward its '
+            'five-line maximum: before=$fieldBefore after=$fieldAfter',
+      );
+      expect(
+        answerAfter,
+        greaterThan(answerBefore + 1),
+        reason:
+            'the field grew from $fieldBefore to $fieldAfter, so its viewport '
+            'needs more of the shared body than before: '
+            'before=$answerBefore after=$answerAfter',
+      );
+      expect(
+        questionAfter,
+        lessThan(questionBefore - 1),
+        reason:
+            'the question yields the attempt that room: '
+            'before=$questionBefore after=$questionAfter',
+      );
     },
   );
 }

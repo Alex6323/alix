@@ -292,8 +292,7 @@ class ReviewCardView extends StatelessWidget {
     AlixTokens tokens, {
     required bool answered,
   }) {
-    return _CardBodyLayout(
-      key: const ValueKey('card-body'),
+    return _CardBody(
       question: _region(
         key: const ValueKey('question-region'),
         contentKey: const ValueKey('question-content'),
@@ -386,11 +385,13 @@ class ReviewCardView extends StatelessWidget {
       child: ScrollWithMoreHint(
         child: SingleChildScrollView(
           primary: true,
-          child: _measured(
-            Padding(
-              key: contentKey,
-              padding: padding,
-              child: _lineWidth(padding.horizontal, child),
+          child: SizeChangedLayoutNotifier(
+            child: _measured(
+              Padding(
+                key: contentKey,
+                padding: padding,
+                child: _lineWidth(padding.horizontal, child),
+              ),
             ),
           ),
         ),
@@ -1779,6 +1780,40 @@ class ReviewChip extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Shares the body's height out again when a region's content changes
+/// height without a rebuild of the card, as a typed attempt does.
+class _CardBody extends StatelessWidget {
+  const _CardBody({
+    required this.question,
+    required this.divider,
+    required this.answer,
+  });
+
+  final Widget question;
+  final Widget divider;
+  final Widget answer;
+
+  @override
+  Widget build(BuildContext context) {
+    return NotificationListener<SizeChangedLayoutNotification>(
+      onNotification: (_) {
+        // The notification arrives during layout, where the body may not
+        // be marked.
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (context.mounted) context.findRenderObject()?.markNeedsLayout();
+        });
+        return true;
+      },
+      child: _CardBodyLayout(
+        key: const ValueKey('card-body'),
+        question: question,
+        divider: divider,
+        answer: answer,
       ),
     );
   }
