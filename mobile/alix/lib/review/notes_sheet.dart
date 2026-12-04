@@ -21,8 +21,8 @@ IconData noteBadgeGlyph(ReviewBadge badge) => switch (badge) {
   ReviewBadge.caution => Icons.report_outlined,
 };
 
-/// Every note of a card in one scrolling list, with one tab per note pinned
-/// above it when there are several.
+/// One note of a card at a time, with one tab per note below it when there
+/// are several.
 class NotesSheet extends StatefulWidget {
   const NotesSheet({super.key, required this.notes});
 
@@ -33,63 +33,7 @@ class NotesSheet extends StatefulWidget {
 }
 
 class _NotesSheetState extends State<NotesSheet> {
-  final _scroll = ScrollController();
-  final _listKey = GlobalKey();
-  late final List<GlobalKey> _noteKeys = [
-    for (final _ in widget.notes) GlobalKey(),
-  ];
-  int? _tapped;
-
-  @override
-  void initState() {
-    super.initState();
-    _scroll.addListener(_onScroll);
-  }
-
-  @override
-  void dispose() {
-    _scroll.dispose();
-    super.dispose();
-  }
-
-  void _onScroll() => setState(() {});
-
-  double? _noteTop(int index) {
-    final list = _listKey.currentContext?.findRenderObject() as RenderBox?;
-    final note =
-        _noteKeys[index].currentContext?.findRenderObject() as RenderBox?;
-    if (list == null || note == null) return null;
-    return note.localToGlobal(Offset.zero, ancestor: list).dy;
-  }
-
-  int get _underlined {
-    final tapped = _tapped;
-    if (tapped != null) return tapped;
-    if (!_scroll.hasClients) return 0;
-    final position = _scroll.position;
-    if (position.maxScrollExtent <= 0) return 0;
-    final last = widget.notes.length - 1;
-    if (position.pixels >= position.maxScrollExtent - 0.5) return last;
-    for (var index = last; index > 0; index--) {
-      final top = _noteTop(index);
-      if (top != null && top <= position.pixels + 0.5) return index;
-    }
-    return 0;
-  }
-
-  void _jumpTo(int index) {
-    final top = _noteTop(index);
-    if (top == null || !_scroll.hasClients) return;
-    setState(() => _tapped = index);
-    _scroll.jumpTo(top.clamp(0.0, _scroll.position.maxScrollExtent));
-  }
-
-  bool _onDrag(ScrollStartNotification start) {
-    if (start.dragDetails != null && _tapped != null) {
-      setState(() => _tapped = null);
-    }
-    return false;
-  }
+  int _selected = 0;
 
   @override
   Widget build(BuildContext context) {
@@ -98,42 +42,38 @@ class _NotesSheetState extends State<NotesSheet> {
     final notes = widget.notes;
     return SafeArea(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 8, 8, 20),
+        padding: const EdgeInsets.fromLTRB(8, 8, 8, 20),
         child: Column(
           key: const ValueKey('notes-sheet'),
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.only(top: 12),
-                    child: Text(
-                      'Notes',
-                      key: const ValueKey('notes-sheet-title'),
-                      style: theme.textTheme.titleMedium,
-                    ),
-                  ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 12, 12, 14),
+              child: Text(
+                'Notes',
+                key: const ValueKey('notes-sheet-title'),
+                style: theme.textTheme.titleMedium,
+              ),
+            ),
+            Flexible(
+              child: KeyedSubtree(
+                key: ValueKey(_selected),
+                child: SingleChildScrollView(
+                  key: const ValueKey('notes-sheet-list'),
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: notes.isEmpty
+                      ? null
+                      : reviewNoteBlock(notes[_selected], tokens),
                 ),
-                IconButton(
-                  key: const ValueKey('notes-sheet-close'),
-                  onPressed: () => Navigator.of(context).pop(),
-                  icon: Icon(
-                    Icons.close,
-                    color: tokens.dim,
-                    semanticLabel: 'Close',
-                  ),
-                ),
-              ],
+              ),
             ),
             if (notes.length > 1)
               Padding(
-                padding: const EdgeInsets.only(right: 12),
+                padding: const EdgeInsets.fromLTRB(12, 14, 12, 0),
                 child: DecoratedBox(
                   decoration: BoxDecoration(
-                    border: Border(bottom: BorderSide(color: tokens.line)),
+                    border: Border(top: BorderSide(color: tokens.line)),
                   ),
                   child: Row(
                     key: const ValueKey('notes-sheet-tabs'),
@@ -142,35 +82,20 @@ class _NotesSheetState extends State<NotesSheet> {
                         _NoteTab(
                           key: ValueKey('notes-tab-$index'),
                           badge: note.badge,
-                          underlined: index == _underlined,
-                          onTap: () => _jumpTo(index),
+                          underlined: index == _selected,
+                          onTap: () => setState(() => _selected = index),
                         ),
                     ],
                   ),
                 ),
               ),
-            const SizedBox(height: 14),
-            Flexible(
-              child: NotificationListener<ScrollStartNotification>(
-                onNotification: _onDrag,
-                child: SingleChildScrollView(
-                  key: const ValueKey('notes-sheet-list'),
-                  controller: _scroll,
-                  padding: const EdgeInsets.only(right: 12),
-                  child: Column(
-                    key: _listKey,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      for (final (index, note) in notes.indexed) ...[
-                        if (index > 0) const SizedBox(height: 22),
-                        KeyedSubtree(
-                          key: _noteKeys[index],
-                          child: reviewNoteBlock(note, tokens),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
+            SizedBox(
+              height: 48,
+              child: TextButton(
+                key: const ValueKey('notes-sheet-close'),
+                onPressed: () => Navigator.of(context).pop(),
+                style: TextButton.styleFrom(foregroundColor: tokens.dim),
+                child: const Text('Close'),
               ),
             ),
           ],

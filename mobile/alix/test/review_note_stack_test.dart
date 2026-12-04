@@ -117,12 +117,9 @@ BorderSide _bar(WidgetTester tester, String body) {
 }
 
 void main() {
-  testWidgets('each note renders in its own box and keeps authored order', (
+  testWidgets('each note renders in its own box, one at a time in authored order', (
     tester,
   ) async {
-    final attempt = TextEditingController();
-    addTearDown(attempt.dispose);
-
     await tester.pumpWidget(
       _sheet([
         _note('First.', badge: ReviewBadge.warning),
@@ -130,15 +127,13 @@ void main() {
       ]),
     );
 
-    expect(find.text('First.'), findsOneWidget);
-    expect(find.text('Second.'), findsOneWidget);
-    expect(_noteBox('First.'), findsOneWidget);
-    expect(_noteBox('Second.'), findsOneWidget);
-    expect(
-      tester.getRect(_noteBox('First.')),
-      isNot(tester.getRect(_noteBox('Second.'))),
-      reason: 'two notes stack in their own boxes instead of merging',
-    );
+    expect(find.text('First.'), findsOneWidget, reason: 'the first note opens');
+    expect(find.text('Second.'), findsNothing, reason: 'the second waits for its tab');
+    expect(_noteBox('First.'), findsOneWidget, reason: 'the first note has a box');
+    await tester.tap(find.byKey(const ValueKey('notes-tab-1')));
+    await tester.pump();
+    expect(find.text('First.'), findsNothing, reason: 'the first note made room');
+    expect(_noteBox('Second.'), findsOneWidget, reason: 'the second note has a box');
   });
 
   testWidgets('a quotation inside a note uses the note prose alignment', (

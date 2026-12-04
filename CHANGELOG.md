@@ -328,6 +328,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   that document is itself what is being learned, and a statement too general
   to decide a concrete case is not asked directly. Both steer generated decks.
 
+- Phone: the notes sheet shows one note at a time instead of all of them
+  stacked. The tabs sit below the note, in reach of the thumb, and a tap on a
+  tab shows its note. The sheet closes with a Close button at its bottom
+  edge and has no close mark.
+
 - Phone: the context and hints sheet closes with a Close button at its
   bottom edge, in reach of the thumb, and has no close mark; its text scrolls
   above the button.

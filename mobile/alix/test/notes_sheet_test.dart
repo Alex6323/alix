@@ -1,3 +1,5 @@
+import 'dart:ui' show Tristate;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -17,28 +19,34 @@ ReviewNoteModel _note(ReviewBadge badge, String text) => ReviewNoteModel(
   ],
 );
 
-// Three notes taller than the list, then two short ones that can never
-// reach its top.
-final _five = [
-  for (final (index, badge) in ReviewBadge.values.indexed)
-    _note(badge, List.filled(index < 3 ? 40 : 2, badge.name).join(' ')),
-];
+String _body(ReviewBadge badge) => 'About ${badge.name}.';
 
-Future<void> _pump(
-  WidgetTester tester,
-  List<ReviewNoteModel> notes, {
-  double height = 320,
-}) async {
+final _five = [for (final badge in ReviewBadge.values) _note(badge, _body(badge))];
+
+final _longBody = List.filled(120, 'long').join(' ');
+
+Future<void> _pump(WidgetTester tester, List<ReviewNoteModel> notes) async {
   tester.view.physicalSize = const Size(1080, 2280);
   tester.view.devicePixelRatio = 3.0;
   addTearDown(tester.view.reset);
+  final navigator = GlobalKey<NavigatorState>();
   await tester.pumpWidget(
     MaterialApp(
+      key: UniqueKey(),
+      navigatorKey: navigator,
       theme: alixDark(),
-      home: Scaffold(
+      home: const SizedBox.shrink(),
+    ),
+  );
+  navigator.currentState!.push(
+    MaterialPageRoute<void>(
+      builder: (_) => Scaffold(
         body: Align(
           alignment: Alignment.bottomCenter,
-          child: SizedBox(height: height, child: NotesSheet(notes: notes)),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 320),
+            child: NotesSheet(notes: notes),
+          ),
         ),
       ),
     ),
@@ -47,7 +55,10 @@ Future<void> _pump(
 }
 
 Finder _tab(int index) => find.byKey(ValueKey('notes-tab-$index'));
+final _sheet = find.byType(NotesSheet);
 final _list = find.byKey(const ValueKey('notes-sheet-list'));
+final _tabs = find.byKey(const ValueKey('notes-sheet-tabs'));
+final _close = find.byKey(const ValueKey('notes-sheet-close'));
 
 Color _underline(WidgetTester tester, int index) {
   final box = tester.widget<Container>(
@@ -61,24 +72,47 @@ List<int> _underlined(WidgetTester tester, int count) => [
     if (_underline(tester, index) != Colors.transparent) index,
 ];
 
+List<int> _selected(WidgetTester tester, int count) => [
+  for (var index = 0; index < count; index++)
+    if (tester.getSemantics(_tab(index)).flagsCollection.isSelected ==
+        Tristate.isTrue)
+      index,
+];
+
 ScrollPosition _position(WidgetTester tester) => tester
     .state<ScrollableState>(
       find.descendant(of: _list, matching: find.byType(Scrollable)),
     )
     .position;
 
-/// The rule, read off the screen: the last note whose top edge has reached
-/// the top of the list.
-int _topmostReached(WidgetTester tester) {
-  final top = tester.getRect(_list).top;
-  final blocks = tester.widgetList(find.byType(NoteBlock)).length;
-  var reached = 0;
-  for (var index = 0; index < blocks; index++) {
-    if (tester.getRect(find.byType(NoteBlock).at(index)).top <= top + 0.5) {
-      reached = index;
-    }
-  }
-  return reached;
+void _expectCloseAtTheBottom(WidgetTester tester, String step) {
+  final sheet = tester.getRect(_sheet);
+  final close = tester.getRect(_close);
+  expect(
+    find.descendant(of: _sheet, matching: find.byIcon(Icons.close)),
+    findsNothing,
+    reason: '$step: no close mark',
+  );
+  expect(
+    find.descendant(of: _close, matching: find.text('Close')),
+    findsOneWidget,
+    reason: '$step: the button is labelled',
+  );
+  expect(
+    sheet.bottom - close.bottom,
+    inInclusiveRange(0, 24),
+    reason: '$step: Close sits at the bottom edge: sheet $sheet, button $close',
+  );
+  expect(
+    close.width,
+    greaterThanOrEqualTo(sheet.width - 40),
+    reason: '$step: Close spans the sheet: sheet $sheet, button $close',
+  );
+  expect(
+    close.height,
+    greaterThanOrEqualTo(48),
+    reason: '$step: a thumb-sized target: button $close',
+  );
 }
 
 void main() {
@@ -86,13 +120,19 @@ void main() {
     tester,
   ) async {
     await _pump(tester, _five);
-    expect(find.text('Notes'), findsOneWidget);
+    expect(find.text('Notes'), findsOneWidget, reason: 'the title');
     for (final (index, badge) in ReviewBadge.values.indexed) {
       final icon = tester.widget<Icon>(
         find.descendant(of: _tab(index), matching: find.byType(Icon)),
       );
       final colour = badgeColour(badge, Brightness.dark);
       expect(icon.icon, noteBadgeGlyph(badge), reason: '${badge.name}: glyph');
+      expect(icon.size, 20, reason: '${badge.name}: glyph size');
+      expect(
+        tester.getSize(_tab(index)),
+        const Size(48, 40),
+        reason: '${badge.name}: a 44 wide tab and its 4 gap, 40 high',
+      );
       expect(
         icon.color,
         index == 0 ? colour : colour.withValues(alpha: 0.6),
@@ -112,83 +152,118 @@ void main() {
     );
   });
 
-  testWidgets('a card with one note shows no tabs', (tester) async {
+  testWidgets(
+    'law: the sheet shows the one note of the underlined tab, the first when it opens, above the tabs and Close',
+    (tester) async {
+      final handle = tester.ensureSemantics();
+      await _pump(tester, _five);
+
+      for (final (step, shown) in [
+        ('opened', 0),
+        ('tab 2', 2),
+        ('tab 4', 4),
+        ('tab 2 again', 2),
+        ('tab 0', 0),
+      ]) {
+        if (step != 'opened') {
+          await tester.tap(_tab(shown));
+          await tester.pump();
+        }
+        for (final (index, badge) in ReviewBadge.values.indexed) {
+          expect(
+            find.text(_body(badge)),
+            index == shown ? findsOneWidget : findsNothing,
+            reason: '$step: note $index is ${index == shown ? '' : 'not '}in the tree',
+          );
+        }
+        expect(
+          find.descendant(of: _list, matching: find.byType(NoteBlock)),
+          findsOneWidget,
+          reason: '$step: one note in the scroll view',
+        );
+        expect(find.byType(NoteBlock), findsOneWidget, reason: '$step: one note in the sheet');
+        expect(_underlined(tester, 5), [shown], reason: '$step: the underlined tab');
+        expect(_selected(tester, 5), [shown], reason: '$step: the tab announced as selected');
+
+        final list = tester.getRect(_list);
+        final tabs = tester.getRect(_tabs);
+        final close = tester.getRect(_close);
+        expect(
+          tabs.top,
+          greaterThanOrEqualTo(list.bottom),
+          reason: '$step: the tab row is below the note: note $list, tabs $tabs',
+        );
+        expect(
+          close.top,
+          greaterThanOrEqualTo(tabs.bottom),
+          reason: '$step: Close is below the tab row: tabs $tabs, button $close',
+        );
+        _expectCloseAtTheBottom(tester, step);
+      }
+      handle.dispose();
+    },
+  );
+
+  testWidgets('a card with one note shows no tabs, and Close sits under the note', (
+    tester,
+  ) async {
     await _pump(tester, [_note(ReviewBadge.tip, 'One note.')]);
-    expect(find.byKey(const ValueKey('notes-sheet-tabs')), findsNothing);
-    expect(find.text('One note.'), findsOneWidget);
+    expect(_tabs, findsNothing, reason: 'no tab row');
+    expect(_tab(0), findsNothing, reason: 'no tab');
+    expect(find.text('One note.'), findsOneWidget, reason: 'the note');
+    expect(
+      tester.getRect(_close).top,
+      greaterThanOrEqualTo(tester.getRect(_list).bottom),
+      reason: 'Close is below the note',
+    );
+    _expectCloseAtTheBottom(tester, 'one note');
   });
 
   testWidgets(
-    'law: the underline follows the list: first at rest, the note that reached the top after a scroll, the last one at the end',
+    'a long note scrolls on its own while the tabs and Close stay in place, and a tab shows its note from the top',
     (tester) async {
-      await _pump(tester, _five);
-      expect(_underlined(tester, 5), [0], reason: 'at rest');
-      final position = _position(tester);
-      expect(position.maxScrollExtent, greaterThan(0), reason: 'fixture: the list scrolls');
+      await _pump(tester, [
+        _note(ReviewBadge.note, _longBody),
+        _note(ReviewBadge.warning, 'Short two.'),
+        _note(ReviewBadge.tip, '$_longBody end'),
+      ]);
+      expect(
+        tester.getRect(_sheet).height,
+        320,
+        reason: 'fixture: the sheet takes all the height it may',
+      );
+      final tabs = tester.getRect(_tabs);
+      final close = tester.getRect(_close);
+      _expectCloseAtTheBottom(tester, 'at rest');
 
-      final listTop = tester.getRect(_list).top;
-      for (final index in [1, 2]) {
-        final top = tester.getRect(find.byType(NoteBlock).at(index)).top;
-        position.jumpTo(position.pixels + top - listTop);
-        await tester.pump();
-        expect(_topmostReached(tester), index, reason: 'fixture: note $index is at the top');
-        expect(_underlined(tester, 5), [index], reason: 'note $index reached the top');
-      }
-
-      position.jumpTo(position.pixels - 4);
-      await tester.pump();
-      expect(_underlined(tester, 5), [1], reason: 'just short of note 2: still note 1');
-
-      position.jumpTo(position.maxScrollExtent);
-      await tester.pump();
-      expect(_topmostReached(tester), lessThan(4), reason: 'fixture: the last note cannot reach the top');
-      expect(_underlined(tester, 5), [4], reason: 'the end of the list underlines the last note');
-    },
-  );
-
-  testWidgets(
-    'a tap jumps to the note and underlines it until the next drag returns the underline to the rule',
-    (tester) async {
-      await _pump(tester, _five);
-      final position = _position(tester);
+      expect(_position(tester).maxScrollExtent, greaterThan(0), reason: 'fixture: note 0 scrolls');
+      await tester.drag(_list, const Offset(0, -200));
+      await tester.pumpAndSettle();
+      expect(_position(tester).pixels, greaterThan(0), reason: 'a drag scrolls the note');
+      expect(tester.getRect(_tabs), tabs, reason: 'the tab row did not move');
+      expect(tester.getRect(_close), close, reason: 'Close did not move');
+      expect(_underlined(tester, 3), [0], reason: 'a scroll leaves the underline alone');
 
       await tester.tap(_tab(2));
       await tester.pump();
-      expect(_underlined(tester, 5), [2], reason: 'the tapped tab');
-      expect(
-        (tester.getRect(find.byType(NoteBlock).at(2)).top - tester.getRect(_list).top).abs(),
-        lessThanOrEqualTo(0.5),
-        reason: 'the tapped note sits at the top of the list',
-      );
+      expect(find.text('$_longBody end'), findsOneWidget, reason: 'tab 2 shows note 2');
+      expect(_position(tester).maxScrollExtent, greaterThan(0), reason: 'fixture: note 2 scrolls');
+      expect(_position(tester).pixels, 0, reason: 'note 2 starts at its top');
+      expect(tester.getRect(_tabs), tabs, reason: 'the tab row keeps its place across long notes');
+      expect(tester.getRect(_close), close, reason: 'Close keeps its place across long notes');
 
-      await tester.tap(_tab(3));
+      await tester.tap(_tab(1));
       await tester.pump();
-      expect(position.pixels, position.maxScrollExtent, reason: 'fixture: note 3 goes as far as the list does');
-      expect(_underlined(tester, 5), [3], reason: 'the tapped tab, though the list is at its end');
-
-      await tester.drag(_list, const Offset(0, 60));
-      await tester.pumpAndSettle();
-      expect(position.pixels, lessThan(position.maxScrollExtent), reason: 'fixture: the drag left the end');
-      expect(
-        _underlined(tester, 5),
-        [_topmostReached(tester)],
-        reason: 'after a drag the rule decides again',
-      );
+      expect(find.text('Short two.'), findsOneWidget, reason: 'tab 1 shows note 1');
+      expect(_position(tester).maxScrollExtent, 0, reason: 'a short note does not scroll');
+      _expectCloseAtTheBottom(tester, 'short note');
     },
   );
 
-  testWidgets('notes that fit underline the first tab, and a tap still marks its tab', (
-    tester,
-  ) async {
-    await _pump(
-      tester,
-      [_note(ReviewBadge.note, 'Short one.'), _note(ReviewBadge.warning, 'Short two.')],
-      height: 600,
-    );
-    expect(_position(tester).maxScrollExtent, 0, reason: 'fixture: nothing to scroll');
-    expect(_underlined(tester, 2), [0]);
-    await tester.tap(_tab(1));
-    await tester.pump();
-    expect(_underlined(tester, 2), [1]);
+  testWidgets('Close closes the sheet', (tester) async {
+    await _pump(tester, _five);
+    await tester.tap(_close);
+    await tester.pumpAndSettle();
+    expect(_sheet, findsNothing, reason: 'a tap on Close pops the sheet');
   });
 }
