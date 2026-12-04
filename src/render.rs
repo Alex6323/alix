@@ -1051,8 +1051,17 @@ fn continues_after_quoted_mark(previous: &str, next: &str) -> bool {
 
 fn quotes_a_fragment(closed: &str) -> bool {
     closed
-        .rfind(['"', '„', '“', '«'])
-        .and_then(|opener| closed[opener..].chars().nth(1))
+        .char_indices()
+        .rev()
+        .find(|&(at, mark)| match mark {
+            '"' | '„' | '“' | '«' | '‘' => true,
+            '\'' => closed[..at]
+                .chars()
+                .next_back()
+                .is_none_or(char::is_whitespace),
+            _ => false,
+        })
+        .and_then(|(opener, _)| closed[opener..].chars().nth(1))
         .is_some_and(char::is_lowercase)
 }
 
@@ -1208,6 +1217,9 @@ mod tests {
             ("He asked \"Why?\" eBay answered.", 2),
             ("Kein Laufzeit-„schon gesetzt?“ Flag ist nötig.", 1),
             ("Er rief „halt!“ und ging. Dann Stille.", 2),
+            ("The 'ready?' API flag is required.", 1),
+            ("The ‘ready?’ API flag is required.", 1),
+            ("Don't ask 'Why?' Then it works.", 2),
             ("Why? iter() is lazy.", 2),
         ];
         for (body, expected) in cases {
