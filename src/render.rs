@@ -1039,7 +1039,7 @@ pub fn split_sentences(text: &str) -> Vec<String> {
 }
 
 fn continues_after_quoted_mark(previous: &str, next: &str) -> bool {
-    let closed = previous.trim_end_matches(['"', '\'', '”', '“', '’', '»', ')', ']']);
+    let closed = previous.trim_end_matches(['"', '\'', '”', '“', '’', '‘', '»', ')', ']']);
     if closed.len() == previous.len() || !closed.ends_with(['?', '!']) {
         return false;
     }
@@ -1054,11 +1054,11 @@ fn quotes_a_fragment(closed: &str) -> bool {
         .char_indices()
         .rev()
         .find(|&(at, mark)| match mark {
-            '"' | '„' | '“' | '«' | '‘' => true,
-            '\'' => closed[..at]
+            '"' | '„' | '“' | '«' | '‘' | '‚' => true,
+            '\'' => !closed[..at]
                 .chars()
                 .next_back()
-                .is_none_or(char::is_whitespace),
+                .is_some_and(char::is_alphanumeric),
             _ => false,
         })
         .and_then(|(opener, _)| closed[opener..].chars().nth(1))
@@ -1220,6 +1220,9 @@ mod tests {
             ("The 'ready?' API flag is required.", 1),
             ("The ‘ready?’ API flag is required.", 1),
             ("Don't ask 'Why?' Then it works.", 2),
+            ("The ‚ready?‘ API flag is required.", 1),
+            ("The ('ready?') API flag is required.", 1),
+            ("The so-called -'ready?' API flag is required.", 1),
             ("Why? iter() is lazy.", 2),
         ];
         for (body, expected) in cases {
