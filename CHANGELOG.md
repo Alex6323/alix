@@ -326,7 +326,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Phone: a tap on the hide sheet brings the answer back; its close mark is
   gone. Hide and Source each open their own sheet, and the switch between
-  them in the sheet's header is gone.
+  them in the sheet's header is gone. The Source sheet closes with a Close
+  button at its bottom edge, in reach of the thumb, and has no close mark.
 
 - Mobile: the review and the walk get a bar of labelled glyphs under the
   card, below Reveal and the grades. Before the answer: Context, Hint, Skip.

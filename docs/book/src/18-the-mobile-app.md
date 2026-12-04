@@ -184,8 +184,8 @@ answer. A tap on the sheet, or a swipe down, brings the answer back.
 **Source**, on a cited card, opens a sheet that stacks every cited path and
 numbered excerpt, or its error when the excerpt is unavailable, using the
 same editor-style presentation as a trace. It reaches the bottom of the
-session header so long lines have more room, and closes with the `×` in its
-top-right corner or a swipe down. An
+session header so long lines have more room, and closes with **Close** at
+its bottom edge or a swipe down. An
 excerpt from a code file never wraps, and a line wider than the screen
 scrolls sideways; an excerpt from a prose file (`.md`, `.markdown`, `.txt`,
 `.rst`, `.adoc`, `.org`, `.tex`) wraps its long lines under themselves

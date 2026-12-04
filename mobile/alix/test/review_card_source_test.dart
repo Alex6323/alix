@@ -243,6 +243,35 @@ void main() {
       findsOneWidget,
       reason: 'a tap on the source text leaves the sheet up',
     );
+    final sheet = tester.getRect(find.byKey(const ValueKey('hide-sheet')));
+    final close = tester.getRect(find.byKey(const ValueKey('hide-sheet-close')));
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('hide-sheet')),
+        matching: find.byIcon(Icons.close),
+      ),
+      findsNothing,
+      reason: 'the Source sheet has no close mark in its corner',
+    );
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('hide-sheet-close')),
+        matching: find.text('Close'),
+      ),
+      findsOneWidget,
+      reason: 'the close button is labelled',
+    );
+    expect(
+      sheet.bottom - close.bottom,
+      lessThanOrEqualTo(24),
+      reason: 'Close sits at the bottom edge: sheet $sheet, button $close',
+    );
+    expect(
+      close.width,
+      greaterThanOrEqualTo(sheet.width - 32),
+      reason: 'Close spans the sheet: sheet $sheet, button $close',
+    );
+    expect(close.height, greaterThanOrEqualTo(48), reason: 'a thumb-sized target');
     await tester.tap(find.byKey(const ValueKey('hide-sheet-close')));
     await tester.pumpAndSettle();
 

@@ -2524,30 +2524,15 @@ class HideSheet extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(8, 8, 8, 20),
           child: Column(
             children: [
-              Row(
+              SizedBox(
                 key: const ValueKey('answer-sheet-header'),
-                children: [
-                  const SizedBox(width: 48),
-                  Expanded(
-                    child: Text(
-                      hiding ? 'Hide' : 'Source',
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.titleMedium,
-                    ),
+                height: 48,
+                child: Center(
+                  child: Text(
+                    hiding ? 'Hide' : 'Source',
+                    style: theme.textTheme.titleMedium,
                   ),
-                  if (hiding)
-                    const SizedBox(width: 48, height: 48)
-                  else
-                    IconButton(
-                      key: const ValueKey('hide-sheet-close'),
-                      onPressed: () => Navigator.of(context).pop(),
-                      icon: Icon(
-                        Icons.close,
-                        color: tokens.dim,
-                        semanticLabel: 'Close',
-                      ),
-                    ),
-                ],
+                ),
               ),
               Expanded(
                 child: hiding
@@ -2562,6 +2547,17 @@ class HideSheet extends StatelessWidget {
                       )
                     : _SourceSheet(citations: citations),
               ),
+              if (!hiding)
+                SizedBox(
+                  width: double.infinity,
+                  height: 48,
+                  child: TextButton(
+                    key: const ValueKey('hide-sheet-close'),
+                    onPressed: () => Navigator.of(context).pop(),
+                    style: TextButton.styleFrom(foregroundColor: tokens.dim),
+                    child: const Text('Close'),
+                  ),
+                ),
             ],
           ),
         ),
