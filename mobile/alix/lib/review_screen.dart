@@ -305,7 +305,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
       () => showHideSheet(
         answer,
         citations: card.citations,
-        initialView: view,
+        view: view,
       ),
     );
   }

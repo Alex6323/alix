@@ -198,7 +198,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('bar-hide')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('hide-sheet')), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('hide-sheet-close')));
+    await tester.tap(find.byKey(const ValueKey('hide-sheet-hide-view')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('hide-sheet')), findsNothing);
     expect(

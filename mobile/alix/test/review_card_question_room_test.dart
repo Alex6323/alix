@@ -209,4 +209,38 @@ void main() {
       },
     );
   }
+  testWidgets(
+    'law: the next card on the same screen gets the room its own question needs',
+    (tester) async {
+      addTearDown(tester.view.reset);
+      tester.view.physicalSize = const Size(1080, 2280);
+      tester.view.devicePixelRatio = 3.0;
+      final attempt = TextEditingController();
+      addTearDown(attempt.dispose);
+
+      for (final (step, words) in [
+        ('a short first card', 2),
+        ('a longer second card', 12),
+        ('a short third card', 3),
+      ]) {
+        await tester.pumpWidget(
+          _card(
+            question: _words(words),
+            revealed: false,
+            answer: ['Short.'],
+            noteParagraphs: 0,
+            attempt: attempt,
+          ),
+        );
+        await tester.pumpAndSettle();
+        final region = _rect(tester, 'question-region').height;
+        final need = _height(tester, 'question-content');
+        expect(
+          (region - need).abs(),
+          lessThanOrEqualTo(1),
+          reason: '$step: question region $region, its content needs $need',
+        );
+      }
+    },
+  );
 }

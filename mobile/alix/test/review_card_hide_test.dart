@@ -190,12 +190,11 @@ void main() {
         findsNothing,
         reason: 'the sheet does not show the answer',
       );
-      final close = tester.getRect(_hideClose);
-      expect(sheet.right - close.right, lessThanOrEqualTo(24), reason: 'the close mark sits right');
+      expect(_hideClose, findsNothing, reason: 'the Hide view has no close mark');
 
-      await tester.tap(_hideClose);
+      await tester.tapAt(sheet.bottomLeft + const Offset(30, -40));
       await tester.pumpAndSettle();
-      expect(_hideSheet, findsNothing, reason: 'the close mark dismissed the sheet');
+      expect(_hideSheet, findsNothing, reason: 'a tap on the sheet dismissed it');
       expect(find.text(_line1), findsOneWidget, reason: 'the answer shows again');
     },
   );
@@ -279,6 +278,41 @@ void main() {
       tester.getRect(_hideSheet).top,
       380,
       reason: 'the sheet starts no lower than the middle of the screen',
+    );
+  });
+
+  testWidgets('Hide still opens when the top bar is below the window midpoint', (tester) async {
+    addTearDown(tester.view.reset);
+    tester.view.physicalSize = const Size(1080, 510);
+    tester.view.devicePixelRatio = 3.0;
+    tester.view.padding = const FakeViewPadding(top: 90);
+    final answer = GlobalKey();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: alixDark(),
+        home: Scaffold(
+          body: Stack(
+            children: [
+              Positioned(top: 130, left: 0, child: SizedBox(key: answer, width: 10, height: 10)),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    expect(
+      () => showHideSheet(answer.currentContext!),
+      returnsNormally,
+      reason: 'the top-bar floor and midpoint cap cannot reverse the clamp range',
+    );
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull, reason: 'opening Hide does not crash');
+    expect(_hideSheet, findsOneWidget, reason: 'the answer can be hidden');
+    expect(
+      tester.getRect(_hideSheet).top,
+      greaterThanOrEqualTo(86),
+      reason: 'the sheet begins below the status and top bars',
     );
   });
 }

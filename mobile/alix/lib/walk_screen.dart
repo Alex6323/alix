@@ -242,7 +242,7 @@ class _WalkScreenState extends State<WalkScreen> {
       () => showHideSheet(
         answer,
         citations: card.citations,
-        initialView: view,
+        view: view,
       ),
     );
   }

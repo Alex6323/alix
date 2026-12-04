@@ -179,14 +179,13 @@ offer no hints, and the reverse half of a two-direction card carries none.
 rises from the answer's top edge to the bottom of the screen while the
 question stays in view. On a choice card it covers the options, on a typed
 check your text and its correction, on a drawing card the sketch and the
-answer. The `×` in the top-right corner, or a swipe down, brings the answer
-back.
+answer. A tap on the sheet, or a swipe down, brings the answer back.
 
-**Source**, on a cited card, opens the same sheet on its Source view, which
-stacks every cited path and numbered excerpt, or its error when the excerpt
-is unavailable, using the same editor-style presentation as a trace. The
-sheet's header switches between **Hide** and **Source**. The Source view
-reaches the bottom of the session header so long lines have more room. An
+**Source**, on a cited card, opens a sheet that stacks every cited path and
+numbered excerpt, or its error when the excerpt is unavailable, using the
+same editor-style presentation as a trace. It reaches the bottom of the
+session header so long lines have more room, and closes with the `×` in its
+top-right corner or a swipe down. An
 excerpt from a code file never wraps, and a line wider than the screen
 scrolls sideways; an excerpt from a prose file (`.md`, `.markdown`, `.txt`,
 `.rst`, `.adoc`, `.org`, `.tex`) wraps its long lines under themselves

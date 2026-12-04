@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -1796,6 +1797,12 @@ class _CardBodyLayout extends MultiChildRenderObjectWidget {
 
   @override
   RenderObject createRenderObject(BuildContext context) => _RenderCardBody();
+
+  // The children are laid out tight, so a child whose content changed does
+  // not ask the body to share the height out again.
+  @override
+  void updateRenderObject(BuildContext context, RenderObject renderObject) =>
+      renderObject.markNeedsLayout();
 }
 
 const double _questionCap = 0.38;
@@ -2460,18 +2467,16 @@ enum ReviewAnswerSheetView { hide, source }
 Future<void> showHideSheet(
   BuildContext answerContext, {
   List<ReviewCitationModel> citations = const [],
-  ReviewAnswerSheetView initialView = ReviewAnswerSheetView.hide,
+  ReviewAnswerSheetView view = ReviewAnswerSheetView.hide,
 }) {
   final box = answerContext.findRenderObject() as RenderBox?;
   if (box == null) return Future.value();
   final screenHeight = MediaQuery.sizeOf(answerContext).height;
   final sourceTop = MediaQuery.paddingOf(answerContext).top + kToolbarHeight;
-  final top = box
-      .localToGlobal(Offset.zero)
-      .dy
-      .clamp(sourceTop, screenHeight / 2);
-  final height = screenHeight - top;
-  final sourceHeight = screenHeight - sourceTop;
+  final lowest = math.max(sourceTop, screenHeight / 2);
+  final top = view == ReviewAnswerSheetView.source
+      ? sourceTop
+      : box.localToGlobal(Offset.zero).dy.clamp(sourceTop, lowest);
   final theme = Theme.of(answerContext);
   return showModalBottomSheet<void>(
     context: answerContext,
@@ -2482,148 +2487,85 @@ Future<void> showHideSheet(
       theme.scaffoldBackgroundColor,
     ),
     builder: (_) => HideSheet(
-      height: height,
-      sourceHeight: sourceHeight,
+      height: screenHeight - top,
       citations: citations,
-      initialView: initialView,
+      view: view,
     ),
   );
 }
 
-/// A revealed answer hidden for a self-test: a sheet from the answer's top
-/// edge to the bottom of the screen, the question left in view.
-class HideSheet extends StatefulWidget {
+/// One sheet over a revealed answer, in one of two views. Hide covers the
+/// answer from its top edge down for a self-test and closes on a tap; Source
+/// shows the card's citations from the top bar down.
+class HideSheet extends StatelessWidget {
   const HideSheet({
     super.key,
     required this.height,
-    double? sourceHeight,
     this.citations = const [],
-    this.initialView = ReviewAnswerSheetView.hide,
-  }) : sourceHeight = sourceHeight ?? height;
-
-  final double height;
-  final double sourceHeight;
-  final List<ReviewCitationModel> citations;
-  final ReviewAnswerSheetView initialView;
-
-  @override
-  State<HideSheet> createState() => _HideSheetState();
-}
-
-class _HideSheetState extends State<HideSheet> {
-  late ReviewAnswerSheetView _view;
-
-  @override
-  void initState() {
-    super.initState();
-    _view = widget.citations.isEmpty
-        ? ReviewAnswerSheetView.hide
-        : widget.initialView;
-  }
-
-  void _show(ReviewAnswerSheetView view) {
-    if (_view == view) return;
-    setState(() => _view = view);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final tokens = theme.alix;
-    return SizedBox(
-      key: const ValueKey('hide-sheet'),
-      height: _view == ReviewAnswerSheetView.source
-          ? widget.sourceHeight
-          : widget.height,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(8, 8, 8, 20),
-        child: Column(
-          children: [
-            Row(
-              key: const ValueKey('answer-sheet-header'),
-              children: [
-                const SizedBox(width: 48),
-                Expanded(
-                  child: widget.citations.isEmpty
-                      ? Text(
-                          'Hide',
-                          textAlign: TextAlign.center,
-                          style: theme.textTheme.titleMedium,
-                        )
-                      : Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            _AnswerSheetChoice(
-                              key: const ValueKey('answer-sheet-hide'),
-                              label: 'Hide',
-                              selected: _view == ReviewAnswerSheetView.hide,
-                              onTap: () => _show(ReviewAnswerSheetView.hide),
-                            ),
-                            _AnswerSheetChoice(
-                              key: const ValueKey('answer-sheet-source'),
-                              label: 'Source',
-                              selected: _view == ReviewAnswerSheetView.source,
-                              onTap: () => _show(ReviewAnswerSheetView.source),
-                            ),
-                          ],
-                        ),
-                ),
-                IconButton(
-                  key: const ValueKey('hide-sheet-close'),
-                  onPressed: () => Navigator.of(context).pop(),
-                  icon: Icon(
-                    Icons.close,
-                    color: tokens.dim,
-                    semanticLabel: 'Show the answer',
-                  ),
-                ),
-              ],
-            ),
-            Expanded(
-              child: _view == ReviewAnswerSheetView.hide
-                  ? Center(
-                      key: const ValueKey('hide-sheet-hide-view'),
-                      child: Icon(
-                        Icons.visibility_off_outlined,
-                        size: 40,
-                        color: tokens.dim,
-                        semanticLabel: 'Answer hidden',
-                      ),
-                    )
-                  : _SourceSheet(citations: widget.citations),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _AnswerSheetChoice extends StatelessWidget {
-  const _AnswerSheetChoice({
-    super.key,
-    required this.label,
-    required this.selected,
-    required this.onTap,
+    this.view = ReviewAnswerSheetView.hide,
   });
 
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
+  final double height;
+  final List<ReviewCitationModel> citations;
+  final ReviewAnswerSheetView view;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final tokens = theme.alix;
-    return TextButton(
-      onPressed: onTap,
-      style: TextButton.styleFrom(
-        foregroundColor: selected ? tokens.text : tokens.dim,
-        textStyle: theme.textTheme.titleMedium?.copyWith(
-          fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+    final hiding = view == ReviewAnswerSheetView.hide;
+    return GestureDetector(
+      key: const ValueKey('hide-sheet'),
+      behavior: HitTestBehavior.opaque,
+      onTap: hiding ? () => Navigator.of(context).pop() : null,
+      child: SizedBox(
+        height: height,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(8, 8, 8, 20),
+          child: Column(
+            children: [
+              Row(
+                key: const ValueKey('answer-sheet-header'),
+                children: [
+                  const SizedBox(width: 48),
+                  Expanded(
+                    child: Text(
+                      hiding ? 'Hide' : 'Source',
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.titleMedium,
+                    ),
+                  ),
+                  if (hiding)
+                    const SizedBox(width: 48, height: 48)
+                  else
+                    IconButton(
+                      key: const ValueKey('hide-sheet-close'),
+                      onPressed: () => Navigator.of(context).pop(),
+                      icon: Icon(
+                        Icons.close,
+                        color: tokens.dim,
+                        semanticLabel: 'Close',
+                      ),
+                    ),
+                ],
+              ),
+              Expanded(
+                child: hiding
+                    ? Center(
+                        key: const ValueKey('hide-sheet-hide-view'),
+                        child: Icon(
+                          Icons.visibility_off_outlined,
+                          size: 40,
+                          color: tokens.dim,
+                          semanticLabel: 'Answer hidden, tap to show it',
+                        ),
+                      )
+                    : _SourceSheet(citations: citations),
+              ),
+            ],
+          ),
         ),
       ),
-      child: Text(label),
     );
   }
 }

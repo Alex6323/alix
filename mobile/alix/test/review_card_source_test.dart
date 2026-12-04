@@ -79,7 +79,7 @@ class _Harness extends StatelessWidget {
   void _sheet(ReviewCardModel card, ReviewAnswerSheetView view) => showHideSheet(
     _answerKey.currentContext!,
     citations: card.citations,
-    initialView: view,
+    view: view,
   );
 
   @override
@@ -155,7 +155,7 @@ Future<void> _open(WidgetTester tester) async {
 }
 
 Future<void> _source(WidgetTester tester) async {
-  await tester.tap(find.byKey(const ValueKey('answer-sheet-source')));
+  await tester.tap(find.byKey(const ValueKey('bar-source')));
   await tester.pumpAndSettle();
 }
 
@@ -191,18 +191,12 @@ Future<void> _render(WidgetTester tester, String name) async {
 }
 
 void main() {
-  testWidgets('only a cited card offers the Hide and Source switch', (
+  testWidgets('Hide on a cited card opens a sheet with no way over to Source', (
     tester,
   ) async {
     addTearDown(tester.view.reset);
     final attempt = TextEditingController();
     addTearDown(attempt.dispose);
-
-    await _pump(tester, _card(), attempt);
-    await _open(tester);
-    expect(find.byKey(const ValueKey('answer-sheet-source')), findsNothing);
-    await tester.tap(find.byKey(const ValueKey('hide-sheet-close')));
-    await tester.pumpAndSettle();
 
     await _pump(
       tester,
@@ -210,8 +204,16 @@ void main() {
       attempt,
     );
     await _open(tester);
-    expect(find.byKey(const ValueKey('answer-sheet-hide')), findsOneWidget);
-    expect(find.byKey(const ValueKey('answer-sheet-source')), findsOneWidget);
+    expect(find.byKey(const ValueKey('hide-sheet-hide-view')), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('hide-sheet')),
+        matching: find.text('Source'),
+      ),
+      findsNothing,
+      reason: 'the hide sheet carries no Source switch',
+    );
+    expect(find.text('return evidence;'), findsNothing);
   });
 
   testWidgets('each glyph opens its own view, and a bare card has no Source glyph', (
@@ -233,6 +235,13 @@ void main() {
       tester.getRect(find.byKey(const ValueKey('hide-sheet'))).top,
       56,
       reason: 'Source reaches the bottom of the session header',
+    );
+    await tester.tap(find.text('return first;'));
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('source-sheet')),
+      findsOneWidget,
+      reason: 'a tap on the source text leaves the sheet up',
     );
     await tester.tap(find.byKey(const ValueKey('hide-sheet-close')));
     await tester.pumpAndSettle();
@@ -259,7 +268,6 @@ void main() {
     );
 
     await _pump(tester, card, attempt);
-    await _open(tester);
     await _source(tester);
     expect(find.byKey(const ValueKey('source-error')), findsOneWidget);
     expect(find.text('source excerpt changed or disappeared'), findsOneWidget);
@@ -278,7 +286,6 @@ void main() {
       _card(citations: [_citation(long), _citation('return ok;')]),
       attempt,
     );
-    await _open(tester);
     await _source(tester);
 
     expect(find.byType(RotatedBox), findsNothing, reason: 'step 1: nothing turns sideways');
@@ -329,8 +336,11 @@ void main() {
       await tester.runAsync(() async {
         await _loadFonts();
         await _pump(tester, _card(citations: [citation]), attempt);
-        await _open(tester);
-        if (showSource) await _source(tester);
+        if (showSource) {
+          await _source(tester);
+        } else {
+          await _open(tester);
+        }
         await _render(tester, name);
       });
     });

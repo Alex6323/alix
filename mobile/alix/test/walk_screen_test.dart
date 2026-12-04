@@ -235,7 +235,7 @@ void main() {
     await tester.tap(barHide);
     await tester.pumpAndSettle();
     expect(hideSheet, findsOneWidget, reason: 'the glyph opened the hide sheet');
-    await tester.tap(find.byKey(const ValueKey('hide-sheet-close')));
+    await tester.tap(find.byKey(const ValueKey('hide-sheet-hide-view')));
     await tester.pumpAndSettle();
     expect(hideSheet, findsNothing, reason: 'the close mark dismissed it');
     expect(find.text('Rome'), findsOneWidget, reason: 'the answer shows again');

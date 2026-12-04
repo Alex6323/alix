@@ -82,8 +82,8 @@ then grade yourself
 ## Reveal this answer, hide it again, then bring it back. What is hiding for?
 A second try at recalling before you grade, with the answer out of sight.
 > [!NOTE]
-> On the phone, tap Hide in the bar under the card and the sheet's × to
-> bring the answer back. On the web, press `h` or click the answer; the
+> On the phone, tap Hide in the bar under the card and the sheet itself
+> to bring the answer back. On the web, press `h` or click the answer; the
 > corner marker says what the next press does, and a choice pick, a typed
 > check and a sketch have nothing to hide there.
 <!-- id: card-1k18gbc9wcjfh82a736dm0axt9 -->
