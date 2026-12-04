@@ -9,7 +9,9 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:alix_mobile/review/review_card.dart' show TopicSheet;
+import 'package:alix_mobile/review/review_card.dart'
+    show ReviewHelpMode, ReviewHelpSheet, TopicSheet;
+import 'package:alix_mobile/shared/inline_models.dart';
 import 'package:alix_mobile/review/review_models.dart';
 import 'package:alix_mobile/review_screen.dart';
 import 'package:alix_mobile/src/rust/frb_generated.dart';
@@ -136,41 +138,167 @@ void main() {
     expect(find.text(_prose), findsOneWidget, reason: 'the prose is in the sheet');
   });
 
-  testWidgets('the open sheet carries a close mark in its top-right corner, and a tap on it closes the sheet', (
+  testWidgets('the open sheet closes from its Close button, and the chip reopens it', (
     tester,
   ) async {
     await pumpReview(tester, withTopic());
     await advanceToSecondCard(tester);
     await openContext(tester);
 
-    final closeMark = find.byKey(const ValueKey('topic-sheet-close'));
-    expect(closeMark, findsOneWidget, reason: 'the sheet shows a close mark');
-    final sheet = tester.getRect(find.byType(TopicSheet));
-    final mark = tester.getRect(closeMark);
-    expect(
-      sheet.right - mark.right,
-      lessThanOrEqualTo(24),
-      reason: 'the mark sits at the sheet\'s right edge: sheet=$sheet mark=$mark',
-    );
-    expect(
-      mark.top - sheet.top,
-      lessThanOrEqualTo(24),
-      reason: 'the mark sits at the sheet\'s top edge: sheet=$sheet mark=$mark',
-    );
-    expect(
-      mark.left,
-      greaterThan(tester.getRect(sheetTitle).left),
-      reason: 'the mark is right of the heading, not above it',
-    );
-
-    await tester.tap(closeMark);
+    final close = find.byKey(const ValueKey('topic-sheet-close'));
+    expect(close, findsOneWidget, reason: 'the sheet shows a Close button');
+    await tester.tap(close);
     await tester.pumpAndSettle();
-    expect(sheetTitle, findsNothing, reason: 'the close mark dismissed the sheet');
+    expect(sheetTitle, findsNothing, reason: 'Close dismissed the sheet');
     await openContext(tester);
     expect(sheetTitle, findsOneWidget, reason: 'the chip reopens it afterwards');
   });
 
-  testWidgets('a topic too long for the screen keeps the sheet and its close mark below the status bar', (
+  testWidgets(
+    'law: every form of the help sheet has no close mark and ends in a full-width Close button that stays at its bottom edge',
+    (tester) async {
+      addTearDown(tester.view.reset);
+      tester.view.physicalSize = const Size(1080, 2280);
+      tester.view.devicePixelRatio = 3.0;
+      ReviewSentenceModel sentence(String text) => ReviewSentenceModel(
+        text: text,
+        runs: [
+          InlineRunModel(text: text, bold: false, italic: false, code: false),
+        ],
+      );
+      final longProse = List.filled(80, 'Applies on public roads.').join(' ');
+      ReviewCardModel card({
+        List<String> topic = const [],
+        List<String> hints = const [],
+      }) => ReviewCardModel(
+        front: 'q?',
+        frontRuns: const [],
+        back: const ['a'],
+        backRuns: const [],
+        backUnits: const [],
+        answerSteps: const [],
+        reshaped: false,
+        note: const [],
+        images: const [],
+        imagesBack: const [],
+        topic: topic,
+        hints: [
+          for (final hint in hints) [sentence(hint)],
+        ],
+      );
+      final sheetFinder = find.byType(ReviewHelpSheet);
+      final close = find.byKey(const ValueKey('topic-sheet-close'));
+
+      for (final (name, model, mode, offerHints, selector, scrolls) in [
+        ('context only', card(topic: [_heading, _prose]), ReviewHelpMode.topic, false, false, false),
+        ('hints only', card(hints: ['first clue']), ReviewHelpMode.hint, true, false, false),
+        (
+          'both, on context',
+          card(topic: [_heading, _prose], hints: ['first clue']),
+          ReviewHelpMode.topic,
+          true,
+          true,
+          false,
+        ),
+        (
+          'both, on hints',
+          card(topic: [_heading, _prose], hints: ['first clue']),
+          ReviewHelpMode.hint,
+          true,
+          true,
+          false,
+        ),
+        ('long context', card(topic: [_heading, longProse]), ReviewHelpMode.topic, false, false, true),
+        ('long hint', card(hints: [longProse]), ReviewHelpMode.hint, true, false, true),
+      ]) {
+        final navigator = GlobalKey<NavigatorState>();
+        await tester.pumpWidget(
+          MaterialApp(
+            key: ValueKey(name),
+            navigatorKey: navigator,
+            theme: alixDark(),
+            home: const SizedBox.shrink(),
+          ),
+        );
+        navigator.currentState!.push(
+          MaterialPageRoute<void>(
+            builder: (_) => Scaffold(
+              body: Align(
+                alignment: Alignment.bottomCenter,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 320),
+                  child: ReviewHelpSheet(
+                    card: model,
+                    initialMode: mode,
+                    offerHints: offerHints,
+                    openedHints: () => 1,
+                    onOpenHint: () => true,
+                    onNextHint: () {},
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const ValueKey('review-help-mode-selector')),
+          selector ? findsOneWidget : findsNothing,
+          reason: '$name: fixture, the mode selector',
+        );
+        expect(
+          find.descendant(of: sheetFinder, matching: find.byIcon(Icons.close)),
+          findsNothing,
+          reason: '$name: no close mark',
+        );
+        expect(
+          find.descendant(of: close, matching: find.text('Close')),
+          findsOneWidget,
+          reason: '$name: the button is labelled',
+        );
+        final sheet = tester.getRect(sheetFinder);
+        final button = tester.getRect(close);
+        expect(
+          sheet.bottom - button.bottom,
+          inInclusiveRange(0, 24),
+          reason: '$name: Close sits at the bottom edge: sheet $sheet, button $button',
+        );
+        expect(
+          button.width,
+          greaterThanOrEqualTo(sheet.width - 40),
+          reason: '$name: Close spans the sheet: sheet $sheet, button $button',
+        );
+        expect(
+          button.height,
+          greaterThanOrEqualTo(48),
+          reason: '$name: a thumb-sized target: button $button',
+        );
+        final position = tester
+            .state<ScrollableState>(
+              find.descendant(of: sheetFinder, matching: find.byType(Scrollable)),
+            )
+            .position;
+        expect(
+          position.maxScrollExtent > 0,
+          scrolls,
+          reason: '$name: fixture, the content scrolls: ${position.maxScrollExtent}',
+        );
+        position.jumpTo(position.maxScrollExtent);
+        await tester.pump();
+        expect(
+          tester.getRect(close),
+          button,
+          reason: '$name: Close stays in place when the content is scrolled to its end',
+        );
+        await tester.tap(close);
+        await tester.pumpAndSettle();
+        expect(sheetFinder, findsNothing, reason: '$name: a tap on Close pops the sheet');
+      }
+    },
+  );
+
+  testWidgets('a topic too long for the screen keeps the sheet below the status bar and its Close button on screen', (
     tester,
   ) async {
     addTearDown(tester.view.reset);
@@ -194,9 +322,14 @@ void main() {
       reason: 'the sheet stops at the session header\'s top edge: sheet=$sheet header top=$toolbarTop',
     );
     expect(
+      mark.bottom,
+      lessThanOrEqualTo(sheet.bottom),
+      reason: 'the Close button is inside the sheet: button=$mark sheet=$sheet',
+    );
+    expect(
       mark.top,
-      greaterThanOrEqualTo(toolbarTop),
-      reason: 'the close mark is below the status bar: mark=$mark header top=$toolbarTop',
+      greaterThan(sheet.center.dy),
+      reason: 'the Close button is in the lower half: button=$mark sheet=$sheet',
     );
   });
 

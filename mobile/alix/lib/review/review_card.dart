@@ -2330,42 +2330,28 @@ class _ReviewHelpSheetState extends State<ReviewHelpSheet> {
         : 'Hints';
     return SafeArea(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 8, 8, 20),
+        padding: const EdgeInsets.fromLTRB(8, 8, 8, 20),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.only(top: 12),
-                    child: Text(
-                      title,
-                      key: ValueKey(
-                        _mode == ReviewHelpMode.topic
-                            ? 'topic-sheet-title'
-                            : 'hint-sheet-title',
-                      ),
-                      style: theme.textTheme.titleMedium,
-                    ),
-                  ),
+            Padding(
+              padding: const EdgeInsets.all(12),
+              child: Text(
+                title,
+                key: ValueKey(
+                  _mode == ReviewHelpMode.topic
+                      ? 'topic-sheet-title'
+                      : 'hint-sheet-title',
                 ),
-                IconButton(
-                  key: const ValueKey('topic-sheet-close'),
-                  onPressed: () => Navigator.of(context).pop(),
-                  icon: Icon(
-                    Icons.close,
-                    color: tokens.dim,
-                    semanticLabel: 'Close',
-                  ),
-                ),
-              ],
+                style: theme.textTheme.titleMedium,
+              ),
             ),
             if (selector) ...[
               const SizedBox(height: 4),
-              Wrap(
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Wrap(
                 key: const ValueKey('review-help-mode-selector'),
                 spacing: 8,
                 children: [
@@ -2386,12 +2372,13 @@ class _ReviewHelpSheetState extends State<ReviewHelpSheet> {
                     onTap: () => _select(ReviewHelpMode.hint),
                   ),
                 ],
+                ),
               ),
               const SizedBox(height: 6),
             ],
             Flexible(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.only(right: 12),
+                padding: const EdgeInsets.symmetric(horizontal: 12),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: _mode == ReviewHelpMode.topic
@@ -2444,6 +2431,15 @@ class _ReviewHelpSheetState extends State<ReviewHelpSheet> {
                           ],
                         ],
                 ),
+              ),
+            ),
+            SizedBox(
+              height: 48,
+              child: TextButton(
+                key: const ValueKey('topic-sheet-close'),
+                onPressed: () => Navigator.of(context).pop(),
+                style: TextButton.styleFrom(foregroundColor: tokens.dim),
+                child: const Text('Close'),
               ),
             ),
           ],

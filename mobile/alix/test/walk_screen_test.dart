@@ -184,19 +184,19 @@ void main() {
     },
   );
 
-  testWidgets('the topic sheet of a walk closes from its close mark', (
+  testWidgets('the topic sheet of a walk closes from its Close button', (
     tester,
   ) async {
     await pumpWalk(tester, _oneTopic);
     expect(sheetTitle, findsOneWidget, reason: 'first contact opens the sheet');
     final closeMark = find.byKey(const ValueKey('topic-sheet-close'));
-    expect(closeMark, findsOneWidget, reason: 'the sheet shows a close mark');
+    expect(closeMark, findsOneWidget, reason: 'the sheet shows a Close button');
     await tester.tap(closeMark);
     await tester.pumpAndSettle();
-    expect(sheetTitle, findsNothing, reason: 'the close mark dismissed the sheet');
+    expect(sheetTitle, findsNothing, reason: 'Close dismissed the sheet');
   });
 
-  testWidgets('a topic too long for the screen keeps the walk sheet and its close mark below the status bar', (
+  testWidgets('a topic too long for the screen keeps the walk sheet below the status bar and its Close button on screen', (
     tester,
   ) async {
     addTearDown(tester.view.reset);
@@ -216,9 +216,14 @@ void main() {
       reason: 'the sheet stops at the walk header\'s top edge: sheet=$sheet header top=$toolbarTop',
     );
     expect(
+      mark.bottom,
+      lessThanOrEqualTo(sheet.bottom),
+      reason: 'the Close button is inside the sheet: button=$mark sheet=$sheet',
+    );
+    expect(
       mark.top,
-      greaterThanOrEqualTo(toolbarTop),
-      reason: 'the close mark is below the status bar: mark=$mark header top=$toolbarTop',
+      greaterThan(sheet.center.dy),
+      reason: 'the Close button is in the lower half: button=$mark sheet=$sheet',
     );
   });
 

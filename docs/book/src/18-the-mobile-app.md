@@ -162,14 +162,15 @@ keyboard to reach it on a typing card.
 deck (see [Topics and sub-cards](03-the-deck-format.md#topics-and-sub-cards)):
 the heading and its prose, in a sheet. The card face names the topic nowhere
 else. The first card you ever meet from a topic opens that sheet by itself,
-once; swipe it away or tap the `×` in its top-right corner. Every later card
+once; swipe it away or tap **Close** at its bottom edge. Every later card
 from the topic waits for the glyph.
 
 **Hint** opens the first of a card's [hints](03-the-deck-format.md#hints)
 in the same sheet; **Next hint** adds each later hint below the earlier
 ones, and reopening restores the hints already shown. When both context and
 hints exist, the sheet's selector swaps between them without losing that
-stack. Opening a hint turns a pass on the card into Partial, so once the
+stack. In every form the sheet's text scrolls above a **Close** button
+that stays at the bottom edge. Opening a hint turns a pass on the card into Partial, so once the
 card is answered the context sheet no longer offers hints. Introductions
 offer no hints, and the reverse half of a two-direction card carries none.
 

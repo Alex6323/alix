@@ -328,6 +328,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   that document is itself what is being learned, and a statement too general
   to decide a concrete case is not asked directly. Both steer generated decks.
 
+- Phone: the context and hints sheet closes with a Close button at its
+  bottom edge, in reach of the thumb, and has no close mark; its text scrolls
+  above the button.
+
 - Phone: a tap on the hide sheet brings the answer back; its close mark is
   gone. Hide and Source each open their own sheet, and the switch between
   them in the sheet's header is gone. The Source sheet closes with a Close
