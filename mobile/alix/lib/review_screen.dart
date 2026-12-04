@@ -437,6 +437,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
             state.keypoints != null;
         return ReviewView(
           state: state,
+          served: _controller.served,
           crumb: _controller.crumb(nowMs),
           revealed: _controller.revealed,
           revealedLines: _controller.revealedLines,

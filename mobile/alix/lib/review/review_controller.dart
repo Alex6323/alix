@@ -61,6 +61,7 @@ class ReviewController extends ChangeNotifier {
   bool _attemptOpen = false;
   bool _serverLive = false;
   int _openedHints = 0;
+  int _served = 0;
 
   ReviewStateModel get state {
     final state = _state;
@@ -69,6 +70,9 @@ class ReviewController extends ChangeNotifier {
   }
 
   String? get openError => _openError;
+
+  /// Counts the cards served; the same card served again counts again.
+  int get served => _served;
   bool get revealed => _revealed;
   int get revealedLines => _revealedLines;
   ReviewChoiceFeedbackModel? get choice => _choice;
@@ -279,6 +283,7 @@ class ReviewController extends ChangeNotifier {
 
   void _install(ReviewStateModel next) {
     _state = next;
+    _served++;
     _revealed = false;
     _revealedLines = 0;
     _choice = null;

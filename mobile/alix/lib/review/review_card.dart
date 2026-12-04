@@ -88,6 +88,7 @@ class ReviewCardView extends StatelessWidget {
   const ReviewCardView({
     super.key,
     required this.state,
+    this.served = 0,
     required this.revealed,
     required this.revealedLines,
     required this.choice,
@@ -133,6 +134,9 @@ class ReviewCardView extends StatelessWidget {
   });
 
   final ReviewStateModel state;
+
+  /// A change starts both regions of the card at the top.
+  final int served;
   final bool revealed;
   final int revealedLines;
   final ReviewChoiceFeedbackModel? choice;
@@ -383,14 +387,17 @@ class ReviewCardView extends StatelessWidget {
     return KeyedSubtree(
       key: key,
       child: ScrollWithMoreHint(
+        key: ValueKey(served),
         child: SingleChildScrollView(
           primary: true,
-          child: SizeChangedLayoutNotifier(
-            child: _measured(
-              Padding(
-                key: contentKey,
-                padding: padding,
-                child: _lineWidth(padding.horizontal, child),
+          child: _RegionContent(
+            child: SizeChangedLayoutNotifier(
+              child: _measured(
+                Padding(
+                  key: contentKey,
+                  padding: padding,
+                  child: _lineWidth(padding.horizontal, child),
+                ),
               ),
             ),
           ),
@@ -1842,7 +1849,28 @@ class _CardBodyLayout extends MultiChildRenderObjectWidget {
 
 const double _questionCap = 0.38;
 
-class _CardBodyParentData extends ContainerBoxParentData<RenderBox> {}
+class _CardBodyParentData extends ContainerBoxParentData<RenderBox> {
+  double? height;
+}
+
+/// The content a region scrolls; the card body reads its height from here.
+class _RegionContent extends SingleChildRenderObjectWidget {
+  const _RegionContent({super.child});
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderRegionContent();
+}
+
+class _RenderRegionContent extends RenderProxyBox {
+  double height = 0;
+
+  @override
+  void performLayout() {
+    super.performLayout();
+    height = size.height;
+  }
+}
 
 class _RenderCardBody extends RenderBox
     with
@@ -1855,9 +1883,33 @@ class _RenderCardBody extends RenderBox
     }
   }
 
-  // Each child is laid out loose first to learn what it needs, then tight
-  // to its share; a dry layout would do, but the content holds a
-  // LayoutBuilder, which cannot be dry-laid.
+  // A region is measured at the height it already has: laid out at any
+  // other height, its scroll view would clamp the reader's offset.
+  double _need(RenderBox region, double width, double available) {
+    final held = (region.parentData! as _CardBodyParentData).height;
+    region.layout(
+      BoxConstraints.tight(
+        Size(width, held == null ? available : math.min(held, available)),
+      ),
+    );
+    return math.min(_contentHeight(region), available);
+  }
+
+  double _contentHeight(RenderObject region) {
+    double? height;
+    void visit(RenderObject node) {
+      if (height != null) return;
+      if (node is _RenderRegionContent) {
+        height = node.height;
+        return;
+      }
+      node.visitChildren(visit);
+    }
+
+    visit(region);
+    return height ?? 0;
+  }
+
   @override
   void performLayout() {
     final width = constraints.maxWidth;
@@ -1871,15 +1923,8 @@ class _RenderCardBody extends RenderBox
       parentUsesSize: true,
     );
     final available = body - divider.size.height;
-    final loose = BoxConstraints(
-      minWidth: width,
-      maxWidth: width,
-      maxHeight: available,
-    );
-    question.layout(loose, parentUsesSize: true);
-    answer.layout(loose, parentUsesSize: true);
-    final questionNeed = question.size.height;
-    final answerNeed = answer.size.height;
+    final questionNeed = _need(question, width, available);
+    final answerNeed = _need(answer, width, available);
 
     final questionFloor = questionNeed.clamp(0.0, body * _questionCap);
     final questionHeight = (available - answerNeed).clamp(
@@ -1891,7 +1936,9 @@ class _RenderCardBody extends RenderBox
     var top = 0.0;
     void place(RenderBox child, double height) {
       child.layout(BoxConstraints.tight(Size(width, height)));
-      (child.parentData! as _CardBodyParentData).offset = Offset(0, top);
+      (child.parentData! as _CardBodyParentData)
+        ..offset = Offset(0, top)
+        ..height = height;
       top += height;
     }
 

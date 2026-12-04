@@ -50,6 +50,7 @@ class WalkController extends ChangeNotifier {
   bool _serverLive = false;
   int _revealedLines = 0;
   int _openedHints = 0;
+  int _served = 0;
 
   WalkStateModel get state {
     final state = _state;
@@ -58,6 +59,9 @@ class WalkController extends ChangeNotifier {
   }
 
   String? get openError => _openError;
+
+  /// Counts the items served; the same item served again counts again.
+  int get served => _served;
   ReviewChoiceFeedbackModel? get choice => _choice;
   ReviewMultiChoiceFeedbackModel? get multiChoice => _multiChoice;
   Set<int> get multiSelected => Set.unmodifiable(_multiSelected);
@@ -214,6 +218,7 @@ class WalkController extends ChangeNotifier {
 
   void _install(WalkStateModel next) {
     _state = next;
+    _served++;
     _choice = null;
     _multiChoice = null;
     _multiSelected.clear();

@@ -315,6 +315,7 @@ class _WalkScreenState extends State<WalkScreen> {
         _autoOpenTopic(state.topicFirst, card);
         return WalkView(
           state: state,
+          served: _controller.served,
           choice: _controller.choice,
           multiChoice: _controller.multiChoice,
           multiSelected: _controller.multiSelected,
