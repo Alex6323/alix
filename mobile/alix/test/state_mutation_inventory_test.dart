@@ -92,12 +92,12 @@ void main() {
         ..._sites('lib/walk_screen.dart', 'ListenableBuilder('),
       ],
       [
-        'lib/review_screen.dart:420',
+        'lib/review_screen.dart:423',
         'lib/picker_screen.dart:1106',
         'lib/picker_screen.dart:1458',
         'lib/picker/generate_sheet.dart:42',
         'lib/trace_screen.dart:129',
-        'lib/walk_screen.dart:308',
+        'lib/walk_screen.dart:309',
       ],
       reason:
           'sync wiring added imports, fields, and methods above build() in '

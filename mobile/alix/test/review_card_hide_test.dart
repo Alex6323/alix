@@ -250,4 +250,35 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.getRect(_hideSheet).top, kToolbarHeight, reason: 'never above the top bar\'s lower edge');
   });
+
+  testWidgets('an answer below the fold still opens a usable Hide sheet', (tester) async {
+    addTearDown(tester.view.reset);
+    tester.view.physicalSize = const Size(1080, 2280);
+    tester.view.devicePixelRatio = 3.0;
+    final answer = GlobalKey();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: alixDark(),
+        home: Scaffold(
+          body: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Positioned(top: 900, left: 0, child: SizedBox(key: answer, width: 10, height: 10)),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    showHideSheet(answer.currentContext!);
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull, reason: 'opening Hide does not crash');
+    expect(_hideSheet, findsOneWidget, reason: 'the answer can be hidden');
+    expect(
+      tester.getRect(_hideSheet).top,
+      380,
+      reason: 'the sheet starts no lower than the middle of the screen',
+    );
+  });
 }

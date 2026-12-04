@@ -298,6 +298,7 @@ class _WalkScreenState extends State<WalkScreen> {
   void _nextWalk() {
     _autoOpenedTopic = null;
     _controller.nextWalk();
+    _offers = _controller.offers;
   }
 
   @override

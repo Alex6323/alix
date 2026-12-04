@@ -362,7 +362,10 @@ class _ReviewScreenState extends State<ReviewScreen> {
   void _restart() {
     _closeHelp();
     _controller.restart();
-    if (_controller.openError == null) _resetInputs();
+    if (_controller.openError == null) {
+      _offers = _controller.offers;
+      _resetInputs();
+    }
   }
 
   void _choose(int chosen) {

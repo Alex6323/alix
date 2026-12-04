@@ -2466,8 +2466,10 @@ Future<void> showHideSheet(
   if (box == null) return Future.value();
   final screenHeight = MediaQuery.sizeOf(answerContext).height;
   final sourceTop = MediaQuery.paddingOf(answerContext).top + kToolbarHeight;
-  final answerTop = box.localToGlobal(Offset.zero).dy;
-  final top = answerTop < sourceTop ? sourceTop : answerTop;
+  final top = box
+      .localToGlobal(Offset.zero)
+      .dy
+      .clamp(sourceTop, screenHeight / 2);
   final height = screenHeight - top;
   final sourceHeight = screenHeight - sourceTop;
   final theme = Theme.of(answerContext);

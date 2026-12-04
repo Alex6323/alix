@@ -153,6 +153,37 @@ void main() {
     expect(find.byKey(const ValueKey('bar-hint')), findsNothing, reason: 'the answer phase has no hint');
   });
 
+  testWidgets(
+    'a next walk computes its own glyph offers instead of keeping the prior walk',
+    (tester) async {
+      await pumpWalk(
+        tester,
+        '## hinted?\n> [!TIP]\n> clue\n\n---\nanswer\n\n'
+        '## plain?\nanswer\n',
+      );
+      final hint = find.byKey(const ValueKey('bar-hint'));
+      expect(hint, findsOneWidget, reason: 'walk 1 contains a hinted card');
+
+      await tap(tester, 'Reveal');
+      await tap(tester, 'Got it');
+      expect(
+        hint,
+        findsOneWidget,
+        reason: 'walk 1 keeps its disabled slot on the plain card',
+      );
+      await tap(tester, 'Reveal');
+      await tap(tester, 'Missed it');
+      await tap(tester, 'Next walk');
+
+      expect(find.text('plain?'), findsOneWidget, reason: 'only the missed card returns');
+      expect(
+        hint,
+        findsNothing,
+        reason: 'walk 2 contains no hinted card and starts a fresh sitting',
+      );
+    },
+  );
+
   testWidgets('the topic sheet of a walk closes from its close mark', (
     tester,
   ) async {
