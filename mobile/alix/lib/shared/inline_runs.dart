@@ -50,6 +50,8 @@ class CodeLineWidth extends InheritedWidget {
   bool updateShouldNotify(CodeLineWidth oldWidget) => oldWidget.width != width;
 }
 
+bool hasHoleMarker(String text) => InlineRuns._holeMarker.hasMatch(text);
+
 class InlineCodeBlock extends StatelessWidget {
   const InlineCodeBlock({
     super.key,

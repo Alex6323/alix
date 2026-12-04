@@ -328,6 +328,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   that document is itself what is being learned, and a statement too general
   to decide a concrete case is not asked directly. Both steer generated decks.
 
+- Phone: in a code block on a card, in a note, in the context sheet or in a
+  tutor answer, a line too long for the block still wraps, and each wrapped
+  continuation now starts with a small dim arrow, so it is not read as a new
+  line. A block in which no line wraps looks as before. Code blocks with
+  cloze blanks are not marked yet.
+
 - Phone: the notes sheet shows one note at a time instead of all of them
   stacked. The tabs sit below the note, in reach of the thumb, and a tap on a
   tab shows its note. The sheet closes with a Close button at its bottom

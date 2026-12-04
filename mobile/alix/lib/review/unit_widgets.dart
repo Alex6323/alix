@@ -270,8 +270,8 @@ Widget codeBlock(
   final style = codeBlockStyle(foreground);
   final text = lines.join('\n');
   return codeBlockBox(
-    child: blankTokens == null
-        ? Text(text, style: style)
+    child: blankTokens == null || !hasHoleMarker(text)
+        ? _CodeLines(lines: lines, style: style)
         : runsOrText(
             [
               InlineRunModel(
@@ -287,4 +287,96 @@ Widget codeBlock(
             tokens: blankTokens,
           ),
   );
+}
+
+const _wrapArrowSize = 13.0;
+const _wrapArrowGap = 4.0;
+
+/// The lines of a code block. Where a line is too long for the block, its
+/// first visual line keeps the full width and every further one starts with
+/// an arrow in a gutter.
+class _CodeLines extends StatelessWidget {
+  const _CodeLines({required this.lines, required this.style});
+
+  final List<String> lines;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final whole = Text(lines.join('\n'), style: style);
+        final scaler = MediaQuery.textScalerOf(context);
+        final gutter = scaler.scale(_wrapArrowSize) + _wrapArrowGap;
+        final width = constraints.maxWidth;
+        if (!width.isFinite || width <= 2 * gutter) return whole;
+
+        final measured = DefaultTextStyle.of(context).style.merge(style);
+        final painter = TextPainter(
+          textDirection: Directionality.of(context),
+          textScaler: scaler,
+        );
+        int lineEnd(String text, int start) {
+          final end = painter.getLineBoundary(TextPosition(offset: start)).end;
+          return end <= start ? text.length : end;
+        }
+
+        void layout(String text, double maxWidth) {
+          painter.text = TextSpan(text: text, style: measured);
+          painter.layout(maxWidth: maxWidth);
+        }
+
+        final dim = Theme.of(context).alix.dim;
+        final rows = <Widget>[];
+        var wrapped = false;
+        for (final line in lines) {
+          layout(line, width);
+          final first = lineEnd(line, 0);
+          if (first >= line.length) {
+            rows.add(Text(line, style: style));
+            continue;
+          }
+          wrapped = true;
+          rows.add(Text(line.substring(0, first), style: style, softWrap: false));
+          final rest = line.substring(first);
+          layout(rest, width - gutter);
+          for (var start = 0; start < rest.length;) {
+            final end = lineEnd(rest, start);
+            rows.add(
+              Row(
+                children: [
+                  SizedBox(
+                    width: gutter,
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Icon(
+                        Icons.subdirectory_arrow_right,
+                        size: _wrapArrowSize,
+                        color: dim,
+                        applyTextScaling: true,
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: Text(
+                      rest.substring(start, end),
+                      style: style,
+                      softWrap: false,
+                    ),
+                  ),
+                ],
+              ),
+            );
+            start = end;
+          }
+        }
+        painter.dispose();
+        if (!wrapped) return whole;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: rows,
+        );
+      },
+    );
+  }
 }
