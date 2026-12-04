@@ -509,6 +509,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   SearchEntry dco_decode_search_entry(dynamic raw);
 
   @protected
+  SessionOffers dco_decode_session_offers(dynamic raw);
+
+  @protected
   TraceSessionDelta dco_decode_trace_session_delta(dynamic raw);
 
   @protected
@@ -1090,6 +1093,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   SearchEntry sse_decode_search_entry(SseDeserializer deserializer);
+
+  @protected
+  SessionOffers sse_decode_session_offers(SseDeserializer deserializer);
 
   @protected
   TraceSessionDelta sse_decode_trace_session_delta(
@@ -1850,6 +1856,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_search_entry(SearchEntry self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_session_offers(SessionOffers self, SseSerializer serializer);
 
   @protected
   void sse_encode_trace_session_delta(

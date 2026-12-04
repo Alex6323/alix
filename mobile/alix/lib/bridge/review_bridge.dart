@@ -124,6 +124,17 @@ class ReviewBridgePort implements ReviewPort {
       _stateFromBridge(_session.skip(), _session.label());
 
   @override
+  ReviewBarOffers offers() {
+    final offers = _session.offers();
+    return ReviewBarOffers(
+      context: offers.context,
+      hints: offers.hints,
+      source: offers.source,
+      notes: offers.notes,
+    );
+  }
+
+  @override
   ReviewStateModel grade(ReviewGrade grade) {
     return _stateFromBridge(
       _session.grade(grade: gradeToBridge(grade)),

@@ -44,14 +44,27 @@ Scaffold
                   Center
                     CustomPaint
               Padding(EdgeInsets(12.0, 10.0, 12.0, 12.0))
-                SizedBox(width=0.0, height=0.0)
-                Wrap
-                  Material
-                    CustomPaint
-                      InkWell(tap=true, longPress=false)
-                        Padding(EdgeInsets(15.0, 11.0, 15.0, 11.0))
-                          Text("Reveal")
-                SizedBox(width=0.0, height=0.0)
+                SizedBox(width=Infinity, height=null)
+                  Wrap
+                    Material
+                      CustomPaint
+                        InkWell(tap=true, longPress=false)
+                          Padding(EdgeInsets(15.0, 11.0, 15.0, 11.0))
+                            Text("Reveal")
+              SafeArea
+                Padding(EdgeInsets.zero)
+                  SizedBox(width=null, height=64.0)
+                    Row
+                      Expanded
+                        InkWell(tap=true, longPress=false) key=[<'bar-skip'>]
+                          Opacity(1.00)
+                            Column
+                              Icon(f3a0)
+                                SizedBox(width=24.0, height=24.0)
+                                  Center
+                              SizedBox(width=null, height=4.0)
+                              Padding(EdgeInsets(2.0, 0.0, 2.0, 0.0))
+                                Text("Skip")
     ConstrainedBox
       AppBar
         Material
@@ -76,16 +89,4 @@ Scaffold
                                       Padding(EdgeInsets.zero)
                                         ConstrainedBox
                           Text("1 left")
-                    IconButton(enabled=true, tooltip="More") key=[<StandardComponentType.moreButton>]
-                      _IconButtonM3(enabled=true)
-                        ConstrainedBox
-                          Material
-                            CustomPaint
-                              Tooltip("More")
-                                InkWell(tap=true, longPress=false)
-                                  Padding(EdgeInsets.all(8.0))
-                                    Align
-                                      Icon(e404)
-                                        SizedBox(width=24.0, height=24.0)
-                                          Center
     Stack

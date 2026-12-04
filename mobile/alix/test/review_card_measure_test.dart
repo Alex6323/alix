@@ -10,11 +10,6 @@ import 'package:alix_mobile/theme.dart';
 // The card's own reading column, mirrored from `_cardMeasure`.
 const _measure = 560.0;
 
-// A note holds its text off its bar, as the web's `.note` does; a Container
-// adds its border to its own padding.
-const _bar = 4.0;
-const _barGap = 14.0;
-
 const _question =
     'Which of the two clients decides the check a card is reviewed under, '
     'and what does the deck itself contribute to that decision?';
@@ -27,20 +22,11 @@ const _short = 'Recall flips.';
 const _answer =
     'The chosen depth decides it, never the deck: Recognize is always a '
     'choice, Recall flips, and Reconstruct types or rebuilds.';
-const _warning =
-    'A note carries no ground of its own, so its bar and its badge word are '
-    'what set it apart from the answer above it.';
-const _plain =
-    'A plain note is a NOTE like any other, marked by the same bar in the '
-    'colour GitHub gives that badge.';
 
 ReviewSentenceModel _sentence(String text) => ReviewSentenceModel(
   text: text,
   runs: [InlineRunModel(text: text, bold: false, italic: false, code: false)],
 );
-
-ReviewNoteModel _note(String text, {ReviewBadge badge = ReviewBadge.note}) =>
-    ReviewNoteModel(badge: badge, units: [_sentence(text)]);
 
 Widget _card(TextEditingController attempt) {
   final card = ReviewCardModel(
@@ -53,7 +39,7 @@ Widget _card(TextEditingController attempt) {
     backUnits: [_sentence(_short), _sentence(_answer)],
     answerSteps: const [ReviewAnswerLineModel(backFrom: 0, backTo: 2)],
     reshaped: false,
-    note: [_note(_warning, badge: ReviewBadge.warning), _note(_plain)],
+    note: const [],
     images: const [],
     imagesBack: const [],
   );
@@ -138,8 +124,7 @@ void main() {
     ('landscape', Size(2280, 1080)),
   ]) {
     testWidgets(
-      'in $name the question, every answer unit and every note wrap on one '
-      'measure, and a note holds its text off its bar',
+      'in $name the question and every answer unit wrap on one measure',
       (tester) async {
         addTearDown(tester.view.reset);
         final attempt = TextEditingController();
@@ -150,26 +135,10 @@ void main() {
         final question = _textRect(tester, _question);
         final short = _textRect(tester, _short);
         final answer = _textRect(tester, _answer);
-        final plain = _textRect(tester, _plain);
-        // A note's own block is the innermost Container around its body.
-        Rect block(String body) => tester.getRect(
-          find
-              .ancestor(
-                of: find.text(body, findRichText: true),
-                matching: find.byType(Container),
-              )
-              .first,
-        );
 
         expect(question.width, lessThanOrEqualTo(_measure));
-        for (final (label, rect) in [
-          ('a wrapping answer unit', answer),
-          ('a WARNING note block', block(_warning)),
-          ('a NOTE note block', block(_plain)),
-        ]) {
-          expect(rect.left, question.left, reason: '$label left edge');
-          expect(rect.right, question.right, reason: '$label right edge');
-        }
+        expect(answer.left, question.left, reason: 'a wrapping answer unit left edge');
+        expect(answer.right, question.right, reason: 'a wrapping answer unit right edge');
         expect(
           short.left,
           question.left,
@@ -179,16 +148,6 @@ void main() {
           short.right,
           lessThan(question.right),
           reason: 'a one-line answer unit keeps its own width inside the block',
-        );
-        expect(
-          plain.left,
-          block(_plain).left + _bar + _barGap,
-          reason: 'a note holds its text off its bar',
-        );
-        expect(
-          plain.right,
-          lessThanOrEqualTo(block(_plain).right),
-          reason: 'a note runs to the measure on the right',
         );
       },
     );

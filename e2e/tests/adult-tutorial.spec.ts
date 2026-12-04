@@ -70,7 +70,7 @@ test("the header menu opens the tutorial walk and its cards teach by doing", asy
   await expect(page.getByRole("button", { name: /^Missed it/ })).toBeVisible();
   await grade(page, "3", "card 1");
 
-  await expect(page.locator(".front-text"), "card 2").toContainText("Open it again with the Context chip");
+  await expect(page.locator(".front-text"), "card 2").toContainText("Open it again with Context");
   await page.getByRole("button", { name: /^Context/ }).click();
   await closeTopicSheet(page, "card 2 Context chip");
   await reveal(page);

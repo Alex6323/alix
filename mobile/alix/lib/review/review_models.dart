@@ -508,3 +508,26 @@ List<List<InlineRunModel>> _freezeRunLines(
     for (final line in lines) List<InlineRunModel>.unmodifiable(line),
   ]);
 }
+
+/// What the cards of a sitting offer. A glyph stays for the rest of the
+/// sitting once any card offered it.
+class ReviewBarOffers {
+  ReviewBarOffers({
+    this.context = false,
+    this.hints = false,
+    this.source = false,
+    this.notes = false,
+  });
+
+  bool context;
+  bool hints;
+  bool source;
+  bool notes;
+
+  void absorb(ReviewCardModel card) {
+    context = context || card.hasTopic;
+    hints = hints || card.hints.isNotEmpty;
+    source = source || card.citations.isNotEmpty;
+    notes = notes || card.note.isNotEmpty;
+  }
+}

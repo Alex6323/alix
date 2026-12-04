@@ -69,7 +69,13 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Finder chip(String label) => find.widgetWithText(InkWell, label);
+  /// A chip or bar glyph that can be tapped; a dimmed one does not count.
+  Finder chip(String label) => find.ancestor(
+    of: find.text(label),
+    matching: find.byWidgetPredicate(
+      (widget) => widget is InkWell && widget.onTap != null,
+    ),
+  );
 
   Future<void> tapChip(WidgetTester tester, String label) async {
     final target = chip(label);
@@ -136,7 +142,9 @@ void main() {
     expect(chip('Hint'), findsNothing, reason: 'the answer ended the offer');
   });
 
-  testWidgets('the primary sits between Context and Hint', (tester) async {
+  testWidgets('the bar runs Context, Hint, Skip under the primary', (
+    tester,
+  ) async {
     final root = deckRoot(
       'order',
       '# Capitals\nUse the river and country together.\n\n$twoHints',
@@ -144,17 +152,19 @@ void main() {
     makeDue(root);
     await pumpReview(tester, root);
 
-    final context = tester.getCenter(chip('Context')).dx;
-    final reveal = tester.getCenter(chip('Reveal')).dx;
-    final hint = tester.getCenter(chip('Hint')).dx;
+    final context = tester.getCenter(chip('Context'));
+    final hint = tester.getCenter(chip('Hint'));
+    final skip = tester.getCenter(chip('Skip'));
+    final reveal = tester.getRect(chip('Reveal'));
     expect(
-      context < reveal && reveal < hint,
+      context.dx < hint.dx && hint.dx < skip.dx,
       isTrue,
-      reason: 'Context $context, Reveal $reveal, Hint $hint',
+      reason: 'Context $context, Hint $hint, Skip $skip',
     );
+    expect(reveal.bottom, lessThan(context.dy), reason: 'Reveal sits above the bar');
   });
 
-  testWidgets('Skip card in the review menu serves the next card', (
+  testWidgets('Skip in the bar serves the next card, and there is no menu', (
     tester,
   ) async {
     final root = deckRoot('skip', '## One?\nA.\n\n## Two?\nB.\n');
@@ -162,29 +172,47 @@ void main() {
     await pumpReview(tester, root);
     final first = find.text('One?').evaluate().isNotEmpty ? 'One?' : 'Two?';
     final second = first == 'One?' ? 'Two?' : 'One?';
+    expect(find.byKey(const ValueKey('review-menu')), findsNothing);
 
-    await tester.tap(find.byKey(const ValueKey('review-menu')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('review-menu-skip')));
-    await tester.pumpAndSettle();
+    await tapChip(tester, 'Skip');
     expect(find.text(second), findsOneWidget, reason: 'skip served the other card');
     expect(find.text(first), findsNothing);
 
-    final reveal = tester.widget<ReviewChip>(
-      find.widgetWithText(ReviewChip, 'Reveal'),
+    await tapChip(tester, 'Reveal');
+    expect(
+      find.byKey(const ValueKey('bar-skip')),
+      findsNothing,
+      reason: 'an answered card offers no skip',
     );
-    reveal.onTap!();
+  });
+
+  testWidgets('after the answer the context sheet offers no hints, and one sheet is up at a time', (
+    tester,
+  ) async {
+    final root = deckRoot(
+      'answered',
+      '# Capitals\nUse the river and country together.\n\n$twoHints',
+    );
+    makeDue(root);
+    await pumpReview(tester, root);
+    await tapChip(tester, 'Reveal');
+    final context = tester.widget<InkWell>(chip('Context'));
+    context.onTap!();
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('review-menu')));
+
+    expect(find.byKey(const ValueKey('topic-sheet-title')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('review-help-mode-selector')),
+      findsNothing,
+      reason: 'a hint opened now would lower the grade',
+    );
+    final hide = tester.widget<InkWell>(chip('Hide'));
+    hide.onTap!();
     await tester.pumpAndSettle();
     expect(
-      tester
-          .widget<PopupMenuItem<VoidCallback>>(
-            find.byKey(const ValueKey('review-menu-skip')),
-          )
-          .enabled,
-      isFalse,
-      reason: 'an answered card offers no skip',
+      find.byKey(const ValueKey('hide-sheet')),
+      findsNothing,
+      reason: 'a second sheet does not open over the first',
     );
   });
 

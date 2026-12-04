@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:alix_mobile/review/notes_sheet.dart';
 import 'package:alix_mobile/review/review_card.dart';
 import 'package:alix_mobile/review/review_models.dart';
 import 'package:alix_mobile/review/sketch.dart';
@@ -99,6 +100,11 @@ Widget _card(
   );
 }
 
+Widget _sheet(List<ReviewNoteModel> notes, {ThemeData? theme}) => MaterialApp(
+  theme: theme ?? alixDark(),
+  home: Scaffold(body: NotesSheet(notes: notes)),
+);
+
 // A note's own block is the innermost Container around its body: the block
 // carries no width of its own any more, so there is nothing else to key on.
 Finder _noteBox(String body) =>
@@ -118,10 +124,10 @@ void main() {
     addTearDown(attempt.dispose);
 
     await tester.pumpWidget(
-      _card([
+      _sheet([
         _note('First.', badge: ReviewBadge.warning),
         _note('Second.'),
-      ], attempt),
+      ]),
     );
 
     expect(find.text('First.'), findsOneWidget);
@@ -160,7 +166,7 @@ void main() {
       ],
     );
 
-    await tester.pumpWidget(_card([note], attempt));
+    await tester.pumpWidget(_sheet([note]));
 
     final runs = tester.widget<InlineRuns>(
       find
@@ -196,7 +202,7 @@ void main() {
       ],
     );
 
-    await tester.pumpWidget(_card([note], attempt));
+    await tester.pumpWidget(_sheet([note]));
 
     final runs = tester.widget<InlineRuns>(
       find
@@ -423,7 +429,7 @@ void main() {
       await tester.binding.setSurfaceSize(Size(row.width, 800));
       tester.platformDispatcher.textScaleFactorTestValue = row.scale;
       await tester.pumpWidget(
-        _card([_note(body, badge: ReviewBadge.note)], attempt),
+        _sheet([_note(body, badge: ReviewBadge.note)]),
       );
 
       final runs = tester.widget<InlineRuns>(
@@ -465,7 +471,7 @@ void main() {
       final theme = brightness == Brightness.dark ? alixDark() : alixLight();
       for (final badge in ReviewBadge.values) {
         await tester.pumpWidget(
-          _card([_note('Body.', badge: badge)], attempt, theme: theme),
+          _sheet([_note('Body.', badge: badge)], theme: theme),
         );
         // MaterialApp animates a theme change over several frames.
         await tester.pumpAndSettle();
@@ -492,13 +498,13 @@ void main() {
     }
   });
 
-  testWidgets('a note carries no box and no hairline above it', (
+  testWidgets('a note carries no box and no wash', (
     tester,
   ) async {
     final attempt = TextEditingController();
     addTearDown(attempt.dispose);
 
-    await tester.pumpWidget(_card([_note('A table column.')], attempt));
+    await tester.pumpWidget(_sheet([_note('A table column.')]));
 
     final box = tester.widget<Container>(_noteBox('A table column.'));
     final decoration = box.decoration! as BoxDecoration;
@@ -507,18 +513,5 @@ void main() {
     expect(border.top, BorderSide.none);
     expect(border.right, BorderSide.none);
     expect(border.bottom, BorderSide.none);
-    expect(
-      find.descendant(
-        of: find.byType(ReviewCardView),
-        matching: find.byWidgetPredicate(
-          (widget) =>
-              widget is Container &&
-              widget.constraints?.maxHeight == 1 &&
-              widget.decoration != null,
-        ),
-      ),
-      findsOneWidget,
-      reason: 'one hairline remains, between the question and the answer',
-    );
   });
 }

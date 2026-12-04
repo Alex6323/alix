@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
 import 'package:alix_mobile/review/masked_image.dart';
+import 'package:alix_mobile/review/review_bottom_bar.dart';
 import 'package:alix_mobile/review/review_models.dart';
 import 'package:alix_mobile/review/sketch.dart';
 import 'package:alix_mobile/review/sketch_canvas.dart';
@@ -16,8 +17,8 @@ import 'package:alix_mobile/theme.dart';
 
 const _sans = 'IBM Plex Sans';
 
-// One measure for the whole card, so the question, the answer and the note
-// wrap on the same column instead of each finding its own.
+// One measure for the whole card, so the question and the answer wrap on
+// the same column instead of each finding its own.
 const _cardMeasure = 560.0;
 const _noteInset = 18.0;
 
@@ -82,8 +83,6 @@ Color badgeColour(ReviewBadge badge, Brightness brightness) {
   };
 }
 
-const double _sideSlot = 44;
-
 class ReviewCardView extends StatelessWidget {
   const ReviewCardView({
     super.key,
@@ -122,6 +121,14 @@ class ReviewCardView extends StatelessWidget {
     required this.onOpenTutor,
     required this.onOpenTopic,
     this.onOpenHint,
+    this.onOpenTopicAnswered,
+    this.onSkip,
+    this.onOpenSource,
+    this.onHide,
+    this.onOpenNotes,
+    this.barOffers,
+    this.answerKey,
+    this.keyboardOpen = false,
   });
 
   final ReviewStateModel state;
@@ -161,6 +168,21 @@ class ReviewCardView extends StatelessWidget {
   final ValueChanged<ReviewTutorCardModel> onOpenTutor;
   final ValueChanged<ReviewCardModel> onOpenTopic;
   final ValueChanged<ReviewCardModel>? onOpenHint;
+
+  /// Context opened from the bar once the card is answered, where the sheet
+  /// must not offer hints; without it [onOpenTopic] is called.
+  final ValueChanged<ReviewCardModel>? onOpenTopicAnswered;
+
+  /// Null dims Skip: there is nowhere to move the card.
+  final VoidCallback? onSkip;
+  final ValueChanged<ReviewCardModel>? onOpenSource;
+  final ValueChanged<ReviewCardModel>? onHide;
+  final ValueChanged<ReviewCardModel>? onOpenNotes;
+  final ReviewBarOffers? barOffers;
+
+  /// Marks the answer region, so a sheet can start at its top edge.
+  final GlobalKey? answerKey;
+  final bool keyboardOpen;
 
   bool get _hasChoices => state.choices?.isNotEmpty ?? false;
   bool get _isMulti => state.choicesMultiple == true;
@@ -239,8 +261,6 @@ class ReviewCardView extends StatelessWidget {
     final card = state.card!;
     final tokens = Theme.of(context).alix;
     final answered = _answered(card);
-    final showNote = answered && card.note.isNotEmpty;
-    final hideable = _hideable(card);
     final cloze = card.frontSteps.isNotEmpty;
     return Column(
       children: [
@@ -251,19 +271,16 @@ class ReviewCardView extends StatelessWidget {
                   card,
                   tokens,
                   answered: answered,
-                  showNote: showNote,
-                  hideable: hideable,
                 )
               : _plainBody(
                   context,
                   card,
                   tokens,
                   answered: answered,
-                  showNote: showNote,
-                  hideable: hideable,
                 ),
         ),
         _legend(context, card),
+        if (!keyboardOpen) _bar(card, answered),
       ],
     );
   }
@@ -273,8 +290,6 @@ class ReviewCardView extends StatelessWidget {
     ReviewCardModel card,
     AlixTokens tokens, {
     required bool answered,
-    required bool showNote,
-    required bool hideable,
   }) {
     return _CardBodyLayout(
       key: const ValueKey('card-body'),
@@ -285,8 +300,7 @@ class ReviewCardView extends StatelessWidget {
         child: _head(context, card, tokens, answered: answered),
       ),
       divider: _measured(_divider(tokens), heightFactor: 1),
-      answer: _answerTap(
-        hideable,
+      answer: _answerAnchor(
         _region(
           key: const ValueKey('answer-region'),
           contentKey: const ValueKey('answer-content'),
@@ -294,14 +308,6 @@ class ReviewCardView extends StatelessWidget {
           child: _answer(context, card, tokens, answered: answered),
         ),
       ),
-      note: showNote
-          ? _region(
-              key: const ValueKey('note-region'),
-              contentKey: const ValueKey('note-content'),
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
-              child: _note(context, card, tokens),
-            )
-          : null,
     );
   }
 
@@ -310,8 +316,6 @@ class ReviewCardView extends StatelessWidget {
     ReviewCardModel card,
     AlixTokens tokens, {
     required bool answered,
-    required bool showNote,
-    required bool hideable,
   }) {
     return LayoutBuilder(
       builder: (context, box) {
@@ -333,8 +337,7 @@ class ReviewCardView extends StatelessWidget {
                         padding: const EdgeInsets.fromLTRB(20, 8, 20, 14),
                         child: _head(context, card, tokens, answered: answered),
                       ),
-                      _answerTap(
-                        hideable,
+                      _answerAnchor(
                         _groupRegion(
                           key: const ValueKey('answer-region'),
                           contentKey: const ValueKey('answer-content'),
@@ -347,13 +350,6 @@ class ReviewCardView extends StatelessWidget {
                           ),
                         ),
                       ),
-                      if (showNote)
-                        _groupRegion(
-                          key: const ValueKey('note-region'),
-                          contentKey: const ValueKey('note-content'),
-                          padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
-                          child: _note(context, card, tokens),
-                        ),
                     ],
                   ),
                 ),
@@ -365,11 +361,6 @@ class ReviewCardView extends StatelessWidget {
     );
   }
 
-  bool get skippable {
-    final card = state.card;
-    return card != null && !_answered(card);
-  }
-
   bool _answered(ReviewCardModel card) =>
       revealed ||
       checkFeedback != null ||
@@ -377,17 +368,9 @@ class ReviewCardView extends StatelessWidget {
       multiChoice != null ||
       _lineDone(card);
 
-  /// Every revealed text answer can be hidden for a self-test; a sketch, a
-  /// choice pick and a typed check have nothing to hide.
-  bool _hideable(ReviewCardModel card) =>
-      (revealed || revealedLines > 0) &&
-      !_hasChoices &&
-      !_isDrawing &&
-      checkFeedback == null;
-
-  Widget _answerTap(bool hideable, Widget region) {
-    if (!hideable) return region;
-    return _AnswerTap(card: state.card!, child: region);
+  Widget _answerAnchor(Widget region) {
+    final key = answerKey;
+    return key == null ? region : KeyedSubtree(key: key, child: region);
   }
 
   /// One scrolling region of the card, its content on the reading measure.
@@ -414,16 +397,6 @@ class ReviewCardView extends StatelessWidget {
     );
   }
 
-  Widget _lineWidth(double inset, Widget child) {
-    return Builder(
-      builder: (context) {
-        final outer =
-            CodeLineWidth.maybeOf(context) ??
-            MediaQuery.sizeOf(context).width.clamp(0.0, _cardMeasure);
-        return CodeLineWidth(width: outer - inset, child: child);
-      },
-    );
-  }
 
   Widget _groupRegion({
     required Key key,
@@ -1436,86 +1409,56 @@ class ReviewCardView extends StatelessWidget {
     );
   }
 
-  /// No hairline between the answer and the notes: each note's bar and badge
-  /// word are the separation.
-  Widget _note(
-    BuildContext context,
-    ReviewCardModel card,
-    AlixTokens tokens,
-  ) {
-    return Column(
-      children: [
-        for (final (index, note) in card.note.indexed) ...[
-          if (index > 0) const SizedBox(height: 10),
-          _noteBlock(context, note, tokens),
-        ],
-      ],
-    );
-  }
-
-  // One block per note, so several notes stack instead of merging into one
-  // and losing their badges.
-  Widget _noteBlock(
-    BuildContext context,
-    ReviewNoteModel entry,
-    AlixTokens tokens,
-  ) {
-    final body = TextStyle(color: tokens.dim, fontSize: 15, height: 1.4);
-    return NoteBlock(
-      badge: entry.badge,
-      children: [
-        for (final (index, note) in entry.units.indexed) ...[
-          if (index > 0) const SizedBox(height: 10),
-          switch (note) {
-            ReviewSentenceModel(:final text, :final runs) => _lineWidth(
-              _noteInset,
-              runsOrText(runs, text, style: body, wholeCode: true),
-            ),
-            ReviewCodeModel(:final lines) => codeBlock(lines, tokens.text),
-            ReviewDiagramModel() => diagramWidget(note, answered: true),
-            ReviewChecklistModel(:final items) => checklistWidget(
-              items,
-              tokens,
-              body,
-              TextAlign.start,
-            ),
-            ReviewTableModel() => tableWidget(note, tokens, body),
-            ReviewQuoteModel(:final units) => quoteWidget(
-              units,
-              tokens,
-              body,
-              TextAlign.start,
-            ),
-          },
-        ],
-      ],
-    );
-  }
 
   Widget _legend(BuildContext context, ReviewCardModel card) {
-    final left = _leftSlot(card);
     final centre = _modeChips(card);
-    final right = _rightSlot(context, card);
-    if (left == null && centre.isEmpty && right == null) {
-      return SizedBox(height: 12 + MediaQuery.of(context).padding.bottom);
-    }
+    final inset = keyboardOpen ? MediaQuery.of(context).padding.bottom : 0.0;
+    if (centre.isEmpty) return SizedBox(height: inset);
     return Padding(
-      padding: EdgeInsets.fromLTRB(
-        12,
-        10,
-        12,
-        12 + MediaQuery.of(context).padding.bottom,
-      ),
-      child: _SlotBar(
-        left: left ?? const SizedBox.shrink(),
-        centre: Wrap(
+      padding: EdgeInsets.fromLTRB(12, 10, 12, 12 + inset),
+      child: SizedBox(
+        width: double.infinity,
+        child: Wrap(
           alignment: WrapAlignment.center,
           spacing: 8,
           runSpacing: 8,
           children: centre,
         ),
-        right: right ?? const SizedBox.shrink(),
       ),
+    );
+  }
+
+  Widget _bar(ReviewCardModel card, bool answered) {
+    final tutor = tutorCard;
+    final sitting = barOffers;
+    return ReviewBottomBar(
+      slots: reviewBarSlots(
+        answered: answered,
+        sitting: ReviewBarOffers(
+          context: sitting?.context ?? false,
+          hints: sitting?.hints ?? false,
+          source: sitting?.source ?? false,
+          notes: sitting?.notes ?? false,
+        )..absorb(card),
+        hasContext: card.hasTopic,
+        hasHint:
+            onOpenHint != null && !state.introducing && card.hints.isNotEmpty,
+        canSkip: onSkip != null,
+        hasSource: card.citations.isNotEmpty,
+        askLive: serverLive,
+        canAsk: tutor != null && _attempted(card),
+        hasNotes: card.note.isNotEmpty,
+      ),
+      onTap: (item) => switch (item) {
+        ReviewBarItem.context =>
+          (answered ? onOpenTopicAnswered ?? onOpenTopic : onOpenTopic)(card),
+        ReviewBarItem.hint => onOpenHint?.call(card),
+        ReviewBarItem.skip => onSkip?.call(),
+        ReviewBarItem.source => onOpenSource?.call(card),
+        ReviewBarItem.hide => onHide?.call(card),
+        ReviewBarItem.ask => tutor == null ? null : onOpenTutor(tutor),
+        ReviewBarItem.notes => onOpenNotes?.call(card),
+      },
     );
   }
 
@@ -1525,46 +1468,6 @@ class ReviewCardView extends StatelessWidget {
     if (state.mode == ReviewMode.lineByLine) return _lineDone(card);
     if (_isTyping) return checkFeedback != null;
     return revealed;
-  }
-
-  Widget? _leftSlot(ReviewCardModel card) {
-    if (!card.hasTopic || _answered(card)) return null;
-    return ReviewChip(
-      label: 'Context',
-      kind: ReviewChipKind.quiet,
-      onTap: () => onOpenTopic(card),
-    );
-  }
-
-  Widget? _rightSlot(BuildContext context, ReviewCardModel card) {
-    final openHint = onOpenHint;
-    if (!_answered(card)) {
-      if (openHint == null || state.introducing || card.hints.isEmpty) {
-        return null;
-      }
-      return ReviewChip(
-        label: 'Hint',
-        kind: ReviewChipKind.quiet,
-        onTap: () => openHint(card),
-      );
-    }
-    final tutor = tutorCard;
-    if (!serverLive || tutor == null || !_attempted(card)) return null;
-    return IconButton(
-      key: const ValueKey('ask-glyph'),
-      tooltip: 'Ask the tutor',
-      onPressed: () => onOpenTutor(tutor),
-      padding: EdgeInsets.zero,
-      constraints: const BoxConstraints.tightFor(width: _sideSlot, height: _sideSlot),
-      style: IconButton.styleFrom(
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-      ),
-      icon: Icon(
-        Icons.chat_bubble_outline,
-        size: 22,
-        color: Theme.of(context).alix.dim,
-      ),
-    );
   }
 
   List<Widget> _modeChips(ReviewCardModel card) {
@@ -1880,26 +1783,22 @@ class ReviewChip extends StatelessWidget {
   }
 }
 
-/// The card body: question, divider, answer and note share its height.
-/// The question takes what it needs out of the room the answer and note
-/// are not using, and yields only down to [_questionCap] of the body. Under
-/// the divider the note takes what it needs out of the room the answer is
-/// not using, and the answer yields only down to [_answerFloor].
+/// The card body: question, divider and answer share its height. The
+/// question takes what it needs out of the room the answer is not using, and
+/// yields only down to [_questionCap] of the body.
 class _CardBodyLayout extends MultiChildRenderObjectWidget {
   _CardBodyLayout({
     super.key,
     required Widget question,
     required Widget divider,
     required Widget answer,
-    Widget? note,
-  }) : super(children: [question, divider, answer, ?note]);
+  }) : super(children: [question, divider, answer]);
 
   @override
   RenderObject createRenderObject(BuildContext context) => _RenderCardBody();
 }
 
 const double _questionCap = 0.38;
-const double _answerFloor = 1 / 3;
 
 class _CardBodyParentData extends ContainerBoxParentData<RenderBox> {}
 
@@ -1924,7 +1823,6 @@ class _RenderCardBody extends RenderBox
     final question = firstChild!;
     final divider = childAfter(question)!;
     final answer = childAfter(divider)!;
-    final note = childAfter(answer);
 
     divider.layout(
       BoxConstraints(minWidth: width, maxWidth: width, maxHeight: body),
@@ -1938,23 +1836,15 @@ class _RenderCardBody extends RenderBox
     );
     question.layout(loose, parentUsesSize: true);
     answer.layout(loose, parentUsesSize: true);
-    note?.layout(loose, parentUsesSize: true);
     final questionNeed = question.size.height;
     final answerNeed = answer.size.height;
-    final noteNeed = note?.size.height ?? 0.0;
 
     final questionFloor = questionNeed.clamp(0.0, body * _questionCap);
-    final questionHeight = (available - answerNeed - noteNeed).clamp(
+    final questionHeight = (available - answerNeed).clamp(
       questionFloor,
       questionNeed,
     );
-    final rest = available - questionHeight;
-    final answerFloor = answerNeed.clamp(0.0, body * _answerFloor);
-    final noteHeight = noteNeed.clamp(
-      0.0,
-      (rest - answerFloor).clamp(0.0, rest),
-    );
-    final answerHeight = rest - noteHeight;
+    final answerHeight = available - questionHeight;
 
     var top = 0.0;
     void place(RenderBox child, double height) {
@@ -1966,7 +1856,6 @@ class _RenderCardBody extends RenderBox
     place(question, questionHeight);
     place(divider, divider.size.height);
     place(answer, answerHeight);
-    if (note != null) place(note, noteHeight);
     size = Size(width, body);
   }
 
@@ -2522,49 +2411,64 @@ class _ReviewHelpSheetState extends State<ReviewHelpSheet> {
   }
 }
 
+Widget _lineWidth(double inset, Widget child) {
+  return Builder(
+    builder: (context) {
+      final outer =
+          CodeLineWidth.maybeOf(context) ??
+          MediaQuery.sizeOf(context).width.clamp(0.0, _cardMeasure);
+      return CodeLineWidth(width: outer - inset, child: child);
+    },
+  );
+}
+
+Widget reviewNoteBlock(ReviewNoteModel entry, AlixTokens tokens) {
+  final body = TextStyle(color: tokens.dim, fontSize: 15, height: 1.4);
+  return NoteBlock(
+    badge: entry.badge,
+    children: [
+      for (final (index, note) in entry.units.indexed) ...[
+        if (index > 0) const SizedBox(height: 10),
+        switch (note) {
+          ReviewSentenceModel(:final text, :final runs) => _lineWidth(
+            _noteInset,
+            runsOrText(runs, text, style: body, wholeCode: true),
+          ),
+          ReviewCodeModel(:final lines) => codeBlock(lines, tokens.text),
+          ReviewDiagramModel() => diagramWidget(note, answered: true),
+          ReviewChecklistModel(:final items) => checklistWidget(
+            items,
+            tokens,
+            body,
+            TextAlign.start,
+          ),
+          ReviewTableModel() => tableWidget(note, tokens, body),
+          ReviewQuoteModel(:final units) => quoteWidget(
+            units,
+            tokens,
+            body,
+            TextAlign.start,
+          ),
+        },
+      ],
+    ],
+  );
+}
+
 enum ReviewAnswerSheetView { hide, source }
-
-class _AnswerTap extends StatefulWidget {
-  const _AnswerTap({required this.card, required this.child});
-
-  final ReviewCardModel card;
-  final Widget child;
-
-  @override
-  State<_AnswerTap> createState() => _AnswerTapState();
-}
-
-class _AnswerTapState extends State<_AnswerTap> {
-  var _lastView = ReviewAnswerSheetView.hide;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      key: const ValueKey('answer-tap'),
-      behavior: HitTestBehavior.opaque,
-      onTap: () => showHideSheet(
-        context,
-        citations: widget.card.citations,
-        initialView: _lastView,
-        onViewChanged: (view) => _lastView = view,
-      ),
-      child: widget.child,
-    );
-  }
-}
 
 Future<void> showHideSheet(
   BuildContext answerContext, {
   List<ReviewCitationModel> citations = const [],
   ReviewAnswerSheetView initialView = ReviewAnswerSheetView.hide,
-  ValueChanged<ReviewAnswerSheetView>? onViewChanged,
 }) {
   final box = answerContext.findRenderObject() as RenderBox?;
   if (box == null) return Future.value();
-  final top = box.localToGlobal(Offset.zero).dy;
   final screenHeight = MediaQuery.sizeOf(answerContext).height;
-  final height = screenHeight - top;
   final sourceTop = MediaQuery.paddingOf(answerContext).top + kToolbarHeight;
+  final answerTop = box.localToGlobal(Offset.zero).dy;
+  final top = answerTop < sourceTop ? sourceTop : answerTop;
+  final height = screenHeight - top;
   final sourceHeight = screenHeight - sourceTop;
   final theme = Theme.of(answerContext);
   return showModalBottomSheet<void>(
@@ -2580,7 +2484,6 @@ Future<void> showHideSheet(
       sourceHeight: sourceHeight,
       citations: citations,
       initialView: initialView,
-      onViewChanged: onViewChanged,
     ),
   );
 }
@@ -2594,14 +2497,12 @@ class HideSheet extends StatefulWidget {
     double? sourceHeight,
     this.citations = const [],
     this.initialView = ReviewAnswerSheetView.hide,
-    this.onViewChanged,
   }) : sourceHeight = sourceHeight ?? height;
 
   final double height;
   final double sourceHeight;
   final List<ReviewCitationModel> citations;
   final ReviewAnswerSheetView initialView;
-  final ValueChanged<ReviewAnswerSheetView>? onViewChanged;
 
   @override
   State<HideSheet> createState() => _HideSheetState();
@@ -2621,7 +2522,6 @@ class _HideSheetState extends State<HideSheet> {
   void _show(ReviewAnswerSheetView view) {
     if (_view == view) return;
     setState(() => _view = view);
-    widget.onViewChanged?.call(view);
   }
 
   @override
@@ -2766,77 +2666,6 @@ class _SourceSheet extends StatelessWidget {
       prose: excerpt.prose,
     );
   }
-}
-
-class _SlotBar extends MultiChildRenderObjectWidget {
-  _SlotBar({required Widget left, required Widget centre, required Widget right})
-    : super(children: [left, centre, right]);
-
-  @override
-  RenderObject createRenderObject(BuildContext context) => _RenderSlotBar();
-}
-
-class _SlotBarParentData extends ContainerBoxParentData<RenderBox> {}
-
-class _RenderSlotBar extends RenderBox
-    with
-        ContainerRenderObjectMixin<RenderBox, _SlotBarParentData>,
-        RenderBoxContainerDefaultsMixin<RenderBox, _SlotBarParentData> {
-  static const double _gap = 8;
-
-  @override
-  void setupParentData(RenderBox child) {
-    if (child.parentData is! _SlotBarParentData) {
-      child.parentData = _SlotBarParentData();
-    }
-  }
-
-  @override
-  void performLayout() {
-    final width = constraints.maxWidth;
-    final left = firstChild!;
-    final centre = childAfter(left)!;
-    final right = childAfter(centre)!;
-    centre.layout(BoxConstraints(maxWidth: width), parentUsesSize: true);
-    final sides = BoxConstraints(maxWidth: width / 2);
-    left.layout(sides, parentUsesSize: true);
-    right.layout(sides, parentUsesSize: true);
-    final share = (width - centre.size.width) / 2 - _gap;
-    bool fits(RenderBox side) => side.size.width == 0 || side.size.width <= share;
-    final inline = fits(left) && fits(right);
-    final sideHeight = [
-      left.size.height,
-      right.size.height,
-      _sideSlot,
-    ].reduce((a, b) => a > b ? a : b);
-    double height;
-    double sideTop;
-    if (inline) {
-      height = centre.size.height > sideHeight ? centre.size.height : sideHeight;
-      sideTop = 0;
-      _place(centre, (width - centre.size.width) / 2, (height - centre.size.height) / 2);
-    } else {
-      _place(centre, (width - centre.size.width) / 2, 0);
-      sideTop = centre.size.height + _gap;
-      height = sideTop + sideHeight;
-    }
-    final band = inline ? height : sideHeight;
-    _place(left, 0, sideTop + (band - left.size.height) / 2);
-    _place(right, width - right.size.width, sideTop + (band - right.size.height) / 2);
-    size = constraints.constrain(Size(width, height));
-  }
-
-  void _place(RenderBox child, double x, double y) {
-    (child.parentData! as _SlotBarParentData).offset = Offset(x, y);
-  }
-
-  @override
-  void paint(PaintingContext context, Offset offset) =>
-      defaultPaint(context, offset);
-
-  @override
-  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
-      defaultHitTestChildren(result, position: position);
 }
 
 class _EqualRow extends MultiChildRenderObjectWidget {

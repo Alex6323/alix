@@ -105,6 +105,27 @@ pub struct SessionStats {
     pub introduced: usize,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct SessionOffers {
+    pub context: bool,
+    pub hints: bool,
+    pub source: bool,
+    pub notes: bool,
+}
+
+impl SessionOffers {
+    pub fn of<'a>(cards: impl IntoIterator<Item = &'a Card>) -> SessionOffers {
+        cards
+            .into_iter()
+            .fold(SessionOffers::default(), |offers, card| SessionOffers {
+                context: offers.context || !card.topic_context.is_empty(),
+                hints: offers.hints || !card.hints.is_empty(),
+                source: offers.source || !card.citations.is_empty(),
+                notes: offers.notes || !card.notes.is_empty(),
+            })
+    }
+}
+
 pub struct Session {
     cards: Vec<Card>,
     roster: Vec<usize>,
@@ -581,6 +602,10 @@ impl Session {
         self.stats.introduced += 1;
         self.floor(&id, now_ms);
         self.advance(store, now_ms);
+    }
+
+    pub fn offers(&self) -> SessionOffers {
+        SessionOffers::of(self.roster.iter().map(|&index| &self.cards[index]))
     }
 
     pub fn skip(&mut self, store: &mut Store, now_ms: u64) {
@@ -4864,6 +4889,88 @@ mod tests {
             0, decision.due,
             "established at recall means available since always, not since now"
         );
+    }
+
+    #[test]
+    fn law_offers_name_what_any_card_of_the_sitting_has_and_no_card_outside_it() {
+        type Dress = fn(&mut Card);
+        let rows: [(&str, Dress, SessionOffers); 4] = [
+            (
+                "context",
+                |card| card.topic_context = vec!["prose".to_string()],
+                SessionOffers {
+                    context: true,
+                    ..Default::default()
+                },
+            ),
+            (
+                "hints",
+                |card| card.hints = vec!["a hint".to_string()],
+                SessionOffers {
+                    hints: true,
+                    ..Default::default()
+                },
+            ),
+            (
+                "notes",
+                |card| card.notes = vec![crate::card::Note::plain("a note".to_string())],
+                SessionOffers {
+                    notes: true,
+                    ..Default::default()
+                },
+            ),
+            (
+                "source",
+                |card| {
+                    card.citations = vec![crate::card::SourceCitation {
+                        locator: crate::locator::Locator {
+                            key: "0".to_string(),
+                            target: crate::locator::Target::Passage,
+                        },
+                        fingerprint: None,
+                        asset: None,
+                        line: 0,
+                    }];
+                },
+                SessionOffers {
+                    source: true,
+                    ..Default::default()
+                },
+            ),
+        ];
+        for (label, dress, expected) in rows {
+            let open = |dressed: usize| {
+                let (mut store, _dir) = empty_store();
+                let mut all = cards(22);
+                dress(&mut all[dressed]);
+                let session = Session::new(
+                    all,
+                    &mut store,
+                    sched(),
+                    SessionOptions {
+                        max_session: 10,
+                        depth: Depth::Recognize,
+                        ..Default::default()
+                    },
+                    1_000,
+                );
+                let in_sitting = session.roster.contains(&dressed);
+                (session.offers(), in_sitting)
+            };
+            let (inside, in_sitting) = open(0);
+            assert!(in_sitting, "{label}: card 0 is in the capped sitting");
+            assert_eq!(expected, inside, "{label}: a card of the sitting has it");
+            let (outside, in_sitting) = open(21);
+            assert!(
+                !in_sitting,
+                "{label}: card 21 is outside the capped sitting"
+            );
+            assert_eq!(
+                SessionOffers::default(),
+                outside,
+                "{label}: a card outside the sitting does not count"
+            );
+        }
     }
 
     #[test]

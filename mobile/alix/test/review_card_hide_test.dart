@@ -65,11 +65,18 @@ ReviewStateModel _state({List<String>? choices}) => ReviewStateModel(
 );
 
 class _Harness extends StatelessWidget {
-  const _Harness({required this.state, required this.revealed, required this.attempt});
+  _Harness({
+    required this.state,
+    required this.revealed,
+    required this.attempt,
+    this.choice,
+  });
 
   final ReviewStateModel state;
   final bool revealed;
   final TextEditingController attempt;
+  final ReviewChoiceFeedbackModel? choice;
+  final _answerKey = GlobalKey();
 
   @override
   Widget build(BuildContext context) {
@@ -80,7 +87,7 @@ class _Harness extends StatelessWidget {
           state: state,
           revealed: revealed,
           revealedLines: 0,
-          choice: null,
+          choice: choice,
           multiChoice: null,
           multiSelected: const {},
           checkFeedback: null,
@@ -111,24 +118,36 @@ class _Harness extends StatelessWidget {
           onGrade: (_) {},
           onOpenTutor: (_) {},
           onOpenTopic: (_) {},
+          answerKey: _answerKey,
+          onHide: (card) => showHideSheet(_answerKey.currentContext!),
         ),
       ),
     );
   }
 }
 
-final _answerTap = find.byKey(const ValueKey('answer-tap'));
+final _barHide = find.byKey(const ValueKey('bar-hide'));
 final _questionRegion = find.byKey(const ValueKey('question-region'));
 final _answerRegion = find.byKey(const ValueKey('answer-region'));
 
-Future<void> _pump(WidgetTester tester, {bool revealed = true, List<String>? choices}) async {
+Future<void> _pump(
+  WidgetTester tester, {
+  bool revealed = true,
+  List<String>? choices,
+  ReviewChoiceFeedbackModel? choice,
+}) async {
   addTearDown(tester.view.reset);
   tester.view.physicalSize = const Size(1080, 2280);
   tester.view.devicePixelRatio = 3.0;
   final attempt = TextEditingController();
   addTearDown(attempt.dispose);
   await tester.pumpWidget(
-    _Harness(state: _state(choices: choices), revealed: revealed, attempt: attempt),
+    _Harness(
+      state: _state(choices: choices),
+      revealed: revealed,
+      attempt: attempt,
+      choice: choice,
+    ),
   );
   await tester.pumpAndSettle();
 }
@@ -138,17 +157,16 @@ final _hideClose = find.byKey(const ValueKey('hide-sheet-close'));
 
 void main() {
   testWidgets(
-    'law: a tap on the answer covers it with a sheet from the answer\'s top edge, the question stays visible, and the close mark shows the answer again',
+    'law: Hide in the bar covers the answer with a sheet from the answer\'s top edge, the question stays visible, and the close mark shows the answer again',
     (tester) async {
       await _pump(tester);
-      expect(_answerTap, findsOneWidget, reason: 'a revealed answer is the tap target');
       final answerTop = tester.getRect(_answerRegion).top;
       final question = tester.getRect(_questionRegion);
 
-      await tester.tap(_answerTap);
+      await tester.tap(_barHide);
       await tester.pumpAndSettle();
 
-      expect(_hideSheet, findsOneWidget, reason: 'the tap opened the hide sheet');
+      expect(_hideSheet, findsOneWidget, reason: 'the glyph opened the hide sheet');
       final sheet = tester.getRect(_hideSheet);
       expect(
         (sheet.top - answerTop).abs(),
@@ -182,10 +200,54 @@ void main() {
     },
   );
 
-  testWidgets('an unrevealed card and a choice card have no tap target', (tester) async {
+  testWidgets('a tap on the revealed answer does nothing', (tester) async {
+    await _pump(tester);
+    await tester.tap(_answerRegion);
+    await tester.pumpAndSettle();
+    expect(_hideSheet, findsNothing);
+  });
+
+  testWidgets('Hide is not in the bar before the answer', (tester) async {
     await _pump(tester, revealed: false);
-    expect(_answerTap, findsNothing, reason: 'nothing to hide before the reveal');
+    expect(_barHide, findsNothing, reason: 'nothing to hide before the reveal');
     await _pump(tester, revealed: false, choices: ['a', 'b', 'c']);
-    expect(_answerTap, findsNothing, reason: 'options are picked, not hidden');
+    expect(_barHide, findsNothing, reason: 'nothing to hide before the pick');
+  });
+
+  testWidgets('Hide on a picked choice card covers the options', (tester) async {
+    await _pump(
+      tester,
+      revealed: false,
+      choices: ['alpha', 'beta', 'gamma'],
+      choice: const ReviewChoiceFeedbackModel(chosen: 0, correct: 0, passed: true),
+    );
+    final options = tester.getRect(find.text('alpha'));
+    await tester.tap(_barHide);
+    await tester.pumpAndSettle();
+    final sheet = tester.getRect(_hideSheet);
+    expect(sheet.top, lessThanOrEqualTo(options.top), reason: 'the sheet starts above the first option');
+    expect(sheet.bottom, 760, reason: 'the sheet reaches the bottom of the screen');
+  });
+
+  testWidgets('an answer scrolled under the top bar gives a sheet from the top bar down', (tester) async {
+    addTearDown(tester.view.reset);
+    tester.view.physicalSize = const Size(1080, 2280);
+    tester.view.devicePixelRatio = 3.0;
+    final answer = GlobalKey();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: alixDark(),
+        home: Scaffold(
+          body: Stack(
+            children: [
+              Positioned(top: 10, left: 0, child: SizedBox(key: answer, width: 10, height: 10)),
+            ],
+          ),
+        ),
+      ),
+    );
+    showHideSheet(answer.currentContext!);
+    await tester.pumpAndSettle();
+    expect(tester.getRect(_hideSheet).top, kToolbarHeight, reason: 'never above the top bar\'s lower edge');
   });
 }

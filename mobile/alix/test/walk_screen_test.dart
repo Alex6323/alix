@@ -150,7 +150,7 @@ void main() {
     Navigator.of(tester.element(find.text('a city on the Tiber'))).pop();
     await tester.pumpAndSettle();
     await tap(tester, 'Reveal');
-    expect(chip('Hint'), findsNothing, reason: 'the answer phase has no hint');
+    expect(find.byKey(const ValueKey('bar-hint')), findsNothing, reason: 'the answer phase has no hint');
   });
 
   testWidgets('the topic sheet of a walk closes from its close mark', (
@@ -191,24 +191,74 @@ void main() {
     );
   });
 
-  testWidgets('a tap on the revealed answer covers it with the hide sheet in a walk, and its close mark shows it', (
+  testWidgets('Hide in the bar covers the revealed answer in a walk, and its close mark shows it', (
     tester,
   ) async {
     await pumpWalk(tester, _oneTopic);
     await dismissSheetIfOpen(tester);
-    final answerTap = find.byKey(const ValueKey('answer-tap'));
+    final barHide = find.byKey(const ValueKey('bar-hide'));
     final hideSheet = find.byKey(const ValueKey('hide-sheet'));
-    expect(answerTap, findsNothing, reason: 'nothing to hide before the reveal');
+    expect(barHide, findsNothing, reason: 'nothing to hide before the reveal');
     await tap(tester, 'Reveal');
-    expect(answerTap, findsOneWidget, reason: 'the revealed answer is the tap target');
 
-    await tester.tap(answerTap);
+    await tester.tap(barHide);
     await tester.pumpAndSettle();
-    expect(hideSheet, findsOneWidget, reason: 'the tap opened the hide sheet');
+    expect(hideSheet, findsOneWidget, reason: 'the glyph opened the hide sheet');
     await tester.tap(find.byKey(const ValueKey('hide-sheet-close')));
     await tester.pumpAndSettle();
     expect(hideSheet, findsNothing, reason: 'the close mark dismissed it');
     expect(find.text('Rome'), findsOneWidget, reason: 'the answer shows again');
+  });
+
+  testWidgets('Skip in a walk serves the next item, and is dimmed on the last one', (
+    tester,
+  ) async {
+    await pumpWalk(tester, '## One?\nA.\n\n## Two?\nB.\n');
+    final skip = find.byKey(const ValueKey('bar-skip'));
+    final first = find.text('One?').evaluate().isNotEmpty ? 'One?' : 'Two?';
+    final second = first == 'One?' ? 'Two?' : 'One?';
+
+    await tester.tap(skip);
+    await tester.pumpAndSettle();
+    expect(find.text(second), findsOneWidget, reason: 'skip served the other item');
+    expect(find.text(first), findsNothing);
+
+    await tap(tester, 'Reveal');
+    await tap(tester, 'Got it');
+    expect(find.text(first), findsOneWidget, reason: 'the skipped item returns last');
+    expect(
+      tester.widget<InkWell>(skip).onTap,
+      isNull,
+      reason: 'the last item has nowhere to go',
+    );
+  });
+
+  testWidgets('after the answer a walk still offers Context, without a hint switch', (
+    tester,
+  ) async {
+    await pumpWalk(
+      tester,
+      '# Capitals\nWhere the government sits.\n\n'
+      '## capital of italy?\n> [!TIP]\n> a city on the Tiber\n\n---\nRome\n',
+    );
+    await dismissSheetIfOpen(tester);
+    await tap(tester, 'Reveal');
+    await tester.tap(find.byKey(const ValueKey('bar-context')));
+    await tester.pumpAndSettle();
+    expect(sheetTitle, findsOneWidget, reason: 'Context opens after the answer');
+    expect(
+      find.byKey(const ValueKey('review-help-mode-selector')),
+      findsNothing,
+      reason: 'no hints after the answer',
+    );
+    // The open sheet's barrier takes a real tap; call the handler itself.
+    tester.widget<InkWell>(find.byKey(const ValueKey('bar-hide'))).onTap!();
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('hide-sheet')),
+      findsNothing,
+      reason: 'one sheet at a time',
+    );
   });
 
   testWidgets('a choice item is answered by a pick, then Next', (tester) async {

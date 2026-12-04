@@ -30,7 +30,7 @@ void main() {
         212,
         217,
         222,
-        249,
+        251,
       ],
       reason:
           'setServerLive, install, choose, toggleChoice, submitChoices, '
@@ -74,12 +74,12 @@ void main() {
     expect(
       _linesContaining('lib/walk/walk_controller.dart', 'notifyListeners();'),
       [
-        76, 83, 88, 95, 100, 110, 115, 125, 133,
-        138, 143, 148, 153, 158, 163, 168, 183,
+        76, 83, 88, 95, 100, 110, 115, 123, 135, 143,
+        148, 153, 158, 163, 168, 173, 178, 193,
       ],
       reason:
           'setServerLive, choose, toggleChoice, submitChoices, reveal, '
-          'revealNextLine, grade, openHint, openNextHint, nextWalk, the six '
+          'revealNextLine, grade, skip, openHint, openNextHint, nextWalk, the six '
           'sketch transitions, and applyCardNote own every WalkController '
           'mutation',
     );
@@ -92,12 +92,12 @@ void main() {
         ..._sites('lib/walk_screen.dart', 'ListenableBuilder('),
       ],
       [
-        'lib/review_screen.dart:391',
+        'lib/review_screen.dart:420',
         'lib/picker_screen.dart:1106',
         'lib/picker_screen.dart:1458',
         'lib/picker/generate_sheet.dart:42',
         'lib/trace_screen.dart:129',
-        'lib/walk_screen.dart:226',
+        'lib/walk_screen.dart:308',
       ],
       reason:
           'sync wiring added imports, fields, and methods above build() in '
@@ -147,6 +147,8 @@ void main() {
           'row replaced the continue opener and its stored deck, removing '
           'lines above both; the sync notice added a method and listener '
           'lines above both; '
+          'the review bottom bar added imports, fields and sheet openers '
+          'above build() in review_screen.dart and walk_screen.dart; '
           'generate_sheet.dart is unchanged',
     );
   });

@@ -13,9 +13,6 @@ import 'package:alix_mobile/shared/inline_models.dart';
 import 'package:alix_mobile/shared/inline_runs.dart';
 import 'package:alix_mobile/theme.dart';
 
-const _note =
-    'A note stays at the left edge of its region, whatever its width.';
-
 InlineRunModel _run(String text, {bool code = false}) =>
     InlineRunModel(text: text, bold: false, italic: false, code: code);
 
@@ -42,7 +39,6 @@ Widget _card({
     answerSteps: const [ReviewAnswerLineModel(backFrom: 0, backTo: 1)],
     reshaped: false,
     note: [
-      ReviewNoteModel(badge: ReviewBadge.note, units: [_sentence(_note)]),
     ],
     images: const [],
     imagesBack: const [],
@@ -171,7 +167,7 @@ void main() {
   ]) {
     testWidgets(
       'a $name question and answer are start-aligned blocks centred in the '
-      'column, and the note keeps its full width at the left',
+      'column',
       (tester) async {
         addTearDown(tester.view.reset);
         tester.view.physicalSize = const Size(1080, 2280);
@@ -243,33 +239,6 @@ void main() {
                 'edge $text',
           );
         }
-
-        final note = _runs(_note);
-        final noteRect = tester.getRect(note);
-        final noteBlock = tester.getRect(
-          find.ancestor(of: note, matching: find.byType(NoteBlock)).first,
-        );
-        final noteColumn = _column(
-          tester,
-          find.byKey(const ValueKey('note-content')),
-        );
-        expect(
-          (noteBlock.width - noteColumn.width).abs(),
-          lessThanOrEqualTo(1),
-          reason:
-              'the note block ${noteBlock.width} spans its column '
-              '${noteColumn.width}',
-        );
-        final noteLines = tester.getRect(
-          find.ancestor(of: note, matching: find.byType(Column)).first,
-        );
-        expect(
-          (noteRect.left - noteLines.left).abs(),
-          lessThanOrEqualTo(1),
-          reason:
-              'the note text ${noteRect.left} starts at the left edge of its '
-              'block ${noteLines.left}',
-        );
       },
     );
   }

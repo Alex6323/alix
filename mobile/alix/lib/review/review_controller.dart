@@ -226,6 +226,8 @@ class ReviewController extends ChangeNotifier {
 
   void skip() => install(_requirePort().skip());
 
+  ReviewBarOffers get offers => _requirePort().offers();
+
   void grade(ReviewGrade grade) => install(_requirePort().grade(grade));
 
   ReviewGrade get verdictGrade => _requirePort().keypointGrade(

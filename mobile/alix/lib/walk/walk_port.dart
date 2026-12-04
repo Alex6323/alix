@@ -31,6 +31,10 @@ abstract interface class WalkPort {
 
   WalkStateModel restart();
 
+  WalkStateModel skip();
+
+  ReviewBarOffers offers();
+
   String mintTutorCard({required String front, required List<String> back});
 
   String recordMintedCard({required String block});

@@ -100,6 +100,12 @@ class ReviewView extends StatelessWidget {
     required this.onOpenHint,
     required this.onRestart,
     required this.onSkip,
+    required this.onOpenTopicAnswered,
+    required this.onOpenSource,
+    required this.onHide,
+    required this.onOpenNotes,
+    required this.barOffers,
+    required this.answerKey,
   });
 
   final ReviewStateModel state;
@@ -143,6 +149,12 @@ class ReviewView extends StatelessWidget {
   final ValueChanged<ReviewCardModel> onOpenHint;
   final VoidCallback onRestart;
   final VoidCallback onSkip;
+  final ValueChanged<ReviewCardModel> onOpenTopicAnswered;
+  final ValueChanged<ReviewCardModel> onOpenSource;
+  final ValueChanged<ReviewCardModel> onHide;
+  final ValueChanged<ReviewCardModel> onOpenNotes;
+  final ReviewBarOffers barOffers;
+  final GlobalKey answerKey;
 
   @override
   Widget build(BuildContext context) {
@@ -185,6 +197,14 @@ class ReviewView extends StatelessWidget {
             onOpenTutor: onOpenTutor,
             onOpenTopic: onOpenTopic,
             onOpenHint: onOpenHint,
+            onSkip: onSkip,
+            onOpenTopicAnswered: onOpenTopicAnswered,
+            onOpenSource: onOpenSource,
+            onHide: onHide,
+            onOpenNotes: onOpenNotes,
+            barOffers: barOffers,
+            answerKey: answerKey,
+            keyboardOpen: MediaQuery.viewInsetsOf(context).bottom > 0,
           );
     return LeaveGuard(
       finished: state.finished,
@@ -204,8 +224,6 @@ class ReviewView extends StatelessWidget {
           ),
           actions: [
             if (!state.finished) AppBarCount('${state.remaining} left'),
-            if (cardView != null)
-              _ReviewMenu(onSkip: cardView.skippable ? onSkip : null),
           ],
         ),
         body: SafeArea(
@@ -231,30 +249,6 @@ class ReviewView extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-class _ReviewMenu extends StatelessWidget {
-  const _ReviewMenu({required this.onSkip});
-
-  final VoidCallback? onSkip;
-
-  @override
-  Widget build(BuildContext context) {
-    return PopupMenuButton<VoidCallback>(
-      key: const ValueKey('review-menu'),
-      icon: const Icon(Icons.more_vert),
-      tooltip: 'More',
-      onSelected: (action) => action(),
-      itemBuilder: (context) => [
-        PopupMenuItem(
-          key: const ValueKey('review-menu-skip'),
-          value: onSkip,
-          enabled: onSkip != null,
-          child: const Text('Skip card'),
-        ),
-      ],
     );
   }
 }

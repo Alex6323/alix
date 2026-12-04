@@ -195,8 +195,7 @@ void main() {
       reason: 'the shipped tutorial reached card 7',
     );
     await tapChip('Reveal');
-    final answerTap = find.byKey(const ValueKey('answer-tap'));
-    await tester.tap(answerTap);
+    await tester.tap(find.byKey(const ValueKey('bar-hide')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('hide-sheet')), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('hide-sheet-close')));

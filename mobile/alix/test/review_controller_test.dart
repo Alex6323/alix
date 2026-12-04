@@ -358,6 +358,9 @@ class _FakeReviewPort implements ReviewPort {
   ReviewStateModel? gradeResult;
   ReviewStateModel? applyCardNoteResult;
   bool openHintResult = true;
+
+  @override
+  ReviewBarOffers offers() => ReviewBarOffers();
   final List<ReviewGrade> grades = [];
   final List<String> openedHintIds = [];
   int skips = 0;

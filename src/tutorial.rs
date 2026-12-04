@@ -220,7 +220,7 @@ mod tests {
                 }
                 2 => assert_eq!(
                     (
-                        "This deck has a topic: the text that framed it before the first card. Open it again with the Context chip, then reveal.",
+                        "This deck has a topic: the text that framed it before the first card. Open it again with Context, then reveal.",
                         Some("Your first walk"),
                         true,
                         false,

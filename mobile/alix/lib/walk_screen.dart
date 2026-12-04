@@ -6,10 +6,16 @@ import 'package:path_provider/path_provider.dart';
 import 'package:alix_mobile/bootstrap.dart';
 import 'package:alix_mobile/bridge/walk_bridge.dart';
 import 'package:alix_mobile/pairing_sheet.dart';
+import 'package:alix_mobile/review/notes_sheet.dart';
 import 'package:alix_mobile/review/review_card.dart'
-    show ReviewHelpMode, showReviewHelpSheet, showTopicSheet;
+    show
+        ReviewAnswerSheetView,
+        ReviewHelpMode,
+        showHideSheet,
+        showReviewHelpSheet;
 import 'package:alix_mobile/review/review_models.dart';
 import 'package:alix_mobile/review/review_view.dart' show ReviewCantOpenView;
+import 'package:alix_mobile/review/sheet_guard.dart';
 import 'package:alix_mobile/server_client.dart';
 import 'package:alix_mobile/tutor_conversation.dart';
 import 'package:alix_mobile/tutor_sheet.dart';
@@ -60,6 +66,9 @@ class _WalkScreenState extends State<WalkScreen> {
 
   ServerClient? _client;
   String? _autoOpenedTopic;
+  final _sheets = SheetGuard();
+  final _answerKey = GlobalKey();
+  ReviewBarOffers _offers = ReviewBarOffers();
 
   TutorConversation? _tutor;
   final List<TutorConversation> _retiredTutors = [];
@@ -83,7 +92,10 @@ class _WalkScreenState extends State<WalkScreen> {
             device: widget.device,
             cram: widget.cram,
           );
-    if (_controller.openError == null) _probeServer();
+    if (_controller.openError == null) {
+      _offers = _controller.offers;
+      _probeServer();
+    }
   }
 
   @override
@@ -186,21 +198,91 @@ class _WalkScreenState extends State<WalkScreen> {
     conversation.retire(onDisposed: () => _retiredTutors.remove(conversation));
   }
 
+  void _showHelp(
+    ReviewCardModel card,
+    ReviewHelpMode initialMode, {
+    bool answered = false,
+  }) {
+    if (!mounted) return;
+    _sheets.show(
+      () => showReviewHelpSheet(
+        context,
+        card,
+        initialMode: initialMode,
+        offerHints: !answered,
+        openedHints: () => _controller.openedHints,
+        onOpenHint: _controller.openHint,
+        onNextHint: _controller.openNextHint,
+      ),
+    );
+  }
+
   void _openTopic(ReviewCardModel card) {
-    showTopicSheet(context, card);
+    _showHelp(card, ReviewHelpMode.topic);
+  }
+
+  void _openTopicAnswered(ReviewCardModel card) {
+    _showHelp(card, ReviewHelpMode.topic, answered: true);
   }
 
   void _openHint(ReviewCardModel card) {
     if (!_controller.openHint()) return;
-    showReviewHelpSheet(
-      context,
-      card,
-      initialMode: ReviewHelpMode.hint,
-      offerHints: true,
-      openedHints: () => _controller.openedHints,
-      onOpenHint: _controller.openHint,
-      onNextHint: _controller.openNextHint,
+    _showHelp(card, ReviewHelpMode.hint);
+  }
+
+  void _openNotes(ReviewCardModel card) {
+    if (!mounted) return;
+    _sheets.show(() => showNotesSheet(context, card));
+  }
+
+  void _openAnswerSheet(ReviewCardModel card, ReviewAnswerSheetView view) {
+    final answer = _answerKey.currentContext;
+    if (answer == null) return;
+    _sheets.show(
+      () => showHideSheet(
+        answer,
+        citations: card.citations,
+        initialView: view,
+      ),
     );
+  }
+
+  void _closeSheet() {
+    if (mounted) _sheets.close(context);
+  }
+
+  void _skip() {
+    _closeSheet();
+    _controller.skip();
+  }
+
+  void _reveal() {
+    _closeSheet();
+    _controller.reveal();
+  }
+
+  void _revealNextLine() {
+    final card = _controller.state.card;
+    if (card != null &&
+        _controller.revealedLines + 1 >= revealStepCount(card)) {
+      _closeSheet();
+    }
+    _controller.revealNextLine();
+  }
+
+  void _choose(int chosen) {
+    _closeSheet();
+    _controller.choose(chosen);
+  }
+
+  void _submitChoices() {
+    _closeSheet();
+    _controller.submitChoices();
+  }
+
+  void _grade(ReviewGrade grade) {
+    _closeSheet();
+    _controller.grade(grade);
   }
 
   void _autoOpenTopic(bool topicFirst, ReviewCardModel? card) {
@@ -227,7 +309,9 @@ class _WalkScreenState extends State<WalkScreen> {
       listenable: _controller,
       builder: (context, _) {
         final state = _controller.state;
-        _autoOpenTopic(state.topicFirst, state.card);
+        final card = state.card;
+        if (card != null) _offers.absorb(card);
+        _autoOpenTopic(state.topicFirst, card);
         return WalkView(
           state: state,
           choice: _controller.choice,
@@ -244,17 +328,25 @@ class _WalkScreenState extends State<WalkScreen> {
           typedControllers: const [],
           serverLive: _controller.serverLive,
           tutorCard: state.card == null ? null : _controller.tutorCard,
-          onChoose: _controller.choose,
+          onChoose: _choose,
           onToggleChoice: _controller.toggleChoice,
-          onSubmitChoices: _controller.submitChoices,
-          onReveal: _controller.reveal,
+          onSubmitChoices: _submitChoices,
+          onReveal: _reveal,
           revealedLines: _controller.revealedLines,
-          onRevealNextLine: _controller.revealNextLine,
-          onGrade: _controller.grade,
+          onRevealNextLine: _revealNextLine,
+          onGrade: _grade,
           onOpenHint: _openHint,
           onNextWalk: _nextWalk,
           onOpenTutor: _openTutor,
           onOpenTopic: _openTopic,
+          onOpenTopicAnswered: _openTopicAnswered,
+          onSkip: _controller.canSkip ? _skip : null,
+          onOpenSource: (card) =>
+              _openAnswerSheet(card, ReviewAnswerSheetView.source),
+          onHide: (card) => _openAnswerSheet(card, ReviewAnswerSheetView.hide),
+          onOpenNotes: _openNotes,
+          barOffers: _offers,
+          answerKey: _answerKey,
         );
       },
     );

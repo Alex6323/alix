@@ -924,7 +924,11 @@ void main() {
     final beforeNote = find.byType(SvgPicture).evaluate().length;
     await tester.tap(find.byKey(const ValueKey('option-0')));
     await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('bar-notes')));
+    await tester.pumpAndSettle();
     expect(find.byType(SvgPicture), findsAtLeast(beforeNote + 2));
+    await tester.tap(find.byKey(const ValueKey('notes-sheet-close')));
+    await tester.pumpAndSettle();
 
     final displayDeck = '${root.path}/display.md';
     writeTestDeck(
@@ -949,8 +953,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(SvgPicture), findsOneWidget);
     expect(
-      find.byWidgetPredicate(
-        (widget) => widget is FittedBox && widget.fit == BoxFit.scaleDown,
+      find.descendant(
+        of: find.byKey(const ValueKey('answer-region')),
+        matching: find.byWidgetPredicate(
+          (widget) => widget is FittedBox && widget.fit == BoxFit.scaleDown,
+        ),
       ),
       findsOneWidget,
     );

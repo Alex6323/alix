@@ -7,11 +7,17 @@ import 'package:alix_mobile/bootstrap.dart';
 import 'package:alix_mobile/bridge/review_bridge.dart';
 import 'package:alix_mobile/leave_guard.dart';
 import 'package:alix_mobile/pairing_sheet.dart';
+import 'package:alix_mobile/review/notes_sheet.dart';
 import 'package:alix_mobile/review/review_card.dart'
-    show ReviewHelpMode, showReviewHelpSheet;
+    show
+        ReviewAnswerSheetView,
+        ReviewHelpMode,
+        showHideSheet,
+        showReviewHelpSheet;
 import 'package:alix_mobile/review/review_controller.dart';
 import 'package:alix_mobile/review/review_models.dart';
 import 'package:alix_mobile/review/review_view.dart';
+import 'package:alix_mobile/review/sheet_guard.dart';
 import 'package:alix_mobile/server_client.dart';
 import 'package:alix_mobile/sync/sync_controller.dart';
 import 'package:alix_mobile/sync/sync_models.dart';
@@ -71,7 +77,9 @@ class _ReviewScreenState extends State<ReviewScreen> {
 
   ServerClient? _client;
   String? _autoOpenedTopic;
-  bool _helpSheetOpen = false;
+  final _sheets = SheetGuard();
+  final _answerKey = GlobalKey();
+  ReviewBarOffers _offers = ReviewBarOffers();
   bool _summaryPushed = false;
 
   /// The current card's tutor conversation, kept across sheet openings so a
@@ -95,6 +103,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
       device: widget.device,
     );
     if (_controller.openError == null) {
+      _offers = _controller.offers;
       _resetInputs();
       _probeServer();
       _surfaceLoadWarnings();
@@ -257,26 +266,48 @@ class _ReviewScreenState extends State<ReviewScreen> {
     conversation.retire(onDisposed: () => _retiredTutors.remove(conversation));
   }
 
-  Future<void> _showHelp(
+  void _showHelp(
     ReviewCardModel card,
-    ReviewHelpMode initialMode,
-  ) async {
-    if (_helpSheetOpen || !mounted) return;
-    _helpSheetOpen = true;
-    await showReviewHelpSheet(
-      context,
-      card,
-      initialMode: initialMode,
-      offerHints: !_controller.state.introducing,
-      openedHints: () => _controller.openedHints,
-      onOpenHint: _controller.openHint,
-      onNextHint: _controller.openNextHint,
+    ReviewHelpMode initialMode, {
+    bool answered = false,
+  }) {
+    if (!mounted) return;
+    _sheets.show(
+      () => showReviewHelpSheet(
+        context,
+        card,
+        initialMode: initialMode,
+        offerHints: !answered && !_controller.state.introducing,
+        openedHints: () => _controller.openedHints,
+        onOpenHint: _controller.openHint,
+        onNextHint: _controller.openNextHint,
+      ),
     );
-    _helpSheetOpen = false;
   }
 
   void _openTopic(ReviewCardModel card) {
     _showHelp(card, ReviewHelpMode.topic);
+  }
+
+  void _openTopicAnswered(ReviewCardModel card) {
+    _showHelp(card, ReviewHelpMode.topic, answered: true);
+  }
+
+  void _openNotes(ReviewCardModel card) {
+    if (!mounted) return;
+    _sheets.show(() => showNotesSheet(context, card));
+  }
+
+  void _openAnswerSheet(ReviewCardModel card, ReviewAnswerSheetView view) {
+    final answer = _answerKey.currentContext;
+    if (answer == null) return;
+    _sheets.show(
+      () => showHideSheet(
+        answer,
+        citations: card.citations,
+        initialView: view,
+      ),
+    );
   }
 
   void _openHint(ReviewCardModel card) {
@@ -285,9 +316,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
   }
 
   void _closeHelp() {
-    if (!_helpSheetOpen || !mounted) return;
-    _helpSheetOpen = false;
-    Navigator.of(context).pop();
+    if (mounted) _sheets.close(context);
   }
 
   void _autoOpenTopic(ReviewStateModel state, ReviewCardModel? card) {
@@ -396,6 +425,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
         }
         final state = _controller.state;
         final card = state.card;
+        if (card != null) _offers.absorb(card);
         _autoOpenTopic(state, card);
         final nowMs = DateTime.now().millisecondsSinceEpoch;
         final explain =
@@ -444,6 +474,13 @@ class _ReviewScreenState extends State<ReviewScreen> {
           onOpenHint: _openHint,
           onRestart: _restart,
           onSkip: _skip,
+          onOpenTopicAnswered: _openTopicAnswered,
+          onOpenSource: (card) =>
+              _openAnswerSheet(card, ReviewAnswerSheetView.source),
+          onHide: (card) => _openAnswerSheet(card, ReviewAnswerSheetView.hide),
+          onOpenNotes: _openNotes,
+          barOffers: _offers,
+          answerKey: _answerKey,
         );
       },
     );

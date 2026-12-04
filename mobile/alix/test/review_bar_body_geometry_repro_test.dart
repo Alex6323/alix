@@ -121,16 +121,15 @@ void main() {
   });
 
   testWidgets(
-    'Ask tutor does not move an answered card body or its answer-note split',
+    'Ask tutor does not move an answered card body or its answer',
     (tester) async {
       tester.view.physicalSize = const Size(360, 760);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.reset);
 
-      ({Rect body, Rect answer, Rect note}) geometry() => (
+      ({Rect body, Rect answer}) geometry() => (
         body: tester.getRect(find.byKey(const ValueKey('card-body'))),
         answer: tester.getRect(find.byKey(const ValueKey('answer-region'))),
-        note: tester.getRect(find.byKey(const ValueKey('note-region'))),
       );
 
       await _pump(tester, tutor: false);

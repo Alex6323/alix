@@ -109,7 +109,10 @@ opens the trace itself, never this sheet. Each item shows its front; pick an
 authored choice or **Reveal** (one line at a time on a `reveal: line` card),
 then grade it as in a session: **Missed it**, **Partly** or **Got it** after a
 reveal, **Next** or **I guessed** after a correct pick, **Continue** after a
-wrong one. **Hint** opens a card's authored hint on its front. Missed and
+wrong one. The bar under the card is the review's (see
+[Reviewing](#reviewing)): **Hint** opens a card's authored hint before the
+answer, and **Skip** moves an unanswered item to the end of the walk
+ungraded; on the walk's last item it is dimmed. Missed and
 partly cards come back in the next walk, after the cards not yet walked. With
 **Cram** on, **Walk** serves every card instead, starting after the one you
 walked last. The topic sheet opens by itself the first time each walk
@@ -122,8 +125,8 @@ the next pass.
 The menu's **Tutorial**, or the **Tutorial** button on an empty deck list,
 opens the same tutorial as the web app (see
 [The tutorial](15-the-web-app.md#the-tutorial)) as a walk; leaving it returns
-to the deck list. It teaches the phone's own gestures too: tapping a revealed
-answer to hide it, and switching that sheet to **Source** on a cited card.
+to the deck list. It teaches the phone's own controls too: **Hide** in the
+bar under a revealed answer, and **Source** on a cited card.
 The tutorial and its progress live in a `tutorial` folder in the app's
 private storage, beside the decks folder, and are never listed among your
 decks. Its tutor offers **Ask** (when paired) but not notes or cards.
@@ -131,59 +134,73 @@ decks. Its tutor offers **Ask** (when paired) but not notes or cards.
 ## Reviewing
 
 The review screen is the web app's loop on a phone: reveal, then grade, or
-pick a choice, with the legend row at the bottom holding the primary action
-and the quiet extras. The card is laid out as on the web: the question at
-the top, the answer below it, and a revealed note at the bottom, directly
-above the legend row, taking only the height its text needs; a long note
-takes the room the answer is not using, and room the answer is using only
-down to a third of the card. A long question takes the room the answer and
-note are not using, so before the reveal it can fill the card; beside a long
-answer it keeps 38% of the card. Each of the three scrolls on its own past
-its space: an edge that hides something fades out, with a small chevron
-under the fade while there is more below. Inline code in a question, an
-answer or a note is never broken across lines when it fits on one: it moves
-to the next line whole. Inline code longer than one line is shown as a code
-block between the text before and after it. Question and answer prose follows the web's alignment
-rule: left-aligned inside a block that shrinks to its content and is centred
-in the card, so a short question or answer sits in the middle and a wrapped
-paragraph reads as a left-aligned block; a note is always left-aligned at the
-full width. A card that sits under a `#` topic in its deck (see
-[Topics and sub-cards](03-the-deck-format.md#topics-and-sub-cards)) shows
-a quiet **Context** chip left of Reveal until you reveal the answer; it opens
-the whole topic, heading and prose, in a sheet. The topic helps you answer,
-so the chip is gone once the answer shows. The card face names the topic
-nowhere else, and the card never moves to make room. The first card you ever
-meet from a topic opens that sheet by itself, once; swipe it away or tap the
-`×` in its top-right corner, and the chip brings it back. Every later card from
-the topic, in this sitting or any later one, waits for the chip. A tap on the
-question does nothing.
+pick a choice. Under the card sits the row with the primary action (Reveal,
+then the grades), and under that a bar of glyphs with labels for everything
+else. The card shows the question at the top and the answer below it. A long
+question takes the room the answer is not using, so before the reveal it can
+fill the card; beside a long answer it keeps 38% of the card. Each of the two
+scrolls on its own past its space: an edge that hides something fades out,
+with a small chevron under the fade while there is more below. Inline code
+in a question, an answer or a note is never broken across lines when it fits
+on one: it moves to the next line whole. Inline code longer than one line is
+shown as a code block between the text before and after it. Question and
+answer prose follows the web's alignment rule: left-aligned inside a block
+that shrinks to its content and is centred in the card, so a short question
+or answer sits in the middle and a wrapped paragraph reads as a left-aligned
+block. A tap on the question or on the answer does nothing.
 
-A card with [hints](03-the-deck-format.md#hints) shows a quiet **Hint** chip
-to the right of the main button (**Context** sits to its left) while you are
-still answering. It opens the first hint in
-the same sheet; **Next hint** adds each later hint below the earlier ones, and
-reopening restores the hints already shown. When both context and hints exist,
-the sheet's selector swaps between them without losing that stack. Opening a
-hint turns a pass on the card into Partial. Introductions offer no hints,
-and the reverse half of a two-direction card carries none.
+### The bar under the card
 
-To set a card aside for later in the session, open the ⋮ menu in the review
-header and pick **Skip card**; it is offered until the answer shows.
+Before the answer the bar holds **Context**, **Hint** and **Skip**; once the
+card is answered it holds **Context**, **Source**, **Hide**, **Ask** and
+**Notes**. A glyph the current card cannot offer is dimmed in its place, so
+the others do not move; a glyph no card of the sitting has offered so far is
+left out. The bar is hidden while the keyboard is open, so close the
+keyboard to reach it on a typing card.
 
-Tapping a revealed answer opens its answer sheet. An uncited card keeps the
-single **Hide** view: the sheet rises from the answer's top edge to the bottom
-of the screen, covering the answer, the note and the grade buttons while the
-question stays in view. A cited card adds a **Hide / Source** switch in the
-sheet header. **Source** stacks every cited path and numbered excerpt, or its
-error when the excerpt is unavailable, using the same editor-style presentation
-as a trace. The Source sheet reaches the bottom of the session header so long
-lines have more room. An excerpt from a code file never wraps, and a line
-wider than the screen scrolls sideways; an excerpt from a prose file (`.md`,
-`.markdown`, `.txt`, `.rst`, `.adoc`, `.org`, `.tex`) wraps its long lines
-under themselves instead, as it does in the web app. Reopening the sheet on the same card shows
-the view last used; the next card starts on **Hide**. The `×` in the top-right
-corner, or a swipe down, closes either view. A choice pick, a typed check and a
-sketch have nothing to hide.
+**Context** opens the topic of a card that sits under a `#` topic in its
+deck (see [Topics and sub-cards](03-the-deck-format.md#topics-and-sub-cards)):
+the heading and its prose, in a sheet. The card face names the topic nowhere
+else. The first card you ever meet from a topic opens that sheet by itself,
+once; swipe it away or tap the `×` in its top-right corner. Every later card
+from the topic waits for the glyph.
+
+**Hint** opens the first of a card's [hints](03-the-deck-format.md#hints)
+in the same sheet; **Next hint** adds each later hint below the earlier
+ones, and reopening restores the hints already shown. When both context and
+hints exist, the sheet's selector swaps between them without losing that
+stack. Opening a hint turns a pass on the card into Partial, so once the
+card is answered the context sheet no longer offers hints. Introductions
+offer no hints, and the reverse half of a two-direction card carries none.
+
+**Skip** sets an unanswered card aside for later in the session.
+
+**Hide** covers a revealed answer for a second try at recalling it: a sheet
+rises from the answer's top edge to the bottom of the screen while the
+question stays in view. On a choice card it covers the options, on a typed
+check your text and its correction, on a drawing card the sketch and the
+answer. The `×` in the top-right corner, or a swipe down, brings the answer
+back.
+
+**Source**, on a cited card, opens the same sheet on its Source view, which
+stacks every cited path and numbered excerpt, or its error when the excerpt
+is unavailable, using the same editor-style presentation as a trace. The
+sheet's header switches between **Hide** and **Source**. The Source view
+reaches the bottom of the session header so long lines have more room. An
+excerpt from a code file never wraps, and a line wider than the screen
+scrolls sideways; an excerpt from a prose file (`.md`, `.markdown`, `.txt`,
+`.rst`, `.adoc`, `.org`, `.tex`) wraps its long lines under themselves
+instead, as it does in the web app.
+
+**Ask** reaches the tutor when a paired desktop answers.
+
+**Notes** opens a card's notes in a sheet; the card itself no longer shows
+them under the answer. All notes are in one list, each under its badge word.
+A card with several notes gets one tab per note above the list, drawn as
+the badge's glyph in the badge's colour: the underlined tab is the note at
+the top of the list, and a tap on a tab jumps to its note.
+
+Only one of these sheets is open at a time.
 
 The bar at the top names the deck, cut to one line, and counts the cards
 left. **New session** on the summary starts the next sitting with the same

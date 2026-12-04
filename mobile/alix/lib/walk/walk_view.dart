@@ -37,6 +37,13 @@ class WalkView extends StatelessWidget {
     required this.onNextWalk,
     required this.onOpenTutor,
     required this.onOpenTopic,
+    required this.onOpenTopicAnswered,
+    required this.onSkip,
+    required this.onOpenSource,
+    required this.onHide,
+    required this.onOpenNotes,
+    required this.barOffers,
+    required this.answerKey,
   });
 
   final WalkStateModel state;
@@ -65,12 +72,20 @@ class WalkView extends StatelessWidget {
   final VoidCallback onNextWalk;
   final ValueChanged<ReviewTutorCardModel> onOpenTutor;
   final ValueChanged<ReviewCardModel> onOpenTopic;
+  final ValueChanged<ReviewCardModel> onOpenTopicAnswered;
+  final VoidCallback? onSkip;
+  final ValueChanged<ReviewCardModel> onOpenSource;
+  final ValueChanged<ReviewCardModel> onHide;
+  final ValueChanged<ReviewCardModel> onOpenNotes;
+  final ReviewBarOffers barOffers;
+  final GlobalKey answerKey;
 
   @override
   Widget build(BuildContext context) {
     final view = state.view;
     final card = view.card;
     final hasChoices = view.choices?.isNotEmpty ?? false;
+    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
     return Scaffold(
       appBar: alixAppBar(
         context,
@@ -91,14 +106,26 @@ class WalkView extends StatelessWidget {
           children: [
             if (state.saveError case final saveError?)
               _SaveBanner(saveError: saveError),
-            Expanded(child: _body(view, card, hasChoices)),
+            Expanded(
+              child: _body(
+                view,
+                card,
+                hasChoices,
+                keyboardOpen: keyboardOpen,
+              ),
+            ),
           ],
         ),
       ),
     );
   }
 
-  Widget _body(ReviewStateModel view, ReviewCardModel? card, bool hasChoices) {
+  Widget _body(
+    ReviewStateModel view,
+    ReviewCardModel? card,
+    bool hasChoices, {
+    required bool keyboardOpen,
+  }) {
     return card == null
         ? WalkSummaryView(total: state.total, onNextWalk: onNextWalk)
         : ReviewCardView(
@@ -139,6 +166,14 @@ class WalkView extends StatelessWidget {
             onOpenTutor: onOpenTutor,
             onOpenTopic: onOpenTopic,
             onOpenHint: onOpenHint,
+            onOpenTopicAnswered: onOpenTopicAnswered,
+            onSkip: onSkip,
+            onOpenSource: onOpenSource,
+            onHide: onHide,
+            onOpenNotes: onOpenNotes,
+            barOffers: barOffers,
+            answerKey: answerKey,
+            keyboardOpen: keyboardOpen,
           );
   }
 }

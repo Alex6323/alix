@@ -201,7 +201,7 @@ void main() {
   });
 
   testWidgets(
-    'the first introduction from a topic opens the sheet by itself once; the Context chip reopens it until the reveal, and the second card waits for the chip',
+    'the first introduction from a topic opens the sheet by itself once; the Context glyph reopens it before and after the reveal, and the second card waits for the glyph',
     (tester) async {
       await pumpReview(tester, withTopic());
 
@@ -222,7 +222,9 @@ void main() {
 
       await tapChip(tester, 'Reveal');
       expect(sheetTitle, findsNothing, reason: 'a state rebuild on the same card does not reopen the sheet');
-      expect(find.text('Context'), findsNothing, reason: 'no context after the reveal');
+      await openContext(tester);
+      expect(sheetTitle, findsOneWidget, reason: 'Context stays in the bar after the reveal');
+      await dismissSheet(tester);
 
       await tapChip(tester, 'Seen');
       expect(sheetTitle, findsNothing, reason: 'card 2 from the same topic does not open the sheet');

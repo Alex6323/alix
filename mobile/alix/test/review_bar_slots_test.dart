@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:alix_mobile/picker/picker_widgets.dart';
+import 'package:alix_mobile/review/review_bottom_bar.dart';
 import 'package:alix_mobile/review/review_card.dart';
 import 'package:alix_mobile/review/review_models.dart';
 import 'package:alix_mobile/review/sketch.dart';
@@ -12,18 +14,32 @@ import 'package:alix_mobile/theme.dart';
 
 import 'review_cloze_reveal_test.dart' show openCard;
 
-String _deck({required bool topic, required bool hint}) =>
+String _deck({required bool topic, required bool hint, bool note = false}) =>
     '${topic ? '# Ownership\nWho frees a value, and when.\n\n' : ''}'
     '## What does `Rc<T>` count?\n'
     '${hint ? '> [!TIP]\n> Think about sharing.\n\n---\n' : ''}'
     'The number of owners of the shared value.\n'
+    '${note ? '> [!NOTE]\n> A count, not a lock.\n' : ''}'
     '<!-- id: card-slots -->\n';
+
+/// The bar as drawn: each slot's label, with a trailing `-` when dimmed.
+List<String> _bar(WidgetTester tester) => [
+  for (final item
+      in tester.widget<PickerBottomBar>(find.byType(PickerBottomBar)).items)
+    '${item.label}${item.onPressed == null ? '-' : ''}',
+];
 
 Future<void> _pump(
   WidgetTester tester,
   ReviewCardModel card, {
   bool revealed = false,
   bool tutor = false,
+  bool live = false,
+  bool introducing = false,
+  bool keyboardOpen = false,
+  ReviewBarOffers? sitting,
+  VoidCallback? onSkip,
+  ValueChanged<ReviewBarItem>? onBar,
   double textScale = 1,
 }) async {
   final attempt = TextEditingController();
@@ -40,7 +56,7 @@ Future<void> _pump(
         body: ReviewCardView(
           state: ReviewStateModel(
             card: card, mode: ReviewMode.flip, depth: ReviewDepth.recall,
-            input: ReviewInput.type, introducing: false, choices: null,
+            input: ReviewInput.type, introducing: introducing, choices: null,
             finished: false, remaining: 1, reviews: 0, passed: 0, failed: 0,
             introduced: 0, partial: 0, canRestart: false, dueLeft: 1, newLeft: 0,
           ),
@@ -50,7 +66,7 @@ Future<void> _pump(
           onSketchBegin: (_, _) {}, onSketchExtend: (_) {}, onSketchEnd: () {},
           onSketchTool: (_) {}, onSketchUndo: () {}, onSketchClear: () {},
           attemptOpen: false, attemptController: attempt, typedControllers: const [],
-          serverLive: tutor,
+          serverLive: tutor || live,
           tutorCard: tutor
               ? ReviewTutorCardModel(
                   id: 'card-slots', deckId: 'deck-d', subject: 's', front: 'f',
@@ -60,8 +76,16 @@ Future<void> _pump(
           onChoose: (_) {}, onToggleChoice: (_) {}, onSubmitChoices: () {},
           onCheck: (_) {}, onOpenAttempt: () {}, onToggleKeypoint: (_) {},
           onReveal: () {}, onRevealNextLine: () {}, onIntroduce: () {},
-          onGrade: (_) {}, onOpenTutor: (_) {}, onOpenTopic: (_) {},
-          onOpenHint: (_) {},
+          onGrade: (_) {},
+          onOpenTutor: (_) => onBar?.call(ReviewBarItem.ask),
+          onOpenTopic: (_) => onBar?.call(ReviewBarItem.context),
+          onOpenHint: (_) => onBar?.call(ReviewBarItem.hint),
+          onSkip: onSkip,
+          onOpenSource: (_) => onBar?.call(ReviewBarItem.source),
+          onHide: (_) => onBar?.call(ReviewBarItem.hide),
+          onOpenNotes: (_) => onBar?.call(ReviewBarItem.notes),
+          barOffers: sitting,
+          keyboardOpen: keyboardOpen,
         ),
       ),
     ),
@@ -90,43 +114,144 @@ void main() {
     await _loadFonts();
   });
 
-  testWidgets('Reveal holds the centre whichever of Context and Hint the card has', (tester) async {
-    tester.view.physicalSize = const Size(1080, 2280);
-    tester.view.devicePixelRatio = 3.0;
-    addTearDown(tester.view.reset);
-    final centre = tester.view.physicalSize.width / tester.view.devicePixelRatio / 2;
-    for (final (topic, hint, scale) in [
-      for (final scale in [1.0, 2.0])
-        for (final (t, h) in [(true, true), (true, false), (false, true), (false, false)]) (t, h, scale),
-    ]) {
-      final label = 'topic $topic, hint $hint, text x$scale';
-      await _pump(tester, openCard(_deck(topic: topic, hint: hint)), textScale: scale);
-      final reveal = tester.getCenter(find.text('Reveal'));
-      expect((reveal.dx - centre).abs(), lessThanOrEqualTo(1),
-          reason: '$label: Reveal ${reveal.dx} sits on the centre $centre');
-      expect(find.text('Context'), topic ? findsOneWidget : findsNothing,
-          reason: '$label: an absent Context leaves its slot blank');
-      expect(find.text('Hint'), hint ? findsOneWidget : findsNothing,
-          reason: '$label: an absent Hint leaves its slot blank');
-      if (topic) {
-        expect(tester.getRect(find.text('Context')).left, lessThan(centre / 2),
-            reason: '$label: Context sits at the left edge');
-      }
-      if (hint) {
-        expect(tester.getRect(find.text('Hint')).right, greaterThan(centre * 1.5),
-            reason: '$label: Hint sits at the right edge');
-      }
+  test('law: the slots follow the state in order, dimmed where this card cannot offer one', () {
+    ReviewBarOffers sitting({bool c = false, bool h = false, bool s = false, bool n = false}) =>
+        ReviewBarOffers(context: c, hints: h, source: s, notes: n);
+    List<String> slots({
+      required bool answered,
+      required ReviewBarOffers sitting,
+      bool context = false,
+      bool hint = false,
+      bool skip = true,
+      bool source = false,
+      bool live = false,
+      bool ask = false,
+      bool notes = false,
+    }) => [
+      for (final slot in reviewBarSlots(
+        answered: answered, sitting: sitting, hasContext: context, hasHint: hint,
+        canSkip: skip, hasSource: source, askLive: live, canAsk: ask, hasNotes: notes,
+      ))
+        '${slot.item.name}${slot.enabled ? '' : '-'}',
+    ];
+    final all = sitting(c: true, h: true, s: true, n: true);
+    final rows = <(String, List<String>, List<String>)>[
+      ('a bare sitting before the answer', slots(answered: false, sitting: sitting()), ['skip']),
+      ('a bare sitting after the answer', slots(answered: true, sitting: sitting()), ['hide']),
+      (
+        'everything offered before the answer',
+        slots(answered: false, sitting: all, context: true, hint: true),
+        ['context', 'hint', 'skip'],
+      ),
+      (
+        'everything offered after the answer',
+        slots(answered: true, sitting: all, context: true, source: true, live: true, ask: true, notes: true),
+        ['context', 'source', 'hide', 'ask', 'notes'],
+      ),
+      (
+        'the sitting offers what this card lacks, before',
+        slots(answered: false, sitting: all),
+        ['context-', 'hint-', 'skip'],
+      ),
+      (
+        'the sitting offers what this card lacks, after',
+        slots(answered: true, sitting: all, live: true),
+        ['context-', 'source-', 'hide', 'ask-', 'notes-'],
+      ),
+      ('no live server leaves Ask out', slots(answered: true, sitting: sitting(), ask: true), ['hide']),
+      ('nowhere to skip to dims Skip', slots(answered: false, sitting: sitting(), skip: false), ['skip-']),
+    ];
+    for (final (label, actual, expected) in rows) {
+      expect(actual, expected, reason: label);
     }
   });
 
-  testWidgets('after answering, equal grade buttons hold the centre and Ask is a glyph at the right', (tester) async {
+  testWidgets('law: the card draws the bar of its state under the centred action row', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2280);
+    tester.view.devicePixelRatio = 3.0;
+    addTearDown(tester.view.reset);
+    final size = tester.view.physicalSize / tester.view.devicePixelRatio;
+    final plain = openCard(_deck(topic: false, hint: false));
+    final full = openCard(_deck(topic: true, hint: true, note: true));
+    final everything = ReviewBarOffers(context: true, hints: true, source: true, notes: true);
+
+    Future<void> row(String label, List<String> expected, Future<void> Function() pump) async {
+      await pump();
+      expect(_bar(tester), expected, reason: label);
+      final bar = tester.getRect(find.byType(PickerBottomBar));
+      expect(bar.bottom, size.height, reason: '$label: the bar sits on the bottom edge');
+      for (final text in ['Reveal', 'Got it', 'Seen']) {
+        final chip = find.text(text);
+        if (chip.evaluate().isEmpty) continue;
+        expect(tester.getRect(chip).bottom, lessThan(bar.top), reason: '$label: $text is above the bar');
+      }
+    }
+
+    await row('a card with context and a hint', ['Context', 'Hint', 'Skip'],
+        () => _pump(tester, full, onSkip: () {}));
+    final reveal = tester.getCenter(find.text('Reveal'));
+    expect((reveal.dx - size.width / 2).abs(), lessThanOrEqualTo(1), reason: 'Reveal sits on the centre');
+    await row('a bare card', ['Skip'], () => _pump(tester, plain, onSkip: () {}));
+    await row('a bare card in a sitting that offers everything', ['Context-', 'Hint-', 'Skip'],
+        () => _pump(tester, plain, sitting: everything, onSkip: () {}));
+    await row('no skip handler', ['Skip-'], () => _pump(tester, plain));
+    await row('an introducing card before the reveal', ['Context', 'Hint-', 'Skip'],
+        () => _pump(tester, full, introducing: true, onSkip: () {}));
+    await row('an introducing card after the reveal', ['Context', 'Hide', 'Notes'],
+        () => _pump(tester, full, introducing: true, revealed: true));
+    await row('answered, no server', ['Context', 'Hide', 'Notes'],
+        () => _pump(tester, full, revealed: true));
+    await row('answered, with a tutor', ['Context', 'Hide', 'Ask', 'Notes'],
+        () => _pump(tester, full, revealed: true, tutor: true));
+    await row('answered, a live server and no tutor card', ['Context', 'Hide', 'Ask-', 'Notes'],
+        () => _pump(tester, full, revealed: true, live: true));
+    await row('answered bare card in a sitting that offers everything',
+        ['Context-', 'Source-', 'Hide', 'Notes-'],
+        () => _pump(tester, plain, revealed: true, sitting: everything));
+  });
+
+  testWidgets('each bar glyph calls its own handler', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2280);
+    tester.view.devicePixelRatio = 3.0;
+    addTearDown(tester.view.reset);
+    final full = openCard(_deck(topic: true, hint: true, note: true));
+    final tapped = <ReviewBarItem>[];
+    await _pump(tester, full, onSkip: () => tapped.add(ReviewBarItem.skip), onBar: tapped.add);
+    for (final key in ['bar-context', 'bar-hint', 'bar-skip']) {
+      await tester.tap(find.byKey(ValueKey(key)));
+    }
+    await _pump(tester, full, revealed: true, tutor: true, onBar: tapped.add);
+    for (final key in ['bar-context', 'bar-hide', 'ask-glyph', 'bar-notes']) {
+      await tester.tap(find.byKey(ValueKey(key)));
+    }
+    expect(tapped, [
+      ReviewBarItem.context,
+      ReviewBarItem.hint,
+      ReviewBarItem.skip,
+      ReviewBarItem.context,
+      ReviewBarItem.hide,
+      ReviewBarItem.ask,
+      ReviewBarItem.notes,
+    ]);
+  });
+
+  testWidgets('the bar is absent while the keyboard is open and back when it closes', (tester) async {
+    final card = openCard(_deck(topic: true, hint: true));
+    await _pump(tester, card, keyboardOpen: true);
+    expect(find.byType(PickerBottomBar), findsNothing, reason: 'keyboard open');
+    expect(find.text('Reveal'), findsOneWidget, reason: 'the action row stays');
+    await _pump(tester, card);
+    expect(find.byType(PickerBottomBar), findsOneWidget, reason: 'keyboard closed');
+  });
+
+  testWidgets('after answering, equal grade buttons hold the centre', (tester) async {
     tester.view.physicalSize = const Size(1080, 2280);
     tester.view.devicePixelRatio = 3.0;
     addTearDown(tester.view.reset);
     final width = tester.view.physicalSize.width / tester.view.devicePixelRatio;
-    for (final (tutor, scale) in [(true, 1.0), (false, 1.0), (true, 2.0), (false, 2.0)]) {
-      final label = 'tutor $tutor, text x$scale';
-      await _pump(tester, openCard(_deck(topic: true, hint: true)), revealed: true, tutor: tutor, textScale: scale);
+    for (final scale in [1.0, 2.0]) {
+      final label = 'text x$scale';
+      await _pump(tester, openCard(_deck(topic: true, hint: true)), revealed: true, tutor: true, textScale: scale);
       final rects = [
         for (final grade in ['Missed it', 'Partly', 'Got it'])
           tester.getRect(find.ancestor(of: find.text(grade), matching: find.byType(ReviewChip))),
@@ -138,50 +263,10 @@ void main() {
       final group = (rects.first.left + rects.last.right) / 2;
       expect((group - width / 2).abs(), lessThanOrEqualTo(1),
           reason: '$label: the grade group centre $group sits on the screen centre');
-      expect(find.text('Ask'), findsNothing, reason: '$label: no Ask text chip');
-      final ask = find.byKey(const ValueKey('ask-glyph'));
-      expect(ask, tutor ? findsOneWidget : findsNothing,
-          reason: '$label: the Ask glyph shows only with a live tutor');
       for (final rect in rects) {
         expect(rect.left >= 0 && rect.right <= width, isTrue,
             reason: '$label: grade button $rect stays on screen');
       }
-      if (!tutor) {
-        final height = tester.view.physicalSize.height / tester.view.devicePixelRatio;
-        expect((height - 12 - rects.last.bottom).abs(), lessThanOrEqualTo(1),
-            reason: '$label: with no side chips the bar is only the grade row, '
-                'no empty second line (grade bottom ${rects.last.bottom})');
-      }
-      if (tutor) {
-        final glyph = tester.getRect(ask);
-        expect(rects.any((rect) => rect.overlaps(glyph)), isFalse,
-            reason: '$label: the Ask glyph $glyph overlaps no grade button');
-        expect(glyph.right, lessThanOrEqualTo(width),
-            reason: '$label: the Ask glyph stays on screen');
-        if (scale == 1.0) {
-          expect((glyph.center.dy - rects.last.center.dy).abs(), lessThanOrEqualTo(1),
-              reason: '$label: at normal text the Ask glyph shares the grade row');
-        }
-      }
     }
-  });
-
-  testWidgets('Ask tutor keeps a 44 logical pixel tap target', (tester) async {
-    tester.view.physicalSize = const Size(1080, 2280);
-    tester.view.devicePixelRatio = 3.0;
-    addTearDown(tester.view.reset);
-    await _pump(
-      tester,
-      openCard(_deck(topic: true, hint: true)),
-      revealed: true,
-      tutor: true,
-    );
-
-    final target = tester.getRect(find.byKey(const ValueKey('ask-glyph')));
-    expect(
-      target.width >= 44 && target.height >= 44,
-      isTrue,
-      reason: 'Ask tutor tap target $target must be at least 44 by 44',
-    );
   });
 }

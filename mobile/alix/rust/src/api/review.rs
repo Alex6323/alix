@@ -11,7 +11,7 @@ pub use alix::{
     render::{AnswerStep, CellAlign, ChecklistItem, ContentUnit},
     card::Badge,
     review::{CardView, CheckFeedback, ChoiceFeedback, CitationView, CropView, ExcerptLine, ExcerptView, FrontStep, ImageView, MultiChoiceFeedback, NoteView, RegionRole, RegionView, ReviewState},
-    session::RecognizeGap,
+    session::{RecognizeGap, SessionOffers},
     trace::Phase as TraceSessionPhase,
     walk::Phase as WalkPhase,
 };
@@ -259,6 +259,14 @@ pub struct _ReviewState {
 pub struct _RecognizeGap {
     pub recall: u32,
     pub unaugmented: u32,
+}
+
+#[flutter_rust_bridge::frb(mirror(SessionOffers))]
+pub struct _SessionOffers {
+    pub context: bool,
+    pub hints: bool,
+    pub source: bool,
+    pub notes: bool,
 }
 
 #[flutter_rust_bridge::frb(mirror(ChoiceFeedback))]
@@ -549,6 +557,11 @@ impl ReviewSession {
         self.session.poll(&mut self.store, now);
         self.save_store();
         Ok(self.state(Some(now)))
+    }
+
+    #[flutter_rust_bridge::frb(sync)]
+    pub fn offers(&self) -> SessionOffers {
+        self.session.offers()
     }
 
     #[flutter_rust_bridge::frb(sync)]
@@ -1077,6 +1090,17 @@ impl WalkSession {
     #[flutter_rust_bridge::frb(sync)]
     pub fn open_hint(&mut self, card_id: String) -> bool {
         self.session.open_hint(&card_id)
+    }
+
+    #[flutter_rust_bridge::frb(sync)]
+    pub fn offers(&self) -> SessionOffers {
+        self.session.offers()
+    }
+
+    #[flutter_rust_bridge::frb(sync)]
+    pub fn skip(&mut self) -> WalkState {
+        self.session.skip();
+        self.state()
     }
 
     #[flutter_rust_bridge::frb(sync)]
@@ -2806,6 +2830,57 @@ mod tests {
                 "{label}: the minted card binds to the current card's topic"
             );
         }
+    }
+
+    #[test]
+    fn a_walk_skip_serves_the_next_item_and_the_skipped_one_last_and_offers_name_the_walk() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        let deck = root.join("walk.md");
+        write_deck(
+            &deck,
+            "# Capitals\nWhere the government sits.\n\n\
+             ## capital of france?\nParis\n\n\
+             ## capital of italy?\nRome\n",
+        );
+        let mut walk = opened_walk(&deck, root);
+        assert_eq!(
+            SessionOffers {
+                context: true,
+                hints: false,
+                source: false,
+                notes: false,
+            },
+            walk.offers(),
+            "open: the walk's items have context and nothing else"
+        );
+        let first = walk.tutor_card().expect("an item is current").id;
+        let skipped = walk.skip();
+        let second = walk.tutor_card().expect("an item is current").id;
+        assert_ne!(first, second, "after a skip: another item is current");
+        assert_eq!(
+            (WalkPhase::Front, 0, 2),
+            (skipped.phase, skipped.position, skipped.total),
+            "after a skip: the next item is on its front, the walk kept both"
+        );
+        walk.reveal();
+        walk.grade(Grade::Pass, Some(LATER)).unwrap();
+        assert_eq!(
+            first,
+            walk.tutor_card().expect("an item is current").id,
+            "after grading the other item: the skipped one returns"
+        );
+        let last = walk.skip();
+        assert_eq!(
+            (WalkPhase::Front, 1),
+            (last.phase, last.position),
+            "a skip on the last item changes nothing"
+        );
+        assert_eq!(
+            first,
+            walk.tutor_card().expect("an item is current").id,
+            "a skip on the last item keeps it current"
+        );
     }
 
     #[test]

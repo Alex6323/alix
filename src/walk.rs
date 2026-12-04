@@ -141,6 +141,20 @@ impl WalkSession {
         }
     }
 
+    pub fn offers(&self) -> session::SessionOffers {
+        session::SessionOffers::of(self.order.iter().map(|&index| &self.cards[index]))
+    }
+
+    pub fn skip(&mut self) -> bool {
+        if self.phase != Phase::Front || self.position + 1 >= self.order.len() {
+            return false;
+        }
+        let index = self.order.remove(self.position);
+        self.order.push(index);
+        self.enter();
+        true
+    }
+
     pub fn pick(&self) -> Option<bool> {
         self.pick
     }
@@ -493,6 +507,79 @@ mod tests {
                 "after stopping at {stopped_after}: the next walk starts at its first item"
             );
         }
+    }
+
+    #[test]
+    fn law_a_skip_moves_the_item_to_the_end_ungraded_and_stores_nothing() {
+        let cards: Vec<Card> = (0..3).map(|line| card(line, &[])).collect();
+        let (mut store, _dir) = store();
+        let mut walk = WalkSession::new(cards, &store, 0, false);
+        let first = order_ids(&walk);
+
+        assert!(walk.skip(), "front of the first item: skip is taken");
+        assert_eq!(
+            vec![first[1].clone(), first[2].clone(), first[0].clone()],
+            order_ids(&walk),
+            "after one skip: the skipped item is last"
+        );
+        assert_eq!(
+            (0, Phase::Front, 3),
+            (walk.position(), walk.phase(), walk.total()),
+            "after one skip: the next item is in front, nothing left the walk"
+        );
+        for item in &first {
+            let state = store.get_or_insert(item);
+            assert_eq!(
+                (None, None),
+                (state.walked_ms, state.walk_grade),
+                "after one skip: {item} has no walk record"
+            );
+        }
+
+        walk.reveal();
+        assert!(!walk.skip(), "after the reveal: skip is refused");
+        assert_eq!(
+            Phase::Answer,
+            walk.phase(),
+            "a refused skip changes nothing"
+        );
+
+        walk.grade(&mut store, Grade::Pass, 10);
+        step(&mut walk, &mut store, 20);
+        let before = order_ids(&walk);
+        assert_eq!(
+            first[0],
+            before[walk.position()],
+            "the skipped item returns last"
+        );
+        assert!(!walk.skip(), "last remaining item: nowhere to move it");
+        assert_eq!(
+            before,
+            order_ids(&walk),
+            "a skip on the last item keeps the order"
+        );
+    }
+
+    #[test]
+    fn law_walk_offers_name_what_any_item_has() {
+        let mut cards: Vec<Card> = (0..3).map(|line| card(line, &[])).collect();
+        let (store, _dir) = store();
+        assert_eq!(
+            session::SessionOffers::default(),
+            WalkSession::new(cards.clone(), &store, 0, false).offers(),
+            "bare items offer nothing"
+        );
+        cards[2].topic_context = vec!["prose".to_string()];
+        cards[1].hints = vec!["a hint".to_string()];
+        assert_eq!(
+            session::SessionOffers {
+                context: true,
+                hints: true,
+                ..Default::default()
+            },
+            WalkSession::new(cards, &store, 0, false).offers(),
+            "context on one item and hints on another are both offered"
+        );
     }
 
     #[test]

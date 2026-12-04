@@ -108,38 +108,8 @@ Future<void> _pump(
 void main() {
   setUpAll(() async => RustLib.init());
 
-  testWidgets('large text keeps Context and Hint outside the centred action', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(1080, 2280);
-    tester.view.devicePixelRatio = 3.0;
-    addTearDown(tester.view.reset);
-    await _pump(
-      tester,
-      openCard(_deck(topic: true, hint: true)),
-      textScaler: const TextScaler.linear(2),
-    );
-
-    Rect chip(String label) => tester.getRect(
-      find.ancestor(of: find.text(label), matching: find.byType(ReviewChip)),
-    );
-    final context = chip('Context');
-    final reveal = chip('Reveal');
-    final hint = chip('Hint');
-    expect(
-      !context.overlaps(reveal) &&
-          !reveal.overlaps(hint) &&
-          !context.overlaps(hint) &&
-          context.left >= 0 &&
-          hint.right <= 360,
-      isTrue,
-      reason:
-          'Context $context, Reveal $reveal, and Hint $hint must be separate and on screen',
-    );
-  });
-
   testWidgets(
-    'large text keeps each side action at least 44 logical pixels high',
+    'large text keeps the bar glyphs separate, on screen and at least 44 high, under the action',
     (tester) async {
       tester.view.physicalSize = const Size(1080, 2280);
       tester.view.devicePixelRatio = 3.0;
@@ -150,18 +120,27 @@ void main() {
         textScaler: const TextScaler.linear(2),
       );
 
-      Rect tapTarget(String label) => tester.getRect(
-        find.ancestor(of: find.text(label), matching: find.byType(InkWell)),
+      final slots = [
+        for (final key in ['bar-context', 'bar-hint', 'bar-skip'])
+          tester.getRect(find.byKey(ValueKey(key))),
+      ];
+      final reveal = tester.getRect(
+        find.ancestor(of: find.text('Reveal'), matching: find.byType(ReviewChip)),
       );
-      final targets = {
-        for (final label in ['Context', 'Hint']) label: tapTarget(label),
-      };
-      expect(
-        targets.values.every((target) => target.height >= 44),
-        isTrue,
-        reason:
-            'side tap targets $targets must each remain at least 44 logical pixels high',
-      );
+      for (final (index, slot) in slots.indexed) {
+        expect(slot.height, greaterThanOrEqualTo(44), reason: 'slot $index $slot');
+        expect(slot.left >= 0 && slot.right <= 360, isTrue, reason: 'slot $index $slot is on screen');
+        expect(slot.top, greaterThanOrEqualTo(reveal.bottom), reason: 'slot $index $slot is under Reveal $reveal');
+        if (index > 0) {
+          expect(slot.left, greaterThanOrEqualTo(slots[index - 1].right), reason: 'slot $index follows slot ${index - 1}');
+        }
+      }
+      for (final label in ['Context', 'Hint', 'Skip']) {
+        final text = tester.getRect(find.text(label));
+        final slot = slots[['Context', 'Hint', 'Skip'].indexOf(label)];
+        expect(text.left >= slot.left && text.right <= slot.right, isTrue,
+            reason: 'label $label $text stays inside its slot $slot');
+      }
     },
   );
 }

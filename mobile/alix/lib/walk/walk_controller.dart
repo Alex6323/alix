@@ -115,6 +115,16 @@ class WalkController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// False on the walk's last remaining item: there is nowhere to move it.
+  bool get canSkip => state.position + 1 < state.total;
+
+  void skip() {
+    _install(_requirePort().skip());
+    notifyListeners();
+  }
+
+  ReviewBarOffers get offers => _requirePort().offers();
+
   bool openHint() {
     if (_openedHints > 0) return true;
     final card = state.card;

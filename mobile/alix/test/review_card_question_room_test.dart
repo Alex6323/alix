@@ -139,13 +139,13 @@ void main() {
   for (final (name, words, revealed, answer, paragraphs, regime) in [
     ('a long question before the reveal', 12, false, ['Short.'], 0, _Regime.fits),
     ('a question longer than the body', 400, false, ['Short.'], 0, _Regime.clipped),
-    ('a long question beside a long answer and note', 40, true, longAnswer, 16, _Regime.cap),
+    ('a long question beside a long answer', 40, true, longAnswer, 16, _Regime.cap),
     ('a long question beside a short answer', 8, true, ['Short.'], 1, _Regime.fits),
-    ('a longer question beside a short answer', 14, true, ['Short.'], 1, _Regime.yields),
+    ('a longer question beside a short answer', 17, true, ['Short.'], 1, _Regime.yields),
   ]) {
     testWidgets(
-      'law: the question takes the room it needs, less what the answer and '
-      'note need, and never less than 38% of the body: $name',
+      'law: the question takes the room it needs, less what the answer '
+      'needs, and never less than 38% of the body: $name',
       (tester) async {
         addTearDown(tester.view.reset);
         tester.view.physicalSize = const Size(1080, 2280);
@@ -167,8 +167,7 @@ void main() {
         final body = _rect(tester, 'card-body');
         final question = _rect(tester, 'question-region');
         final need = _height(tester, 'question-content');
-        final others =
-            _height(tester, 'answer-content') + _height(tester, 'note-content');
+        final others = _height(tester, 'answer-content');
         final available = body.height - _height(tester, 'card-divider');
         final cap = body.height * 0.38;
         final floor = need < cap ? need : cap;

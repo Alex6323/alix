@@ -107,6 +107,20 @@ class WalkBridgePort implements WalkPort {
   WalkStateModel restart() => _stateFromBridge(_session.restart());
 
   @override
+  WalkStateModel skip() => _stateFromBridge(_session.skip());
+
+  @override
+  ReviewBarOffers offers() {
+    final offers = _session.offers();
+    return ReviewBarOffers(
+      context: offers.context,
+      hints: offers.hints,
+      source: offers.source,
+      notes: offers.notes,
+    );
+  }
+
+  @override
   String mintTutorCard({required String front, required List<String> back}) {
     return _session.mintTutorCard(front: front, back: back);
   }

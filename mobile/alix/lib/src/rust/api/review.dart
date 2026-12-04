@@ -46,6 +46,8 @@ abstract class ReviewSession implements RustOpaqueInterface {
 
   String mintTutorCard({required String front, required List<String> back});
 
+  SessionOffers offers();
+
   static ReviewSession open({
     required String deckPath,
     required String rootDir,
@@ -110,6 +112,8 @@ abstract class WalkSession implements RustOpaqueInterface {
 
   String mintTutorCard({required String front, required List<String> back});
 
+  SessionOffers offers();
+
   static WalkSession open({
     required String deckPath,
     required String rootDir,
@@ -141,6 +145,8 @@ abstract class WalkSession implements RustOpaqueInterface {
   WalkState restart({BigInt? nowMs});
 
   WalkState reveal();
+
+  WalkState skip();
 
   WalkState state();
 
@@ -854,6 +860,34 @@ class ReviewState {
           recognizeGap == other.recognizeGap &&
           saveError == other.saveError &&
           loadWarnings == other.loadWarnings;
+}
+
+class SessionOffers {
+  final bool context;
+  final bool hints;
+  final bool source;
+  final bool notes;
+
+  const SessionOffers({
+    required this.context,
+    required this.hints,
+    required this.source,
+    required this.notes,
+  });
+
+  @override
+  int get hashCode =>
+      context.hashCode ^ hints.hashCode ^ source.hashCode ^ notes.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is SessionOffers &&
+          runtimeType == other.runtimeType &&
+          context == other.context &&
+          hints == other.hints &&
+          source == other.source &&
+          notes == other.notes;
 }
 
 enum TraceSessionDelta { missed, partly, got }

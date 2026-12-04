@@ -324,6 +324,19 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Mobile: the review and the walk get a bar of labelled glyphs under the
+  card, below Reveal and the grades. Before the answer: Context, Hint, Skip.
+  After it: Context, Source, Hide, Ask, Notes. This replaces the Context and
+  Hint chips beside Reveal, the tutor glyph beside the grades, the tap on a
+  revealed answer (Hide and Source) and the review's menu (Skip). A glyph the
+  current card cannot offer is dimmed in place; one no card of the sitting
+  has offered is left out. The bar is hidden while the keyboard is open.
+  Notes no longer show under the answer: Notes opens them in a sheet, with
+  one tab per note when a card has several. Context stays available after
+  the answer, without its hint switch. Hide now also covers a choice pick, a
+  typed check and a sketch. A walk gains Skip, which moves an unanswered
+  item to the end ungraded. The tutorial's wording follows.
+
 - A source excerpt from a prose file (`.md`, `.markdown`, `.txt`, `.rst`,
   `.adoc`, `.org`, `.tex`) now wraps its long lines in the web app and the
   phone app, on fact cards and trace reveals; a code excerpt still scrolls

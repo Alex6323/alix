@@ -65,7 +65,7 @@ ReviewStateModel _state(ReviewCardModel card) => ReviewStateModel(
 );
 
 class _Harness extends StatelessWidget {
-  const _Harness({
+  _Harness({
     required this.card,
     required this.attempt,
     this.revealed = true,
@@ -74,6 +74,13 @@ class _Harness extends StatelessWidget {
   final ReviewCardModel card;
   final TextEditingController attempt;
   final bool revealed;
+  final _answerKey = GlobalKey();
+
+  void _sheet(ReviewCardModel card, ReviewAnswerSheetView view) => showHideSheet(
+    _answerKey.currentContext!,
+    citations: card.citations,
+    initialView: view,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -118,6 +125,9 @@ class _Harness extends StatelessWidget {
             onGrade: (_) {},
             onOpenTutor: (_) {},
             onOpenTopic: (_) {},
+            answerKey: _answerKey,
+            onHide: (card) => _sheet(card, ReviewAnswerSheetView.hide),
+            onOpenSource: (card) => _sheet(card, ReviewAnswerSheetView.source),
           ),
         ),
       ),
@@ -140,7 +150,7 @@ Future<void> _pump(
 }
 
 Future<void> _open(WidgetTester tester) async {
-  await tester.tap(find.byKey(const ValueKey('answer-tap')));
+  await tester.tap(find.byKey(const ValueKey('bar-hide')));
   await tester.pumpAndSettle();
 }
 
@@ -204,19 +214,21 @@ void main() {
     expect(find.byKey(const ValueKey('answer-sheet-source')), findsOneWidget);
   });
 
-  testWidgets('a card remembers its last shown view until the next card', (
+  testWidgets('each glyph opens its own view, and a bare card has no Source glyph', (
     tester,
   ) async {
     addTearDown(tester.view.reset);
     final attempt = TextEditingController();
     addTearDown(attempt.dispose);
-    final first = _card(citations: [_citation('return first;')]);
-    final reread = _card(citations: [_citation('return first;')]);
-    final second = _card(citations: [_citation('return second;')]);
 
-    await _pump(tester, first, attempt);
-    await _open(tester);
-    await _source(tester);
+    await _pump(tester, _card(), attempt);
+    expect(find.byKey(const ValueKey('bar-source')), findsNothing);
+
+    await _pump(tester, _card(citations: [_citation('return first;')]), attempt);
+    await tester.tap(find.byKey(const ValueKey('bar-source')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('source-sheet')), findsOneWidget);
+    expect(find.text('return first;'), findsOneWidget);
     expect(
       tester.getRect(find.byKey(const ValueKey('hide-sheet'))).top,
       56,
@@ -225,25 +237,11 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('hide-sheet-close')));
     await tester.pumpAndSettle();
 
-    await _pump(tester, reread, attempt);
-    await _open(tester);
-    expect(
-      find.byKey(const ValueKey('source-sheet')),
-      findsOneWidget,
-      reason: 'a state re-read of the same card, as a tutor note causes, '
-          'keeps Source',
-    );
-    expect(find.text('return first;'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('hide-sheet-close')));
-    await tester.pumpAndSettle();
-
-    await _pump(tester, second, attempt, revealed: false);
-    await _pump(tester, second, attempt);
     await _open(tester);
     expect(
       find.byKey(const ValueKey('hide-sheet-hide-view')),
       findsOneWidget,
-      reason: 'the next card, entered unrevealed, opens on Hide',
+      reason: 'Hide opens on Hide whatever was shown last',
     );
   });
 

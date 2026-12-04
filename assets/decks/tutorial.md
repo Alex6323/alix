@@ -24,18 +24,21 @@ Missed it, Partly, Got it: how recalling went, in your own honest judgement.
 > In a walk the result is remembered: a card you got stays out of the next
 > walk, one you missed or partly knew comes back. In a review the same three
 > grades schedule the card instead, sooner after a miss, later after a hit.
+> A note like this one comes after the answer: on the phone behind Notes in
+> the bar under the card, on the web below the answer.
 <!-- id: card-2vfndxf2jmv6y3140b90pb4tcp -->
 
-## This deck has a topic: the text that framed it before the first card. Open it again with the Context chip, then reveal.
-The Context chip opens the card's topic while the question is still on screen.
+## This deck has a topic: the text that framed it before the first card. Open it again with Context, then reveal.
+Context opens the card's topic while the question is still on screen.
 > [!NOTE]
 > A topic opens by itself the first time a walk reaches one of its cards.
-> After that it waits behind the chip (or the `c` key on the web) until the
+> After that it waits behind Context: on the phone in the bar under the
+> card, before and after the answer; on the web the `c` key, until the
 > answer shows. Authors put the background there, so the question itself
 > stays short.
 <!-- id: card-7wykwefsg1yfv7mpgeyxz1cgda -->
 
-## This card carries a hint. Open it with the Hint chip, then answer: what does a hint cost?
+## This card carries a hint. Open it with Hint, then answer: what does a hint cost?
 > [!TIP]
 > Look at which of the three grades still counts in full after you peek.
 
@@ -79,16 +82,16 @@ then grade yourself
 ## Reveal this answer, hide it again, then bring it back. What is hiding for?
 A second try at recalling before you grade, with the answer out of sight.
 > [!NOTE]
-> On the phone, tap the revealed answer to hide it and tap the sheet's × to
-> bring it back. On the web, press `h` or click the answer; the corner
-> marker says what the next press does. A choice pick, a typed check and a
-> sketch have nothing to hide.
+> On the phone, tap Hide in the bar under the card and the sheet's × to
+> bring the answer back. On the web, press `h` or click the answer; the
+> corner marker says what the next press does, and a choice pick, a typed
+> check and a sketch have nothing to hide there.
 <!-- id: card-1k18gbc9wcjfh82a736dm0axt9 -->
 
 ## This card cites a file. Reveal, then show the source it rests on: what does `greet("Ada")` return?
 "Hello, Ada."
 > [!NOTE]
-> On the phone, tap the revealed answer and switch the sheet to Source. On
+> On the phone, tap Source in the bar under the card. On
 > the web, click the `</>` marker or press `s`. A cited card shows the exact
 > lines behind its answer, as long as they still match what was cited.
 <!-- at: sample:tutorial-sample.py:1-6 fingerprint: 4mq22e5ymt2n0 -->
