@@ -324,6 +324,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Deck-authoring guide: except on a masked-label card, a diagram card asks
+  the learner to use the picture (explain a relation, follow a path for a
+  case) rather than transcribe it, and never asks for an answer visible in
+  the unmasked picture. Steers generated decks.
+
 - Deck-authoring guide: a diagram draws only source-supported entities,
   steps, groups and relations; no invented dependency or grouping either.
   Steers generated decks.

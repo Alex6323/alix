@@ -312,8 +312,10 @@ better.
 - Keep it small enough to read on a phone screen, with few crossing
   edges. Split a bigger process across several cards.
 - Labels sit on their nodes. No decorative nodes or colors.
-- Ask about relations ("what happens after X", "why does X lead to Y")
-  more often than about a single label.
+- Except for a masked-label card, ask the learner to use the picture rather
+  than transcribe it: explain a source-supported relation, or follow a
+  source-supported path for a case. Do not ask for an answer that is already
+  visible in the unmasked picture.
 
 A diagram in a multi-line front, above the `---` line:
 
