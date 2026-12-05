@@ -1,6 +1,7 @@
 // The core records a top grade as the middle one once a hint was opened on
-// the card, so the grade row does not offer the top grade then. Driven
-// through the real ReviewScreen and WalkScreen on the real core.
+// the card, so the grade row shows the top grade switched off then, and a
+// tap on it says why. Driven through the real ReviewScreen and WalkScreen on
+// the real core.
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -16,6 +17,9 @@ import 'package:alix_mobile/walk_screen.dart';
 
 import 'support/app_fonts.dart';
 import 'support/deck_fixture.dart';
+import 'support/review_card_host.dart' show renderShot;
+
+const _reason = 'A hint was opened, so the top grade is off for this card.';
 
 const _deck =
     '## Which trait lets a type be duplicated by a plain assignment?\n'
@@ -52,8 +56,9 @@ void main() {
   ];
 
   for (final surface in _Surface.values) {
-    testWidgets('${surface.name}: after a hint the grades are Missed it and '
-        'Partly, and the next card offers all three again', (tester) async {
+    testWidgets('${surface.name}: after a hint Got it stays in its place '
+        'switched off, a tap on it says why and grades nothing, and the next '
+        'card offers all three again', (tester) async {
       final at = surface.name;
       tester.view.physicalSize = const Size(1080, 2280);
       tester.view.devicePixelRatio = 3;
@@ -76,26 +81,37 @@ void main() {
         }
       }
       await tester.pumpWidget(
-        MaterialApp(
-          theme: alixDark(),
-          home: switch (surface) {
-            _Surface.review => ReviewScreen(
-              key: ValueKey(root.path),
-              deckPath: path,
-              rootDir: root.path,
-              depth: ReviewDepth.recall,
-              supportDir: temp('support'),
-            ),
-            _Surface.walk => WalkScreen(
-              key: ValueKey(root.path),
-              deckPath: path,
-              rootDir: root.path,
-              supportDir: temp('support'),
-            ),
-          },
+        RepaintBoundary(
+          key: const ValueKey('shot'),
+          child: MaterialApp(
+            debugShowCheckedModeBanner: false,
+            theme: alixDark(),
+            home: switch (surface) {
+              _Surface.review => ReviewScreen(
+                key: ValueKey(root.path),
+                deckPath: path,
+                rootDir: root.path,
+                depth: ReviewDepth.recall,
+                supportDir: temp('support'),
+              ),
+              _Surface.walk => WalkScreen(
+                key: ValueKey(root.path),
+                deckPath: path,
+                rootDir: root.path,
+                supportDir: temp('support'),
+              ),
+            },
+          ),
         ),
       );
       await tester.pumpAndSettle();
+
+      final gotIt = find.widgetWithText(ReviewChip, 'Got it');
+      double strength() => tester
+          .widgetList<Opacity>(
+            find.descendant(of: gotIt, matching: find.byType(Opacity)),
+          )
+          .fold(1, (strength, opacity) => strength * opacity.opacity);
 
       await tester.tap(find.byKey(const ValueKey('bar-hint')));
       await tester.pumpAndSettle();
@@ -110,21 +126,65 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         grades(tester),
-        ['Missed it', 'Partly'],
-        reason:
-            '$at, first card, hint opened: a top grade would be stored as '
-            'Partly, the row offers ${grades(tester)}',
+        ['Missed it', 'Partly', 'Got it'],
+        reason: '$at, first card, hint opened: Got it keeps its place',
       );
+      expect(
+        strength(),
+        lessThan(0.6),
+        reason: '$at, first card, hint opened: Got it is dimmed',
+      );
+      final handle = tester.ensureSemantics();
+      expect(
+        tester.getSemantics(gotIt),
+        matchesSemantics(
+          label: 'Got it',
+          hint: _reason,
+          isButton: true,
+          hasEnabledState: true,
+          isEnabled: false,
+        ),
+        reason: '$at, first card, hint opened: announced as off, with why',
+      );
+      handle.dispose();
+      final question = find.textContaining('Which trait', findRichText: true);
+      String shown() =>
+          tester.widget<RichText>(question.first).text.toPlainText();
+      final asked = shown();
+
+      await tester.tap(gotIt);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 750));
+      expect(
+        find.descendant(
+          of: find.byType(SnackBar),
+          matching: find.text(_reason),
+        ),
+        findsOneWidget,
+        reason: '$at, tap on the dimmed Got it: the message shows',
+      );
+      expect(
+        [...grades(tester), shown()],
+        ['Missed it', 'Partly', 'Got it', asked],
+        reason: '$at, tap on the dimmed Got it: the card is not graded',
+      );
+      await renderShot(tester, '6-got-it-off-$at');
 
       await tester.tap(find.text('Partly'));
-      await tester.pumpAndSettle();
+      await tester.pumpAndSettle(const Duration(seconds: 5));
       await tester.tap(find.text('Reveal'));
       await tester.pumpAndSettle();
       expect(
-        grades(tester),
-        ['Missed it', 'Partly', 'Got it'],
-        reason:
-            '$at, next card, no hint opened: the row offers ${grades(tester)}',
+        [...grades(tester), strength()],
+        ['Missed it', 'Partly', 'Got it', 1.0],
+        reason: '$at, next card, no hint opened: Got it is on again',
+      );
+      await tester.tap(gotIt);
+      await tester.pumpAndSettle();
+      expect(
+        [gotIt.evaluate().length, find.text(_reason).evaluate().length],
+        [0, 0],
+        reason: '$at, next card: Got it grades and says nothing',
       );
     });
   }

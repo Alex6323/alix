@@ -365,9 +365,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   second tap on Hide, or a tap on the card, fills them again. Other cards
   keep the Hide sheet.
 
-- Phone: once a hint was opened on a card, its grades are "Missed it" and
-  "Partly" only, in a review and in a walk. "Got it" was still offered there
-  and was stored as Partly. The next card offers all three again.
+- Phone: once a hint was opened on a card, "Got it" under it is dimmed and
+  switched off, in a review and in a walk: it keeps its place, and a tap on
+  it says "A hint was opened, so the top grade is off for this card." and
+  grades nothing. "Got it" was offered there before and was stored as
+  Partly. The next card offers all three again.
 
 - Phone: in a code block on a card, in a note, in the context sheet or in a
   tutor answer, a line too long for the block still wraps, and each wrapped

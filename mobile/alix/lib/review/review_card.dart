@@ -192,7 +192,7 @@ class ReviewCardView extends StatelessWidget {
   final bool keyboardOpen;
 
   /// A hint was opened on this card, so a top grade is stored as the middle
-  /// one and is not offered.
+  /// one and is switched off.
   final bool hintOpened;
 
   bool get _hasChoices => state.choices?.isNotEmpty ?? false;
@@ -1753,13 +1753,15 @@ class ReviewCardView extends StatelessWidget {
       dense: true,
       onTap: () => onGrade(ReviewGrade.partial),
     ),
-    if (!hintOpened)
-      ReviewChip(
-        label: 'Got it',
-        kind: ReviewChipKind.passed,
-        dense: true,
-        onTap: () => onGrade(ReviewGrade.pass),
-      ),
+    ReviewChip(
+      label: 'Got it',
+      kind: ReviewChipKind.passed,
+      dense: true,
+      onTap: () => onGrade(ReviewGrade.pass),
+      offBecause: hintOpened
+          ? 'A hint was opened, so the top grade is off for this card.'
+          : null,
+    ),
       ],
     ),
   ];
@@ -1818,12 +1820,14 @@ class ReviewChip extends StatelessWidget {
     required this.kind,
     this.onTap,
     this.dense = false,
+    this.offBecause,
   });
 
   final String label;
   final ReviewChipKind kind;
   final VoidCallback? onTap;
   final bool dense;
+  final String? offBecause;
 
   @override
   Widget build(BuildContext context) {
@@ -1869,14 +1873,19 @@ class ReviewChip extends StatelessWidget {
         borderColor = tokens.good;
         foreground = theme.colorScheme.surface;
     }
-    return Material(
+    final reason = offBecause;
+    final chip = Material(
       color: fill ?? Colors.transparent,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(10),
         side: BorderSide(color: borderColor),
       ),
       child: InkWell(
-        onTap: onTap,
+        onTap: reason == null
+            ? onTap
+            : () => ScaffoldMessenger.of(context)
+                ..hideCurrentSnackBar()
+                ..showSnackBar(SnackBar(content: Text(reason))),
         borderRadius: BorderRadius.circular(10),
         child: Padding(
           padding: EdgeInsets.symmetric(horizontal: dense ? 6 : 15, vertical: 11),
@@ -1892,6 +1901,16 @@ class ReviewChip extends StatelessWidget {
           ),
         ),
       ),
+    );
+    if (reason == null) return chip;
+    return Semantics(
+      container: true,
+      button: true,
+      enabled: false,
+      label: label,
+      hint: reason,
+      excludeSemantics: true,
+      child: Opacity(opacity: 0.38, child: chip),
     );
   }
 }
