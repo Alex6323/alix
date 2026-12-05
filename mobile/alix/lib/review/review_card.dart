@@ -667,7 +667,7 @@ class ReviewCardView extends StatelessWidget {
             ),
             ReviewCodeModel(:final lines) => codeBlock(
               lines,
-              style.color ?? tokens.text,
+              tokens.code,
               blankTokens: tokens,
             ),
             _ => unitWidget(
@@ -1006,7 +1006,7 @@ class ReviewCardView extends StatelessWidget {
           if (closed && unit is ReviewDiagramModel) {
             children.add(diagramWidget(unit, answered: true));
           } else {
-            children.add(codeBlock(code, style.color ?? tokens.text));
+            children.add(codeBlock(code, tokens.code));
           }
         },
         onLine: (line) {
@@ -2377,7 +2377,7 @@ List<Widget> _topicProse(
       } else if (closed && unit is ReviewSentenceModel) {
         add(runsOrText(unit.runs, unit.text, style: style));
       } else {
-        add(codeBlock(source, style.color ?? tokens.text));
+        add(codeBlock(source, tokens.code));
       }
     },
     onLine: (index) {
@@ -2664,7 +2664,7 @@ Widget reviewNoteBlock(ReviewNoteModel entry, AlixTokens tokens) {
             _noteInset,
             runsOrText(runs, text, style: body, wholeCode: true),
           ),
-          ReviewCodeModel(:final lines) => codeBlock(lines, tokens.text),
+          ReviewCodeModel(:final lines) => codeBlock(lines, tokens.code),
           ReviewDiagramModel() => diagramWidget(note, answered: true),
           ReviewChecklistModel(:final items) => checklistWidget(
             items,

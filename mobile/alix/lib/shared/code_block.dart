@@ -9,13 +9,5 @@ TextStyle codeBlockStyle(Color foreground) => TextStyle(
   color: foreground,
 );
 
-Widget codeBlockBox({Key? key, required Widget child}) => Container(
-  key: key,
-  width: double.infinity,
-  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-  decoration: BoxDecoration(
-    color: Colors.black.withValues(alpha: 0.32),
-    borderRadius: BorderRadius.circular(8),
-  ),
-  child: child,
-);
+Widget codeBlockBox({Key? key, required Widget child}) =>
+    SizedBox(key: key, width: double.infinity, child: child);

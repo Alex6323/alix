@@ -6,10 +6,9 @@ import 'package:alix_mobile/shared/blank_pill.dart';
 import 'package:alix_mobile/theme.dart';
 
 // The test font draws every glyph 13.25 wide at the block's font size and the
-// theme's letter spacing, so the 286 wide inside of a 310 wide block holds 21
-// glyphs on a line.
-const _blockWidth = 310.0;
-const _padding = 12.0;
+// theme's letter spacing, so a 286 wide block holds 21 glyphs on a line.
+const _blockWidth = 286.0;
+const _padding = 0.0;
 
 const _tenA = 'aaaaaaaaaa';
 const _tenB = 'bbbbbbbbbb';
@@ -82,8 +81,8 @@ void main() {
     );
     expect(
       tester.getSize(_block),
-      const Size(_blockWidth, 115),
-      reason: 'the size measured before the change',
+      const Size(_blockWidth, 95),
+      reason: 'five lines of 19 and nothing around them',
     );
   });
 

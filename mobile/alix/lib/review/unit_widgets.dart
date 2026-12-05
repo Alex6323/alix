@@ -30,10 +30,7 @@ Widget unitWidget(
       askedHoleSpanBuilder: askedHoleSpanBuilder,
       wholeCode: true,
     ),
-    ReviewCodeModel(:final lines) => codeBlock(
-      lines,
-      style.color ?? tokens.text,
-    ),
+    ReviewCodeModel(:final lines) => codeBlock(lines, tokens.code),
     ReviewDiagramModel() => diagramWidget(unit, answered: true),
     ReviewChecklistModel(:final items) => checklistWidget(
       items,

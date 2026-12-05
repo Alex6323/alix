@@ -324,6 +324,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Phone: a code block on a card, in a note, in the context sheet or in a
+  tutor answer has no box any more: no panel, no rounded corners, no side
+  padding. Code and prose share the left edge, and the code takes the colour
+  of inline code.
+
 - Phone: while a plain card waits for Reveal, its empty answer area shows a
   quiet glyph of a person speaking, a cue to say the answer before revealing
   it. A question that needs the room keeps it and the glyph stays away.

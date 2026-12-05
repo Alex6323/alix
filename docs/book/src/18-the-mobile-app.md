@@ -153,7 +153,8 @@ shown as a code block between the text before and after it. A fenced code
 block wraps a line too long for the card, and every wrapped continuation
 starts with a small dim arrow so that it is not read as a new line; a code
 block with cloze blanks, and inline code shown as a block, wrap without the
-arrow. Question and
+arrow. A code block has no box around it: it starts at the left edge of the
+text around it, in the monospace face and the colour of inline code. Question and
 answer prose follows the web's alignment rule: left-aligned inside a block
 that shrinks to its content and is centred in the card, so a short question
 or answer sits in the middle and a wrapped paragraph reads as a left-aligned

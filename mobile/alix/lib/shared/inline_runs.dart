@@ -123,10 +123,7 @@ class InlineRuns extends StatelessWidget {
         }
         flushInline();
         blocks.add(
-          InlineCodeBlock(
-            code: run.text,
-            foreground: style.color ?? Colors.black,
-          ),
+          InlineCodeBlock(code: run.text, foreground: codeColor),
         );
         afterBlock = true;
       } else if (afterBlock && _isPlainText(run)) {
