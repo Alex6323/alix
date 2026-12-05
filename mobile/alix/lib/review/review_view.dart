@@ -61,6 +61,7 @@ class ReviewView extends StatelessWidget {
     super.key,
     required this.state,
     required this.served,
+    this.hintOpened = false,
     required this.crumb,
     required this.revealed,
     required this.revealedLines,
@@ -111,6 +112,7 @@ class ReviewView extends StatelessWidget {
 
   final ReviewStateModel state;
   final int served;
+  final bool hintOpened;
   final ReviewCrumbModel? crumb;
   final bool revealed;
   final int revealedLines;
@@ -166,6 +168,7 @@ class ReviewView extends StatelessWidget {
         : ReviewCardView(
             state: state,
             served: served,
+            hintOpened: hintOpened,
             revealed: revealed,
             revealedLines: revealedLines,
             choice: choice,

@@ -438,6 +438,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
         return ReviewView(
           state: state,
           served: _controller.served,
+          hintOpened: _controller.openedHints > 0,
           crumb: _controller.crumb(nowMs),
           revealed: _controller.revealed,
           revealedLines: _controller.revealedLines,

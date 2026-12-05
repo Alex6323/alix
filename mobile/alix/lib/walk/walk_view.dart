@@ -13,6 +13,7 @@ class WalkView extends StatelessWidget {
     super.key,
     required this.state,
     required this.served,
+    this.hintOpened = false,
     required this.choice,
     required this.multiChoice,
     required this.multiSelected,
@@ -49,6 +50,7 @@ class WalkView extends StatelessWidget {
 
   final WalkStateModel state;
   final int served;
+  final bool hintOpened;
   final ReviewChoiceFeedbackModel? choice;
   final ReviewMultiChoiceFeedbackModel? multiChoice;
   final Set<int> multiSelected;
@@ -133,6 +135,7 @@ class WalkView extends StatelessWidget {
         : ReviewCardView(
             state: view,
             served: served,
+            hintOpened: hintOpened,
             revealed: state.phase == WalkPhase.answer && !hasChoices,
             revealedLines: state.phase == WalkPhase.answer
                 ? revealStepCount(card)

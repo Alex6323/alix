@@ -343,6 +343,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   in view, so a wrong pick always shows the right answer. With every correct
   option already in view nothing moves.
 
+- Phone: once a hint was opened on a card, its grades are "Missed it" and
+  "Partly" only, in a review and in a walk. "Got it" was still offered there
+  and was stored as Partly. The next card offers all three again.
+
 - Phone: in a code block on a card, in a note, in the context sheet or in a
   tutor answer, a line too long for the block still wraps, and each wrapped
   continuation now starts with a small dim arrow, so it is not read as a new

@@ -316,6 +316,7 @@ class _WalkScreenState extends State<WalkScreen> {
         return WalkView(
           state: state,
           served: _controller.served,
+          hintOpened: _controller.openedHints > 0,
           choice: _controller.choice,
           multiChoice: _controller.multiChoice,
           multiSelected: _controller.multiSelected,

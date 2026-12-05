@@ -131,6 +131,7 @@ class ReviewCardView extends StatelessWidget {
     this.barOffers,
     this.answerKey,
     this.keyboardOpen = false,
+    this.hintOpened = false,
   });
 
   final ReviewStateModel state;
@@ -188,6 +189,10 @@ class ReviewCardView extends StatelessWidget {
   /// Marks the answer region, so a sheet can start at its top edge.
   final GlobalKey? answerKey;
   final bool keyboardOpen;
+
+  /// A hint was opened on this card, so a top grade is stored as the middle
+  /// one and is not offered.
+  final bool hintOpened;
 
   bool get _hasChoices => state.choices?.isNotEmpty ?? false;
   bool get _isMulti => state.choicesMultiple == true;
@@ -1699,12 +1704,13 @@ class ReviewCardView extends StatelessWidget {
       dense: true,
       onTap: () => onGrade(ReviewGrade.partial),
     ),
-    ReviewChip(
-      label: 'Got it',
-      kind: ReviewChipKind.passed,
-      dense: true,
-      onTap: () => onGrade(ReviewGrade.pass),
-    ),
+    if (!hintOpened)
+      ReviewChip(
+        label: 'Got it',
+        kind: ReviewChipKind.passed,
+        dense: true,
+        onTap: () => onGrade(ReviewGrade.pass),
+      ),
       ],
     ),
   ];

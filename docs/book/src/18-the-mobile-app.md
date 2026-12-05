@@ -182,7 +182,9 @@ ones, and reopening restores the hints already shown. When both context and
 hints exist, the sheet's selector swaps between them without losing that
 stack. In every form the sheet's text scrolls above a **Close** button
 that stays at the bottom edge. Opening a hint turns a pass on the card into Partial, so once the
-card is answered the context sheet no longer offers hints. Introductions
+card is answered the context sheet no longer offers hints, and the grades
+under such a card are **Missed it** and **Partly**, without **Got it**.
+Introductions
 offer no hints, and the reverse half of a two-direction card carries none.
 
 **Skip** sets an unanswered card aside for later in the session.
