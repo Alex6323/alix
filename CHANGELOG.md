@@ -338,6 +338,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   second tap on Hide, or a tap on the card, fills them again. Other cards
   keep the Hide sheet.
 
+- Phone: after a pick on a choice card (or Submit on a select-all card) the
+  options scroll just far enough to show a correct option that was not whole
+  in view, so a wrong pick always shows the right answer. With every correct
+  option already in view nothing moves.
+
 - Phone: in a code block on a card, in a note, in the context sheet or in a
   tutor answer, a line too long for the block still wraps, and each wrapped
   continuation now starts with a small dim arrow, so it is not read as a new
