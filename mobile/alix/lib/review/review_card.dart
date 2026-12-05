@@ -268,7 +268,10 @@ class ReviewCardView extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      _CardPicks(served: served, child: _card(context));
+
+  Widget _card(BuildContext context) {
     final card = state.card!;
     final tokens = Theme.of(context).alix;
     final answered = _answered(card);
@@ -311,7 +314,10 @@ class ReviewCardView extends StatelessWidget {
     return Column(
       children: [
         Expanded(child: body),
-        _legend(context, card),
+        Builder(
+          builder: (context) =>
+              _legend(context, card, _PicksScope.of(context)),
+        ),
         if (!keyboardOpen) _bar(card, answered, onHide),
       ],
     );
@@ -1100,20 +1106,26 @@ class ReviewCardView extends StatelessWidget {
   Widget _options(AlixTokens tokens) {
     final options = state.choices ?? const [];
     final optionRuns = state.choiceRuns;
-    return Column(
-      children: [
-        for (final (index, option) in options.indexed) ...[
-          if (index > 0) const SizedBox(height: 10),
-          _optionRow(
-            index,
-            option,
-            optionRuns != null && index < optionRuns.length
-                ? optionRuns[index]
-                : null,
-            tokens,
-          ),
-        ],
-      ],
+    return Builder(
+      builder: (context) {
+        final picks = _PicksScope.of(context);
+        return Column(
+          children: [
+            for (final (index, option) in options.indexed) ...[
+              if (index > 0) const SizedBox(height: 10),
+              _optionRow(
+                index,
+                option,
+                optionRuns != null && index < optionRuns.length
+                    ? optionRuns[index]
+                    : null,
+                tokens,
+                picks,
+              ),
+            ],
+          ],
+        );
+      },
     );
   }
 
@@ -1122,6 +1134,7 @@ class ReviewCardView extends StatelessWidget {
     String option,
     List<InlineRunModel>? runs,
     AlixTokens tokens,
+    _PicksScope picks,
   ) {
     if (_isMulti) return _multiOptionRow(index, option, runs, tokens);
     final feedback = choice;
@@ -1143,6 +1156,9 @@ class ReviewCardView extends StatelessWidget {
       } else {
         opacity = 0.45;
       }
+    } else if (picks.option == index) {
+      numberColor = borderColor = tokens.text;
+      fill = Colors.white.withValues(alpha: 0.1);
     }
     return _optionTile(
       index: index,
@@ -1155,7 +1171,7 @@ class ReviewCardView extends StatelessWidget {
       fill: fill,
       opacity: opacity,
       locked: locked,
-      onTap: () => onChoose(index),
+      onTap: () => picks.pickOption(index),
     );
   }
 
@@ -1522,8 +1538,8 @@ class ReviewCardView extends StatelessWidget {
   }
 
 
-  Widget _legend(BuildContext context, ReviewCardModel card) {
-    final centre = _modeChips(card);
+  Widget _legend(BuildContext context, ReviewCardModel card, _PicksScope picks) {
+    final centre = _modeChips(card, picks);
     final inset = keyboardOpen ? MediaQuery.of(context).padding.bottom : 0.0;
     if (centre.isEmpty) return SizedBox(height: inset);
     return Padding(
@@ -1582,7 +1598,17 @@ class ReviewCardView extends StatelessWidget {
     return revealed;
   }
 
-  List<Widget> _modeChips(ReviewCardModel card) {
+  ReviewChip _checkChip(_PicksScope picks) {
+    final option = picks.option;
+    return ReviewChip(
+      label: 'Check',
+      kind: ReviewChipKind.primary,
+      onTap: option == null ? null : () => onChoose(option),
+      offBecause: option == null ? 'Pick an option first.' : null,
+    );
+  }
+
+  List<Widget> _modeChips(ReviewCardModel card, _PicksScope picks) {
     if (state.introducing) {
       if (_hasChoices) {
         if (_isMulti) {
@@ -1603,7 +1629,7 @@ class ReviewCardView extends StatelessWidget {
                 ];
         }
         return choice == null
-            ? const []
+            ? [_checkChip(picks)]
             : [
                 ReviewChip(
                   label: 'Seen',
@@ -1643,7 +1669,7 @@ class ReviewCardView extends StatelessWidget {
         return _choiceVerdictChips(feedback.passed);
       }
       final feedback = choice;
-      if (feedback == null) return const [];
+      if (feedback == null) return [_checkChip(picks)];
       return _choiceVerdictChips(feedback.passed);
     }
     if (state.mode == ReviewMode.lineByLine) {
@@ -2191,6 +2217,50 @@ class _ScrollWithMoreHintState extends State<ScrollWithMoreHint> {
 
 const double _fadeBand = 36;
 const double _chevronBand = 12;
+
+class _CardPicks extends StatefulWidget {
+  const _CardPicks({required this.served, required this.child});
+
+  final int served;
+  final Widget child;
+
+  @override
+  State<_CardPicks> createState() => _CardPicksState();
+}
+
+class _CardPicksState extends State<_CardPicks> {
+  int? _option;
+
+  @override
+  void didUpdateWidget(_CardPicks old) {
+    super.didUpdateWidget(old);
+    if (widget.served != old.served) _option = null;
+  }
+
+  @override
+  Widget build(BuildContext context) => _PicksScope(
+    option: _option,
+    pickOption: (index) => setState(() => _option = index),
+    child: widget.child,
+  );
+}
+
+class _PicksScope extends InheritedWidget {
+  const _PicksScope({
+    required this.option,
+    required this.pickOption,
+    required super.child,
+  });
+
+  final int? option;
+  final ValueChanged<int> pickOption;
+
+  static _PicksScope of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_PicksScope>()!;
+
+  @override
+  bool updateShouldNotify(_PicksScope old) => option != old.option;
+}
 
 /// Whether an answered cloze card shows its blanks unfilled again; ends
 /// with the card.

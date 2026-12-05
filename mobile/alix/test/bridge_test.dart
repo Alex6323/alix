@@ -924,6 +924,8 @@ void main() {
     final beforeNote = find.byType(SvgPicture).evaluate().length;
     await tester.tap(find.byKey(const ValueKey('option-0')));
     await tester.pump();
+    await tester.tap(find.text('Check'));
+    await tester.pump();
     await tester.tap(find.byKey(const ValueKey('bar-notes')));
     await tester.pumpAndSettle();
     expect(find.byType(SvgPicture), findsAtLeast(beforeNote + 2));
@@ -1278,6 +1280,8 @@ void main() {
     // Options render as bordered rows keyed by index; pick the first.
     expect(find.byKey(const ValueKey('option-0')), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('option-0')));
+    await tester.pump();
+    await tester.tap(find.text('Check'));
     await tester.pump();
 
     // After a pick the correct option tints green (its number and text),

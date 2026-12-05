@@ -297,7 +297,9 @@ void main() {
     );
   });
 
-  testWidgets('a choice item is answered by a pick, then Next', (tester) async {
+  testWidgets('a choice item is answered by a pick and Check, then Next', (
+    tester,
+  ) async {
     await pumpWalk(tester, _choice);
     expect(
       (chip('Reveal').evaluate().length, chip('Next').evaluate().length),
@@ -306,6 +308,8 @@ void main() {
     );
     await tester.tap(find.text('Paris'));
     await tester.pumpAndSettle();
+    expect(chip('I guessed'), findsNothing, reason: 'picked: not committed');
+    await tap(tester, 'Check');
     expect(chip('I guessed'), findsOneWidget, reason: 'correct pick: guess');
     expect(chip('Got it'), findsNothing, reason: 'correct pick: no trio');
     await tap(tester, 'Next');
@@ -317,6 +321,7 @@ void main() {
     await pumpWalk(tester, _choice);
     await tester.tap(find.text('London'));
     await tester.pumpAndSettle();
+    await tap(tester, 'Check');
     expect(chip('Continue'), findsOneWidget, reason: 'wrong pick: Continue');
     for (final label in ['Next', 'I guessed', 'Got it']) {
       expect(chip(label), findsNothing, reason: 'wrong pick: no $label');

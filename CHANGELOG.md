@@ -369,6 +369,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   second tap on Hide, or a tap on the card, fills them again. Other cards
   keep the Hide sheet.
 
+- Phone: on a choice card with one answer, a tap on an option selects it
+  and no longer answers the card; a tap on another option moves the
+  selection, and a "Check" button under the card commits it, in a review and
+  in a walk. Check is dimmed until an option is selected. A select-all card
+  keeps its Submit button.
+
 - Phone: once a hint was opened on a card, "Got it" under it is dimmed and
   switched off, in a review and in a walk: it keeps its place, and a tap on
   it says "A hint was opened, so the top grade is off for this card." and

@@ -174,6 +174,7 @@ void main() {
       if (number == 4) {
         await tester.tap(find.text('Got it'));
         await tester.pumpAndSettle();
+        await tapChip('Check');
         await tapChip('I guessed');
         continue;
       }

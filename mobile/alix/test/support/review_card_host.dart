@@ -53,6 +53,8 @@ Widget reviewCardHost(
   int revealedLines = 0,
   ReviewChoiceFeedbackModel? choice,
   bool hintOpened = false,
+  int served = 0,
+  ValueChanged<int>? onChoose,
   ValueChanged<ReviewGrade>? onGrade,
   ValueChanged<ReviewCardModel>? onHide,
 }) {
@@ -64,6 +66,7 @@ Widget reviewCardHost(
       home: Scaffold(
         body: ReviewCardView(
           state: state,
+          served: served,
           revealed: revealed,
           revealedLines: revealedLines,
           choice: choice,
@@ -85,7 +88,7 @@ Widget reviewCardHost(
           serverLive: false,
           tutorCard: null,
           verdictGrade: ReviewGrade.pass,
-          onChoose: (_) {},
+          onChoose: onChoose ?? (_) {},
           onToggleChoice: (_) {},
           onSubmitChoices: () {},
           onCheck: (_) {},

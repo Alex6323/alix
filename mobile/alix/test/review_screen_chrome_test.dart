@@ -146,6 +146,8 @@ void main() {
         expect(find.text('Paris'), findsOneWidget, reason: '$step: a pick');
         steps.add('Paris');
         await tester.tap(find.text('Paris'));
+        await tester.pump();
+        await tester.tap(chip('Check'));
       }
       await tester.pumpAndSettle();
     }

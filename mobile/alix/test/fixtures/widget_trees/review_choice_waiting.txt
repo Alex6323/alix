@@ -80,7 +80,15 @@ Scaffold
                                                 Text("<choice-option>")
                     Center
                       CustomPaint
-              SizedBox(width=null, height=0.0)
+              Padding(EdgeInsets(12.0, 10.0, 12.0, 12.0))
+                SizedBox(width=Infinity, height=null)
+                  Wrap
+                    Opacity(0.38)
+                      Material
+                        CustomPaint
+                          InkWell(tap=true, longPress=false)
+                            Padding(EdgeInsets(15.0, 11.0, 15.0, 11.0))
+                              Text("Check")
               SafeArea
                 Padding(EdgeInsets.zero)
                   SizedBox(width=null, height=64.0)

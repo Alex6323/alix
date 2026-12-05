@@ -1,0 +1,122 @@
+import 'dart:ui' show Tristate;
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:alix_mobile/review/review_card.dart' show ReviewChip;
+import 'package:alix_mobile/review/review_models.dart';
+import 'package:alix_mobile/theme.dart';
+
+import 'support/app_fonts.dart';
+import 'support/review_card_host.dart';
+
+const _off = 'Pick an option first.';
+const _options = ['London', 'Paris', 'Rome'];
+
+ReviewCardModel _card() => ReviewCardModel(
+  front: 'Which city is the capital of France?',
+  frontRuns: [run('Which city is the capital of France?')],
+  back: const ['Paris'],
+  backRuns: const [[]],
+  backUnits: const [],
+  answerSteps: const [ReviewAnswerLineModel(backFrom: 0, backTo: 1)],
+  reshaped: false,
+  note: const [],
+  images: const [],
+  imagesBack: const [],
+);
+
+void main() {
+  setUpAll(loadAppFonts);
+
+  testWidgets('a single-answer card: a tap selects one option and moves with '
+      'the next tap, Check is off until a pick and then commits it, and a '
+      'newly served card starts with no pick', (tester) async {
+    usePhoneScreen(tester);
+    final attempt = TextEditingController();
+    addTearDown(attempt.dispose);
+    final chosen = <int>[];
+    Widget host({int served = 0}) => reviewCardHost(
+      reviewState(_card(), mode: ReviewMode.choice, choices: _options),
+      attempt: attempt,
+      served: served,
+      onChoose: chosen.add,
+    );
+    await tester.pumpWidget(host());
+    final tokens = Theme.of(tester.element(find.byType(Scaffold))).alix;
+    final check = find.widgetWithText(ReviewChip, 'Check');
+
+    List<int> selected() => [
+      for (var index = 0; index < _options.length; index++)
+        if ((tester
+                    .widget<Container>(
+                      find
+                          .descendant(
+                            of: find.byKey(ValueKey('option-$index')),
+                            matching: find.byType(Container),
+                          )
+                          .first,
+                    )
+                    .decoration!
+                as BoxDecoration)
+                .border!
+                .top
+                .color ==
+            tokens.text)
+          index,
+    ];
+    bool checkOff() =>
+        tester.getSemantics(check).flagsCollection.isEnabled == Tristate.isFalse;
+
+    final handle = tester.ensureSemantics();
+    expect(
+      [selected(), checkOff()],
+      [<int>[], true],
+      reason: 'front, no pick: nothing selected, Check is off',
+    );
+    expect(
+      tester.getSemantics(check),
+      matchesSemantics(
+        label: 'Check',
+        hint: _off,
+        isButton: true,
+        hasEnabledState: true,
+        isEnabled: false,
+      ),
+      reason: 'front, no pick: Check is announced as off, with why',
+    );
+    await tester.tap(check);
+    await tester.pump();
+    expect(chosen, isEmpty, reason: 'tap on the off Check: nothing committed');
+    await renderShot(tester, '2-check-off');
+
+    await tester.tap(find.byKey(const ValueKey('option-0')));
+    await tester.pump();
+    expect(
+      [chosen, selected(), checkOff()],
+      [<int>[], [0], false],
+      reason: 'tap on option 0: selected, not committed, Check is on',
+    );
+
+    await tester.tap(find.byKey(const ValueKey('option-2')));
+    await tester.pump();
+    expect(
+      [chosen, selected()],
+      [<int>[], [2]],
+      reason: 'tap on option 2: the selection moves, still not committed',
+    );
+    await renderShot(tester, '2-check-on');
+
+    await tester.tap(check);
+    await tester.pump();
+    expect(chosen, [2], reason: 'Check: the selected option is committed');
+
+    await tester.pumpWidget(host(served: 1));
+    expect(
+      [selected(), checkOff()],
+      [<int>[], true],
+      reason: 'next served card: no pick carried over, Check is off',
+    );
+    handle.dispose();
+  });
+}

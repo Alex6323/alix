@@ -141,9 +141,9 @@ void main() {
   }
 
   const rows = [
-    (_Surface.review, 'single', [false, false, true, false], null),
+    (_Surface.review, 'single', [false, false, true, false], 'Check'),
     (_Surface.review, 'multiple', [true, false, true, false], 'Submit'),
-    (_Surface.walk, 'single', [false, false, true, false], null),
+    (_Surface.walk, 'single', [false, false, true, false], 'Check'),
     (_Surface.walk, 'multiple', [true, false, true, false], 'Submit'),
   ];
 
@@ -174,17 +174,15 @@ void main() {
 
       await tester.tapAt(visibleOptionPoint(tester));
       await tester.pumpAndSettle();
-      if (submit != null) {
-        expect(
-          answerScroll(tester).pixels,
-          scrolled,
-          reason:
-              '$row, toggled: offset ${answerScroll(tester).pixels}, '
-              'was $scrolled before the tap',
-        );
-        await tester.tap(find.text(submit));
-        await tester.pumpAndSettle();
-      }
+      expect(
+        answerScroll(tester).pixels,
+        scrolled,
+        reason:
+            '$row, picked: offset ${answerScroll(tester).pixels}, '
+            'was $scrolled before the tap',
+      );
+      await tester.tap(find.text(submit));
+      await tester.pumpAndSettle();
 
       expect(
         find.text('Hide'),
@@ -234,6 +232,8 @@ void main() {
       );
 
       await tester.tapAt(visibleOptionPoint(tester));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Check'));
       await tester.pumpAndSettle();
       final onward = find.ancestor(
         of: find.textContaining(RegExp(r'^(Next|Continue)$')),

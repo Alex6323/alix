@@ -106,7 +106,8 @@ quizzed card by card and grade each answer, and nothing is scheduled. It is
 the same walk the web app runs (see
 [Walking a deck](15-the-web-app.md#walking-a-deck)). Tapping a trace deck
 opens the trace itself, never this sheet. Each item shows its front; pick an
-authored choice or **Reveal** (one line at a time on a `reveal: line` card),
+authored choice and tap **Check**, or **Reveal** (one line at a time on a
+`reveal: line` card),
 then grade it as in a session: **Missed it**, **Partly** or **Got it** after a
 reveal, **Next** or **I guessed** after a correct pick, **Continue** after a
 wrong one. The bar under the card is the review's (see
@@ -134,9 +135,12 @@ decks. Its tutor offers **Ask** (when paired) but not notes or cards.
 ## Reviewing
 
 The review screen is the web app's loop on a phone: reveal, then grade, or
-pick a choice. Under the card sits the row with the primary action (Reveal,
-then the grades), and under that a bar of glyphs with labels for everything
-else. The card shows the question at the top and the answer below it; while
+pick a choice. A tap on an option of a choice card only selects it, and
+another tap moves the selection; **Check** under the card commits the
+selected option and is dimmed until one is selected (a select-all card
+commits its set with **Submit**). Under the card sits the row with the
+primary action (Reveal, then the grades), and under that a bar of glyphs
+with labels for everything else. The card shows the question at the top and the answer below it; while
 a plain card waits for Reveal, a small faint glyph of a person speaking
 stands in the empty answer area as a cue to say the answer first; a
 line-by-line card shows it until its first line is revealed. Once the card is
@@ -146,7 +150,8 @@ question takes the room the answer is not using, so before the reveal it can
 fill the card; beside a long answer it keeps 38% of the card. A choice card
 that is not answered yet turns this around, because its options are on
 screen with the question: the question takes the room it needs and the
-options keep 38% of the card, until you pick (or submit a select-all card).
+options keep 38% of the card, until you check your pick (or submit a
+select-all card).
 Each of the two
 scrolls on its own past its space: an edge that hides something fades out,
 with a small chevron under the fade while there is more below. Inline code

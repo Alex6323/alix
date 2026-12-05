@@ -287,10 +287,13 @@ void main() {
     expect(chip('Hint'), findsOneWidget, reason: 'choice is unanswered');
     await tester.tap(find.text('Paris'));
     await tester.pumpAndSettle();
+    expect(chip('Hint'), findsOneWidget, reason: 'a pick is not an answer');
+    await tester.tap(chip('Check'));
+    await tester.pumpAndSettle();
     expect(
       chip('Hint'),
       findsNothing,
-      reason: 'a choice pick answers the card',
+      reason: 'a checked choice answers the card',
     );
 
     final typing = deckRoot('typing', twoHints);

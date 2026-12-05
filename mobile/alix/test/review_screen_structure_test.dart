@@ -187,6 +187,8 @@ void main() {
     );
     await tester.tap(find.text('Paris'));
     await tester.pump();
+    await tester.tap(find.text('Check'));
+    await tester.pump();
     await expectWidgetTree(
       tester,
       'review_choice_answered',
