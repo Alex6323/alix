@@ -11,7 +11,7 @@ full.
 | Token | Scope | What it does |
 | --- | --- | --- |
 | `##` front | card | Starts a card at column 0; the lines below are the answer. [→ ch 3](03-the-deck-format.md) |
-| `#` heading | topic | Opens a topic: its text and the prose under it are the shared context of every card below, shown on demand (`c` in the web app), never while you answer. Takes no directives and no card ID. [→ ch 3](03-the-deck-format.md#topics-and-sub-cards) |
+| `#` heading | topic | Opens a topic: its text and the prose under it are the shared context of every card below, shown on demand (`c` in the web app), also while you answer. Takes no directives and no card ID. [→ ch 3](03-the-deck-format.md#topics-and-sub-cards) |
 | `###` to `######` front | card | A sub-card of the card one level shallower, withheld from review until that parent graduates. Six hashes is the deepest, since a seventh is prose. [→ ch 3](03-the-deck-format.md#topics-and-sub-cards) |
 | `>` block | card | A blockquote: a note shown after you answer when its first line is an alert badge (`[!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]`, `[!CAUTION]`), otherwise a quotation that belongs to the answer and reveals with it. [→ ch 3](03-the-deck-format.md) |
 | `<!-- -->` | anywhere | A deck's comments are alix machinery, not editorial prose. A comment that is not recognized (a directive, a locator, an id, or an invocation) is ignored and draws a doctor finding, whatever its length. Prose about a deck, its provenance included, belongs in `description:`. |

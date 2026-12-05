@@ -34,8 +34,9 @@ Never write an `id:` key. Any other key draws a warning and is ignored.
 
 **Topics.** A line starting with `# ` (one hash, a space, a title) opens a
 topic: a section of the deck. The heading and the prose paragraphs under it
-are the shared context of every card below, until the next `# ` line. The
-learner opens that context on demand; it is never shown while answering.
+are the shared context of every card below, until the next `# ` line. That
+context is not printed on the card: the learner opens it on demand, also
+while answering.
 alix accepts a deck without topics (it then counts as one topic), but this
 guide asks you to use them. The body must start with a heading (`# ` or
 `## `): text before the first heading is an error.

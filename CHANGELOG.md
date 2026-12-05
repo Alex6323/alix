@@ -324,6 +324,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Deck-authoring guide and the book's directive table no longer say a
+  topic's context is never shown while answering: it is not printed on the
+  card, and the learner opens it on demand, also while answering.
+
 - Deck-authoring guide: a test for an answer that says too much. Leave out
   one part at a time; a part the front is answered without is extra, and of
   two parts that each say the whole answer one stays. Steers generated decks.
