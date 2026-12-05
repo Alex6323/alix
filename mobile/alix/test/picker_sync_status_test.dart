@@ -412,7 +412,7 @@ void main() {
       expect(
         find.descendant(
           of: find.byType(SyncReportSheet),
-          matching: find.textContaining('sync failed'),
+          matching: find.text('Sync failed. Try again.'),
         ),
         findsOneWidget,
       );

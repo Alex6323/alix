@@ -270,7 +270,8 @@ notice at the bottom of the screen, with a **Details** button: for example
 progress to the desktop shows nothing. A cycle that
 needs you (an error, a conflict, a deck the server left out, or a replaced,
 refused or orphaned entry) leaves a status line above the deck list until
-you open it. The notice belongs to the list: it goes when you open a deck
+you open it. While the desktop cannot be reached that line reads "Sync
+failed: the server is unreachable." The notice belongs to the list: it goes when you open a deck
 or leave the list. While a cycle runs nothing is added to the screen: the
 **Sync** glyph in the bottom bar is dimmed until it ends. Tapping
 **Details** or the status line opens the

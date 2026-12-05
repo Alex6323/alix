@@ -23,6 +23,24 @@ String syncRootMismatchMessage(String answeredRootId, String expectedRootId) {
 const String syncPairingExpiredMessage =
     'Pairing expired. Pair again from Settings → Connected devices.';
 
+const String syncUnreachableMessage = 'Sync failed: the server is unreachable.';
+const String syncUnknownFailureMessage = 'Sync failed. Try again.';
+
+bool _serverUnreachable(Object error) =>
+    error is SocketException ||
+    error is HttpException ||
+    error is TlsException ||
+    error is TimeoutException;
+
+/// The one line shown for a failure no flow names; the thrown text goes to
+/// the log only.
+String syncFailureMessage(Object error) {
+  debugPrint('sync failed: $error');
+  return _serverUnreachable(error)
+      ? syncUnreachableMessage
+      : syncUnknownFailureMessage;
+}
+
 /// Owns one active paired root and runs the three sync flows: a full cycle
 /// (entries, pushes, pulls, tidy), a single deck's post-review push, and a
 /// conflict resolution. No retries, no timers: each flow is a plain
@@ -190,7 +208,7 @@ class SyncController extends ChangeNotifier {
     try {
       report = await _runCycle(entry, everyListed: everyListed);
     } on Object catch (error) {
-      report = SyncReport(error: 'sync failed: $error');
+      report = SyncReport(error: syncFailureMessage(error));
     } finally {
       try {
         await _drainPendingPushes();
@@ -329,7 +347,7 @@ class SyncController extends ChangeNotifier {
       } on SyncTransportFailure catch (error) {
         return aborted('could not pull $name: status ${error.status}');
       } on Object catch (error) {
-        return aborted('could not pull $name: $error');
+        return aborted(syncFailureMessage(error));
       }
       final SyncPullReport pullReport;
       try {
@@ -620,7 +638,11 @@ class SyncController extends ChangeNotifier {
         ],
       );
     } on Object catch (error) {
-      report = SyncReport(error: 'could not apply $entry: $error');
+      report = SyncReport(
+        error: _serverUnreachable(error)
+            ? syncUnreachableMessage
+            : 'could not apply $entry: $error',
+      );
     }
     land(report);
   }

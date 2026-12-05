@@ -328,6 +328,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   that document is itself what is being learned, and a statement too general
   to decide a concrete case is not asked directly. Both steer generated decks.
 
+- Phone: a sync that cannot reach the paired desktop says "Sync failed: the
+  server is unreachable." in the status line and the report, and any other
+  failure nothing else names says "Sync failed. Try again."; the technical
+  error text is no longer shown.
+
 - Phone: in a code block on a card, in a note, in the context sheet or in a
   tutor answer, a line too long for the block still wraps, and each wrapped
   continuation now starts with a small dim arrow, so it is not read as a new
