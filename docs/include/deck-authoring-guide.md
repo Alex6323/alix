@@ -417,6 +417,12 @@ cards takes one topic; a long deck takes one per group of related cards.
   ambiguous. Who said it is not a scope: a front names a document or its
   author only when that document is itself what is being learned (a law, a
   specification, a guideline, a quotation).
+- A front may refer to a local label or running example introduced only by
+  this topic's prose (for example, "the original" in a shadowing example).
+  Put `(see context)` immediately after that reference. Do not mark a term
+  the subject teaches and the learner is expected to recall independently.
+  If the needed setup fits in a few words, put it on the front instead of
+  referring to the context.
 - Cards are answerable from memory but not trivial. A card is also trivial
   when an earlier front states its answer: move the card before that front,
   or delete it. When the topic prose states it, change the prose. A hint

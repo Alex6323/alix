@@ -324,6 +324,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Deck-authoring guide: a front that refers to a label or running example
+  introduced only by its topic's prose puts `(see context)` right after the
+  reference. A term the subject teaches is not marked, and setup that fits
+  in a few words goes on the front instead. Steers generated decks.
+
 - Deck-authoring guide: a hint goes only on a hard, well-posed card and
   names a first step (an operation, a governing idea, a part of the card to
   inspect). It discloses no part or encoding of the answer and no other
