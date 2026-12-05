@@ -1770,15 +1770,28 @@ class ReviewCardView extends StatelessWidget {
   List<Widget> _choiceVerdictChips(bool passed) {
     return passed
         ? [
-            ReviewChip(
-              label: 'Next',
-              kind: ReviewChipKind.primary,
-              onTap: () => onGrade(ReviewGrade.pass),
-            ),
-            ReviewChip(
-              label: 'I guessed',
-              kind: ReviewChipKind.quiet,
-              onTap: () => onGrade(ReviewGrade.fail),
+            Row(
+              children: [
+                const Spacer(),
+                ReviewChip(
+                  label: 'Next',
+                  kind: ReviewChipKind.primary,
+                  onTap: () => onGrade(ReviewGrade.pass),
+                ),
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Padding(
+                      padding: const EdgeInsets.only(left: 8),
+                      child: ReviewChip(
+                        label: 'I guessed',
+                        kind: ReviewChipKind.quiet,
+                        onTap: () => onGrade(ReviewGrade.fail),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ]
         : [

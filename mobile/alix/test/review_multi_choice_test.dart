@@ -172,6 +172,18 @@ void main() {
 
     expect(find.text('Next'), findsOneWidget);
     expect(find.text('I guessed'), findsOneWidget);
+    final next = tester.getCenter(find.text('Next')).dx;
+    final screen = tester.getSize(find.byType(MaterialApp)).width;
+    expect(
+      next,
+      moreOrLessEquals(screen / 2, epsilon: 0.5),
+      reason: 'Next sits at the centre of the $screen wide row, found at $next',
+    );
+    expect(
+      tester.getTopLeft(find.text('I guessed')).dx,
+      greaterThan(next),
+      reason: 'I guessed stands to the right of Next',
+    );
     await tester.tap(find.text('Next'));
     expect(grades, [ReviewGrade.pass]);
   });

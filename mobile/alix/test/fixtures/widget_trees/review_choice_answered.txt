@@ -79,16 +79,23 @@ Scaffold
               Padding(EdgeInsets(12.0, 10.0, 12.0, 12.0))
                 SizedBox(width=Infinity, height=null)
                   Wrap
-                    Material
-                      CustomPaint
-                        InkWell(tap=true, longPress=false)
-                          Padding(EdgeInsets(15.0, 11.0, 15.0, 11.0))
-                            Text("Next")
-                    Material
-                      CustomPaint
-                        InkWell(tap=true, longPress=false)
-                          Padding(EdgeInsets(15.0, 11.0, 15.0, 11.0))
-                            Text("I guessed")
+                    Row
+                      Spacer
+                        Expanded
+                          SizedBox(width=0.0, height=0.0)
+                      Material
+                        CustomPaint
+                          InkWell(tap=true, longPress=false)
+                            Padding(EdgeInsets(15.0, 11.0, 15.0, 11.0))
+                              Text("Next")
+                      Expanded
+                        Align
+                          Padding(EdgeInsets(8.0, 0.0, 0.0, 0.0))
+                            Material
+                              CustomPaint
+                                InkWell(tap=true, longPress=false)
+                                  Padding(EdgeInsets(15.0, 11.0, 15.0, 11.0))
+                                    Text("I guessed")
               SafeArea
                 Padding(EdgeInsets.zero)
                   SizedBox(width=null, height=64.0)
