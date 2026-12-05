@@ -266,26 +266,47 @@ class ReviewCardView extends StatelessWidget {
     final card = state.card!;
     final tokens = Theme.of(context).alix;
     final answered = _answered(card);
-    final cloze = card.frontSteps.isNotEmpty;
+    if (card.frontSteps.isEmpty) {
+      return _layout(
+        context,
+        card,
+        answered,
+        body: _plainBody(context, card, tokens, answered: answered),
+        onHide: () => onHide?.call(card),
+      );
+    }
+    return _BlanksHide(
+      served: served,
+      answered: answered,
+      builder: (context, hidden, toggle) => _layout(
+        context,
+        card,
+        answered,
+        body: _clozeBody(
+          context,
+          card,
+          tokens,
+          answered: answered,
+          blanksHidden: hidden,
+          onShowBlanks: toggle,
+        ),
+        onHide: toggle,
+      ),
+    );
+  }
+
+  Widget _layout(
+    BuildContext context,
+    ReviewCardModel card,
+    bool answered, {
+    required Widget body,
+    required VoidCallback onHide,
+  }) {
     return Column(
       children: [
-        Expanded(
-          child: cloze
-              ? _clozeBody(
-                  context,
-                  card,
-                  tokens,
-                  answered: answered,
-                )
-              : _plainBody(
-                  context,
-                  card,
-                  tokens,
-                  answered: answered,
-                ),
-        ),
+        Expanded(child: body),
         _legend(context, card),
-        if (!keyboardOpen) _bar(card, answered),
+        if (!keyboardOpen) _bar(card, answered, onHide),
       ],
     );
   }
@@ -321,41 +342,55 @@ class ReviewCardView extends StatelessWidget {
     ReviewCardModel card,
     AlixTokens tokens, {
     required bool answered,
+    required bool blanksHidden,
+    required VoidCallback onShowBlanks,
   }) {
     return LayoutBuilder(
       builder: (context, box) {
-        return SizedBox(
+        return GestureDetector(
           key: const ValueKey('card-body'),
-          height: box.maxHeight,
-          child: ScrollWithMoreHint(
-            child: SingleChildScrollView(
-              primary: true,
-              child: ConstrainedBox(
-                constraints: BoxConstraints(minHeight: box.maxHeight),
-                child: Align(
-                  alignment: Alignment.topCenter,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      _groupRegion(
-                        key: const ValueKey('question-region'),
-                        padding: const EdgeInsets.fromLTRB(20, 8, 20, 14),
-                        child: _head(context, card, tokens, answered: answered),
-                      ),
-                      _answerAnchor(
+          behavior: HitTestBehavior.opaque,
+          onTap: blanksHidden ? onShowBlanks : null,
+          child: SizedBox(
+            height: box.maxHeight,
+            child: ScrollWithMoreHint(
+              child: SingleChildScrollView(
+                primary: true,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: box.maxHeight),
+                  child: Align(
+                    alignment: Alignment.topCenter,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
                         _groupRegion(
-                          key: const ValueKey('answer-region'),
-                          contentKey: const ValueKey('answer-content'),
-                          padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
-                          child: _answer(
+                          key: const ValueKey('question-region'),
+                          padding: const EdgeInsets.fromLTRB(20, 8, 20, 14),
+                          child: _head(
                             context,
                             card,
                             tokens,
-                            answered: answered,
+                            answered: answered && !blanksHidden,
+                            blanksHidden: blanksHidden,
                           ),
                         ),
-                      ),
-                    ],
+                        _answerAnchor(
+                          _groupRegion(
+                            key: const ValueKey('answer-region'),
+                            contentKey: const ValueKey('answer-content'),
+                            padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
+                            child: blanksHidden
+                                ? const SizedBox.shrink()
+                                : _answer(
+                                    context,
+                                    card,
+                                    tokens,
+                                    answered: answered,
+                                  ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -441,23 +476,31 @@ class ReviewCardView extends StatelessWidget {
     ReviewCardModel card,
     AlixTokens tokens, {
     required bool answered,
+    bool blanksHidden = false,
   }) {
     final rectsLifted =
-        answered ||
-        questionAt(
-          card,
-          filledFrontSteps(
-            card,
-            mode: state.mode,
-            introducing: state.introducing,
-            answered: answered,
-            revealedLines: revealedLines,
-          ),
-        ).rectsRevealed;
+        !blanksHidden &&
+        (answered ||
+            questionAt(
+              card,
+              filledFrontSteps(
+                card,
+                mode: state.mode,
+                introducing: state.introducing,
+                answered: answered,
+                revealedLines: revealedLines,
+              ),
+            ).rectsRevealed);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        _front(context, card, tokens, answered: answered),
+        _front(
+          context,
+          card,
+          tokens,
+          answered: answered,
+          blanksHidden: blanksHidden,
+        ),
         for (final image in card.images) ...[
           const SizedBox(height: 12),
           _cardImage(context, image, rectsLifted),
@@ -513,6 +556,7 @@ class ReviewCardView extends StatelessWidget {
     ReviewCardModel card,
     AlixTokens tokens, {
     required bool answered,
+    bool blanksHidden = false,
   }) {
     final style = TextStyle(
       fontFamily: _sans,
@@ -521,8 +565,8 @@ class ReviewCardView extends StatelessWidget {
       height: 1.4,
       color: Theme.of(context).colorScheme.onSurface,
     );
-    final blanksAreInputs = _blanksAreInputs(card);
-    final question = blanksAreInputs
+    final blanksAreInputs = !blanksHidden && _blanksAreInputs(card);
+    final question = blanksAreInputs || blanksHidden
         ? questionAt(card, 0)
         : questionAt(
             card,
@@ -1438,7 +1482,7 @@ class ReviewCardView extends StatelessWidget {
     );
   }
 
-  Widget _bar(ReviewCardModel card, bool answered) {
+  Widget _bar(ReviewCardModel card, bool answered, VoidCallback onHide) {
     final tutor = tutorCard;
     final sitting = barOffers;
     return ReviewBottomBar(
@@ -1465,7 +1509,7 @@ class ReviewCardView extends StatelessWidget {
         ReviewBarItem.hint => onOpenHint?.call(card),
         ReviewBarItem.skip => onSkip?.call(),
         ReviewBarItem.source => onOpenSource?.call(card),
-        ReviewBarItem.hide => onHide?.call(card),
+        ReviewBarItem.hide => onHide(),
         ReviewBarItem.ask => tutor == null ? null : onOpenTutor(tutor),
         ReviewBarItem.notes => onOpenNotes?.call(card),
       },
@@ -2065,6 +2109,41 @@ class _ScrollWithMoreHintState extends State<ScrollWithMoreHint> {
 
 const double _fadeBand = 36;
 const double _chevronBand = 12;
+
+/// Whether an answered cloze card shows its blanks unfilled again; ends
+/// with the card.
+class _BlanksHide extends StatefulWidget {
+  const _BlanksHide({
+    required this.served,
+    required this.answered,
+    required this.builder,
+  });
+
+  final int served;
+  final bool answered;
+  final Widget Function(BuildContext context, bool hidden, VoidCallback toggle)
+  builder;
+
+  @override
+  State<_BlanksHide> createState() => _BlanksHideState();
+}
+
+class _BlanksHideState extends State<_BlanksHide> {
+  bool _hidden = false;
+
+  @override
+  void didUpdateWidget(_BlanksHide old) {
+    super.didUpdateWidget(old);
+    if (widget.served != old.served || !widget.answered) _hidden = false;
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(
+    context,
+    _hidden && widget.answered,
+    () => setState(() => _hidden = !_hidden),
+  );
+}
 
 /// Paints its child with the edges that hide content faded to nothing; with
 /// neither edge set it paints the child directly, without a layer.

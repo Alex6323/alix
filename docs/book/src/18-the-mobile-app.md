@@ -188,7 +188,12 @@ offer no hints, and the reverse half of a two-direction card carries none.
 rises from the answer's top edge to the bottom of the screen while the
 question stays in view. On a choice card it covers the options, on a typed
 check your text and its correction, on a drawing card the sketch and the
-answer. A tap on the sheet, or a swipe down, brings the answer back.
+answer. A tap on the sheet, or a swipe down, brings the answer back. A
+cloze card shows its answer inside its sentence, so there **Hide** opens no
+sheet: the blanks look as they did before the answer, anything revealed
+under the sentence goes too, and a second tap on **Hide** or a tap on the
+card fills them again. Nothing is graded differently, and the next card
+starts with nothing hidden.
 
 **Source**, on a cited card, opens a sheet that stacks every cited path and
 numbered excerpt, or its error when the excerpt is unavailable, using the

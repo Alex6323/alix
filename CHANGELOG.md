@@ -333,6 +333,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   failure nothing else names says "Sync failed. Try again."; the technical
   error text is no longer shown.
 
+- Phone: Hide on an answered cloze card empties its blanks again instead of
+  opening a sheet under the sentence, which left the answer readable. A
+  second tap on Hide, or a tap on the card, fills them again. Other cards
+  keep the Hide sheet.
+
 - Phone: in a code block on a card, in a note, in the context sheet or in a
   tutor answer, a line too long for the block still wraps, and each wrapped
   continuation now starts with a small dim arrow, so it is not read as a new
