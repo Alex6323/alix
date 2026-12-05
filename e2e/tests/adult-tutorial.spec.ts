@@ -114,7 +114,7 @@ test("the header menu opens the tutorial walk and its cards teach by doing", asy
   await expect(page.locator(".front-text"), "card 7").toContainText("What is hiding for?");
   await reveal(page);
   const answer = page.locator("#ansRegion");
-  await expect(answer).toContainText("A second try at recalling");
+  await expect(answer).toContainText("Producing the answer yourself after you could not");
   await page.locator(".hide-toggle").click();
   await expect(answer, "card 7: hidden").toHaveClass(/concealed/);
   await page.locator(".hide-toggle").click();

@@ -80,7 +80,7 @@ then grade yourself
 <!-- id: card-2xetxfscfhr8v9za0mwr389wx7 -->
 
 ## Reveal this answer, hide it again, then bring it back. What is hiding for?
-A second try at recalling before you grade, with the answer out of sight.
+Producing the answer yourself after you could not, with it out of sight. The grade stays the one your first attempt earned.
 > [!NOTE]
 > On the phone, tap Hide in the bar under the card and the sheet itself
 > to bring the answer back. On the web, press `h` or click the answer; the

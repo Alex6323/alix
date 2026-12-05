@@ -298,8 +298,9 @@ restarting (scoped `alix <dir>` instances stay pinned to their folder), and
 re-fetches workspace icon images, so a regenerated emblem shows without a
 reload.
 
-Once an answer is on screen you can **hide it to self-test** before you grade:
-press `h` or click the answer. A cover fills the answer's space, an eye-off
+After an answer you could not produce, you can **hide it** and produce it
+yourself, out of sight: press `h` or click the answer. The grade stays the one
+your first attempt earned. A cover fills the answer's space, an eye-off
 glyph with "click to reveal" beneath it. The note disappears while the answer
 is hidden and comes back when you show it. Nothing on the card moves. `h` or a
 click shows the answer again, and the corner marker names what the next press does; on a

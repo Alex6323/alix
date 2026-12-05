@@ -1257,6 +1257,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- The tutorial and the manual no longer describe Hide as a second try before the
+  grade. Hide is for producing an answer yourself after you could not; the grade
+  stays the one the first attempt earned.
+
 - Mobile: a long context, a stack of hints, or a long source excerpt no longer
   ends hard at the sheet's lower edge above Close. The edge that hides part
   of it fades out, with the chevron while there is more below, as on the card

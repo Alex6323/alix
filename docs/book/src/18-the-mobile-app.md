@@ -207,7 +207,8 @@ offer no hints, and the reverse half of a two-direction card carries none.
 
 **Skip** sets an unanswered card aside for later in the session.
 
-**Hide** covers a revealed answer for a second try at recalling it: a sheet
+**Hide** covers a revealed answer so you can produce it yourself after
+failing to: a sheet
 rises from the answer's top edge to the bottom of the screen while the
 question stays in view. On a choice card it covers the options, on a typed
 check your text and its correction, on a drawing card the sketch and the

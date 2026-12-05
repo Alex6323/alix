@@ -206,8 +206,8 @@ void main() {
     expect(find.byKey(const ValueKey('hide-sheet')), findsNothing);
     expect(
       find.text(
-        'A second try at recalling before you grade, with the answer out of '
-        'sight.',
+        'Producing the answer yourself after you could not, with it out of '
+        'sight. The grade stays the one your first attempt earned.',
       ),
       findsOneWidget,
       reason: 'closing the hide sheet brings the card 7 answer back',
