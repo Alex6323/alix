@@ -301,8 +301,9 @@ diagram card must ask a relation with an answer distinct from every other
 card's; if two cards test the same fact, keep the card that tests it
 better.
 
-- Draw only steps and arrows the source states. Add no step, order or
-  branch of your own.
+- Draw only the source-supported entities, steps, groups, and relations.
+  Use nodes and arrows only to express those facts; invent no step, order,
+  branch, dependency, or grouping.
 
 - Pick the diagram type by the material: a flowchart for a process or a
   decision, a sequence diagram for an exchange between parties over time,

@@ -324,6 +324,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Deck-authoring guide: a diagram draws only source-supported entities,
+  steps, groups and relations; no invented dependency or grouping either.
+  Steers generated decks.
+
 - Deck-authoring guide: outside the required cases, a diagram is added only
   for a conditional path whose order matters or an existing diagram whose
   spatial relation teaches more than prose; a list or table is not redrawn
