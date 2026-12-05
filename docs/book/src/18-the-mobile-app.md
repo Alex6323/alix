@@ -137,7 +137,8 @@ decks. Its tutor offers **Ask** (when paired) but not notes or cards.
 The review screen is the web app's loop on a phone: reveal, then grade, or
 pick a choice. A tap on an option of a choice card only selects it, and
 another tap moves the selection; **Check** under the card commits the
-selected option and is dimmed until one is selected (a select-all card
+selected option and is dimmed until one is selected, when a tap on it shows
+"Pick an option first." in a small box above it (a select-all card
 commits its set with **Submit**). Under the card sits the row with the
 primary action (Reveal, then the grades), and under that a bar of glyphs
 with labels for everything else. A tap on **Missed it**, **Partly** or
@@ -200,8 +201,9 @@ stack. In every form the sheet's text scrolls above a **Close** button
 that stays at the bottom edge, and an edge that hides part of the text fades
 out, with the chevron while there is more below. Opening a hint turns a pass on the card into Partial, so once the
 card is answered the context sheet no longer offers hints, and **Got it**
-under such a card is dimmed and switched off: a tap on it says that a hint
-was opened and grades nothing.
+under such a card is dimmed and switched off: a tap on it grades nothing
+and shows, in a small box above the button, that a hint was opened. The box
+closes on the next tap or after a few seconds.
 Introductions
 offer no hints, and the reverse half of a two-direction card carries none.
 

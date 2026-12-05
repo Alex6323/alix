@@ -154,23 +154,95 @@ void main() {
           tester.widget<RichText>(question.first).text.toPlainText();
       final asked = shown();
 
-      await tester.tap(gotIt);
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 750));
       expect(
-        find.descendant(
-          of: find.byType(SnackBar),
-          matching: find.text(_reason),
-        ),
+        find.text(_reason),
+        findsNothing,
+        reason: '$at, before a tap on Got it: the reason is not on screen',
+      );
+      await tester.tap(gotIt);
+      await tester.pumpAndSettle();
+      expect(
+        find.byType(SnackBar),
+        findsNothing,
+        reason: '$at, tap on the dimmed Got it: no SnackBar over the bar',
+      );
+      expect(
+        find.text(_reason),
         findsOneWidget,
-        reason: '$at, tap on the dimmed Got it: the message shows',
+        reason: '$at, tap on the dimmed Got it: the reason shows',
+      );
+      final box = tester.getRect(
+        find
+            .ancestor(
+              of: find.text(_reason),
+              matching: find.byType(DecoratedBox),
+            )
+            .first,
+      );
+      final chip = tester.getRect(gotIt);
+      final screen = tester.getRect(find.byType(MaterialApp));
+      expect(
+        box.bottom,
+        lessThanOrEqualTo(chip.top),
+        reason: '$at: the box $box sits above the chip $chip',
+      );
+      expect(
+        chip.top - box.bottom,
+        lessThan(12),
+        reason: '$at: the box $box sits directly above the chip $chip',
+      );
+      expect(
+        [box.left >= 0, box.right <= screen.right, box.width <= 232],
+        [true, true, true],
+        reason: '$at: the box $box stays inside $screen, at most 232 wide',
+      );
+      expect(
+        box.overlaps(chip.inflate(1)),
+        isFalse,
+        reason: '$at: the box $box leaves the grade row $chip uncovered',
+      );
+      final said = tester.widget<RichText>(
+        find.descendant(
+          of: find.text(_reason),
+          matching: find.byType(RichText),
+        ),
+      );
+      expect(
+        [said.text.style?.fontFamily, said.text.style?.fontSize],
+        ['IBM Plex Sans', 13.0],
+        reason: '$at: the reason is set in the prose face at 13',
+      );
+      expect(
+        tester.getSize(find.text(_reason)).height,
+        greaterThan(30),
+        reason: '$at: the reason wraps inside the box',
       );
       expect(
         [...grades(tester), shown()],
         ['Missed it', 'Partly', 'Got it', asked],
         reason: '$at, tap on the dimmed Got it: the card is not graded',
       );
-      await renderShot(tester, '6-got-it-off-$at');
+      await renderShot(tester, '1-got-it-off-$at');
+      await tester.tapAt(const Offset(180, 120));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(_reason),
+        findsNothing,
+        reason: '$at, tap elsewhere: the box closes',
+      );
+      await tester.tap(gotIt);
+      await tester.pumpAndSettle();
+      expect(
+        find.text(_reason),
+        findsOneWidget,
+        reason: '$at, second tap on Got it: the box shows again',
+      );
+      await tester.pumpAndSettle(const Duration(seconds: 6));
+      expect(
+        find.text(_reason),
+        findsNothing,
+        reason: '$at, a few seconds later: the box closed by itself',
+      );
 
       await tester.tap(find.text('Partly'));
       await tester.pumpAndSettle(const Duration(seconds: 5));

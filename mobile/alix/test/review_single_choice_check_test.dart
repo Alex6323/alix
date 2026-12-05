@@ -87,8 +87,23 @@ void main() {
     );
     await tester.tap(check);
     await tester.pump();
+    await tester.pumpAndSettle();
     expect(chosen, isEmpty, reason: 'tap on the off Check: nothing committed');
-    await renderShot(tester, '2-check-off');
+    final box = tester.getRect(
+      find
+          .ancestor(of: find.text(_off), matching: find.byType(DecoratedBox))
+          .first,
+    );
+    expect(
+      [find.byType(SnackBar).evaluate().length, box.bottom <= tester.getRect(check).top],
+      [0, true],
+      reason: 'tap on the off Check: no SnackBar, the reason in a box $box '
+          'above the chip ${tester.getRect(check)}',
+    );
+    await renderShot(tester, '1-check-off');
+    await tester.tapAt(const Offset(180, 60));
+    await tester.pumpAndSettle();
+    expect(find.text(_off), findsNothing, reason: 'tap elsewhere: box closed');
 
     await tester.tap(find.byKey(const ValueKey('option-0')));
     await tester.pump();

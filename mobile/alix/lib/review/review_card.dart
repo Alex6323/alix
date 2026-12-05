@@ -1954,11 +1954,7 @@ class ReviewChip extends StatelessWidget {
         side: BorderSide(color: borderColor),
       ),
       child: InkWell(
-        onTap: reason == null
-            ? onTap
-            : () => ScaffoldMessenger.of(context)
-                ..hideCurrentSnackBar()
-                ..showSnackBar(SnackBar(content: Text(reason))),
+        onTap: reason == null ? onTap : null,
         borderRadius: BorderRadius.circular(10),
         child: Padding(
           padding: EdgeInsets.symmetric(horizontal: dense ? 6 : 15, vertical: 11),
@@ -1983,7 +1979,32 @@ class ReviewChip extends StatelessWidget {
       label: label,
       hint: reason,
       excludeSemantics: true,
-      child: Opacity(opacity: 0.38, child: chip),
+      child: Tooltip(
+        message: reason,
+        triggerMode: TooltipTriggerMode.tap,
+        showDuration: const Duration(seconds: 4),
+        constraints: const BoxConstraints(maxWidth: 232),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          color: theme.scaffoldBackgroundColor,
+          border: Border.all(color: tokens.line),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        textStyle: TextStyle(
+          fontFamily: _sans,
+          fontSize: 13,
+          height: 1.4,
+          color: tokens.text,
+        ),
+        positionDelegate: (position) => positionDependentBox(
+          size: position.overlaySize,
+          childSize: position.tooltipSize,
+          target: position.target,
+          verticalOffset: position.targetSize.height / 2 + 6,
+          preferBelow: false,
+        ),
+        child: Opacity(opacity: 0.38, child: chip),
+      ),
     );
   }
 }
