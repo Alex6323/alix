@@ -398,8 +398,10 @@ cards takes one topic; a long deck takes one per group of related cards.
   ambiguous. Who said it is not a scope: a front names a document or its
   author only when that document is itself what is being learned (a law, a
   specification, a guideline, a quotation).
-- Cards are answerable from memory but not trivial. A hint may make a
-  hard card answerable, never guessable.
+- Cards are answerable from memory but not trivial. A card is also trivial
+  when an earlier front states its answer: move the card before that front,
+  or delete it. When the topic prose states it, change the prose. A hint
+  may make a hard card answerable, never guessable.
 - No yes/no or true/false fronts, and never let the layout hint at the
   answer (such as how many items it has). A front that names or implies
   both alternatives, so the learner only picks one, is a yes/no front. A

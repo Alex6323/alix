@@ -324,6 +324,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Deck-authoring guide: a card is also trivial when an earlier front or the
+  topic prose states its answer; the card moves before that front or goes,
+  or the prose changes. Steers generated decks.
+
 - Phone: a tap on the path above a source excerpt shows the whole path in a
   small box, wrapped when it is long; the next tap closes it. A long path is
   still cut at the start in the header itself.
