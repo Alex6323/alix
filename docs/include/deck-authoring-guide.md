@@ -334,6 +334,10 @@ The cache already holds the value, so the read returns it without a query.
 > Only a miss pays for the database round trip, so the hit rate sets most of the read latency.
 ````
 
+A diagram may appear in an answer when it shows a source-supported relation
+that the answer text does not already state. If it only repeats the text,
+leave it out.
+
 A masked label: the card shows the diagram with one label hidden and asks
 for it. This is the one exception to the cloze rules above: the `## ` line
 is a question rather than the sentence, the fence sits below it, and the

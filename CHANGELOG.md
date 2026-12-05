@@ -324,6 +324,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Deck-authoring guide: a diagram may appear in an answer when it shows a
+  source-supported relation the answer text does not already state; one
+  that only repeats the text is left out. Steers generated decks.
+
 - Deck-authoring guide: except on a masked-label card, a diagram card asks
   the learner to use the picture (explain a relation, follow a path for a
   case) rather than transcribe it, and never asks for an answer visible in
