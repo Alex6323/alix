@@ -391,7 +391,10 @@ cards takes one topic; a long deck takes one per group of related cards.
 **Fronts and answers.**
 
 - One idea per card. The answer must cover exactly what the front asks;
-  move anything extra into the note, or split the card.
+  move anything extra into the note, or split the card. To test an answer,
+  leave out one part at a time: if the rest still answers the front in
+  full, that part is extra. When two parts each say the whole answer, keep
+  one.
 - One expected answer per front. That means one fact, not one wording: a
   front fails only when two answers stating different facts both fit. A
   front that asks for two things at once, in an order the learner has to

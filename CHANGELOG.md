@@ -324,6 +324,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Deck-authoring guide: a test for an answer that says too much. Leave out
+  one part at a time; a part the front is answered without is extra, and of
+  two parts that each say the whole answer one stays. Steers generated decks.
+
 - Deck-authoring guide: a note or the topic prose never shows a case
   together with the outcome a card asks for, and a note never states another
   card's answer. Steers generated decks.
