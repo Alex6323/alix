@@ -1,5 +1,6 @@
 // The Source sheet's header on a cited card names the file as the deck's
-// locator writes it, and a path too long for the line keeps its file name.
+// locator writes it, and a path too long for the line keeps its file name;
+// a tap on the header shows the whole path.
 // Driven through the real WalkScreen and ReviewScreen on the real core.
 import 'dart:io';
 
@@ -16,6 +17,7 @@ import 'package:alix_mobile/walk_screen.dart';
 
 import 'support/app_fonts.dart';
 import 'support/deck_fixture.dart';
+import 'support/review_card_host.dart' show renderShot;
 
 const _short = 'tutorial-sample.py';
 const _long = 'examples/python/greetings/international/tutorial-sample.py';
@@ -75,23 +77,27 @@ void main() {
             }
           }
           await tester.pumpWidget(
-            MaterialApp(
-              theme: alixDark(),
-              home: switch (surface) {
-                _Surface.review => ReviewScreen(
-                  key: ValueKey(root.path),
-                  deckPath: deck,
-                  rootDir: root.path,
-                  depth: ReviewDepth.recall,
-                  supportDir: temp('support'),
-                ),
-                _Surface.walk => WalkScreen(
-                  key: ValueKey(root.path),
-                  deckPath: deck,
-                  rootDir: root.path,
-                  supportDir: temp('support'),
-                ),
-              },
+            RepaintBoundary(
+              key: const ValueKey('shot'),
+              child: MaterialApp(
+                debugShowCheckedModeBanner: false,
+                theme: alixDark(),
+                home: switch (surface) {
+                  _Surface.review => ReviewScreen(
+                    key: ValueKey(root.path),
+                    deckPath: deck,
+                    rootDir: root.path,
+                    depth: ReviewDepth.recall,
+                    supportDir: temp('support'),
+                  ),
+                  _Surface.walk => WalkScreen(
+                    key: ValueKey(root.path),
+                    deckPath: deck,
+                    rootDir: root.path,
+                    supportDir: temp('support'),
+                  ),
+                },
+              ),
             ),
           );
           await tester.pumpAndSettle();
@@ -171,6 +177,53 @@ void main() {
                   '${wider.width} px) would still fit ${box.width} px',
             );
           }
+
+          final at = '${surface.name} $cited';
+          final whole = find.descendant(
+            of: find.byWidgetPredicate(
+              (widget) => widget.runtimeType.toString() == '_TooltipBox',
+            ),
+            matching: find.byType(RichText),
+          );
+          expect(whole, findsNothing, reason: '$at: no box before a tap');
+          await tester.tap(header);
+          await tester.pumpAndSettle();
+          expect(whole, findsOneWidget, reason: '$at, tapped: the box shows');
+          final paragraph = tester.renderObject<RenderParagraph>(whole);
+          final screen = tester.getRect(find.byType(MaterialApp));
+          final shownBox = tester.getRect(whole);
+          expect(
+            (paragraph.text.toPlainText(), paragraph.didExceedMaxLines),
+            (cited, false),
+            reason: '$at, tapped: the box holds the whole cited path',
+          );
+          expect(
+            screen.left <= shownBox.left && shownBox.right <= screen.right,
+            isTrue,
+            reason: '$at, tapped: the box $shownBox lies inside $screen',
+          );
+          if (cited == _long) {
+            expect(
+              paragraph
+                  .getBoxesForSelection(
+                    TextSelection(baseOffset: 0, extentOffset: cited.length),
+                  )
+                  .map((line) => line.top)
+                  .toSet()
+                  .length,
+              greaterThan(1),
+              reason: '$at, tapped: the long path wraps inside the box',
+            );
+          }
+          await renderShot(
+            tester,
+            '7-source-path-${surface.name}-'
+            '${cited == _long ? 'long' : 'short'}',
+          );
+
+          await tester.tapAt(screen.center);
+          await tester.pumpAndSettle();
+          expect(whole, findsNothing, reason: '$at: a tap outside closes it');
         },
       );
     }

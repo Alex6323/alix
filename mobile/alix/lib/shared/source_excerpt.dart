@@ -89,13 +89,27 @@ class _SourcePath extends StatelessWidget {
   Widget build(BuildContext context) {
     final scaler = MediaQuery.textScalerOf(context);
     final painted = DefaultTextStyle.of(context).style.merge(style);
-    return LayoutBuilder(
-      builder: (context, constraints) => Text(
-        _endThatFits(path, painted, scaler, constraints.maxWidth),
-        maxLines: 1,
-        softWrap: false,
-        overflow: TextOverflow.clip,
-        style: style,
+    final theme = Theme.of(context);
+    return Tooltip(
+      message: path,
+      triggerMode: TooltipTriggerMode.tap,
+      showDuration: const Duration(seconds: 8),
+      margin: const EdgeInsets.symmetric(horizontal: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: theme.scaffoldBackgroundColor,
+        border: Border.all(color: theme.alix.line),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      textStyle: style.copyWith(color: theme.alix.text, height: 1.4),
+      child: LayoutBuilder(
+        builder: (context, constraints) => Text(
+          _endThatFits(path, painted, scaler, constraints.maxWidth),
+          maxLines: 1,
+          softWrap: false,
+          overflow: TextOverflow.clip,
+          style: style,
+        ),
       ),
     );
   }

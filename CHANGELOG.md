@@ -324,6 +324,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Phone: a tap on the path above a source excerpt shows the whole path in a
+  small box, wrapped when it is long; the next tap closes it. A long path is
+  still cut at the start in the header itself.
+
 - Phone: a cloze blank in a sentence is as wide as the word it hides, at
   least eight characters, and the revealed word is drawn centred inside the
   blank on one line. The blank keeps its width hidden and revealed, so
