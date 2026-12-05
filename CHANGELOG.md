@@ -324,6 +324,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Phone: while a plain card waits for Reveal, its empty answer area shows a
+  quiet glyph of a person speaking, a cue to say the answer before revealing
+  it. A question that needs the room keeps it and the glyph stays away.
+
 - Deck-authoring guide: a front names a document or its author only when
   that document is itself what is being learned, and a statement too general
   to decide a concrete case is not asked directly. Both steer generated decks.

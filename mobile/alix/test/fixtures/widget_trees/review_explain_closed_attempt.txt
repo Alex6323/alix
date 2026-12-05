@@ -26,23 +26,24 @@ Scaffold
                             Padding(EdgeInsets.zero)
                               ConstrainedBox
                 Stack
-                  SingleChildScrollView
+                  Stack
+                    SingleChildScrollView
+                      Center
+                        ConstrainedBox
+                          SizedBox(width=Infinity, height=null)
+                            Padding(EdgeInsets(20.0, 22.0, 20.0, 8.0)) key=[<'answer-content'>]
+                              Column
+                                Align
+                                  TextButton(enabled=true)
+                                    ConstrainedBox
+                                      Material
+                                        CustomPaint
+                                          InkWell(tap=true, longPress=false)
+                                            Padding(EdgeInsets(12.0, 8.0, 12.0, 8.0))
+                                              Align
+                                                Text("type your answer first")
                     Center
-                      ConstrainedBox
-                        SizedBox(width=Infinity, height=null)
-                          Padding(EdgeInsets(20.0, 22.0, 20.0, 8.0)) key=[<'answer-content'>]
-                            Column
-                              Align
-                                TextButton(enabled=true)
-                                  ConstrainedBox
-                                    Material
-                                      CustomPaint
-                                        InkWell(tap=true, longPress=false)
-                                          Padding(EdgeInsets(12.0, 8.0, 12.0, 8.0))
-                                            Align
-                                              Text("type your answer first")
-                  Center
-                    CustomPaint
+                      CustomPaint
               Padding(EdgeInsets(12.0, 10.0, 12.0, 12.0))
                 SizedBox(width=Infinity, height=null)
                   Wrap

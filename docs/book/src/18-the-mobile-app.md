@@ -136,7 +136,9 @@ decks. Its tutor offers **Ask** (when paired) but not notes or cards.
 The review screen is the web app's loop on a phone: reveal, then grade, or
 pick a choice. Under the card sits the row with the primary action (Reveal,
 then the grades), and under that a bar of glyphs with labels for everything
-else. The card shows the question at the top and the answer below it. A long
+else. The card shows the question at the top and the answer below it; while
+a plain card waits for Reveal, a quiet glyph of a person speaking stands in
+the empty answer area as a cue to say the answer first. A long
 question takes the room the answer is not using, so before the reveal it can
 fill the card; beside a long answer it keeps 38% of the card. A choice card
 that is not answered yet turns this around, because its options are on

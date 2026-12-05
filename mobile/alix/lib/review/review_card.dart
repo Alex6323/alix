@@ -332,12 +332,47 @@ class ReviewCardView extends StatelessWidget {
       ),
       divider: _measured(_divider(tokens), heightFactor: 1),
       answer: _answerAnchor(
-        _region(
-          key: const ValueKey('answer-region'),
-          contentKey: const ValueKey('answer-content'),
-          padding: const EdgeInsets.fromLTRB(20, 22, 20, 8),
-          child: _answer(context, card, tokens, answered: answered),
+        Stack(
+          fit: StackFit.expand,
+          children: [
+            _region(
+              key: const ValueKey('answer-region'),
+              contentKey: const ValueKey('answer-content'),
+              padding: const EdgeInsets.fromLTRB(20, 22, 20, 8),
+              child: _answer(context, card, tokens, answered: answered),
+            ),
+            if (_awaitsFreeRecall)
+              Positioned.fill(child: _recallCue(tokens)),
+          ],
         ),
+      ),
+    );
+  }
+
+  bool get _awaitsFreeRecall =>
+      state.mode == ReviewMode.flip &&
+      !state.introducing &&
+      !revealed &&
+      !_hasChoices &&
+      !_isDrawing;
+
+  Widget _recallCue(AlixTokens tokens) {
+    return IgnorePointer(
+      child: LayoutBuilder(
+        builder: (context, box) {
+          if (box.maxHeight < _recallCueSize + 2 * _recallCueMargin) {
+            return const SizedBox.shrink();
+          }
+          return Center(
+            child: Icon(
+              Icons.record_voice_over_outlined,
+              key: const ValueKey('answer-recall-cue'),
+              size: _recallCueSize,
+              color: tokens.dim,
+              semanticLabel: 'Say the answer, then reveal it',
+            ),
+          );
+        },
       ),
     );
   }
@@ -1914,6 +1949,8 @@ class _CardBodyLayout extends MultiChildRenderObjectWidget {
 }
 
 const double _regionFloor = 0.38;
+const double _recallCueSize = 40;
+const double _recallCueMargin = 16;
 
 class _CardBodyParentData extends ContainerBoxParentData<RenderBox> {
   double? height;

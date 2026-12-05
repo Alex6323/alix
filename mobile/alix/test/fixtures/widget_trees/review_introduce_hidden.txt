@@ -26,15 +26,16 @@ Scaffold
                             Padding(EdgeInsets.zero)
                               ConstrainedBox
                 Stack
-                  SingleChildScrollView
+                  Stack
+                    SingleChildScrollView
+                      Center
+                        ConstrainedBox
+                          SizedBox(width=Infinity, height=null)
+                            Padding(EdgeInsets(20.0, 22.0, 20.0, 8.0)) key=[<'answer-content'>]
+                              Column
+                                SizedBox(width=0.0, height=0.0)
                     Center
-                      ConstrainedBox
-                        SizedBox(width=Infinity, height=null)
-                          Padding(EdgeInsets(20.0, 22.0, 20.0, 8.0)) key=[<'answer-content'>]
-                            Column
-                              SizedBox(width=0.0, height=0.0)
-                  Center
-                    CustomPaint
+                      CustomPaint
               Padding(EdgeInsets(12.0, 10.0, 12.0, 12.0))
                 SizedBox(width=Infinity, height=null)
                   Wrap

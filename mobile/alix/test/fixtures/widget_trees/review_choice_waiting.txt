@@ -26,58 +26,59 @@ Scaffold
                             Padding(EdgeInsets.zero)
                               ConstrainedBox
                 Stack
-                  SingleChildScrollView
-                    Center
-                      ConstrainedBox
-                        SizedBox(width=Infinity, height=null)
-                          Padding(EdgeInsets(20.0, 22.0, 20.0, 8.0)) key=[<'answer-content'>]
-                            Column
+                  Stack
+                    SingleChildScrollView
+                      Center
+                        ConstrainedBox
+                          SizedBox(width=Infinity, height=null)
+                            Padding(EdgeInsets(20.0, 22.0, 20.0, 8.0)) key=[<'answer-content'>]
                               Column
-                                Material key=[<'option-<index>'>]
-                                  InkWell(tap=true, longPress=false)
-                                    Container
-                                      ConstrainedBox
-                                        Padding(EdgeInsets(17.0, 14.0, 17.0, 14.0))
-                                          Row
-                                            Text("<choice-option>")
-                                            SizedBox(width=14.0, height=null)
-                                            Expanded
+                                Column
+                                  Material key=[<'option-<index>'>]
+                                    InkWell(tap=true, longPress=false)
+                                      Container
+                                        ConstrainedBox
+                                          Padding(EdgeInsets(17.0, 14.0, 17.0, 14.0))
+                                            Row
                                               Text("<choice-option>")
-                                SizedBox(width=null, height=10.0)
-                                Material key=[<'option-<index>'>]
-                                  InkWell(tap=true, longPress=false)
-                                    Container
-                                      ConstrainedBox
-                                        Padding(EdgeInsets(17.0, 14.0, 17.0, 14.0))
-                                          Row
-                                            Text("<choice-option>")
-                                            SizedBox(width=14.0, height=null)
-                                            Expanded
+                                              SizedBox(width=14.0, height=null)
+                                              Expanded
+                                                Text("<choice-option>")
+                                  SizedBox(width=null, height=10.0)
+                                  Material key=[<'option-<index>'>]
+                                    InkWell(tap=true, longPress=false)
+                                      Container
+                                        ConstrainedBox
+                                          Padding(EdgeInsets(17.0, 14.0, 17.0, 14.0))
+                                            Row
                                               Text("<choice-option>")
-                                SizedBox(width=null, height=10.0)
-                                Material key=[<'option-<index>'>]
-                                  InkWell(tap=true, longPress=false)
-                                    Container
-                                      ConstrainedBox
-                                        Padding(EdgeInsets(17.0, 14.0, 17.0, 14.0))
-                                          Row
-                                            Text("<choice-option>")
-                                            SizedBox(width=14.0, height=null)
-                                            Expanded
+                                              SizedBox(width=14.0, height=null)
+                                              Expanded
+                                                Text("<choice-option>")
+                                  SizedBox(width=null, height=10.0)
+                                  Material key=[<'option-<index>'>]
+                                    InkWell(tap=true, longPress=false)
+                                      Container
+                                        ConstrainedBox
+                                          Padding(EdgeInsets(17.0, 14.0, 17.0, 14.0))
+                                            Row
                                               Text("<choice-option>")
-                                SizedBox(width=null, height=10.0)
-                                Material key=[<'option-<index>'>]
-                                  InkWell(tap=true, longPress=false)
-                                    Container
-                                      ConstrainedBox
-                                        Padding(EdgeInsets(17.0, 14.0, 17.0, 14.0))
-                                          Row
-                                            Text("<choice-option>")
-                                            SizedBox(width=14.0, height=null)
-                                            Expanded
+                                              SizedBox(width=14.0, height=null)
+                                              Expanded
+                                                Text("<choice-option>")
+                                  SizedBox(width=null, height=10.0)
+                                  Material key=[<'option-<index>'>]
+                                    InkWell(tap=true, longPress=false)
+                                      Container
+                                        ConstrainedBox
+                                          Padding(EdgeInsets(17.0, 14.0, 17.0, 14.0))
+                                            Row
                                               Text("<choice-option>")
-                  Center
-                    CustomPaint
+                                              SizedBox(width=14.0, height=null)
+                                              Expanded
+                                                Text("<choice-option>")
+                    Center
+                      CustomPaint
               SizedBox(width=null, height=0.0)
               SafeArea
                 Padding(EdgeInsets.zero)
