@@ -197,7 +197,8 @@ in the same sheet; **Next hint** adds each later hint below the earlier
 ones, and reopening restores the hints already shown. When both context and
 hints exist, the sheet's selector swaps between them without losing that
 stack. In every form the sheet's text scrolls above a **Close** button
-that stays at the bottom edge. Opening a hint turns a pass on the card into Partial, so once the
+that stays at the bottom edge, and an edge that hides part of the text fades
+out, with the chevron while there is more below. Opening a hint turns a pass on the card into Partial, so once the
 card is answered the context sheet no longer offers hints, and **Got it**
 under such a card is dimmed and switched off: a tap on it says that a hint
 was opened and grades nothing.
@@ -228,7 +229,9 @@ cites it, and one too long for its line is cut at the start, so the file
 name stays in view; a tap on the path shows it whole in a small box that
 closes on the next tap. It reaches the bottom of the
 session header so long lines have more room, and closes with **Close** at
-its bottom edge or a swipe down. An
+its bottom edge or a swipe down. When the excerpts are longer than the
+sheet, the edge that hides part of them fades out, with the chevron while
+there is more below. An
 excerpt from a code file never wraps, and a line wider than the screen
 scrolls sideways; an excerpt from a prose file (`.md`, `.markdown`, `.txt`,
 `.rst`, `.adoc`, `.org`, `.tex`) wraps its long lines under themselves

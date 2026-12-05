@@ -47,6 +47,37 @@ void main() {
         reason: 'at the bottom there is nothing more to see');
   });
 
+  testWidgets('content that fits but scrolls sideways shows no chevron',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            height: 300,
+            child: ScrollWithMoreHint(
+              child: SingleChildScrollView(
+                primary: true,
+                child: SingleChildScrollView(
+                  key: const ValueKey('wide'),
+                  scrollDirection: Axis.horizontal,
+                  child: const SizedBox(height: 100, width: 3000),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(chevronOpacity(tester), 0,
+        reason: 'wide content at its left edge is not content below');
+
+    await tester.drag(find.byKey(const ValueKey('wide')), const Offset(-200, 0));
+    await tester.pumpAndSettle();
+    expect(chevronOpacity(tester), 0,
+        reason: 'wide content part way sideways is not content below');
+  });
+
   testWidgets('growing content brings the chevron back, like a reveal',
       (tester) async {
     await tester.pumpWidget(host(childHeight: 100));

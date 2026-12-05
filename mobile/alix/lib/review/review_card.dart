@@ -2202,6 +2202,7 @@ class _ScrollWithMoreHintState extends State<ScrollWithMoreHint> {
   }
 
   void _update(ScrollMetrics metrics) {
+    if (metrics.axis != Axis.vertical) return;
     final more =
         metrics.hasContentDimensions &&
         metrics.maxScrollExtent > 4 &&
@@ -2736,59 +2737,62 @@ class _ReviewHelpSheetState extends State<ReviewHelpSheet> {
               const SizedBox(height: 6),
             ],
             Flexible(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: _mode == ReviewHelpMode.topic
-                      ? _topicProse(
-                          card,
-                          tokens,
-                          _topicProseStyle(theme, tokens),
-                        )
-                      : [
-                          for (var index = 0; index < opened; index++) ...[
-                            if (index > 0) ...[
-                              const SizedBox(height: 14),
-                              Divider(color: tokens.line),
-                              const SizedBox(height: 14),
-                            ],
-                            KeyedSubtree(
-                              key: ValueKey('opened-hint-$index'),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  for (
-                                    var unitIndex = 0;
-                                    unitIndex < card.hints[index].length;
-                                    unitIndex++
-                                  ) ...[
-                                    if (unitIndex > 0)
-                                      const SizedBox(height: 10),
-                                    unitWidget(
-                                      card.hints[index][unitIndex],
-                                      tokens,
-                                      _topicProseStyle(theme, tokens),
-                                      TextAlign.start,
-                                    ),
+              child: ScrollWithMoreHint(
+                child: SingleChildScrollView(
+                  primary: true,
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: _mode == ReviewHelpMode.topic
+                        ? _topicProse(
+                            card,
+                            tokens,
+                            _topicProseStyle(theme, tokens),
+                          )
+                        : [
+                            for (var index = 0; index < opened; index++) ...[
+                              if (index > 0) ...[
+                                const SizedBox(height: 14),
+                                Divider(color: tokens.line),
+                                const SizedBox(height: 14),
+                              ],
+                              KeyedSubtree(
+                                key: ValueKey('opened-hint-$index'),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                                  children: [
+                                    for (
+                                      var unitIndex = 0;
+                                      unitIndex < card.hints[index].length;
+                                      unitIndex++
+                                    ) ...[
+                                      if (unitIndex > 0)
+                                        const SizedBox(height: 10),
+                                      unitWidget(
+                                        card.hints[index][unitIndex],
+                                        tokens,
+                                        _topicProseStyle(theme, tokens),
+                                        TextAlign.start,
+                                      ),
+                                    ],
                                   ],
-                                ],
+                                ),
                               ),
-                            ),
-                          ],
-                          if (opened < card.hints.length) ...[
-                            const SizedBox(height: 18),
-                            Align(
-                              alignment: Alignment.centerLeft,
-                              child: ReviewChip(
-                                key: const ValueKey('next-hint'),
-                                label: 'Next hint',
-                                kind: ReviewChipKind.primary,
-                                onTap: _nextHint,
+                            ],
+                            if (opened < card.hints.length) ...[
+                              const SizedBox(height: 18),
+                              Align(
+                                alignment: Alignment.centerLeft,
+                                child: ReviewChip(
+                                  key: const ValueKey('next-hint'),
+                                  label: 'Next hint',
+                                  kind: ReviewChipKind.primary,
+                                  onTap: _nextHint,
+                                ),
                               ),
-                            ),
+                            ],
                           ],
-                        ],
+                  ),
                 ),
               ),
             ),
@@ -2964,17 +2968,20 @@ class _SourceSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = Theme.of(context).alix;
-    return SingleChildScrollView(
-      key: const ValueKey('source-sheet'),
-      padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (var index = 0; index < citations.length; index++) ...[
-            if (index > 0) const SizedBox(height: 12),
-            _citation(tokens, citations[index], index),
+    return ScrollWithMoreHint(
+      child: SingleChildScrollView(
+        key: const ValueKey('source-sheet'),
+        primary: true,
+        padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (var index = 0; index < citations.length; index++) ...[
+              if (index > 0) const SizedBox(height: 12),
+              _citation(tokens, citations[index], index),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

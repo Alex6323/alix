@@ -1241,6 +1241,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Mobile: a long context, a stack of hints, or a long source excerpt no longer
+  ends hard at the sheet's lower edge above Close. The edge that hides part
+  of it fades out, with the chevron while there is more below, as on the card
+  and in the notes sheet. A table or code line that scrolls sideways no
+  longer switches that chevron on or off.
+
 - A source excerpt's header names the file as the card's locator writes it
   (`tutorial-sample.py`), not the folder it resolved to on the machine showing
   it, in the web app and on the phone, on cards and in traces. On the phone a
