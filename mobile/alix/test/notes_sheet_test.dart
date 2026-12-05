@@ -260,6 +260,66 @@ void main() {
     },
   );
 
+  testWidgets(
+    'law: a note that continues below the edge of the sheet shows the '
+    'more-below hint until it is scrolled to its end',
+    (tester) async {
+      await _pump(tester, [
+        _note(ReviewBadge.note, _longBody),
+        _note(ReviewBadge.warning, 'Short two.'),
+      ]);
+      double hint() => tester
+          .widget<AnimatedOpacity>(
+            find.descendant(
+              of: _sheet,
+              matching: find.byKey(const ValueKey('more-below')),
+            ),
+          )
+          .opacity;
+
+      final end = _position(tester).maxScrollExtent;
+      expect(end, greaterThan(100), reason: 'fixture: note 0 overflows by $end');
+      expect(
+        hint(),
+        1,
+        reason: 'long note at its top: offset ${_position(tester).pixels} of $end',
+      );
+
+      await tester.drag(_list, const Offset(0, -60));
+      await tester.pumpAndSettle();
+      expect(
+        hint(),
+        1,
+        reason: 'long note part way: offset ${_position(tester).pixels} of $end',
+      );
+
+      _position(tester).jumpTo(end);
+      await tester.pumpAndSettle();
+      expect(
+        hint(),
+        0,
+        reason: 'long note at its end: offset ${_position(tester).pixels} of $end',
+      );
+
+      await tester.tap(_tab(1));
+      await tester.pumpAndSettle();
+      expect(
+        _position(tester).maxScrollExtent,
+        0,
+        reason: 'fixture: the short note does not scroll',
+      );
+      expect(hint(), 0, reason: 'short note: nothing is hidden');
+
+      await tester.tap(_tab(0));
+      await tester.pumpAndSettle();
+      expect(
+        (_position(tester).pixels, hint()),
+        (0.0, 1.0),
+        reason: 'back on the long note: it starts at its top with the hint',
+      );
+    },
+  );
+
   testWidgets('Close closes the sheet', (tester) async {
     await _pump(tester, _five);
     await tester.tap(_close);

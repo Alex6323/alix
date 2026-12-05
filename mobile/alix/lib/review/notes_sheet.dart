@@ -57,10 +57,11 @@ class _NotesSheetState extends State<NotesSheet> {
               ),
             ),
             Flexible(
-              child: KeyedSubtree(
+              child: ScrollWithMoreHint(
                 key: ValueKey(_selected),
                 child: SingleChildScrollView(
                   key: const ValueKey('notes-sheet-list'),
+                  primary: true,
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                   child: notes.isEmpty
                       ? null

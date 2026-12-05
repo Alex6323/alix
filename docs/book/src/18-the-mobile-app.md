@@ -204,7 +204,9 @@ instead, as it does in the web app.
 
 **Notes** opens a card's notes in a sheet; the card itself no longer shows
 them under the answer. The sheet shows one note at a time under its badge
-word, the first when it opens; a long note scrolls on its own. A card with
+word, the first when it opens; a long note scrolls on its own, and an edge
+that hides part of it fades out, with the chevron while there is more
+below. A card with
 several notes gets one tab per note below the note, in reach of the thumb,
 drawn as the badge's glyph in the badge's colour: a tap on a tab shows its
 note, and the underlined tab is the note on screen. **Close** at the bottom
