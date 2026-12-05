@@ -2835,16 +2835,16 @@ Widget _lineWidth(double inset, Widget child) {
   );
 }
 
-Widget reviewNoteBlock(ReviewNoteModel entry, AlixTokens tokens) {
+Widget reviewNoteBody(ReviewNoteModel entry, AlixTokens tokens) {
   final body = TextStyle(color: tokens.dim, fontSize: 15, height: 1.4);
-  return NoteBlock(
-    badge: entry.badge,
+  return Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       for (final (index, note) in entry.units.indexed) ...[
         if (index > 0) const SizedBox(height: 10),
         switch (note) {
           ReviewSentenceModel(:final text, :final runs) => _lineWidth(
-            _noteInset,
+            0,
             runsOrText(runs, text, style: body, wholeCode: true),
           ),
           ReviewCodeModel(:final lines) => codeBlock(lines, tokens.code),

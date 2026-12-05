@@ -243,8 +243,9 @@ instead, as it does in the web app.
 **Ask** reaches the tutor when a paired desktop answers.
 
 **Notes** opens a card's notes in a sheet; the card itself no longer shows
-them under the answer. The sheet shows one note at a time under its badge
-word, the first when it opens; a long note scrolls on its own, and an edge
+them under the answer. The sheet shows one note at a time, the first when
+it opens, and its title is that note's kind (Note, Tip, Important, Warning
+or Caution) in the kind's colour; a long note scrolls on its own, and an edge
 that hides part of it fades out, with the chevron while there is more
 below. A card with
 several notes gets one tab per note below the note, in reach of the thumb,

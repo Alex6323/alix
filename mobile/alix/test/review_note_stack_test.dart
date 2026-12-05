@@ -105,19 +105,22 @@ Widget _sheet(List<ReviewNoteModel> notes, {ThemeData? theme}) => MaterialApp(
   home: Scaffold(body: NotesSheet(notes: notes)),
 );
 
-// A note's own block is the innermost Container around its body: the block
-// carries no width of its own any more, so there is nothing else to key on.
-Finder _noteBox(String body) =>
-    find.ancestor(of: find.text(body), matching: find.byType(Container)).first;
-
-/// The bar is the block's left border, the only decoration a note carries.
-BorderSide _bar(WidgetTester tester, String body) {
-  final box = tester.widget<Container>(_noteBox(body));
-  return ((box.decoration! as BoxDecoration).border! as Border).left;
-}
+List<Decoration> _decorations(String body) => [
+  for (final element
+      in find
+          .ancestor(
+            of: find.text(body),
+            matching: find.descendant(
+              of: find.byKey(const ValueKey('notes-sheet-list')),
+              matching: find.byType(Container),
+            ),
+          )
+          .evaluate())
+    ?(element.widget as Container).decoration,
+];
 
 void main() {
-  testWidgets('each note renders in its own box, one at a time in authored order', (
+  testWidgets('each note shows one at a time in authored order', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -129,11 +132,10 @@ void main() {
 
     expect(find.text('First.'), findsOneWidget, reason: 'the first note opens');
     expect(find.text('Second.'), findsNothing, reason: 'the second waits for its tab');
-    expect(_noteBox('First.'), findsOneWidget, reason: 'the first note has a box');
     await tester.tap(find.byKey(const ValueKey('notes-tab-1')));
     await tester.pump();
     expect(find.text('First.'), findsNothing, reason: 'the first note made room');
-    expect(_noteBox('Second.'), findsOneWidget, reason: 'the second note has a box');
+    expect(find.text('Second.'), findsOneWidget, reason: 'the second note shows');
   });
 
   testWidgets('a quotation inside a note uses the note prose alignment', (
@@ -440,7 +442,7 @@ void main() {
     }
   });
 
-  testWidgets('every badge paints its GitHub colour on the bar and the word', (
+  testWidgets('every badge paints its GitHub colour on the title of its note', (
     tester,
   ) async {
     final attempt = TextEditingController();
@@ -470,30 +472,29 @@ void main() {
         );
         // MaterialApp animates a theme change over several frames.
         await tester.pumpAndSettle();
-        final name = badge.name.toUpperCase();
-        expect(find.text(name), findsOneWidget, reason: '$badge names itself');
-        final bar = _bar(tester, 'Body.');
-        expect(bar.width, 1, reason: '$brightness $badge: the bar is a hairline');
-        expect(
-          bar.color,
-          colours[badge],
-          reason: '$brightness $badge: the bar takes the GitHub colour',
+        final title = tester.widget<Text>(
+          find.byKey(const ValueKey('notes-sheet-title')),
         );
         expect(
-          tester.widget<Text>(find.text(name)).style!.color,
-          colours[badge],
-          reason: '$brightness $badge: the word takes the same colour',
+          (title.data, title.style!.color),
+          (noteBadgeTitle(badge), colours[badge]),
+          reason: '$brightness $badge: the title names the kind in its colour',
         );
         expect(
-          find.text(name),
-          findsOneWidget,
-          reason: '$badge is named once, by the word above the text',
+          find.text(badge.name.toUpperCase()),
+          findsNothing,
+          reason: '$brightness $badge: no badge word above the text',
+        );
+        expect(
+          _decorations('Body.'),
+          isEmpty,
+          reason: '$brightness $badge: no bar at the note',
         );
       }
     }
   });
 
-  testWidgets('a note carries no box and no wash', (
+  testWidgets('a note carries no box, no wash and no bar', (
     tester,
   ) async {
     final attempt = TextEditingController();
@@ -501,12 +502,11 @@ void main() {
 
     await tester.pumpWidget(_sheet([_note('A table column.')]));
 
-    final box = tester.widget<Container>(_noteBox('A table column.'));
-    final decoration = box.decoration! as BoxDecoration;
-    expect(decoration.color, isNull, reason: 'no wash');
-    final border = decoration.border! as Border;
-    expect(border.top, BorderSide.none);
-    expect(border.right, BorderSide.none);
-    expect(border.bottom, BorderSide.none);
+    expect(find.text('A table column.'), findsOneWidget, reason: 'the note');
+    expect(
+      _decorations('A table column.'),
+      isEmpty,
+      reason: 'no box, no wash and no bar around the note',
+    );
   });
 }

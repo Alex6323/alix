@@ -426,8 +426,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   cloze blanks are not marked yet.
 
 - Phone: the notes sheet shows one note at a time instead of all of them
-  stacked. The tabs sit below the note, in reach of the thumb, and a tap on a
-  tab shows its note. The sheet closes with a Close button at its bottom
+  stacked. The sheet's title is the kind of the note on screen ("Note",
+  "Tip", "Important", "Warning" or "Caution") in that kind's colour, in
+  place of the "Notes" title, the badge word above the note and the coloured
+  bar at its left; the note starts at the title's left edge. The tabs sit
+  below the note, in reach of the thumb, and a tap on a tab shows its note
+  and its title. The sheet closes with a Close button at its bottom
   edge and has no close mark.
 
 - Phone: the context and hints sheet closes with a Close button at its

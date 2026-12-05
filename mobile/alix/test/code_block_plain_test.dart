@@ -70,7 +70,7 @@ void main() {
       (
         'a note',
         _surface(
-          reviewNoteBlock(
+          reviewNoteBody(
             ReviewNoteModel(badge: ReviewBadge.note, units: _units()),
             _tokens,
           ),

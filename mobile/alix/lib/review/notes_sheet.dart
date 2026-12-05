@@ -21,6 +21,14 @@ IconData noteBadgeGlyph(ReviewBadge badge) => switch (badge) {
   ReviewBadge.caution => Icons.report_outlined,
 };
 
+String noteBadgeTitle(ReviewBadge badge) => switch (badge) {
+  ReviewBadge.note => 'Note',
+  ReviewBadge.tip => 'Tip',
+  ReviewBadge.important => 'Important',
+  ReviewBadge.warning => 'Warning',
+  ReviewBadge.caution => 'Caution',
+};
+
 /// One note of a card at a time, with one tab per note below it when there
 /// are several.
 class NotesSheet extends StatefulWidget {
@@ -40,6 +48,8 @@ class _NotesSheetState extends State<NotesSheet> {
     final theme = Theme.of(context);
     final tokens = theme.alix;
     final notes = widget.notes;
+    final shown = notes.isEmpty ? null : notes[_selected];
+    final kind = shown == null ? 'Notes' : noteBadgeTitle(shown.badge);
     return SafeArea(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(8, 8, 8, 20),
@@ -51,9 +61,14 @@ class _NotesSheetState extends State<NotesSheet> {
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 12, 12, 14),
               child: Text(
-                'Notes',
+                kind,
                 key: const ValueKey('notes-sheet-title'),
-                style: theme.textTheme.titleMedium,
+                semanticsLabel: shown == null ? null : 'Notes: $kind',
+                style: theme.textTheme.titleMedium?.copyWith(
+                  color: shown == null
+                      ? null
+                      : badgeColour(shown.badge, theme.brightness),
+                ),
               ),
             ),
             Flexible(
@@ -63,9 +78,7 @@ class _NotesSheetState extends State<NotesSheet> {
                   key: const ValueKey('notes-sheet-list'),
                   primary: true,
                   padding: const EdgeInsets.symmetric(horizontal: 12),
-                  child: notes.isEmpty
-                      ? null
-                      : reviewNoteBlock(notes[_selected], tokens),
+                  child: shown == null ? null : reviewNoteBody(shown, tokens),
                 ),
               ),
             ),

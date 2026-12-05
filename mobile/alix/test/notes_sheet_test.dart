@@ -9,6 +9,11 @@ import 'package:alix_mobile/review/review_models.dart';
 import 'package:alix_mobile/shared/inline_models.dart';
 import 'package:alix_mobile/theme.dart';
 
+import 'support/app_fonts.dart';
+import 'support/review_card_host.dart' show renderShot;
+
+const _titles = ['Note', 'Tip', 'Important', 'Warning', 'Caution'];
+
 ReviewNoteModel _note(ReviewBadge badge, String text) => ReviewNoteModel(
   badge: badge,
   units: [
@@ -31,11 +36,15 @@ Future<void> _pump(WidgetTester tester, List<ReviewNoteModel> notes) async {
   addTearDown(tester.view.reset);
   final navigator = GlobalKey<NavigatorState>();
   await tester.pumpWidget(
-    MaterialApp(
-      key: UniqueKey(),
-      navigatorKey: navigator,
-      theme: alixDark(),
-      home: const SizedBox.shrink(),
+    RepaintBoundary(
+      key: const ValueKey('shot'),
+      child: MaterialApp(
+        key: UniqueKey(),
+        debugShowCheckedModeBanner: false,
+        navigatorKey: navigator,
+        theme: alixDark(),
+        home: const SizedBox.shrink(),
+      ),
     ),
   );
   navigator.currentState!.push(
@@ -59,6 +68,48 @@ final _sheet = find.byType(NotesSheet);
 final _list = find.byKey(const ValueKey('notes-sheet-list'));
 final _tabs = find.byKey(const ValueKey('notes-sheet-tabs'));
 final _close = find.byKey(const ValueKey('notes-sheet-close'));
+final _title = find.byKey(const ValueKey('notes-sheet-title'));
+
+void _expectTitle(WidgetTester tester, ReviewBadge badge, String step) {
+  final kind = _titles[badge.index];
+  final title = tester.widget<Text>(_title);
+  final medium = Theme.of(tester.element(_title)).textTheme.titleMedium!;
+  expect(
+    [title.data, title.style?.color, title.style?.fontSize, title.style?.fontWeight],
+    [kind, badgeColour(badge, Brightness.dark), medium.fontSize, medium.fontWeight],
+    reason: '$step: the title is the kind, in its colour, at the title size',
+  );
+  expect(
+    tester.getSemantics(_title).label,
+    'Notes: $kind',
+    reason: '$step: the sheet is announced as notes',
+  );
+  expect(
+    [
+      for (final word in ['Notes', badge.name.toUpperCase()])
+        find.descendant(of: _sheet, matching: find.text(word)).evaluate().length,
+    ],
+    [0, 0],
+    reason: '$step: no "Notes" title and no badge word',
+  );
+}
+
+void _expectFlush(WidgetTester tester, String body, String step) {
+  final title = tester.getRect(_title);
+  final text = tester.getRect(find.text(body, findRichText: true));
+  expect(
+    text.left,
+    title.left,
+    reason: '$step: the note $text starts at the left edge of the title $title',
+  );
+  final bars = find
+      .descendant(of: _list, matching: find.byType(Container))
+      .evaluate()
+      .map((element) => (element.widget as Container).decoration)
+      .whereType<BoxDecoration>()
+      .where((decoration) => decoration.border != null);
+  expect(bars, isEmpty, reason: '$step: no bar at the note');
+}
 
 Color _underline(WidgetTester tester, int index) {
   final box = tester.widget<Container>(
@@ -116,11 +167,15 @@ void _expectCloseAtTheBottom(WidgetTester tester, String step) {
 }
 
 void main() {
+  setUpAll(loadAppFonts);
+
   testWidgets('one tab per note, each with its badge glyph and colour', (
     tester,
   ) async {
     await _pump(tester, _five);
-    expect(find.text('Notes'), findsOneWidget, reason: 'the title');
+    final handle = tester.ensureSemantics();
+    _expectTitle(tester, ReviewBadge.note, 'opened');
+    handle.dispose();
     for (final (index, badge) in ReviewBadge.values.indexed) {
       final icon = tester.widget<Icon>(
         find.descendant(of: _tab(index), matching: find.byType(Icon)),
@@ -177,11 +232,13 @@ void main() {
           );
         }
         expect(
-          find.descendant(of: _list, matching: find.byType(NoteBlock)),
+          find.descendant(of: _list, matching: find.text(_body(ReviewBadge.values[shown]))),
           findsOneWidget,
-          reason: '$step: one note in the scroll view',
+          reason: '$step: the note is in the scroll view',
         );
-        expect(find.byType(NoteBlock), findsOneWidget, reason: '$step: one note in the sheet');
+        expect(find.byType(NoteBlock), findsNothing, reason: '$step: no bar and badge block');
+        _expectTitle(tester, ReviewBadge.values[shown], step);
+        _expectFlush(tester, _body(ReviewBadge.values[shown]), step);
         expect(_underlined(tester, 5), [shown], reason: '$step: the underlined tab');
         expect(_selected(tester, 5), [shown], reason: '$step: the tab announced as selected');
 
@@ -211,6 +268,10 @@ void main() {
     expect(_tabs, findsNothing, reason: 'no tab row');
     expect(_tab(0), findsNothing, reason: 'no tab');
     expect(find.text('One note.'), findsOneWidget, reason: 'the note');
+    final handle = tester.ensureSemantics();
+    _expectTitle(tester, ReviewBadge.tip, 'one note');
+    handle.dispose();
+    _expectFlush(tester, 'One note.', 'one note');
     expect(
       tester.getRect(_close).top,
       greaterThanOrEqualTo(tester.getRect(_list).bottom),
@@ -319,6 +380,30 @@ void main() {
       );
     },
   );
+
+  testWidgets('renders: a plain note, a warning, and three notes on tab 2', (
+    tester,
+  ) async {
+    const plain =
+        'A Copy type is duplicated bit by bit, so the old binding stays '
+        'usable after the assignment.';
+    const warning =
+        'Implementing Drop for a type rules out Copy for it: the compiler '
+        'rejects a type that has both.';
+    await _pump(tester, [_note(ReviewBadge.note, plain)]);
+    await renderShot(tester, '4-note-plain');
+    await _pump(tester, [_note(ReviewBadge.warning, warning)]);
+    await renderShot(tester, '4-note-warning');
+    await _pump(tester, [
+      _note(ReviewBadge.note, plain),
+      _note(ReviewBadge.tip, 'Clone is the explicit way to duplicate.'),
+      _note(ReviewBadge.caution, warning),
+    ]);
+    await tester.tap(_tab(1));
+    await tester.pumpAndSettle();
+    expect(tester.widget<Text>(_title).data, 'Tip', reason: 'tab 2 of three');
+    await renderShot(tester, '4-notes-three-second-tab');
+  });
 
   testWidgets('Close closes the sheet', (tester) async {
     await _pump(tester, _five);
