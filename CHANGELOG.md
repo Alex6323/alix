@@ -324,6 +324,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Deck-authoring guide: outside the required cases, a diagram is added only
+  for a conditional path whose order matters or an existing diagram whose
+  spatial relation teaches more than prose; a list or table is not redrawn
+  as boxes, and a diagram card asks a relation no other card asks. Steers
+  generated decks.
+
 - Deck-authoring guide and the book's directive table no longer say a
   topic's context is never shown while answering: it is not printed on the
   card, and the learner opens it on demand, also while answering.

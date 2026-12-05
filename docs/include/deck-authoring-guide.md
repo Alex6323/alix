@@ -290,10 +290,16 @@ installed; everywhere else the learner sees the fence as a code block. You
 need not know which the learner gets: write each fence so it
 also reads sensibly as source text. Material that describes a process
 with a branch or a way back, a lifecycle, or an exchange between parties
-gets at least one diagram card, besides its other cards; other material
-gets a diagram only where a picture teaches a relation better than text.
-One branch or one way back is enough; steps in one line with neither suit
-`reveal: line` instead.
+gets at least one diagram card, besides its other cards. One branch or one
+way back is enough; steps in one line with neither suit `reveal: line`
+instead. Outside the required cases above, add a diagram only when the
+source gives either a conditional path whose order matters or an existing
+diagram whose spatial relation teaches more clearly than prose. Do not
+search every topic for one; many need none. A list, hierarchy, comparison,
+table, or code block is not made useful merely by redrawing it as boxes. A
+diagram card must ask a relation with an answer distinct from every other
+card's; if two cards test the same fact, keep the card that tests it
+better.
 
 - Draw only steps and arrows the source states. Add no step, order or
   branch of your own.
