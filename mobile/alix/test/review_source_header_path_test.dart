@@ -4,6 +4,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:alix_mobile/review/review_models.dart';
@@ -122,13 +123,17 @@ void main() {
                 'with the file name $_short',
           );
           final box = tester.getSize(header);
-          final painted = tester.getSize(text);
+          final needed = tester
+              .renderObject<RenderParagraph>(
+                find.descendant(of: text, matching: find.byType(RichText)),
+              )
+              .getMaxIntrinsicWidth(double.infinity);
           expect(
-            painted.width,
+            needed,
             lessThanOrEqualTo(box.width),
             reason:
-                '${surface.name} $cited: "$shown" is ${painted.width} px in '
-                'a ${box.width} px header',
+                '${surface.name} $cited: "$shown" needs $needed px and is '
+                'clipped in a ${box.width} px header',
           );
           if (cited == _short) {
             expect(
@@ -148,7 +153,12 @@ void main() {
             final wider = TextPainter(
               text: TextSpan(
                 text: '…$next',
-                style: tester.widget<Text>(text).style,
+                style: tester
+                    .widget<RichText>(
+                      find.descendant(of: text, matching: find.byType(RichText)),
+                    )
+                    .text
+                    .style,
               ),
               maxLines: 1,
               textDirection: TextDirection.ltr,

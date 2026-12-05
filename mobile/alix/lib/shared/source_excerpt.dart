@@ -88,9 +88,10 @@ class _SourcePath extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scaler = MediaQuery.textScalerOf(context);
+    final painted = DefaultTextStyle.of(context).style.merge(style);
     return LayoutBuilder(
       builder: (context, constraints) => Text(
-        _endThatFits(path, style, scaler, constraints.maxWidth),
+        _endThatFits(path, painted, scaler, constraints.maxWidth),
         maxLines: 1,
         softWrap: false,
         overflow: TextOverflow.clip,
