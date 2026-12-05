@@ -137,8 +137,9 @@ The review screen is the web app's loop on a phone: reveal, then grade, or
 pick a choice. Under the card sits the row with the primary action (Reveal,
 then the grades), and under that a bar of glyphs with labels for everything
 else. The card shows the question at the top and the answer below it; while
-a plain card waits for Reveal, a quiet glyph of a person speaking stands in
-the empty answer area as a cue to say the answer first. Once the card is
+a plain card waits for Reveal, a small faint glyph of a person speaking
+stands in the empty answer area as a cue to say the answer first; a
+line-by-line card shows it until its first line is revealed. Once the card is
 answered the question is drawn fainter, so the answer is what the eye lands
 on. A long
 question takes the room the answer is not using, so before the reveal it can

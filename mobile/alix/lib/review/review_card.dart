@@ -353,11 +353,14 @@ class ReviewCardView extends StatelessWidget {
   }
 
   bool get _awaitsFreeRecall =>
-      state.mode == ReviewMode.flip &&
       !state.introducing &&
-      !revealed &&
       !_hasChoices &&
-      !_isDrawing;
+      !_isDrawing &&
+      switch (state.mode) {
+        ReviewMode.flip => !revealed,
+        ReviewMode.lineByLine => revealedLines == 0,
+        _ => false,
+      };
 
   Widget _recallCue(AlixTokens tokens) {
     return IgnorePointer(
@@ -371,7 +374,7 @@ class ReviewCardView extends StatelessWidget {
               Icons.record_voice_over_outlined,
               key: const ValueKey('answer-recall-cue'),
               size: _recallCueSize,
-              color: tokens.dim,
+              color: tokens.dim.withValues(alpha: 0.45),
               semanticLabel: 'Say the answer, then reveal it',
             ),
           );
@@ -1952,7 +1955,7 @@ class _CardBodyLayout extends MultiChildRenderObjectWidget {
 const double _regionFloor = 0.38;
 const double _answeredQuestionOpacity = 0.62;
 const double _questionCodeSize = 13;
-const double _recallCueSize = 40;
+const double _recallCueSize = 28;
 const double _recallCueMargin = 16;
 
 class _CardBodyParentData extends ContainerBoxParentData<RenderBox> {

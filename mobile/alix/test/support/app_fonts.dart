@@ -13,6 +13,9 @@ Future<void> loadAppFonts() async {
   for (final weight in const ['400', '600']) {
     mono.addFont(bytes('assets/fonts/ibm-plex-mono-$weight.ttf'));
   }
+  final icons = FontLoader('MaterialIcons')
+    ..addFont(bytes('build/unit_test_assets/fonts/MaterialIcons-Regular.otf'));
   await sans.load();
   await mono.load();
+  await icons.load();
 }

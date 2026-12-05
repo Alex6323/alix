@@ -37,6 +37,10 @@ Scaffold
                                 Column
                     Center
                       CustomPaint
+                  Center
+                    Icon(f2f3) key=[<'answer-recall-cue'>]
+                      SizedBox(width=28.0, height=28.0)
+                        Center
               Padding(EdgeInsets(12.0, 10.0, 12.0, 12.0))
                 SizedBox(width=Infinity, height=null)
                   Wrap

@@ -324,6 +324,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Phone: the speaking-person glyph on a card waiting for Reveal is smaller
+  and fainter, and a line-by-line card now shows it too, until its first
+  line is revealed.
+
 - Phone: inline code in a question is set at 13 px on the baseline of the
   23 px question text around it, instead of at the question's own size.
 

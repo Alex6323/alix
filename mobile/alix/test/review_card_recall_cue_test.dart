@@ -8,6 +8,7 @@ import 'package:alix_mobile/shared/inline_models.dart';
 import 'package:alix_mobile/theme.dart';
 
 import 'support/app_fonts.dart';
+import 'support/review_card_host.dart';
 
 const _cue = ValueKey('answer-recall-cue');
 
@@ -27,6 +28,7 @@ class _Row {
     this.choices,
     this.cloze = false,
     this.questionHeight,
+    this.revealedLines = 0,
   });
 
   final String name;
@@ -40,6 +42,7 @@ class _Row {
   final List<String>? choices;
   final bool cloze;
   final double? questionHeight;
+  final int revealedLines;
 }
 
 Widget _card(_Row row, TextEditingController attempt) {
@@ -93,7 +96,7 @@ Widget _card(_Row row, TextEditingController attempt) {
       body: ReviewCardView(
         state: state,
         revealed: row.revealed,
-        revealedLines: 0,
+        revealedLines: row.revealedLines,
         choice: null,
         multiChoice: null,
         multiSelected: const {},
@@ -163,7 +166,17 @@ final _rows = [
     shown: false,
     mode: ReviewMode.explain,
   ),
-  const _Row('a line by line card', shown: false, mode: ReviewMode.lineByLine),
+  const _Row(
+    'a line by line card before its first line',
+    shown: true,
+    mode: ReviewMode.lineByLine,
+  ),
+  const _Row(
+    'a line by line card with a line shown',
+    shown: false,
+    mode: ReviewMode.lineByLine,
+    revealedLines: 1,
+  ),
   const _Row('a draw card', shown: false, input: ReviewInput.draw),
   _Row(
     'a medium question',
@@ -245,10 +258,14 @@ void main() {
         final tokens = Theme.of(tester.element(cue)).alix;
         expect(
           (icon.icon, icon.size, icon.color),
-          (Icons.record_voice_over_outlined, 40.0, tokens.dim),
+          (
+            Icons.record_voice_over_outlined,
+            28.0,
+            tokens.dim.withValues(alpha: 0.45),
+          ),
           reason:
               '${row.name}, look: ${icon.icon} at ${icon.size} in '
-              '${icon.color}, the hide sheet glyph is 40 in ${tokens.dim}',
+              '${icon.color}, wanted 28 in ${tokens.dim} at 45%',
         );
         expect(
           find.ancestor(of: cue, matching: find.byType(GestureDetector)),
@@ -258,4 +275,40 @@ void main() {
       },
     );
   }
+
+  testWidgets('renders the recall cue when ALIX_RENDER_DIR is set', (
+    tester,
+  ) async {
+    usePhoneScreen(tester);
+    final attempt = TextEditingController();
+    addTearDown(attempt.dispose);
+    const answer = 'Its owner going out of scope.';
+    final card = ReviewCardModel(
+      front: 'What ends a value?',
+      frontRuns: [run('What ends a value?')],
+      back: const [answer],
+      backRuns: [
+        [run(answer)],
+      ],
+      backUnits: [
+        sentence([run(answer)]),
+      ],
+      answerSteps: const [ReviewAnswerLineModel(backFrom: 0, backTo: 1)],
+      reshaped: false,
+      note: const [],
+      images: const [],
+      imagesBack: const [],
+    );
+    for (final (name, mode) in [
+      ('flip', ReviewMode.flip),
+      ('line-by-line', ReviewMode.lineByLine),
+    ]) {
+      await tester.pumpWidget(
+        reviewCardHost(reviewState(card, mode: mode), attempt: attempt),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(_cue), findsOneWidget, reason: name);
+      await renderShot(tester, '4-recall-cue-$name');
+    }
+  });
 }
