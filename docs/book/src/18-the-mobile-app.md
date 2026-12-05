@@ -151,7 +151,9 @@ scrolls on its own past its space: an edge that hides something fades out,
 with a small chevron under the fade while there is more below. Inline code
 in a question, an answer or a note is never broken across lines when it fits
 on one: it moves to the next line whole. Inline code longer than one line is
-shown as a code block between the text before and after it. A fenced code
+shown as a code block between the text before and after it. Inline code in
+the large question text is set smaller than the words around it, on the same
+baseline. A fenced code
 block wraps a line too long for the card, and every wrapped continuation
 starts with a small dim arrow so that it is not read as a new line; a code
 block with cloze blanks, and inline code shown as a block, wrap without the

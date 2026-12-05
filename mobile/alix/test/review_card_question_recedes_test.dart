@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:alix_mobile/shared/code_block.dart';
+import 'package:alix_mobile/shared/inline_models.dart';
+
 import 'package:alix_mobile/review/review_models.dart';
 
 import 'support/app_fonts.dart';
@@ -9,15 +12,20 @@ import 'support/review_card_host.dart';
 const _question = 'What ends the life of a value?';
 const _answer = 'Its owner going out of scope.';
 
-ReviewCardModel _card() => ReviewCardModel(
+ReviewCardModel _card({
+  List<InlineRunModel>? front,
+  bool frontUnits = false,
+  List<InlineRunModel>? back,
+}) => ReviewCardModel(
   front: _question,
-  frontRuns: [run(_question)],
+  frontRuns: front ?? [run(_question)],
+  frontUnits: frontUnits ? [sentence(front!)] : null,
   back: const [_answer],
   backRuns: [
-    [run(_answer)],
+    back ?? [run(_answer)],
   ],
   backUnits: [
-    sentence([run(_answer)]),
+    sentence(back ?? [run(_answer)]),
   ],
   answerSteps: const [ReviewAnswerLineModel(backFrom: 0, backTo: 1)],
   reshaped: false,
@@ -114,5 +122,63 @@ void main() {
         await renderShot(tester, '3-question-recedes-waiting');
       }
     }
+  });
+
+  testWidgets('law: inline code in the question prose is 13 px in the same '
+      'line of text; the prose keeps 23 px w600 and answer code its size', (
+    tester,
+  ) async {
+    usePhoneScreen(tester);
+    final attempt = TextEditingController();
+    addTearDown(attempt.dispose);
+    final front = [run('What does '), run('drop', code: true), run(' end?')];
+    final back = [run('The life of '), run('value', code: true), run('.')];
+
+    List<(String?, String?, double?, FontWeight?)> spans(String text) {
+      final paragraph = tester.widget<RichText>(
+        find.textContaining(text, findRichText: true),
+      );
+      final found = <(String?, String?, double?, FontWeight?)>[];
+      final root = paragraph.text.style;
+      paragraph.text.visitChildren((span) {
+        if (span is TextSpan && span.text != null) {
+          final style = root?.merge(span.style) ?? span.style;
+          found.add((
+            span.text,
+            style?.fontFamily,
+            style?.fontSize,
+            style?.fontWeight,
+          ));
+        }
+        return true;
+      });
+      return found;
+    }
+
+    for (final (name, units) in [('runs', false), ('units', true)]) {
+      await tester.pumpWidget(
+        reviewCardHost(
+          reviewState(_card(front: front, frontUnits: units, back: back)),
+          attempt: attempt,
+          revealed: true,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        spans('What does '),
+        [
+          ('What does ', 'IBM Plex Sans', 23.0, FontWeight.w600),
+          ('drop', codeBlockFontFamily, 13.0, FontWeight.w600),
+          (' end?', 'IBM Plex Sans', 23.0, FontWeight.w600),
+        ],
+        reason: 'a question given as $name',
+      );
+      expect(
+        spans('The life of ')[1],
+        ('value', codeBlockFontFamily, 18.0, FontWeight.w500),
+        reason: 'a question given as $name: the answer code',
+      );
+    }
+    await renderShot(tester, '3-question-inline-code');
   });
 }

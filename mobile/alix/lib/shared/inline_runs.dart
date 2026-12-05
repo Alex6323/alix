@@ -79,6 +79,7 @@ class InlineRuns extends StatelessWidget {
     this.askedHoleSpanBuilder,
     this.maxLines,
     this.wholeCode = false,
+    this.codeFontSize,
   });
 
   final List<InlineRunModel> runs;
@@ -90,6 +91,7 @@ class InlineRuns extends StatelessWidget {
   final AskedHoleSpanBuilder? askedHoleSpanBuilder;
   final int? maxLines;
   final bool wholeCode;
+  final double? codeFontSize;
 
   @override
   Widget build(BuildContext context) {
@@ -391,6 +393,8 @@ class InlineRuns extends StatelessWidget {
     ];
     final scriptSize = (run.sub || run.sup)
         ? (style.fontSize ?? 14) * 0.75
+        : run.code
+        ? codeFontSize ?? style.fontSize
         : style.fontSize;
     return style.copyWith(
       color: run.answer && blankColor != null

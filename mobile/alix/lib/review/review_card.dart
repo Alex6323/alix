@@ -650,6 +650,7 @@ class ReviewCardView extends StatelessWidget {
         tokens: tokens,
         askedHoleSpanBuilder: askedHoleSpanBuilder,
         wholeCode: true,
+        codeFontSize: _questionCodeSize,
       );
     }
     return Column(
@@ -667,6 +668,7 @@ class ReviewCardView extends StatelessWidget {
               tokens: tokens,
               askedHoleSpanBuilder: askedHoleSpanBuilder,
               wholeCode: true,
+              codeFontSize: _questionCodeSize,
             ),
             ReviewCodeModel(:final lines) => codeBlock(
               lines,
@@ -1949,6 +1951,7 @@ class _CardBodyLayout extends MultiChildRenderObjectWidget {
 
 const double _regionFloor = 0.38;
 const double _answeredQuestionOpacity = 0.62;
+const double _questionCodeSize = 13;
 const double _recallCueSize = 40;
 const double _recallCueMargin = 16;
 

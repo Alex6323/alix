@@ -190,6 +190,7 @@ Widget runsOrText(
   AskedHoleSpanBuilder? askedHoleSpanBuilder,
   int? maxLines,
   bool wholeCode = false,
+  double? codeFontSize,
 }) {
   final effectiveStyle = style ?? const TextStyle();
   if (runs == null) {
@@ -211,6 +212,7 @@ Widget runsOrText(
     askedHoleSpanBuilder: askedHoleSpanBuilder,
     maxLines: maxLines,
     wholeCode: wholeCode,
+    codeFontSize: codeFontSize,
   );
 }
 

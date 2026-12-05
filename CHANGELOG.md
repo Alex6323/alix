@@ -324,6 +324,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Phone: inline code in a question is set at 13 px on the baseline of the
+  23 px question text around it, instead of at the question's own size.
+
 - Phone: once a card is answered (revealed, checked, or a choice picked) its
   question is drawn at 62% strength, so the answer stands out against it.
   The gaps at the line between the two are rebalanced: 20 px under the
