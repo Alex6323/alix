@@ -192,7 +192,9 @@ answer. A tap on the sheet, or a swipe down, brings the answer back.
 
 **Source**, on a cited card, opens a sheet that stacks every cited path and
 numbered excerpt, or its error when the excerpt is unavailable, using the
-same editor-style presentation as a trace. It reaches the bottom of the
+same editor-style presentation as a trace. A path is shown as the deck
+cites it, and one too long for its line is cut at the start, so the file
+name stays in view. It reaches the bottom of the
 session header so long lines have more room, and closes with **Close** at
 its bottom edge or a swipe down. An
 excerpt from a code file never wraps, and a line wider than the screen

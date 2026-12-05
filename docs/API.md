@@ -1058,8 +1058,9 @@ authored `[!NOTE]`. A client that renders no badge styling still renders
 `locator: string` is the citation's `at:` label as the deck writes it:
 `<key>:<path>[:<lines>]` under one of the deck's `cite:` roots, or the bare
 `<key>` of a frozen URL passage; a frozen excerpt keeps the same label.
-`excerpt: ExcerptDto?` is that locator's resolved source panel (for a frozen
-excerpt its `path` is the cited path, never the asset object). `error: string?` explains why this locator could not resolve or why its
+`excerpt: ExcerptDto?` is that locator's resolved source panel (its `path` is
+the cited path as the locator writes it, never the file's location on the
+server and never the asset object). `error: string?` explains why this locator could not resolve or why its
 fingerprint no longer matches. A mismatched, missing, or ambiguous fingerprint
 never returns newly addressed source lines. Exactly one of `excerpt` and
 `error` is normally non-null when source access is configured.
@@ -1189,7 +1190,8 @@ the fence's mermaid source as `alt`. Example payload:
 ### ExcerptDto / LineDto
 
 `ExcerptDto`: `path: string`, `lines: [{n: number, text: string}]`,
-`truncated: bool`, `prose: bool`. `prose` is true when the cited file's
+`truncated: bool`, `prose: bool`. `path` is the path the locator cites under
+its root (the root's url for a frozen url passage), for display. `prose` is true when the cited file's
 extension is `md`, `markdown`, `txt`, `rst`, `adoc`, `org` or `tex`
 (compared without case); a client may wrap the lines of a prose excerpt and
 keeps the lines of any other excerpt unbroken.

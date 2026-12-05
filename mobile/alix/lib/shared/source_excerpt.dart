@@ -53,10 +53,9 @@ Widget sourceExcerptBlock(
       children: [
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-          child: Text(
-            path,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+          child: _SourcePath(
+            key: const ValueKey('source-path'),
+            path: path,
             style: TextStyle(
               fontFamily: _mono,
               fontSize: 11,
@@ -78,6 +77,60 @@ Widget sourceExcerptBlock(
       ],
     ),
   );
+}
+
+class _SourcePath extends StatelessWidget {
+  const _SourcePath({super.key, required this.path, required this.style});
+
+  final String path;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) {
+    final scaler = MediaQuery.textScalerOf(context);
+    return LayoutBuilder(
+      builder: (context, constraints) => Text(
+        _endThatFits(path, style, scaler, constraints.maxWidth),
+        maxLines: 1,
+        softWrap: false,
+        overflow: TextOverflow.clip,
+        style: style,
+      ),
+    );
+  }
+}
+
+String _endThatFits(
+  String path,
+  TextStyle style,
+  TextScaler scaler,
+  double width,
+) {
+  bool fits(String text) {
+    final painter = TextPainter(
+      text: TextSpan(text: text, style: style),
+      maxLines: 1,
+      textScaler: scaler,
+      textDirection: TextDirection.ltr,
+    )..layout();
+    final fitted = painter.width <= width;
+    painter.dispose();
+    return fitted;
+  }
+
+  if (fits(path)) return path;
+  final characters = path.characters.toList();
+  var dropped = 1;
+  var allDropped = characters.length;
+  while (dropped < allDropped) {
+    final middle = (dropped + allDropped) ~/ 2;
+    if (fits('…${characters.skip(middle).join()}')) {
+      allDropped = middle;
+    } else {
+      dropped = middle + 1;
+    }
+  }
+  return '…${characters.skip(dropped).join()}';
 }
 
 Widget _sourceLines(

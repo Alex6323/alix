@@ -1185,6 +1185,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- A source excerpt's header names the file as the card's locator writes it
+  (`tutorial-sample.py`), not the folder it resolved to on the machine showing
+  it, in the web app and on the phone, on cards and in traces. On the phone a
+  path too long for the line is cut at its start, so the file name stays in
+  view. `ExcerptDto.path` carries the cited path for every excerpt, as it
+  already did for a frozen one.
+
 - A note or answer sentence with a quoted or bracketed question or exclamation
   in the middle (`No runtime "is it set yet?" flag is needed`) no longer
   splits into two paragraphs after the closing quote.

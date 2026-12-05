@@ -281,14 +281,12 @@ impl CitationRoots {
         }
     }
 
-    /// The excerpt as a reader sees it: a frozen excerpt's path is the cited
-    /// path (or the url root of a passage), never the asset object.
+    /// The excerpt as a reader sees it: its path is the cited path (or the
+    /// url root of a passage), never the resolved file or the asset object.
     pub fn checked_excerpt(&self, citation: &SourceCitation) -> Result<Excerpt> {
         match self.inspect_citation(citation)? {
             CitationIntegrity::Current(mut excerpt) => {
-                if citation.asset.is_some() {
-                    excerpt.path = self.display_path(&citation.locator);
-                }
+                excerpt.path = self.display_path(&citation.locator);
                 Ok(excerpt)
             }
             CitationIntegrity::Unfingerprinted { .. } => bail!(
@@ -686,6 +684,25 @@ mod tests {
             panic!("duplicate excerpts should be ambiguous");
         };
         assert_eq!("`src:code.rs:1`, `src:code.rs:3`", labels(&locators));
+    }
+
+    #[test]
+    fn a_live_excerpt_names_the_cited_path_not_the_resolved_file() {
+        let directory = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(directory.path().join("lib")).unwrap();
+        write(directory.path(), "lib/code.rs", "alpha\nbeta\n");
+        let roots = roots(directory.path(), None);
+        let citation = live(
+            "src:lib/code.rs:2",
+            Some(excerpt_fingerprint(&excerpt_of(&["beta"]))),
+        );
+        let excerpt = roots.checked_excerpt(&citation).unwrap();
+        assert_eq!(
+            PathBuf::from("lib/code.rs"),
+            excerpt.path,
+            "a reader sees the path the locator cites, never where the root resolved on this machine"
+        );
+        assert_eq!(vec![(2, "beta".to_string())], excerpt.lines);
     }
 
     /// Roots whose live tree is `directory` and whose frozen objects live in

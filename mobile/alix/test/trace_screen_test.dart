@@ -135,7 +135,7 @@ void main() {
         // Hop 1: reveal shows the real gutter excerpt, not a placeholder.
         expect(find.text('guess one'), findsOneWidget);
         expect(find.text('at src:source.txt:1'), findsOneWidget);
-        expect(find.textContaining('/source.txt'), findsOneWidget);
+        expect(find.text('source.txt'), findsOneWidget);
         expect(find.text('1'), findsOneWidget);
         expect(find.text('first'), findsOneWidget);
         expect(find.text('it reads the first line'), findsOneWidget);
