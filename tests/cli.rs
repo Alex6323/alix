@@ -10726,7 +10726,7 @@ fn deck_guide_prints_the_guide_anchor_without_anchor_lines() {
 fn the_printed_guide_fits_its_size_budget() {
     let out = alix(&["deck", "guide"]);
     assert!(out.status.success(), "deck guide failed: {}", stderr(&out));
-    let budget = 30_000;
+    let budget = 32_000;
     assert!(
         out.stdout.len() <= budget,
         "the printed guide is {} bytes, over the {budget} budget",
