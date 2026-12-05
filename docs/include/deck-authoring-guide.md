@@ -123,7 +123,7 @@ asks about) and a hint; the `---` line separates front from answer:
 ## What does `lo` control in this call?
 bisect_right(a, x, lo=0)
 > [!TIP]
-> Think of where the search starts.
+> Compare this call with one that passes `lo=2`.
 
 ---
 The lowest index the search considers.
@@ -421,6 +421,14 @@ cards takes one topic; a long deck takes one per group of related cards.
   when an earlier front states its answer: move the card before that front,
   or delete it. When the topic prose states it, change the prose. A hint
   may make a hard card answerable, never guessable.
+- Use a hint only on a hard, otherwise well-posed card when a learner who
+  knows the prerequisite material may still need a first step. A hint names
+  the first operation, governing idea, or part of the card to inspect. It
+  does not disclose the answer or any part or encoding of it (a line,
+  synonym, first letter, length, or item count), and it never states another
+  card's answer. A hint reusable on another card in the topic is too vague;
+  one that leaves nothing to recall is too strong. Put every condition
+  needed to make the answer unique on the front, not in the hint.
 - No yes/no or true/false fronts, and never let the layout hint at the
   answer (such as how many items it has). A front that names or implies
   both alternatives, so the learner only picks one, is a yes/no front. A

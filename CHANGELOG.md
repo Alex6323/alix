@@ -324,6 +324,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Deck-authoring guide: a hint goes only on a hard, well-posed card and
+  names a first step (an operation, a governing idea, a part of the card to
+  inspect). It discloses no part or encoding of the answer and no other
+  card's answer, and the conditions that make the answer unique stay on the
+  front. The guide's own example hint is replaced to follow the rule. Steers
+  generated decks.
+
 - Deck-authoring guide: a diagram may appear in an answer when it shows a
   source-supported relation the answer text does not already state; one
   that only repeats the text is left out. Steers generated decks.
