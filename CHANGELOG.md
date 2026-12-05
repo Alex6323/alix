@@ -324,6 +324,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Phone: a cloze blank in a sentence is as wide as the word it hides, at
+  least eight characters, and the revealed word is drawn centred inside the
+  blank on one line. The blank keeps its width hidden and revealed, so
+  Reveal and Hide no longer reflow the sentence. A hidden text too long for
+  one line, and blanks in lists, tables, quotations and code, look as before.
+
 - Phone: the speaking-person glyph on a card waiting for Reveal is smaller
   and fainter, and a line-by-line card now shows it too, until its first
   line is revealed.

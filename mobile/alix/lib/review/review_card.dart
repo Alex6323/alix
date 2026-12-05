@@ -5,6 +5,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
+import 'package:alix_mobile/review/blank_words.dart';
 import 'package:alix_mobile/review/masked_image.dart';
 import 'package:alix_mobile/review/review_bottom_bar.dart';
 import 'package:alix_mobile/review/review_models.dart';
@@ -644,6 +645,7 @@ class ReviewCardView extends StatelessWidget {
           }
         : null;
     final units = question.frontUnits;
+    final words = blankWords(card);
     if (units == null) {
       return runsOrText(
         question.frontRuns,
@@ -654,7 +656,14 @@ class ReviewCardView extends StatelessWidget {
         askedHoleSpanBuilder: askedHoleSpanBuilder,
         wholeCode: true,
         codeFontSize: _questionCodeSize,
+        blankWords: words?.single,
       );
+    }
+    final textAt = <int>[];
+    var texts = 0;
+    for (final unit in units) {
+      textAt.add(texts);
+      texts += questionTexts(const [], [unit])?.length ?? 0;
     }
     return Column(
       crossAxisAlignment: _blockAlignment(units),
@@ -672,6 +681,7 @@ class ReviewCardView extends StatelessWidget {
               askedHoleSpanBuilder: askedHoleSpanBuilder,
               wholeCode: true,
               codeFontSize: _questionCodeSize,
+              blankWords: words?.elementAtOrNull(textAt[index]),
             ),
             ReviewCodeModel(:final lines) => codeBlock(
               lines,

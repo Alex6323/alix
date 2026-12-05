@@ -6,6 +6,8 @@ class BlankPill extends StatelessWidget {
     required this.asked,
     required this.fontSize,
     required this.color,
+    this.wordWidth,
+    this.wordLine,
   });
 
   static const widthEm = 5.0;
@@ -17,9 +19,23 @@ class BlankPill extends StatelessWidget {
   final double fontSize;
   final Color color;
 
+  /// The width of the word this blank hides and an empty line in the word's
+  /// styles: with both the blank takes the room [FilledBlank] takes.
+  final double? wordWidth;
+  final InlineSpan? wordLine;
+
   @override
   Widget build(BuildContext context) {
     final em = MediaQuery.textScalerOf(context).scale(fontSize);
+    final width = wordWidth;
+    final line = wordLine;
+    if (width != null && line != null) {
+      return Semantics(
+        container: true,
+        label: 'blank',
+        child: _WordBox(width: width, em: em, color: color, content: line),
+      );
+    }
     return Semantics(
       container: true,
       label: asked ? 'blank' : 'hidden blank',
@@ -40,6 +56,73 @@ class BlankPill extends StatelessWidget {
     );
   }
 }
+
+/// A blank with its word shown, centred on one line inside the outline.
+class FilledBlank extends StatelessWidget {
+  const FilledBlank({
+    super.key,
+    required this.fontSize,
+    required this.color,
+    required this.wordWidth,
+    required this.word,
+  });
+
+  final double fontSize;
+  final Color color;
+  final double wordWidth;
+  final InlineSpan word;
+
+  @override
+  Widget build(BuildContext context) => _WordBox(
+    width: wordWidth,
+    em: MediaQuery.textScalerOf(context).scale(fontSize),
+    color: color,
+    content: word,
+  );
+}
+
+class _WordBox extends StatelessWidget {
+  const _WordBox({
+    required this.width,
+    required this.em,
+    required this.color,
+    required this.content,
+  });
+
+  static const paddingEm = 0.4;
+
+  final double width;
+  final double em;
+  final Color color;
+  final InlineSpan content;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: ShapeDecoration(
+        color: color.withValues(alpha: BlankPill.askedFillAlpha),
+        shape: StadiumBorder(
+          side: BorderSide(color: color, width: BlankPill.strokeWidth),
+        ),
+      ),
+      child: Padding(
+        padding: EdgeInsets.symmetric(horizontal: em * paddingEm),
+        child: SizedBox(
+          width: width,
+          child: Text.rich(
+            content,
+            textAlign: TextAlign.center,
+            softWrap: false,
+            maxLines: 1,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The room a word blank takes beside its word, both sides together.
+double wordBlankPadding(double em) => 2 * em * _WordBox.paddingEm;
 
 class DashedStadiumPainter extends CustomPainter {
   DashedStadiumPainter(this.color);

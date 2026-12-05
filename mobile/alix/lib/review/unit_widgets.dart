@@ -191,6 +191,7 @@ Widget runsOrText(
   int? maxLines,
   bool wholeCode = false,
   double? codeFontSize,
+  List<List<InlineRunModel>>? blankWords,
 }) {
   final effectiveStyle = style ?? const TextStyle();
   if (runs == null) {
@@ -213,6 +214,7 @@ Widget runsOrText(
     maxLines: maxLines,
     wholeCode: wholeCode,
     codeFontSize: codeFontSize,
+    blankWords: blankWords,
   );
 }
 

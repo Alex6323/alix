@@ -203,7 +203,11 @@ cloze card shows its answer inside its sentence, so there **Hide** opens no
 sheet: the blanks look as they did before the answer, anything revealed
 under the sentence goes too, and a second tap on **Hide** or a tap on the
 card fills them again. Nothing is graded differently, and the next card
-starts with nothing hidden.
+starts with nothing hidden. A blank in the sentence is as wide as the word
+it hides (at least eight characters), and the revealed word stands centred
+inside it on one line, so revealing and hiding move nothing else. A hidden
+text too long for one line keeps the short blank and wraps as text once
+revealed.
 
 **Source**, on a cited card, opens a sheet that stacks every cited path and
 numbered excerpt, or its error when the excerpt is unavailable, using the

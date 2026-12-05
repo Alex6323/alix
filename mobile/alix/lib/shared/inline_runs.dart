@@ -1,3 +1,5 @@
+import 'dart:math' show max;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
@@ -80,6 +82,7 @@ class InlineRuns extends StatelessWidget {
     this.maxLines,
     this.wholeCode = false,
     this.codeFontSize,
+    this.blankWords,
   });
 
   final List<InlineRunModel> runs;
@@ -93,6 +96,10 @@ class InlineRuns extends StatelessWidget {
   final bool wholeCode;
   final double? codeFontSize;
 
+  /// The word of every asked blank of these runs, in reading order. With
+  /// it a blank takes the room of its word, shown or not.
+  final List<List<InlineRunModel>>? blankWords;
+
   @override
   Widget build(BuildContext context) {
     final codeColor = Theme.of(context).alix.code;
@@ -102,10 +109,22 @@ class InlineRuns extends StatelessWidget {
     final lineWidth = wholeCode ? CodeLineWidth.maybeOf(context) : null;
     final keepWhole = lineWidth != null;
     final scaler = MediaQuery.textScalerOf(context);
+    final words = blankWords;
+    final blankLine = words == null ? null : CodeLineWidth.maybeOf(context);
+    final blanks = words == null || blankLine == null
+        ? null
+        : _WordBlanks(
+            words,
+            blankLine,
+            scaler,
+            DefaultTextStyle.of(context).style,
+          );
 
     void flushInline() {
       if (inline.isEmpty) return;
-      blocks.add(_inlineText(inline, codeColor, keepWhole: keepWhole));
+      blocks.add(
+        _inlineText(inline, codeColor, keepWhole: keepWhole, blanks: blanks),
+      );
       inline = <InlineRunModel>[];
     }
 
@@ -190,21 +209,38 @@ class InlineRuns extends StatelessWidget {
     List<InlineRunModel> inline,
     Color codeColor, {
     required bool keepWhole,
+    _WordBlanks? blanks,
   }) {
     final standaloneMath = inline.length == 1 && inline.single.math != null;
+    final spans = <InlineSpan>[];
+    for (var index = 0; index < inline.length; index++) {
+      var end = index + 1;
+      if (blanks != null && inline[index].answer) {
+        while (end < inline.length && inline[end].answer) {
+          end++;
+        }
+        final filled = _wordBlank(blanks, codeColor, shown: true);
+        if (filled != null) {
+          spans.add(filled);
+          index = end - 1;
+          continue;
+        }
+      }
+      for (final run in inline.sublist(index, end)) {
+        spans.addAll(
+          _inlineSpans(
+            run,
+            standaloneMath: standaloneMath,
+            codeColor: codeColor,
+            keepWhole: keepWhole,
+            blanks: blanks,
+          ),
+        );
+      }
+      index = end - 1;
+    }
     return Text.rich(
-      TextSpan(
-        style: style,
-        children: [
-          for (final run in inline)
-            ..._inlineSpans(
-              run,
-              standaloneMath: standaloneMath,
-              codeColor: codeColor,
-              keepWhole: keepWhole,
-            ),
-        ],
-      ),
+      TextSpan(style: style, children: spans),
       textAlign: textAlign,
       softWrap: true,
       maxLines: maxLines,
@@ -225,6 +261,7 @@ class InlineRuns extends StatelessWidget {
     required bool standaloneMath,
     required Color codeColor,
     required bool keepWhole,
+    _WordBlanks? blanks,
   }) {
     final math = run.math;
     if (math != null) {
@@ -255,7 +292,7 @@ class InlineRuns extends StatelessWidget {
       return _mathErrorSpans(run);
     }
     if (run.sub || run.sup) {
-      return [_scriptSpan(run, codeColor)];
+      return [_scriptSpan(run, codeColor, blanks)];
     }
     final breakable = !run.code
         ? run
@@ -265,16 +302,20 @@ class InlineRuns extends StatelessWidget {
     if (!contextHoles) {
       return [_text(breakable.text, _runStyle(run, codeColor))];
     }
-    return _contextSpans(breakable, codeColor);
+    return _contextSpans(breakable, codeColor, blanks);
   }
 
   InlineRunModel _withCodeBreaks(InlineRunModel run) =>
       _withText(run, codeSegments(run.text).join('\u200B'));
 
-  InlineSpan _scriptSpan(InlineRunModel run, Color codeColor) {
+  InlineSpan _scriptSpan(
+    InlineRunModel run,
+    Color codeColor,
+    _WordBlanks? blanks,
+  ) {
     final Widget text = contextHoles && _holeMarker.hasMatch(run.text)
         ? Text.rich(
-            TextSpan(children: _contextSpans(run, codeColor)),
+            TextSpan(children: _contextSpans(run, codeColor, blanks)),
             softWrap: false,
           )
         : Text.rich(
@@ -300,7 +341,81 @@ class InlineRuns extends StatelessWidget {
 
   static final _holeMarker = RegExp('⍰|⬚');
 
-  List<InlineSpan> _contextSpans(InlineRunModel run, Color codeColor) {
+  /// The next asked blank at the width of its word, or null when its word
+  /// is unknown, is not plain text, or does not fit on a line.
+  InlineSpan? _wordBlank(
+    _WordBlanks blanks,
+    Color codeColor, {
+    required bool shown,
+  }) {
+    final word = blanks.next();
+    if (word == null ||
+        word.isEmpty ||
+        word.any((run) => run.math != null || run.sub || run.sup)) {
+      return null;
+    }
+    final styles = [
+      for (final run in word)
+        _runStyle(run, codeColor).copyWith(height: BlankPill.heightEm),
+    ];
+    final color = blankColor ?? style.color ?? Colors.black;
+    final fontSize = styles.first.fontSize ?? 14;
+    double measure(InlineSpan span) {
+      final painter = TextPainter(
+        text: TextSpan(style: blanks.defaults, children: [span]),
+        textDirection: TextDirection.ltr,
+        textScaler: blanks.scaler,
+        maxLines: 1,
+      )..layout();
+      final width = painter.width;
+      painter.dispose();
+      return width;
+    }
+
+    final text = TextSpan(
+      children: [
+        for (final (index, run) in word.indexed)
+          TextSpan(text: run.text, style: styles[index]),
+      ],
+    );
+    final width = max(
+      measure(text),
+      measure(TextSpan(text: 'n' * _blankMinChars, style: styles.first)),
+    ).ceilToDouble();
+    if (width + wordBlankPadding(blanks.scaler.scale(fontSize)) >
+        blanks.lineWidth) {
+      return null;
+    }
+    return WidgetSpan(
+      alignment: PlaceholderAlignment.baseline,
+      baseline: TextBaseline.alphabetic,
+      child: shown
+          ? FilledBlank(
+              fontSize: fontSize,
+              color: color,
+              wordWidth: width,
+              word: text,
+            )
+          : BlankPill(
+              asked: true,
+              fontSize: fontSize,
+              color: color,
+              wordWidth: width,
+              wordLine: TextSpan(
+                children: [
+                  for (final style in styles)
+                    TextSpan(text: '\u200B', style: style),
+                ],
+              ),
+            ),
+    );
+  }
+
+  List<InlineSpan> _contextSpans(
+    InlineRunModel run,
+    Color codeColor, [
+    _WordBlanks? blanks,
+  ]) {
     final spans = <InlineSpan>[];
     final marker = _holeMarker;
     var start = 0;
@@ -315,10 +430,17 @@ class InlineRuns extends StatelessWidget {
       }
       final asked = match.group(0) == '⍰';
       final runStyle = _runStyle(run, codeColor);
-      spans.add(
-        asked && askedHoleSpanBuilder != null
-            ? askedHoleSpanBuilder!(runStyle)
-            : blankPillSpan(
+      final typed = asked ? askedHoleSpanBuilder : null;
+      if (typed != null) {
+        blanks?.next();
+        spans.add(typed(runStyle));
+      } else {
+        final sized = asked && blanks != null
+            ? _wordBlank(blanks, codeColor, shown: false)
+            : null;
+        spans.add(
+          sized ??
+              blankPillSpan(
                 asked: asked,
                 fontSize: runStyle.fontSize ?? 14,
                 color:
@@ -326,7 +448,8 @@ class InlineRuns extends StatelessWidget {
                     style.color ??
                     Colors.black,
               ),
-      );
+        );
+      }
       start = match.end;
     }
     if (start < run.text.length) {
@@ -410,6 +533,24 @@ class InlineRuns extends StatelessWidget {
           ? style.decoration
           : TextDecoration.combine(decorations),
     );
+  }
+}
+
+const _blankMinChars = 8;
+
+/// The words of a text's asked blanks, handed out in reading order.
+class _WordBlanks {
+  _WordBlanks(this.words, this.lineWidth, this.scaler, this.defaults);
+
+  final List<List<InlineRunModel>> words;
+  final double lineWidth;
+  final TextScaler scaler;
+  final TextStyle defaults;
+  var _next = 0;
+
+  List<InlineRunModel>? next() {
+    final index = _next++;
+    return index < words.length ? words[index] : null;
   }
 }
 
