@@ -142,9 +142,9 @@ selected option and is dimmed until one is selected, when a tap on it shows
 commits its set with **Submit**). Under the card sits the row with the
 primary action (Reveal, then the grades), and under that a bar of glyphs
 with labels for everything else. A tap on **Missed it**, **Partly** or
-**Got it** picks that grade without ending the card: the picked grade is
-filled in, another tap changes it, and **Next** appears at the right of the
-row. **Next** stores the picked grade and serves the next card. This
+**Got it** picks that grade without ending the card: the three grades give
+way to **Next** alone in their place, and the pick cannot be changed.
+**Next** stores the picked grade and serves the next card. This
 grade-first order is a trial and may change. The card shows the question at the top and the answer below it; while
 a plain card waits for Reveal, a small faint glyph of a person speaking
 stands in the empty answer area as a cue to say the answer first; a

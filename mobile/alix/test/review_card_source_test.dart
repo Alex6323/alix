@@ -143,6 +143,7 @@ Future<void> _pump(
 }) async {
   tester.view.physicalSize = const Size(1080, 2280);
   tester.view.devicePixelRatio = 3.0;
+  await tester.pumpWidget(const SizedBox());
   await tester.pumpWidget(
     _Harness(card: card, attempt: attempt, revealed: revealed),
   );

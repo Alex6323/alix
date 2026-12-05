@@ -58,15 +58,25 @@ void main() {
   Finder chip(String label) => find.widgetWithText(ReviewChip, label);
   final next = chip('Next').hitTestable();
 
-  List<String> picked(WidgetTester tester) => [
-    for (final chip in tester.widgetList<ReviewChip>(find.byType(ReviewChip)))
-      if (const [
-        ReviewChipKind.failedVerdict,
-        ReviewChipKind.partialVerdict,
-        ReviewChipKind.passedVerdict,
-      ].contains(chip.kind))
-        chip.label,
+  List<String> grades(WidgetTester tester) => [
+    for (final label in _trio)
+      if (chip(label).hitTestable().evaluate().isNotEmpty) label,
   ];
+
+  void expectNextAlone(WidgetTester tester, String at) {
+    final chips = tester.widgetList<ReviewChip>(find.byType(ReviewChip));
+    expect(
+      [for (final chip in chips) (chip.label, chip.kind, chip.dense)],
+      [('Next', ReviewChipKind.primary, false)],
+      reason: '$at: Next alone, drawn as the primary action',
+    );
+    final screen = tester.getRect(find.byType(MaterialApp));
+    expect(
+      (tester.getRect(next).center.dx - screen.center.dx).abs(),
+      lessThanOrEqualTo(1),
+      reason: '$at: Next ${tester.getRect(next)} sits on the centre',
+    );
+  }
 
   List<bool> bar(WidgetTester tester) => [
     for (final slot
@@ -118,56 +128,54 @@ void main() {
 
   for (final (row, host) in rows) {
     testWidgets('$row: the bar is off until a grade is picked, a pick sends '
-        'nothing and can be changed, and Next sends the pick', (tester) async {
+        'nothing and leaves Next alone in the row, and Next sends the pick', (
+      tester,
+    ) async {
       usePhoneScreen(tester);
       final attempt = TextEditingController();
       addTearDown(attempt.dispose);
-      final grades = <ReviewGrade>[];
-      await tester.pumpWidget(host(attempt, grades, 0));
+      final sent = <ReviewGrade>[];
+      await tester.pumpWidget(host(attempt, sent, 0));
 
       expect(
-        [picked(tester), next.evaluate().length, bar(tester)],
+        [grades(tester), next.evaluate().length, bar(tester)],
         [
-          <String>[],
+          _trio,
           0,
           [false],
         ],
-        reason: '$row, answer shown: no pick, no Next, the bar is off',
+        reason: '$row, answer shown: the trio, no Next, the bar is off',
       );
+      final before = tester.getRect(chip('Got it')).bottom;
 
       await tester.tap(chip('Partly'));
       await tester.pump();
       expect(
-        [grades, picked(tester), next.evaluate().length, bar(tester)],
+        [sent, grades(tester), bar(tester)],
         [
           <ReviewGrade>[],
-          ['Partly'],
-          1,
+          <String>[],
           [true],
         ],
-        reason: '$row, tap on Partly: picked, nothing sent, Next, bar live',
+        reason: '$row, tap on Partly: nothing sent, the grades gone, bar live',
       );
-
-      await tester.tap(chip('Missed it'));
-      await tester.pump();
+      expectNextAlone(tester, '$row, tap on Partly');
       expect(
-        [grades, picked(tester)],
-        [
-          <ReviewGrade>[],
-          ['Missed it'],
-        ],
-        reason: '$row, tap on Missed it: the pick moves, nothing sent',
+        tester.getRect(next).bottom,
+        before,
+        reason: '$row, tap on Partly: Next stands on the grades\' line',
       );
+      await renderShot(tester, '2-next-alone-${row.replaceAll(' ', '-')}');
 
       await tester.tap(next);
       await tester.pump();
-      expect(grades, [ReviewGrade.fail], reason: '$row, Next: the pick is sent');
+      expect(sent, [ReviewGrade.partial], reason: '$row, Next: the pick is sent');
 
-      await tester.pumpWidget(host(attempt, grades, 1));
+      await tester.pumpWidget(host(attempt, sent, 1));
       expect(
-        [picked(tester), next.evaluate().length, bar(tester)],
+        [grades(tester), next.evaluate().length, bar(tester)],
         [
-          <String>[],
+          _trio,
           0,
           [false],
         ],
@@ -195,10 +203,10 @@ void main() {
     await tester.tap(chip('Got it'));
     await tester.pump();
     expect(
-      [grades, picked(tester), next.evaluate().length, bar(tester)],
+      [grades, _trio.map((label) => chip(label).evaluate().length).toList(), next.evaluate().length, bar(tester)],
       [
         <ReviewGrade>[],
-        <String>[],
+        [1, 1, 1],
         0,
         [false],
       ],
@@ -289,11 +297,6 @@ void main() {
       final question = find.textContaining('Which trait', findRichText: true);
       String shown() =>
           tester.widget<RichText>(question.first).text.toPlainText();
-      List<String> grades() => [
-        for (final label in _trio)
-          if (chip(label).hitTestable().evaluate().isNotEmpty) label,
-      ];
-
       Future<String> reveal({required bool hint}) async {
         if (hint) {
           await tester.tap(find.byKey(const ValueKey('bar-hint')));
@@ -308,23 +311,20 @@ void main() {
 
       final first = await reveal(hint: false);
       expect(
-        [grades(), next.evaluate().length, bar(tester).contains(true)],
+        [grades(tester), next.evaluate().length, bar(tester).contains(true)],
         [_trio, 0, false],
         reason: '$at, first card revealed: the trio alone is live',
       );
-      await renderShot(tester, '3-1-revealed-bar-off-$at');
+      await renderShot(tester, '2-1-revealed-bar-off-$at');
 
       await tester.tap(chip('Got it'));
       await tester.pumpAndSettle(const Duration(seconds: 5));
       expect(
-        [shown(), picked(tester), next.evaluate().length],
-        [
-          first,
-          ['Got it'],
-          1,
-        ],
-        reason: '$at, Got it picked: the same card, the pick shown, Next',
+        [shown(), grades(tester)],
+        [first, <String>[]],
+        reason: '$at, Got it picked: the same card, the grades gone',
       );
+      expectNextAlone(tester, '$at, Got it picked');
       expect(
         tester
             .widget<ReviewBottomBar>(find.byType(ReviewBottomBar))
@@ -334,26 +334,26 @@ void main() {
         containsAll([ReviewBarItem.hide]),
         reason: '$at, Got it picked: the bar is live',
       );
-      await renderShot(tester, '3-2-picked-next-bar-live-$at');
+      await renderShot(tester, '2-2-picked-next-bar-live-$at');
 
       await tester.tap(next);
       await tester.pumpAndSettle(const Duration(seconds: 5));
       expect(
-        [find.text('Reveal').evaluate().length, picked(tester)],
-        [1, <String>[]],
+        [find.text('Reveal').evaluate().length, next.evaluate().length],
+        [1, 0],
         reason: '$at, Next: the next card waits for its reveal, no pick',
       );
       final second = await reveal(hint: true);
       expect(second, isNot(first), reason: '$at, Next: another card is shown');
       expect(
-        [grades(), next.evaluate().length, bar(tester).contains(true)],
+        [grades(tester), next.evaluate().length, bar(tester).contains(true)],
         [_trio, 0, false],
         reason: '$at, second card revealed after a hint: trio, bar off',
       );
-      await renderShot(tester, '3-3-hint-opened-revealed-$at');
+      await renderShot(tester, '2-3-hint-opened-revealed-$at');
       await tester.tap(chip('Partly'));
       await tester.pumpAndSettle();
-      await renderShot(tester, '3-4-hint-opened-picked-$at');
+      await renderShot(tester, '2-4-hint-opened-picked-$at');
     });
   }
 }

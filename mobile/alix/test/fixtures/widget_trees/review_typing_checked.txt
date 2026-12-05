@@ -57,11 +57,6 @@ Scaffold
                         InkWell(tap=true, longPress=false)
                           Padding(EdgeInsets(6.0, 11.0, 6.0, 11.0))
                             Text("Got it")
-                    Material
-                      CustomPaint
-                        InkWell(tap=false, longPress=false)
-                          Padding(EdgeInsets(6.0, 11.0, 6.0, 11.0))
-                            Text("Next")
               SafeArea
                 Padding(EdgeInsets.zero)
                   SizedBox(width=null, height=64.0)

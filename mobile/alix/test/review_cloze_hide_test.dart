@@ -142,6 +142,7 @@ void main() {
         expect(grades, findsOneWidget, reason: '$at revealed: the grades show');
         await tester.tap(grades);
         await tester.pumpAndSettle();
+        final nextChip = find.text('Next');
 
         Future<void> expectHidden(String step) async {
           expect(sheet, findsNothing, reason: '$at $step: no sheet opens');
@@ -158,7 +159,7 @@ void main() {
             findsNothing,
             reason: '$at $step: no input field',
           );
-          expect(grades, findsOneWidget, reason: '$at $step: the grades stay');
+          expect(nextChip, findsOneWidget, reason: '$at $step: Next stays');
           expect(hide, findsOneWidget, reason: '$at $step: the bar stays');
         }
 
@@ -188,7 +189,7 @@ void main() {
         await tester.tap(hide);
         await tester.pumpAndSettle();
         await expectHidden('before grading');
-        await tester.tap(find.text('Next'));
+        await tester.tap(nextChip);
         await tester.pumpAndSettle();
         expect(
           (askedBlanks(tester), shownWord()),

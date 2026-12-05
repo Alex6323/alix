@@ -1792,47 +1792,38 @@ class ReviewCardView extends StatelessWidget {
 
   List<Widget> _gradeTrio(_PicksScope picks) {
     final picked = picks.grade;
+    if (picked != null) {
+      return [
+        ReviewChip(
+          label: 'Next',
+          kind: ReviewChipKind.primary,
+          onTap: () => onGrade(picked),
+        ),
+      ];
+    }
     return [
       _EqualRow(
         children: [
           ReviewChip(
             label: 'Missed it',
-            kind: picked == ReviewGrade.fail
-                ? ReviewChipKind.failedVerdict
-                : ReviewChipKind.failed,
+            kind: ReviewChipKind.failed,
             dense: true,
             onTap: () => picks.pickGrade(ReviewGrade.fail),
           ),
           ReviewChip(
             label: 'Partly',
-            kind: picked == ReviewGrade.partial
-                ? ReviewChipKind.partialVerdict
-                : ReviewChipKind.partly,
+            kind: ReviewChipKind.partly,
             dense: true,
             onTap: () => picks.pickGrade(ReviewGrade.partial),
           ),
           ReviewChip(
             label: 'Got it',
-            kind: picked == ReviewGrade.pass
-                ? ReviewChipKind.passedVerdict
-                : ReviewChipKind.passed,
+            kind: ReviewChipKind.passed,
             dense: true,
             onTap: () => picks.pickGrade(ReviewGrade.pass),
             offBecause: hintOpened
                 ? 'A hint was opened, so the top grade is off for this card.'
                 : null,
-          ),
-          Visibility(
-            visible: picked != null,
-            maintainSize: true,
-            maintainAnimation: true,
-            maintainState: true,
-            child: ReviewChip(
-              label: 'Next',
-              kind: ReviewChipKind.primary,
-              dense: true,
-              onTap: picked == null ? null : () => onGrade(picked),
-            ),
           ),
         ],
       ),

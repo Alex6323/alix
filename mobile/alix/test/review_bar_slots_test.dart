@@ -180,7 +180,7 @@ void main() {
       expect(_bar(tester), expected, reason: label);
       final bar = tester.getRect(find.byType(PickerBottomBar));
       expect(bar.bottom, size.height, reason: '$label: the bar sits on the bottom edge');
-      for (final text in ['Reveal', 'Got it', 'Seen']) {
+      for (final text in ['Reveal', 'Got it', 'Seen', 'Next']) {
         final chip = find.text(text);
         if (chip.evaluate().isEmpty) continue;
         expect(tester.getRect(chip).bottom, lessThan(bar.top), reason: '$label: $text is above the bar');
@@ -200,6 +200,7 @@ void main() {
     await row('an introducing card after the reveal', ['Context', 'Hide', 'Notes'],
         () => _pump(tester, full, introducing: true, revealed: true));
     Future<void> Function() graded(Future<void> Function() pump) => () async {
+      await tester.pumpWidget(const SizedBox());
       await pump();
       await tester.tap(find.text('Partly'));
       await tester.pump();
@@ -253,7 +254,7 @@ void main() {
     expect(find.byType(PickerBottomBar), findsOneWidget, reason: 'keyboard closed');
   });
 
-  testWidgets('after answering, equal grade buttons and Next hold the centre', (tester) async {
+  testWidgets('after answering, equal grade buttons hold the centre', (tester) async {
     tester.view.physicalSize = const Size(1080, 2280);
     tester.view.devicePixelRatio = 3.0;
     addTearDown(tester.view.reset);
@@ -262,7 +263,7 @@ void main() {
       final label = 'text x$scale';
       await _pump(tester, openCard(_deck(topic: true, hint: true)), revealed: true, tutor: true, textScale: scale);
       final rects = [
-        for (final grade in ['Missed it', 'Partly', 'Got it', 'Next'])
+        for (final grade in ['Missed it', 'Partly', 'Got it'])
           tester.getRect(find.ancestor(of: find.text(grade), matching: find.byType(ReviewChip))),
       ];
       for (final rect in rects.skip(1)) {
@@ -276,6 +277,9 @@ void main() {
         expect(rect.left >= 0 && rect.right <= width, isTrue,
             reason: '$label: grade button $rect stays on screen');
       }
+      final bar = tester.getRect(find.byType(ReviewBottomBar));
+      expect(bar.top - rects.last.bottom, lessThanOrEqualTo(13),
+          reason: '$label: no empty row between the last grade ${rects.last} and the bar $bar');
     }
   });
 }
