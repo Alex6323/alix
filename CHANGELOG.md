@@ -324,6 +324,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Deck-authoring guide: a note or the topic prose never shows a case
+  together with the outcome a card asks for, and a note never states another
+  card's answer. Steers generated decks.
+
 - Deck-authoring guide: a card is also trivial when an earlier front or the
   topic prose states its answer; the card moves before that front or goes,
   or the prose changes. Steers generated decks.

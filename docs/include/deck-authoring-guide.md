@@ -377,7 +377,9 @@ cards takes one topic; a long deck takes one per group of related cards.
   concrete case or asks to predict an outcome, besides any definition
   card. The case may be new; the rule it applies and its answer follow
   from the source. The answer is an outcome or a decision, never the name
-  a definition card already asks for.
+  a definition card already asks for. A note or the topic prose never
+  shows a case together with the outcome a card asks for, and a note never
+  states another card's answer: change the note's example or wording.
 - For two ideas a learner could confuse, write a card asking how they
   differ.
 - For a surprising fact, ask for a prediction before the reveal.
