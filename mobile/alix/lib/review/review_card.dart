@@ -2068,7 +2068,7 @@ class _CardBodyLayout extends MultiChildRenderObjectWidget {
 
 const double _regionFloor = 0.38;
 const double _answeredQuestionOpacity = 0.62;
-const double _questionCodeSize = 13;
+const double _questionCodeSize = 17;
 const double _recallCueSize = 28;
 const double _recallCueMargin = 16;
 

@@ -124,7 +124,7 @@ void main() {
     }
   });
 
-  testWidgets('law: inline code in the question prose is 13 px in the same '
+  testWidgets('law: inline code in the question prose is 17 px in the same '
       'line of text; the prose keeps 23 px w600 and answer code its size', (
     tester,
   ) async {
@@ -168,7 +168,7 @@ void main() {
         spans('What does '),
         [
           ('What does ', 'IBM Plex Sans', 23.0, FontWeight.w600),
-          ('drop', codeBlockFontFamily, 13.0, FontWeight.w600),
+          ('drop', codeBlockFontFamily, 17.0, FontWeight.w600),
           (' end?', 'IBM Plex Sans', 23.0, FontWeight.w600),
         ],
         reason: 'a question given as $name',
