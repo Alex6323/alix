@@ -138,7 +138,11 @@ pick a choice. Under the card sits the row with the primary action (Reveal,
 then the grades), and under that a bar of glyphs with labels for everything
 else. The card shows the question at the top and the answer below it. A long
 question takes the room the answer is not using, so before the reveal it can
-fill the card; beside a long answer it keeps 38% of the card. Each of the two
+fill the card; beside a long answer it keeps 38% of the card. A choice card
+that is not answered yet turns this around, because its options are on
+screen with the question: the question takes the room it needs and the
+options keep 38% of the card, until you pick (or submit a select-all card).
+Each of the two
 scrolls on its own past its space: an edge that hides something fades out,
 with a small chevron under the fade while there is more below. Inline code
 in a question, an answer or a note is never broken across lines when it fits

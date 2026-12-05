@@ -343,6 +343,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   bottom edge, in reach of the thumb, and has no close mark; its text scrolls
   above the button.
 
+- Phone: on a choice card that is not answered yet, the question comes
+  first: it takes the height it needs and the options keep at least 38% of
+  the card, each scrolling in its own space. After the pick (or Submit on a
+  select-all card) the answer has the room again and the question keeps 38%.
+
 - Phone: a tap on the hide sheet brings the answer back; its close mark is
   gone. Hide and Source each open their own sheet, and the switch between
   them in the sheet's header is gone. The Source sheet closes with a Close

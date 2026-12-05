@@ -297,6 +297,7 @@ class ReviewCardView extends StatelessWidget {
     required bool answered,
   }) {
     return _CardBody(
+      questionFirst: _hasChoices && !answered,
       question: _region(
         key: const ValueKey('question-region'),
         contentKey: const ValueKey('question-content'),
@@ -1796,11 +1797,13 @@ class ReviewChip extends StatelessWidget {
 /// height without a rebuild of the card, as a typed attempt does.
 class _CardBody extends StatelessWidget {
   const _CardBody({
+    required this.questionFirst,
     required this.question,
     required this.divider,
     required this.answer,
   });
 
+  final bool questionFirst;
   final Widget question;
   final Widget divider;
   final Widget answer;
@@ -1818,6 +1821,7 @@ class _CardBody extends StatelessWidget {
       },
       child: _CardBodyLayout(
         key: const ValueKey('card-body'),
+        questionFirst: questionFirst,
         question: question,
         divider: divider,
         answer: answer,
@@ -1828,26 +1832,34 @@ class _CardBody extends StatelessWidget {
 
 /// The card body: question, divider and answer share its height. The
 /// question takes what it needs out of the room the answer is not using, and
-/// yields only down to [_questionCap] of the body.
+/// yields only down to [_regionFloor] of the body. With [questionFirst] the
+/// answer is the one that yields, down to the same floor.
 class _CardBodyLayout extends MultiChildRenderObjectWidget {
   _CardBodyLayout({
     super.key,
+    required this.questionFirst,
     required Widget question,
     required Widget divider,
     required Widget answer,
   }) : super(children: [question, divider, answer]);
 
+  final bool questionFirst;
+
   @override
-  RenderObject createRenderObject(BuildContext context) => _RenderCardBody();
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderCardBody(questionFirst);
 
   // The children are laid out tight, so a child whose content changed does
   // not ask the body to share the height out again.
   @override
-  void updateRenderObject(BuildContext context, RenderObject renderObject) =>
-      renderObject.markNeedsLayout();
+  void updateRenderObject(BuildContext context, _RenderCardBody renderObject) {
+    renderObject
+      ..questionFirst = questionFirst
+      ..markNeedsLayout();
+  }
 }
 
-const double _questionCap = 0.38;
+const double _regionFloor = 0.38;
 
 class _CardBodyParentData extends ContainerBoxParentData<RenderBox> {
   double? height;
@@ -1876,6 +1888,15 @@ class _RenderCardBody extends RenderBox
     with
         ContainerRenderObjectMixin<RenderBox, _CardBodyParentData>,
         RenderBoxContainerDefaultsMixin<RenderBox, _CardBodyParentData> {
+  _RenderCardBody(this._questionFirst);
+
+  bool _questionFirst;
+  set questionFirst(bool value) {
+    if (value == _questionFirst) return;
+    _questionFirst = value;
+    markNeedsLayout();
+  }
+
   @override
   void setupParentData(RenderBox child) {
     if (child.parentData is! _CardBodyParentData) {
@@ -1926,11 +1947,13 @@ class _RenderCardBody extends RenderBox
     final questionNeed = _need(question, width, available);
     final answerNeed = _need(answer, width, available);
 
-    final questionFloor = questionNeed.clamp(0.0, body * _questionCap);
-    final questionHeight = (available - answerNeed).clamp(
-      questionFloor,
-      questionNeed,
-    );
+    final floor = body * _regionFloor;
+    final double questionHeight = _questionFirst
+        ? math.min(questionNeed, available - math.min(answerNeed, floor))
+        : (available - answerNeed).clamp(
+            math.min(questionNeed, floor),
+            questionNeed,
+          );
     final answerHeight = available - questionHeight;
 
     var top = 0.0;
