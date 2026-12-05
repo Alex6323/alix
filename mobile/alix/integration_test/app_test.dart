@@ -64,6 +64,8 @@ void main() {
     expect(find.text('Athens'), findsOneWidget);
     await tester.tap(find.text('Got it'));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
     expect(find.text('SESSION COMPLETE'), findsOneWidget);
 
     final store = onlyProgressDocument(root.path);
@@ -95,9 +97,13 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Missed it'));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Reveal'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Got it'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Next'));
     await tester.pumpAndSettle();
     expect(find.text('WALK COMPLETE'), findsOneWidget);
 

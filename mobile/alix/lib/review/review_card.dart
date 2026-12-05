@@ -318,7 +318,17 @@ class ReviewCardView extends StatelessWidget {
           builder: (context) =>
               _legend(context, card, _PicksScope.of(context)),
         ),
-        if (!keyboardOpen) _bar(card, answered, onHide),
+        if (!keyboardOpen)
+          Builder(
+            builder: (context) => _bar(
+              card,
+              answered,
+              onHide,
+              live:
+                  !_gradeRowShows(card) ||
+                  _PicksScope.of(context).grade != null,
+            ),
+          ),
       ],
     );
   }
@@ -1556,27 +1566,43 @@ class ReviewCardView extends StatelessWidget {
     );
   }
 
-  Widget _bar(ReviewCardModel card, bool answered, VoidCallback onHide) {
+  bool _gradeRowShows(ReviewCardModel card) {
+    if (state.introducing || _hasChoices) return false;
+    if (state.mode == ReviewMode.lineByLine) return _lineDone(card);
+    if (_isTyping) return checkFeedback != null;
+    return !_isExplain && revealed && state.depth != ReviewDepth.recognize;
+  }
+
+  Widget _bar(
+    ReviewCardModel card,
+    bool answered,
+    VoidCallback onHide, {
+    required bool live,
+  }) {
     final tutor = tutorCard;
     final sitting = barOffers;
+    final slots = reviewBarSlots(
+      answered: answered,
+      sitting: ReviewBarOffers(
+        context: sitting?.context ?? false,
+        hints: sitting?.hints ?? false,
+        source: sitting?.source ?? false,
+        notes: sitting?.notes ?? false,
+      )..absorb(card),
+      hasContext: card.hasTopic,
+      hasHint:
+          onOpenHint != null && !state.introducing && card.hints.isNotEmpty,
+      canSkip: onSkip != null,
+      hasSource: card.citations.isNotEmpty,
+      askLive: serverLive,
+      canAsk: tutor != null && _attempted(card),
+      hasNotes: card.note.isNotEmpty,
+    );
     return ReviewBottomBar(
-      slots: reviewBarSlots(
-        answered: answered,
-        sitting: ReviewBarOffers(
-          context: sitting?.context ?? false,
-          hints: sitting?.hints ?? false,
-          source: sitting?.source ?? false,
-          notes: sitting?.notes ?? false,
-        )..absorb(card),
-        hasContext: card.hasTopic,
-        hasHint:
-            onOpenHint != null && !state.introducing && card.hints.isNotEmpty,
-        canSkip: onSkip != null,
-        hasSource: card.citations.isNotEmpty,
-        askLive: serverLive,
-        canAsk: tutor != null && _attempted(card),
-        hasNotes: card.note.isNotEmpty,
-      ),
+      slots: [
+        for (final slot in slots)
+          (item: slot.item, enabled: slot.enabled && live),
+      ],
       onTap: (item) => switch (item) {
         ReviewBarItem.context =>
           (answered ? onOpenTopicAnswered ?? onOpenTopic : onOpenTopic)(card),
@@ -1682,7 +1708,7 @@ class ReviewCardView extends StatelessWidget {
           ),
         ];
       }
-      return _gradeTrio();
+      return _gradeTrio(picks);
     }
     if (_isTyping) {
       if (checkFeedback == null) {
@@ -1701,7 +1727,7 @@ class ReviewCardView extends StatelessWidget {
           ),
         ];
       }
-      return _gradeTrio();
+      return _gradeTrio(picks);
     }
     if (_isExplain) {
       if (!revealed) {
@@ -1738,7 +1764,7 @@ class ReviewCardView extends StatelessWidget {
         ),
       ];
     }
-    return _gradeTrio();
+    return _gradeTrio(picks);
   }
 
   List<Widget> _choiceVerdictChips(bool passed) {
@@ -1764,33 +1790,54 @@ class ReviewCardView extends StatelessWidget {
           ];
   }
 
-  List<Widget> _gradeTrio() => [
-    _EqualRow(
-      children: [
-    ReviewChip(
-      label: 'Missed it',
-      kind: ReviewChipKind.failed,
-      dense: true,
-      onTap: () => onGrade(ReviewGrade.fail),
-    ),
-    ReviewChip(
-      label: 'Partly',
-      kind: ReviewChipKind.partly,
-      dense: true,
-      onTap: () => onGrade(ReviewGrade.partial),
-    ),
-    ReviewChip(
-      label: 'Got it',
-      kind: ReviewChipKind.passed,
-      dense: true,
-      onTap: () => onGrade(ReviewGrade.pass),
-      offBecause: hintOpened
-          ? 'A hint was opened, so the top grade is off for this card.'
-          : null,
-    ),
-      ],
-    ),
-  ];
+  List<Widget> _gradeTrio(_PicksScope picks) {
+    final picked = picks.grade;
+    return [
+      _EqualRow(
+        children: [
+          ReviewChip(
+            label: 'Missed it',
+            kind: picked == ReviewGrade.fail
+                ? ReviewChipKind.failedVerdict
+                : ReviewChipKind.failed,
+            dense: true,
+            onTap: () => picks.pickGrade(ReviewGrade.fail),
+          ),
+          ReviewChip(
+            label: 'Partly',
+            kind: picked == ReviewGrade.partial
+                ? ReviewChipKind.partialVerdict
+                : ReviewChipKind.partly,
+            dense: true,
+            onTap: () => picks.pickGrade(ReviewGrade.partial),
+          ),
+          ReviewChip(
+            label: 'Got it',
+            kind: picked == ReviewGrade.pass
+                ? ReviewChipKind.passedVerdict
+                : ReviewChipKind.passed,
+            dense: true,
+            onTap: () => picks.pickGrade(ReviewGrade.pass),
+            offBecause: hintOpened
+                ? 'A hint was opened, so the top grade is off for this card.'
+                : null,
+          ),
+          Visibility(
+            visible: picked != null,
+            maintainSize: true,
+            maintainAnimation: true,
+            maintainState: true,
+            child: ReviewChip(
+              label: 'Next',
+              kind: ReviewChipKind.primary,
+              dense: true,
+              onTap: picked == null ? null : () => onGrade(picked),
+            ),
+          ),
+        ],
+      ),
+    ];
+  }
 
   Widget _verdictChip() {
     final (label, kind) = switch (verdictGrade) {
@@ -2230,17 +2277,23 @@ class _CardPicks extends StatefulWidget {
 
 class _CardPicksState extends State<_CardPicks> {
   int? _option;
+  ReviewGrade? _grade;
 
   @override
   void didUpdateWidget(_CardPicks old) {
     super.didUpdateWidget(old);
-    if (widget.served != old.served) _option = null;
+    if (widget.served != old.served) {
+      _option = null;
+      _grade = null;
+    }
   }
 
   @override
   Widget build(BuildContext context) => _PicksScope(
     option: _option,
+    grade: _grade,
     pickOption: (index) => setState(() => _option = index),
+    pickGrade: (grade) => setState(() => _grade = grade),
     child: widget.child,
   );
 }
@@ -2248,18 +2301,23 @@ class _CardPicksState extends State<_CardPicks> {
 class _PicksScope extends InheritedWidget {
   const _PicksScope({
     required this.option,
+    required this.grade,
     required this.pickOption,
+    required this.pickGrade,
     required super.child,
   });
 
   final int? option;
+  final ReviewGrade? grade;
   final ValueChanged<int> pickOption;
+  final ValueChanged<ReviewGrade> pickGrade;
 
   static _PicksScope of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<_PicksScope>()!;
 
   @override
-  bool updateShouldNotify(_PicksScope old) => option != old.option;
+  bool updateShouldNotify(_PicksScope old) =>
+      option != old.option || grade != old.grade;
 }
 
 /// Whether an answered cloze card shows its blanks unfilled again; ends

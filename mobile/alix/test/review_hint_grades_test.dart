@@ -51,7 +51,9 @@ void main() {
   }
 
   List<String> grades(WidgetTester tester) => [
-    for (final chip in tester.widgetList<ReviewChip>(find.byType(ReviewChip)))
+    for (final chip in tester.widgetList<ReviewChip>(
+      find.byType(ReviewChip).hitTestable(),
+    ))
       chip.label,
   ];
 
@@ -172,6 +174,8 @@ void main() {
 
       await tester.tap(find.text('Partly'));
       await tester.pumpAndSettle(const Duration(seconds: 5));
+      await tester.tap(find.text('Next'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Reveal'));
       await tester.pumpAndSettle();
       expect(
@@ -182,10 +186,13 @@ void main() {
       await tester.tap(gotIt);
       await tester.pumpAndSettle();
       expect(
-        [gotIt.evaluate().length, find.text(_reason).evaluate().length],
-        [0, 0],
-        reason: '$at, next card: Got it grades and says nothing',
+        find.text(_reason),
+        findsNothing,
+        reason: '$at, next card: Got it is picked and says nothing',
       );
+      await tester.tap(find.text('Next'));
+      await tester.pumpAndSettle();
+      expect(gotIt, findsNothing, reason: '$at, next card: Next grades it');
     });
   }
 }

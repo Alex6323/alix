@@ -152,6 +152,8 @@ void main() {
       File(progress.path).writeAsStringSync('blocks the progress directory');
       await tester.tap(find.text('Got it'));
       await tester.pump();
+      await tester.tap(find.text('Next'));
+      await tester.pump();
       File(progress.path).deleteSync();
       savedProgress.renameSync(progress.path);
       expect(find.textContaining("Progress isn't being saved"), findsOneWidget);

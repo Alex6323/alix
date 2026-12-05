@@ -36,14 +36,15 @@ const _modeWords = [
   'LINE',
 ];
 
-const _advance = ['Reveal', 'Seen', 'Got it', 'Next'];
+const _advance = ['Reveal', 'Seen', 'Next', 'Got it'];
 
 void main() {
   setUpAll(() async => RustLib.init());
 
   final title = find.byKey(const ValueKey('review-title'));
   final cramCaption = find.byKey(const ValueKey('new-session-cram'));
-  Finder chip(String label) => find.widgetWithText(InkWell, label);
+  Finder chip(String label) =>
+      find.widgetWithText(InkWell, label).hitTestable();
 
   Future<String> deckIn(String name, String text, {bool due = false}) async {
     final root = Directory.systemTemp.createTempSync('alix-review-chrome-');
@@ -182,7 +183,7 @@ void main() {
       }
       expect(walked, {
         'fresh flip': ['Reveal', 'Seen'],
-        'due flip': ['Reveal', 'Got it'],
+        'due flip': ['Reveal', 'Got it', 'Next'],
         'fresh choice': ['Paris', 'Seen'],
         'due choice': ['Paris', 'Next'],
       }, reason: 'cram $cram: each run crosses its front and answer');

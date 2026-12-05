@@ -80,6 +80,11 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  Future<void> grade(WidgetTester tester, String label) async {
+    await tap(tester, label);
+    await tap(tester, 'Next');
+  }
+
   Future<bool> dismissSheetIfOpen(WidgetTester tester) async {
     if (sheetTitle.evaluate().isEmpty) return false;
     Navigator.of(tester.element(sheetTitle)).pop();
@@ -101,7 +106,7 @@ void main() {
       expect(chip('Reveal'), findsNothing, reason: '$step: the answer is open');
       expect(chip('Missed it'), findsOneWidget, reason: '$step: Missed it');
       expect(chip('Partly'), findsOneWidget, reason: '$step: Partly');
-      await tap(tester, 'Got it');
+      await grade(tester, 'Got it');
     }
     return opened;
   }
@@ -165,14 +170,14 @@ void main() {
       expect(hint, findsOneWidget, reason: 'walk 1 contains a hinted card');
 
       await tap(tester, 'Reveal');
-      await tap(tester, 'Got it');
+      await grade(tester, 'Got it');
       expect(
         hint,
         findsOneWidget,
         reason: 'walk 1 keeps its disabled slot on the plain card',
       );
       await tap(tester, 'Reveal');
-      await tap(tester, 'Missed it');
+      await grade(tester, 'Missed it');
       await tap(tester, 'Next walk');
 
       expect(find.text('plain?'), findsOneWidget, reason: 'only the missed card returns');
@@ -236,6 +241,7 @@ void main() {
     final hideSheet = find.byKey(const ValueKey('hide-sheet'));
     expect(barHide, findsNothing, reason: 'nothing to hide before the reveal');
     await tap(tester, 'Reveal');
+    await tap(tester, 'Got it');
 
     await tester.tap(barHide);
     await tester.pumpAndSettle();
@@ -260,7 +266,7 @@ void main() {
     expect(find.text(first), findsNothing);
 
     await tap(tester, 'Reveal');
-    await tap(tester, 'Got it');
+    await grade(tester, 'Got it');
     expect(find.text(first), findsOneWidget, reason: 'the skipped item returns last');
     expect(
       tester.widget<InkWell>(skip).onTap,
@@ -279,6 +285,7 @@ void main() {
     );
     await dismissSheetIfOpen(tester);
     await tap(tester, 'Reveal');
+    await tap(tester, 'Got it');
     await tester.tap(find.byKey(const ValueKey('bar-context')));
     await tester.pumpAndSettle();
     expect(sheetTitle, findsOneWidget, reason: 'Context opens after the answer');
@@ -350,7 +357,7 @@ void main() {
         reason: 'press $press: the grades only after the last line',
       );
     }
-    await tap(tester, 'Got it');
+    await grade(tester, 'Got it');
     expect(find.text('WALK COMPLETE'), findsOneWidget, reason: 'done');
   });
 
@@ -377,7 +384,7 @@ void main() {
       );
       expectCountRule(tester, title, step);
       if (step == 'front') await tap(tester, 'Reveal');
-      if (step == 'answer') await tap(tester, 'Got it');
+      if (step == 'answer') await grade(tester, 'Got it');
     }
   });
 }

@@ -185,6 +185,7 @@ void main() {
         await tapChip(label);
       }
       await tapChip('Got it');
+      await tapChip('Next');
     }
 
     expect(
@@ -196,6 +197,7 @@ void main() {
       reason: 'the shipped tutorial reached card 7',
     );
     await tapChip('Reveal');
+    await tapChip('Got it');
     await tester.tap(find.byKey(const ValueKey('bar-hide')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('hide-sheet')), findsOneWidget);
@@ -223,6 +225,8 @@ void main() {
       final reveal = find.widgetWithText(InkWell, 'Reveal');
       await tester.ensureVisible(reveal);
       await tester.tap(reveal);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Got it'));
       await tester.pumpAndSettle();
       final ask = find.byKey(const ValueKey('ask-glyph'));
       expect(ask, findsOneWidget, reason: 'a live paired desktop offers Ask');

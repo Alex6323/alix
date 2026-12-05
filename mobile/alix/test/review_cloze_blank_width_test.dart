@@ -204,6 +204,8 @@ void main() {
       }
       await render(tester, '5-cloze-$slug-revealed');
 
+      await tester.tap(find.text('Got it'));
+      await tester.pumpAndSettle();
       await tester.tap(_hide);
       await tester.pumpAndSettle();
       expect(

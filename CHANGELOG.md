@@ -369,6 +369,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   second tap on Hide, or a tap on the card, fills them again. Other cards
   keep the Hide sheet.
 
+- Phone, a trial: once the answer shows, "Missed it", "Partly" and "Got it"
+  come first. The bar under the card is dimmed until one of them is picked.
+  A tap on a grade no longer ends the card: the picked grade is filled in,
+  another tap changes it, and a "Next" button at the right of the row stores
+  it and serves the next card, in a review and in a walk. "Got it" stays
+  switched off after a hint. Choice cards, Recognize's "Knew it" and "Not
+  yet", the Explain verdict and "Seen" are unchanged.
+
 - Phone: on a choice card with one answer, a tap on an option selects it
   and no longer answers the card; a tap on another option moves the
   selection, and a "Check" button under the card commits it, in a review and

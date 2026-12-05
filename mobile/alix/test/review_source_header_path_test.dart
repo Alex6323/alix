@@ -103,6 +103,8 @@ void main() {
           await tester.pumpAndSettle();
           await tester.tap(find.text('Reveal'));
           await tester.pumpAndSettle();
+          await tester.tap(find.text('Partly'));
+          await tester.pumpAndSettle();
           await tester.tap(find.byKey(const ValueKey('bar-source')));
           await tester.pumpAndSettle();
 

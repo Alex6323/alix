@@ -24,11 +24,12 @@ ReviewSentenceModel sentence(List<InlineRunModel> runs) => ReviewSentenceModel(
 ReviewStateModel reviewState(
   ReviewCardModel card, {
   ReviewMode mode = ReviewMode.flip,
+  ReviewDepth depth = ReviewDepth.recall,
   List<String>? choices,
 }) => ReviewStateModel(
   card: card,
   mode: mode,
-  depth: ReviewDepth.recall,
+  depth: depth,
   introducing: false,
   choices: choices,
   choicesMultiple: choices == null ? null : false,
@@ -52,6 +53,7 @@ Widget reviewCardHost(
   bool revealed = false,
   int revealedLines = 0,
   ReviewChoiceFeedbackModel? choice,
+  ReviewCheckFeedbackModel? checkFeedback,
   bool hintOpened = false,
   int served = 0,
   ValueChanged<int>? onChoose,
@@ -72,7 +74,7 @@ Widget reviewCardHost(
           choice: choice,
           multiChoice: null,
           multiSelected: const {},
-          checkFeedback: null,
+          checkFeedback: checkFeedback,
           typelineChecked: const [],
           tickedKeypoints: const {},
           sketch: Sketch(),

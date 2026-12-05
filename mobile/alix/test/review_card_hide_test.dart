@@ -163,6 +163,8 @@ void main() {
       final answerTop = tester.getRect(_answerRegion).top;
       final question = tester.getRect(_questionRegion);
 
+      await tester.tap(find.text('Partly'));
+      await tester.pump();
       await tester.tap(_barHide);
       await tester.pumpAndSettle();
 

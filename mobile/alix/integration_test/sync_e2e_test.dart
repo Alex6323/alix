@@ -238,6 +238,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Got it'));
       await tester.pumpAndSettle();
+      await tester.tap(find.text('Next'));
+      await tester.pumpAndSettle();
       expect(
         find.text('SESSION COMPLETE'),
         findsOneWidget,
@@ -304,6 +306,8 @@ void main() {
       await tester.tap(find.text('Submit'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Got it'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Next'));
       await tester.pumpAndSettle();
       expect(
         find.text('SESSION COMPLETE'),

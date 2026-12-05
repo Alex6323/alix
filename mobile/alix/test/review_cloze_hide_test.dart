@@ -140,6 +140,8 @@ void main() {
         );
         final grades = find.text('Got it');
         expect(grades, findsOneWidget, reason: '$at revealed: the grades show');
+        await tester.tap(grades);
+        await tester.pumpAndSettle();
 
         Future<void> expectHidden(String step) async {
           expect(sheet, findsNothing, reason: '$at $step: no sheet opens');
@@ -186,7 +188,7 @@ void main() {
         await tester.tap(hide);
         await tester.pumpAndSettle();
         await expectHidden('before grading');
-        await tester.tap(grades);
+        await tester.tap(find.text('Next'));
         await tester.pumpAndSettle();
         expect(
           (askedBlanks(tester), shownWord()),
@@ -211,6 +213,8 @@ void main() {
     ) async {
       await pumpSurface(tester, surface, _plainDeck);
       await tester.tap(find.text('Reveal'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Got it'));
       await tester.pumpAndSettle();
       await tester.tap(hide);
       await tester.pumpAndSettle();

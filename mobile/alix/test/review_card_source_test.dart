@@ -147,6 +147,8 @@ Future<void> _pump(
     _Harness(card: card, attempt: attempt, revealed: revealed),
   );
   await tester.pumpAndSettle();
+  await tester.tap(find.text('Partly'));
+  await tester.pumpAndSettle();
 }
 
 Future<void> _open(WidgetTester tester) async {

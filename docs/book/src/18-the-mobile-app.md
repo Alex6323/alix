@@ -108,8 +108,8 @@ the same walk the web app runs (see
 opens the trace itself, never this sheet. Each item shows its front; pick an
 authored choice and tap **Check**, or **Reveal** (one line at a time on a
 `reveal: line` card),
-then grade it as in a session: **Missed it**, **Partly** or **Got it** after a
-reveal, **Next** or **I guessed** after a correct pick, **Continue** after a
+then grade it as in a session: **Missed it**, **Partly** or **Got it** and
+then **Next** after a reveal, **Next** or **I guessed** after a correct pick, **Continue** after a
 wrong one. The bar under the card is the review's (see
 [Reviewing](#reviewing)): **Hint** opens a card's authored hint before the
 answer, and **Skip** moves an unanswered item to the end of the walk
@@ -140,7 +140,11 @@ another tap moves the selection; **Check** under the card commits the
 selected option and is dimmed until one is selected (a select-all card
 commits its set with **Submit**). Under the card sits the row with the
 primary action (Reveal, then the grades), and under that a bar of glyphs
-with labels for everything else. The card shows the question at the top and the answer below it; while
+with labels for everything else. A tap on **Missed it**, **Partly** or
+**Got it** picks that grade without ending the card: the picked grade is
+filled in, another tap changes it, and **Next** appears at the right of the
+row. **Next** stores the picked grade and serves the next card. This
+grade-first order is a trial and may change. The card shows the question at the top and the answer below it; while
 a plain card waits for Reveal, a small faint glyph of a person speaking
 stands in the empty answer area as a cue to say the answer first; a
 line-by-line card shows it until its first line is revealed. Once the card is
@@ -177,7 +181,9 @@ card is answered it holds **Context**, **Source**, **Hide**, **Ask** and
 **Notes**. A glyph the current card cannot offer is dimmed in its place, so
 the others do not move; a glyph no card of the sitting has offered so far is
 left out. The bar is hidden while the keyboard is open, so close the
-keyboard to reach it on a typing card.
+keyboard to reach it on a typing card. While **Missed it**, **Partly** and
+**Got it** wait for a pick, every glyph of the bar is dimmed; the bar comes
+back once a grade is picked, before **Next**.
 
 **Context** opens the topic of a card that sits under a `#` topic in its
 deck (see [Topics and sub-cards](03-the-deck-format.md#topics-and-sub-cards)):

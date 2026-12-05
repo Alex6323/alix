@@ -196,6 +196,7 @@ void main() {
     makeDue(root);
     await pumpReview(tester, root);
     await tapChip(tester, 'Reveal');
+    await tapChip(tester, 'Partly');
     final context = tester.widget<InkWell>(chip('Context'));
     context.onTap!();
     await tester.pumpAndSettle();

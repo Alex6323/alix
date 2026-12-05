@@ -1220,6 +1220,8 @@ void main() {
 
     await tester.tap(find.text('Got it'));
     await tester.pump();
+    await tester.tap(find.text('Next'));
+    await tester.pump();
     expect(find.text('SESSION COMPLETE'), findsOneWidget);
     expect(onlyProgressDocument(root.path), contains('"stability"'));
   });

@@ -199,15 +199,22 @@ void main() {
         () => _pump(tester, full, introducing: true, onSkip: () {}));
     await row('an introducing card after the reveal', ['Context', 'Hide', 'Notes'],
         () => _pump(tester, full, introducing: true, revealed: true));
-    await row('answered, no server', ['Context', 'Hide', 'Notes'],
-        () => _pump(tester, full, revealed: true));
-    await row('answered, with a tutor', ['Context', 'Hide', 'Ask', 'Notes'],
+    Future<void> Function() graded(Future<void> Function() pump) => () async {
+      await pump();
+      await tester.tap(find.text('Partly'));
+      await tester.pump();
+    };
+    await row('answered, no grade picked yet', ['Context-', 'Hide-', 'Ask-', 'Notes-'],
         () => _pump(tester, full, revealed: true, tutor: true));
-    await row('answered, a live server and no tutor card', ['Context', 'Hide', 'Ask-', 'Notes'],
-        () => _pump(tester, full, revealed: true, live: true));
-    await row('answered bare card in a sitting that offers everything',
+    await row('graded, no server', ['Context', 'Hide', 'Notes'],
+        graded(() => _pump(tester, full, revealed: true)));
+    await row('graded, with a tutor', ['Context', 'Hide', 'Ask', 'Notes'],
+        graded(() => _pump(tester, full, revealed: true, tutor: true)));
+    await row('graded, a live server and no tutor card', ['Context', 'Hide', 'Ask-', 'Notes'],
+        graded(() => _pump(tester, full, revealed: true, live: true)));
+    await row('graded bare card in a sitting that offers everything',
         ['Context-', 'Source-', 'Hide', 'Notes-'],
-        () => _pump(tester, plain, revealed: true, sitting: everything));
+        graded(() => _pump(tester, plain, revealed: true, sitting: everything)));
   });
 
   testWidgets('each bar glyph calls its own handler', (tester) async {
@@ -221,6 +228,8 @@ void main() {
       await tester.tap(find.byKey(ValueKey(key)));
     }
     await _pump(tester, full, revealed: true, tutor: true, onBar: tapped.add);
+    await tester.tap(find.text('Partly'));
+    await tester.pump();
     for (final key in ['bar-context', 'bar-hide', 'ask-glyph', 'bar-notes']) {
       await tester.tap(find.byKey(ValueKey(key)));
     }
@@ -244,7 +253,7 @@ void main() {
     expect(find.byType(PickerBottomBar), findsOneWidget, reason: 'keyboard closed');
   });
 
-  testWidgets('after answering, equal grade buttons hold the centre', (tester) async {
+  testWidgets('after answering, equal grade buttons and Next hold the centre', (tester) async {
     tester.view.physicalSize = const Size(1080, 2280);
     tester.view.devicePixelRatio = 3.0;
     addTearDown(tester.view.reset);
@@ -253,7 +262,7 @@ void main() {
       final label = 'text x$scale';
       await _pump(tester, openCard(_deck(topic: true, hint: true)), revealed: true, tutor: true, textScale: scale);
       final rects = [
-        for (final grade in ['Missed it', 'Partly', 'Got it'])
+        for (final grade in ['Missed it', 'Partly', 'Got it', 'Next'])
           tester.getRect(find.ancestor(of: find.text(grade), matching: find.byType(ReviewChip))),
       ];
       for (final rect in rects.skip(1)) {
