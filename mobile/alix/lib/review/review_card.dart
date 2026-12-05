@@ -1082,15 +1082,10 @@ class ReviewCardView extends StatelessWidget {
   Widget _options(AlixTokens tokens) {
     final options = state.choices ?? const [];
     final optionRuns = state.choiceRuns;
-    return _OptionList(
-      correct: _isMulti
-          ? multiChoice?.correct.toList()
-          : switch (choice) {
-              null => null,
-              final feedback => [feedback.correct],
-            },
-      options: [
-        for (final (index, option) in options.indexed)
+    return Column(
+      children: [
+        for (final (index, option) in options.indexed) ...[
+          if (index > 0) const SizedBox(height: 10),
           _optionRow(
             index,
             option,
@@ -1099,6 +1094,7 @@ class ReviewCardView extends StatelessWidget {
                 : null,
             tokens,
           ),
+        ],
       ],
     );
   }
@@ -2156,80 +2152,6 @@ class _ScrollWithMoreHintState extends State<ScrollWithMoreHint> {
 
 const double _fadeBand = 36;
 const double _chevronBand = 12;
-
-/// The options of a choice card. When the answer arrives, the first correct
-/// option that is not whole inside the scrolling region, clear of its edge
-/// fades, is brought there by the shorter way, once.
-class _OptionList extends StatefulWidget {
-  const _OptionList({required this.correct, required this.options});
-
-  /// Null until the card is answered.
-  final List<int>? correct;
-  final List<Widget> options;
-
-  @override
-  State<_OptionList> createState() => _OptionListState();
-}
-
-class _OptionListState extends State<_OptionList> {
-  final _keys = <GlobalKey>[];
-
-  @override
-  void didUpdateWidget(_OptionList old) {
-    super.didUpdateWidget(old);
-    if (old.correct == null && widget.correct != null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _showCorrect());
-    }
-  }
-
-  void _showCorrect() {
-    if (!mounted) return;
-    for (final index in [...?widget.correct]..sort()) {
-      if (index < 0 || index >= _keys.length) continue;
-      final option = _keys[index].currentContext?.findRenderObject();
-      if (option == null) continue;
-      final position = Scrollable.maybeOf(context)?.position;
-      final viewport = RenderAbstractViewport.maybeOf(option);
-      if (position == null || viewport == null) return;
-      double target(double alignment, double band) =>
-          (viewport.getOffsetToReveal(option, alignment).offset + band).clamp(
-            position.minScrollExtent,
-            position.maxScrollExtent,
-          );
-      final top = target(0, -_fadeBand);
-      final bottom = target(1, _fadeBand);
-      final double to;
-      if (position.pixels > top) {
-        to = top;
-      } else if (position.pixels < bottom) {
-        to = bottom;
-      } else {
-        continue;
-      }
-      position.animateTo(
-        to,
-        duration: const Duration(milliseconds: 200),
-        curve: Curves.easeOut,
-      );
-      return;
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    while (_keys.length < widget.options.length) {
-      _keys.add(GlobalKey());
-    }
-    return Column(
-      children: [
-        for (final (index, option) in widget.options.indexed) ...[
-          if (index > 0) const SizedBox(height: 10),
-          KeyedSubtree(key: _keys[index], child: option),
-        ],
-      ],
-    );
-  }
-}
 
 /// Whether an answered cloze card shows its blanks unfilled again; ends
 /// with the card.

@@ -140,72 +140,11 @@ void main() {
     fail('no option shows 40 px inside the answer region $view');
   }
 
-  Rect optionRect(WidgetTester tester, int index) =>
-      tester.getRect(find.byKey(ValueKey('option-$index')));
-
-  bool whollyShown(WidgetTester tester, int index) {
-    final view = tester.getRect(region);
-    final option = optionRect(tester, index);
-    return option.top >= view.top - 0.5 && option.bottom <= view.bottom + 0.5;
-  }
-
-  List<int> shownAt(WidgetTester tester, List<bool> right) => [
-    for (var shown = 0; shown < right.length; shown++)
-      for (var authored = 0; authored < right.length; authored++)
-        if (right[authored] &&
-            find
-                .descendant(
-                  of: find.byKey(ValueKey('option-$shown')),
-                  matching: find.textContaining(
-                    'Option ${authored + 1} ',
-                    findRichText: true,
-                  ),
-                )
-                .evaluate()
-                .isNotEmpty)
-          shown,
-  ];
-
-  // The core shuffles the options of every sitting, so a law about where the
-  // correct option lies opens sittings until one puts it there.
-  Future<List<int>> pumpUntil(
-    WidgetTester tester,
-    _Surface surface,
-    String deck,
-    List<bool> right,
-    String row,
-    Future<bool> Function(List<int> correct) suits,
-  ) async {
-    for (var sitting = 0; sitting < 400; sitting++) {
-      await pumpSurface(tester, surface, deck);
-      final correct = shownAt(tester, right);
-      if (await suits(correct)) return correct;
-    }
-    fail('$row: 400 sittings never shuffled the correct options into place');
-  }
-
-  // The edge of a region that hides content fades over this much of it.
-  const fade = 36.0;
-
-  Future<double> scrollOptionToTop(WidgetTester tester, int index) async {
-    final position = scrollOf(tester, region);
-    position.jumpTo(
-      (position.pixels +
-              optionRect(tester, index).top -
-              tester.getRect(region).top -
-              fade -
-              4)
-          .clamp(0.0, position.maxScrollExtent),
-    );
-    await tester.pumpAndSettle();
-    return position.pixels;
-  }
-
   const rows = [
-    (_Surface.review, 'single', [false, true, false, false], null),
-    (_Surface.review, 'multiple', [false, true, false, false], 'Submit'),
-    (_Surface.walk, 'single', [false, true, false, false], null),
-    (_Surface.walk, 'multiple', [false, true, false, false], 'Submit'),
+    (_Surface.review, 'single', [false, false, true, false], null),
+    (_Surface.review, 'multiple', [true, false, true, false], 'Submit'),
+    (_Surface.walk, 'single', [false, false, true, false], null),
+    (_Surface.walk, 'multiple', [true, false, true, false], 'Submit'),
   ];
 
   for (final (surface, choices, right, submit) in rows) {
@@ -216,14 +155,7 @@ void main() {
       tester.view.devicePixelRatio = 3;
       addTearDown(tester.view.reset);
 
-      final correct = (await pumpUntil(
-        tester,
-        surface,
-        _deck(choices, right),
-        right,
-        row,
-        (correct) async => correct.single == 1,
-      )).single;
+      await pumpSurface(tester, surface, _deck(choices, right));
       expect(
         answerScroll(tester).maxScrollExtent,
         greaterThan(100),
@@ -231,7 +163,7 @@ void main() {
       );
 
       final questionScrolled = await scrollDown(tester, questionRegion);
-      final scrolled = await scrollOptionToTop(tester, correct);
+      final scrolled = await scrollDown(tester, region);
       expect(
         math.min(questionScrolled, scrolled),
         greaterThan(60),
@@ -259,14 +191,6 @@ void main() {
         findsOneWidget,
         reason: '$row, answered: the bar of an answered card offers Hide',
       );
-      expect(
-        whollyShown(tester, correct),
-        isTrue,
-        reason:
-            '$row, answered: this law is about a correct option in view, and '
-            'option $correct at ${optionRect(tester, correct)} is not whole '
-            'inside ${tester.getRect(region)}',
-      );
       for (final (name, finder, before) in [
         ('question', questionRegion, questionScrolled),
         ('answer', region, scrolled),
@@ -288,166 +212,6 @@ void main() {
         );
       }
     });
-  }
-
-  const shortQuestion = '## Which lifetime does the result carry?\n';
-  const one = [false, true, false, false, false, false];
-  const two = [false, true, false, false, true, false];
-
-  bool below(WidgetTester tester, int index) =>
-      optionRect(tester, index).top >= tester.getRect(region).bottom;
-  bool above(WidgetTester tester, int index) =>
-      optionRect(tester, index).bottom <= tester.getRect(region).top;
-  // Whole in view with room to spare: the answered card's region is shorter
-  // by the row of grades.
-  bool wellInView(WidgetTester tester, int index) =>
-      optionRect(tester, index).top >= tester.getRect(region).top &&
-      optionRect(tester, index).bottom <= tester.getRect(region).bottom - 160;
-
-  final revealRows =
-      <
-        (
-          String,
-          String,
-          List<bool>,
-          bool,
-          bool Function(WidgetTester, List<int>),
-          int? Function(List<int>),
-        )
-      >[
-        (
-          'below',
-          'single',
-          one,
-          false,
-          (tester, correct) => below(tester, correct.single),
-          (correct) => correct.single,
-        ),
-        (
-          'above',
-          'single',
-          one,
-          true,
-          (tester, correct) => above(tester, correct.single),
-          (correct) => correct.single,
-        ),
-        (
-          'in view',
-          'single',
-          one,
-          false,
-          (tester, correct) => wellInView(tester, correct.single),
-          (correct) => null,
-        ),
-        (
-          'one in view, one below',
-          'multiple',
-          two,
-          false,
-          (tester, correct) =>
-              wellInView(tester, correct.first) && below(tester, correct.last),
-          (correct) => correct.last,
-        ),
-        (
-          'both below',
-          'multiple',
-          two,
-          false,
-          (tester, correct) => correct.every((index) => below(tester, index)),
-          (correct) => correct.first,
-        ),
-        (
-          'both in view',
-          'multiple',
-          two,
-          false,
-          (tester, correct) =>
-              correct.every((index) => wellInView(tester, index)),
-          (correct) => null,
-        ),
-      ];
-
-  for (final surface in _Surface.values) {
-    for (final (name, choices, right, fromEnd, placed, expected)
-        in revealRows) {
-      final row = '${surface.name}, $choices, correct $name';
-      testWidgets('a wrong answer brings the first correct option that is '
-          'out of view into view, and moves nothing otherwise ($row)', (
-        tester,
-      ) async {
-        tester.view.physicalSize = const Size(1080, 2280);
-        tester.view.devicePixelRatio = 3;
-        addTearDown(tester.view.reset);
-
-        final correct = await pumpUntil(
-          tester,
-          surface,
-          '$shortQuestion${_options(choices, right)}',
-          right,
-          row,
-          (correct) async {
-            if (fromEnd) {
-              answerScroll(tester).jumpTo(answerScroll(tester).maxScrollExtent);
-              await tester.pumpAndSettle();
-            }
-            return placed(tester, correct);
-          },
-        );
-        final brought = expected(correct);
-        final before = answerScroll(tester).pixels;
-        final tapped = [
-          for (var index = 0; index < right.length; index++)
-            if (!correct.contains(index) && whollyShown(tester, index)) index,
-        ].first;
-
-        await tester.tap(find.byKey(ValueKey('option-$tapped')));
-        await tester.pumpAndSettle();
-        if (choices == 'multiple') {
-          await tester.tap(find.text('Submit'));
-          await tester.pumpAndSettle();
-        }
-        expect(
-          find.text('Hide'),
-          findsOneWidget,
-          reason: '$row, answered: the bar of an answered card offers Hide',
-        );
-
-        final view = tester.getRect(region);
-        final after = answerScroll(tester).pixels;
-        if (brought == null) {
-          expect(
-            (after, correct.every((index) => whollyShown(tester, index))),
-            (before, true),
-            reason:
-                '$row, answered: correct options $correct were in view, the '
-                'offset went from $before to $after in $view',
-          );
-          return;
-        }
-        final option = optionRect(tester, brought);
-        expect(
-          whollyShown(tester, brought),
-          isTrue,
-          reason:
-              '$row, answered: correct option $brought of $correct at '
-              '$option is not whole inside the options region $view (offset '
-              '$before to $after)',
-        );
-        final edge = fromEnd
-            ? option.top - view.top
-            : view.bottom - option.bottom;
-        final atEnd =
-            after == (fromEnd ? 0.0 : answerScroll(tester).maxScrollExtent);
-        expect(
-          atEnd || (edge - fade).abs() < 1,
-          isTrue,
-          reason:
-              '$row, answered: option $brought at $option sits $edge px '
-              'inside the near edge of $view at offset $after; wanted the '
-              '$fade px the edge fades over, or the end of the options',
-        );
-      });
-    }
   }
 
   for (final surface in _Surface.values) {

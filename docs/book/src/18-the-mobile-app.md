@@ -144,9 +144,6 @@ fill the card; beside a long answer it keeps 38% of the card. A choice card
 that is not answered yet turns this around, because its options are on
 screen with the question: the question takes the room it needs and the
 options keep 38% of the card, until you pick (or submit a select-all card).
-The options stay where you read them when you answer; only when a correct
-option is not whole in view do they scroll, just far enough to show it (the
-first such one on a select-all card).
 Each of the two
 scrolls on its own past its space: an edge that hides something fades out,
 with a small chevron under the fade while there is more below. Inline code

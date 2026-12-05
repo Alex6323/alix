@@ -342,11 +342,6 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   second tap on Hide, or a tap on the card, fills them again. Other cards
   keep the Hide sheet.
 
-- Phone: after a pick on a choice card (or Submit on a select-all card) the
-  options scroll just far enough to show a correct option that was not whole
-  in view, so a wrong pick always shows the right answer. With every correct
-  option already in view nothing moves.
-
 - Phone: once a hint was opened on a card, its grades are "Missed it" and
   "Partly" only, in a review and in a walk. "Got it" was still offered there
   and was stored as Partly. The next card offers all three again.
