@@ -184,12 +184,17 @@ void main() {
     fail('$row: 400 sittings never shuffled the correct options into place');
   }
 
+  // The edge of a region that hides content fades over this much of it.
+  const fade = 36.0;
+
   Future<double> scrollOptionToTop(WidgetTester tester, int index) async {
     final position = scrollOf(tester, region);
     position.jumpTo(
       (position.pixels +
               optionRect(tester, index).top -
-              tester.getRect(region).top)
+              tester.getRect(region).top -
+              fade -
+              4)
           .clamp(0.0, position.maxScrollExtent),
     );
     await tester.pumpAndSettle();
@@ -431,13 +436,15 @@ void main() {
         final edge = fromEnd
             ? option.top - view.top
             : view.bottom - option.bottom;
+        final atEnd =
+            after == (fromEnd ? 0.0 : answerScroll(tester).maxScrollExtent);
         expect(
-          edge.abs(),
-          lessThan(1),
+          atEnd || (edge - fade).abs() < 1,
+          isTrue,
           reason:
-              '$row, answered: the region moved further than needed, option '
-              '$brought at $option sits $edge px inside the near edge of '
-              '$view',
+              '$row, answered: option $brought at $option sits $edge px '
+              'inside the near edge of $view at offset $after; wanted the '
+              '$fade px the edge fades over, or the end of the options',
         );
       });
     }

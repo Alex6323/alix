@@ -2121,8 +2121,8 @@ const double _fadeBand = 36;
 const double _chevronBand = 12;
 
 /// The options of a choice card. When the answer arrives, the first correct
-/// option that is not whole inside the scrolling region is brought to its
-/// nearer edge, once.
+/// option that is not whole inside the scrolling region, clear of its edge
+/// fades, is brought there by the shorter way, once.
 class _OptionList extends StatefulWidget {
   const _OptionList({required this.correct, required this.options});
 
@@ -2154,23 +2154,25 @@ class _OptionListState extends State<_OptionList> {
       final position = Scrollable.maybeOf(context)?.position;
       final viewport = RenderAbstractViewport.maybeOf(option);
       if (position == null || viewport == null) return;
-      double clamped(double alignment) => viewport
-          .getOffsetToReveal(option, alignment)
-          .offset
-          .clamp(position.minScrollExtent, position.maxScrollExtent);
-      final ScrollPositionAlignmentPolicy policy;
-      if (position.pixels > clamped(0)) {
-        policy = ScrollPositionAlignmentPolicy.keepVisibleAtStart;
-      } else if (position.pixels < clamped(1)) {
-        policy = ScrollPositionAlignmentPolicy.keepVisibleAtEnd;
+      double target(double alignment, double band) =>
+          (viewport.getOffsetToReveal(option, alignment).offset + band).clamp(
+            position.minScrollExtent,
+            position.maxScrollExtent,
+          );
+      final top = target(0, -_fadeBand);
+      final bottom = target(1, _fadeBand);
+      final double to;
+      if (position.pixels > top) {
+        to = top;
+      } else if (position.pixels < bottom) {
+        to = bottom;
       } else {
         continue;
       }
-      position.ensureVisible(
-        option,
+      position.animateTo(
+        to,
         duration: const Duration(milliseconds: 200),
         curve: Curves.easeOut,
-        alignmentPolicy: policy,
       );
       return;
     }
