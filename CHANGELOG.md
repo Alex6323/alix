@@ -324,6 +324,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Phone: once a card is answered (revealed, checked, or a choice picked) its
+  question is drawn at 62% strength, so the answer stands out against it.
+  The gaps at the line between the two are rebalanced: 20 px under the
+  question, 16 px over the answer.
+
 - Phone: a code block on a card, in a note, in the context sheet or in a
   tutor answer has no box any more: no panel, no rounded corners, no side
   padding. Code and prose share the left edge, and the code takes the colour

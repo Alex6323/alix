@@ -327,8 +327,11 @@ class ReviewCardView extends StatelessWidget {
       question: _region(
         key: const ValueKey('question-region'),
         contentKey: const ValueKey('question-content'),
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 14),
-        child: _head(context, card, tokens, answered: answered),
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+        child: Opacity(
+          opacity: answered ? _answeredQuestionOpacity : 1,
+          child: _head(context, card, tokens, answered: answered),
+        ),
       ),
       divider: _measured(_divider(tokens), heightFactor: 1),
       answer: _answerAnchor(
@@ -338,7 +341,7 @@ class ReviewCardView extends StatelessWidget {
             _region(
               key: const ValueKey('answer-region'),
               contentKey: const ValueKey('answer-content'),
-              padding: const EdgeInsets.fromLTRB(20, 22, 20, 8),
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
               child: _answer(context, card, tokens, answered: answered),
             ),
             if (_awaitsFreeRecall)
@@ -1945,6 +1948,7 @@ class _CardBodyLayout extends MultiChildRenderObjectWidget {
 }
 
 const double _regionFloor = 0.38;
+const double _answeredQuestionOpacity = 0.62;
 const double _recallCueSize = 40;
 const double _recallCueMargin = 16;
 

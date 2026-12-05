@@ -17,9 +17,10 @@ Scaffold
                     Center
                       ConstrainedBox
                         SizedBox(width=Infinity, height=null)
-                          Padding(EdgeInsets(20.0, 8.0, 20.0, 14.0)) key=[<'question-content'>]
-                            Column
-                              Text("Second question?")
+                          Padding(EdgeInsets(20.0, 8.0, 20.0, 20.0)) key=[<'question-content'>]
+                            Opacity(1.00)
+                              Column
+                                Text("Second question?")
                   Center
                     CustomPaint
                 Center
@@ -36,7 +37,7 @@ Scaffold
                       Center
                         ConstrainedBox
                           SizedBox(width=Infinity, height=null)
-                            Padding(EdgeInsets(20.0, 22.0, 20.0, 8.0)) key=[<'answer-content'>]
+                            Padding(EdgeInsets(20.0, 16.0, 20.0, 8.0)) key=[<'answer-content'>]
                               Column
                                 SizedBox(width=0.0, height=0.0)
                     Center

@@ -169,19 +169,19 @@ final _rows = [
     'a medium question',
     shown: true,
     question: _mediumQuestion,
-    questionHeight: 214,
+    questionHeight: 220,
   ),
   _Row(
     'a question that takes the whole body',
     shown: false,
     question: _longQuestion,
-    questionHeight: 601,
+    questionHeight: 607,
   ),
   _Row(
     'a question that leaves a sliver too low for the cue',
     shown: false,
     question: _sliverQuestion,
-    questionHeight: 566,
+    questionHeight: 572,
   ),
 ];
 
@@ -213,7 +213,7 @@ void main() {
             pinned,
             reason:
                 '${row.name}, question room: region ${question.height}, '
-                'measured $pinned before the cue existed',
+                '$pinned without the cue',
           );
         }
         final cue = find.byKey(_cue);
