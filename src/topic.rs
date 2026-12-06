@@ -23,6 +23,10 @@ impl Topic {
             Some(_) => self.token.as_deref().map(token::format_topic_id),
         }
     }
+
+    pub fn context(&self) -> Vec<String> {
+        self.heading.iter().chain(&self.prose).cloned().collect()
+    }
 }
 
 pub fn duplicated_topics(deck: &Deck, workspace_root: Option<&Path>) -> Vec<TopicDupe> {

@@ -24,6 +24,7 @@ pub struct DeckInfo {
     pub source_base: CitationRoots,
     pub load_warnings: Vec<String>,
     pub topic_ids: Vec<Option<String>>,
+    pub topic_contexts: Vec<Vec<String>>,
 }
 
 impl DeckInfo {

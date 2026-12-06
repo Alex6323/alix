@@ -202,12 +202,13 @@ pub struct BoundPersonal {
 
 /// Personal cards are addressed to the deck they sit beside, not to the
 /// sidecar, which carries no `id:` of its own. `topic_ids` is
-/// `Deck::topic_ids()`.
+/// `Deck::topic_ids()` and `topic_contexts` is `Deck::topic_contexts()`.
 pub fn bind_personal(
     parsed: Vec<crate::parser::ParsedSidecarCard>,
     subject: &Arc<str>,
     deck_id: &Arc<str>,
     topic_ids: &[Option<String>],
+    topic_contexts: &[Vec<String>],
 ) -> BoundPersonal {
     let mut warnings = Vec::new();
     let mut warned_line = None;
@@ -232,6 +233,7 @@ pub fn bind_personal(
                 0
             }
         };
+        card.topic_context = topic_contexts.get(card.topic).cloned().unwrap_or_default();
         cards.push(card);
     }
     BoundPersonal { cards, warnings }
@@ -241,7 +243,13 @@ pub fn personal_cards(deck: &crate::deck::Deck) -> BoundPersonal {
     let personal = crate::personal::read(&deck.path, &deck.subject);
     let subject: Arc<str> = Arc::from(deck.subject.as_str());
     let deck_id: Arc<str> = Arc::from(deck.deck_token.as_deref().unwrap_or_default());
-    let mut bound = bind_personal(personal.cards, &subject, &deck_id, &deck.topic_ids());
+    let mut bound = bind_personal(
+        personal.cards,
+        &subject,
+        &deck_id,
+        &deck.topic_ids(),
+        &deck.topic_contexts(),
+    );
     bound.warnings = sidecar_warnings(&deck.path, personal.warnings, bound.warnings);
     bound
 }
@@ -292,6 +300,7 @@ pub fn load_decks(
                 source_base: CitationRoots::for_deck(&deck),
                 load_warnings: deck.load_warnings.clone(),
                 topic_ids: deck.topic_ids(),
+                topic_contexts: deck.topic_contexts(),
             },
         );
         settings.push(deck.settings);
@@ -474,7 +483,13 @@ pub fn tutor_deck(path: &Path, cfg: &AssembleConfig) -> Result<TutorDeck> {
         })
         .collect();
     let (roster, _orphans) = crate::sidecar::merge(&deck_blocks, &personal.blocks());
-    let bound = bind_personal(personal.cards, &subject, &deck_id, &info.topic_ids);
+    let bound = bind_personal(
+        personal.cards,
+        &subject,
+        &deck_id,
+        &info.topic_ids,
+        &info.topic_contexts,
+    );
     info.load_warnings
         .extend(sidecar_warnings(path, personal.warnings, bound.warnings));
     for mut card in bound.cards {
@@ -2540,7 +2555,13 @@ it reads line two\n\
                        ## leading\nx\n<!-- topic: deck-d -->\n<!-- id: card-p3 -->\n";
         let parsed = crate::parser::parse_sidecar("d.md", sidecar).unwrap().cards;
         let subject: Arc<str> = Arc::from("d.md");
-        let bound = bind_personal(parsed, &subject, &subject, &deck.topic_ids());
+        let bound = bind_personal(
+            parsed,
+            &subject,
+            &subject,
+            &deck.topic_ids(),
+            &deck.topic_contexts(),
+        );
 
         let joined: Vec<(Option<String>, Option<String>)> = bound
             .cards
@@ -2560,12 +2581,118 @@ it reads line two\n\
     }
 
     #[test]
+    fn a_personal_card_carries_the_context_of_the_topic_it_is_bound_to() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("d.md");
+        std::fs::write(
+            &path,
+            "---\nid: \"deck-d\"\n---\n## lead\nx\n<!-- id: card-l1 -->\n\n\
+             # B\nprose of b\n<!-- id: topic-b -->\n\n## b\nx\n<!-- id: card-b1 -->\n",
+        )
+        .unwrap();
+        crate::personal::append_cards(
+            &path,
+            "deck-d",
+            "## in b\nx\n<!-- topic: topic-b -->\n<!-- id: card-p1 -->\n\n\
+             ## leading\nx\n<!-- topic: deck-d -->\n<!-- id: card-p2 -->\n\n\
+             ## unknown\nx\n<!-- topic: topic-gone -->\n<!-- id: card-p3 -->\n",
+        )
+        .unwrap();
+        let deck = Deck::load(&path).unwrap();
+        let authored = |id: &str| -> Vec<String> {
+            deck.cards
+                .iter()
+                .find(|card| card.id().as_deref() == Some(id))
+                .map(|card| card.topic_context.clone())
+                .expect("the authored card is loaded")
+        };
+        assert_eq!(
+            vec!["B", "prose of b"],
+            authored("card-b1"),
+            "precondition: the authored card in B carries B's heading and prose"
+        );
+        assert!(
+            authored("card-l1").is_empty(),
+            "precondition: an authored card before the first heading carries no context"
+        );
+
+        let cfg = test_config();
+        let loaders: [(&str, Vec<Card>); 2] = [
+            ("personal_cards", personal_cards(&deck).cards),
+            ("tutor_deck", tutor_deck(&path, &cfg).unwrap().cards),
+        ];
+        for (loader, cards) in loaders {
+            let context = |id: &str| -> Vec<String> {
+                cards
+                    .iter()
+                    .find(|card| card.id().as_deref() == Some(id))
+                    .map(|card| card.topic_context.clone())
+                    .unwrap_or_else(|| panic!("{loader}: {id} is loaded"))
+            };
+            assert_eq!(
+                authored("card-b1"),
+                context("card-p1"),
+                "{loader}: a card bound to B carries what B's own cards carry"
+            );
+            assert_eq!(
+                authored("card-l1"),
+                context("card-p2"),
+                "{loader}: a card bound to the deck id sits in the leading topic"
+            );
+            assert_eq!(
+                authored("card-l1"),
+                context("card-p3"),
+                "{loader}: a card naming an unknown topic counts in the leading topic"
+            );
+        }
+
+        let mut store = state::open_store(&path, dir.path()).unwrap();
+        let tutor = tutor_deck(&path, &cfg).unwrap().cards;
+        let pick = |ids: &[&str]| -> Vec<Card> {
+            ids.iter()
+                .map(|id| {
+                    tutor
+                        .iter()
+                        .find(|card| card.id().as_deref() == Some(*id))
+                        .cloned()
+                        .unwrap_or_else(|| panic!("{id} is loaded"))
+                })
+                .collect()
+        };
+        let rows: [(&[&str], &[bool]); 3] = [
+            (&["card-b1", "card-p1"], &[true, false]),
+            (&["card-p1", "card-b1"], &[true, false]),
+            (&["card-p2", "card-p3"], &[false, false]),
+        ];
+        for (ids, expected) in rows {
+            let mut walk = crate::walk::WalkSession::new(pick(ids), &store, 0, true);
+            let mut flags = Vec::new();
+            while walk.phase() != crate::walk::Phase::Done {
+                flags.push(walk.topic_first());
+                walk.reveal();
+                walk.grade(&mut store, crate::scheduler::Grade::Pass, 100);
+            }
+            assert_eq!(
+                expected,
+                flags.as_slice(),
+                "walk over {ids:?}: a topic opens on its first card, personal or authored"
+            );
+        }
+    }
+
+    #[test]
     fn a_format_cache_entry_applies_to_a_bound_personal_card() {
         let subject: Arc<str> = Arc::from("rust.md");
         let text = "## List the parts\nA, B, C\n<!-- topic: rust.md -->\n<!-- id: card-vlist -->\n";
         let parsed = crate::parser::parse_sidecar(&subject, text).unwrap().cards;
-        let mut cards =
-            bind_personal(parsed, &subject, &subject, &[Some("rust.md".to_string())]).cards;
+        let mut cards = bind_personal(
+            parsed,
+            &subject,
+            &subject,
+            &[Some("rust.md".to_string())],
+            &[],
+        )
+        .cards;
         let mut synth = cards.remove(0);
         let id = synth.id().unwrap();
 

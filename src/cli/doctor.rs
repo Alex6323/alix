@@ -982,6 +982,7 @@ fn orphan_note_findings(sidecar: &Path, report: &mut Report) {
         &std::sync::Arc::from(deck.subject.as_str()),
         &std::sync::Arc::from(deck.deck_token.as_deref().unwrap_or_default()),
         &deck.topic_ids(),
+        &deck.topic_contexts(),
     );
     for warning in bound.warnings {
         report.warn(format!("{}:{warning}", sidecar.display()));

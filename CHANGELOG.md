@@ -1329,6 +1329,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- A personal card (made by the tutor or by an exam's remediation) shows the
+  context of the topic it belongs to, on the web and on the phone. Context
+  used to be switched off on every personal card, and such a card never
+  opened its topic's page.
+
 - Mobile: with a desktop paired, the main list is read again when you come
   back from a workspace or folder, so "Continue" and its mark name the
   workspace you just studied in. The list used to keep what it showed before,

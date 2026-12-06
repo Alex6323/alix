@@ -71,7 +71,7 @@
 # UNOBSERVABLE. When `add_due` is zero the operators are identical; when it is
 # positive, due filled its share and new is short of its share, so the final
 # `min` adds zero regardless of the value left in `leftover`. Line-pinned.
-src/session.rs:869: replace -= with += in split_slots
+src/session.rs:870: replace -= with += in split_slots
 
 # EQUIVALENT. dependency_forest_by passes this value to visit_node with
 # `is_root` true. Both reads of `is_last` first branch on `is_root`, fixing the
@@ -196,7 +196,7 @@ src/parser/cloze.rs:161: replace - with / in unbracketed_src
 # `:` and `skipping` is still false, so the branch pushes the line unchanged,
 # as it would be outside the branch. The output is identical for every input.
 # Line-pinned.
-src/deck.rs:1025: replace > with >= in with_added_cite
+src/deck.rs:1032: replace > with >= in with_added_cite
 
 # EQUIVALENT. `candidate_count` returns 0 for a card without both a table
 # token and a row, and only card-table rows carry those; the parser rejects a
@@ -226,7 +226,7 @@ src/assets.rs:162: replace default_diagram_command -> Option<&'static str> with 
 # a repair only for a flag that is set. Forcing `any` to true therefore
 # runs `run` with every flag false, which does nothing; the one extra cost
 # is listing the deck files. No output or file differs. Line-pinned.
-src/cli/doctor.rs:1772: replace Repairs::any -> bool with true
+src/cli/doctor.rs:1773: replace Repairs::any -> bool with true
 
 # EQUIVALENT. `locate` returns the piece that contains the probed byte, so
 # `range.start` is never before its piece and `range.end` never after it.

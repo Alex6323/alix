@@ -268,6 +268,13 @@ impl Deck {
         self.topics.iter().map(|topic| topic.id(deck_id)).collect()
     }
 
+    pub fn topic_contexts(&self) -> Vec<Vec<String>> {
+        self.topics
+            .iter()
+            .map(crate::topic::Topic::context)
+            .collect()
+    }
+
     pub fn is_trace(&self) -> bool {
         self.trace.is_some()
     }
@@ -1228,6 +1235,37 @@ mod tests {
         assert_eq!(2, deck.cards.len());
         for card in &deck.cards {
             assert_eq!(vec!["Road safety", "Applies in rain."], card.topic_context);
+        }
+    }
+
+    #[test]
+    fn law_every_card_carries_the_context_of_its_topic() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("topics.md");
+        std::fs::write(
+            &path,
+            "---\ndirection: both\n---\n## lead\nx\n\n\
+             # One\nfirst paragraph\n\nsecond paragraph\n\n```\ncode line\n```\n\n\
+             ## a\nx\n\n| term | meaning |\n| --- | --- |\n| t | m |\n\n\
+             # Bare\n\n## b\nSky is blue.\n<!-- blank: span hidden=\"blue\" -->\n",
+        )
+        .unwrap();
+
+        let deck = Deck::load(&path).unwrap();
+        let contexts = deck.topic_contexts();
+        assert_eq!(3, contexts.len(), "leading, One, Bare: {contexts:?}");
+        assert!(contexts[0].is_empty(), "the leading topic has no context");
+        assert!(
+            contexts[1].len() > 2,
+            "One carries prose: {:?}",
+            contexts[1]
+        );
+        for card in &deck.cards {
+            assert_eq!(
+                contexts[card.topic], card.topic_context,
+                "card {:?} in topic {}",
+                card.front, card.topic
+            );
         }
     }
 
