@@ -134,4 +134,37 @@ void main() {
     );
     handle.dispose();
   });
+
+  testWidgets('law: a checked single-answer row speaks its verdict with its '
+      'text, and the other rows speak their number and text only', (tester) async {
+    usePhoneScreen(tester);
+    final attempt = TextEditingController();
+    addTearDown(attempt.dispose);
+    final handle = tester.ensureSemantics();
+    String spoken(int index) =>
+        tester.getSemantics(find.text(_options[index])).label;
+
+    for (final (chosen, expected) in [
+      (0, const ['Wrong\nLondon', 'Correct\nParis', '3\nRome']),
+      (1, const ['1\nLondon', 'Correct\nParis', '3\nRome']),
+    ]) {
+      await tester.pumpWidget(
+        reviewCardHost(
+          reviewState(_card(), mode: ReviewMode.choice, choices: _options),
+          attempt: attempt,
+          choice: ReviewChoiceFeedbackModel(
+            chosen: chosen,
+            correct: 1,
+            passed: chosen == 1,
+          ),
+        ),
+      );
+      expect(
+        [for (final index in [0, 1, 2]) spoken(index)],
+        expected,
+        reason: 'picked $chosen, right 1: what each row speaks',
+      );
+    }
+    handle.dispose();
+  });
 }

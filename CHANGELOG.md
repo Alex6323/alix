@@ -1329,6 +1329,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Mobile: a checked option row on a choice card speaks its verdict to a
+  screen reader ("Correct", "Wrong", "Correct, not picked") together with
+  the option's text. The check, cross and "!" glyphs used to be silent.
+  (Found by Codex.)
+
 - Mobile: a review that is restarted shows the page of its first topic
   again when that topic is met for the first time. The restarted sitting
   used to skip the page if the sitting before had shown it. (Found by

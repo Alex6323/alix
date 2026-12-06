@@ -1200,6 +1200,7 @@ class ReviewCardView extends StatelessWidget {
     Color? fill = Colors.white.withValues(alpha: 0.03);
     double opacity = 1;
     IconData? glyph;
+    String? verdict;
     if (feedback != null) {
       final correct = index == feedback.correct;
       final wrong = index == feedback.chosen && !feedback.passed;
@@ -1207,10 +1208,12 @@ class ReviewCardView extends StatelessWidget {
         numberColor = textColor = borderColor = tokens.good;
         fill = tokens.good.withValues(alpha: 0.12);
         glyph = Icons.check;
+        verdict = _verdictCorrect;
       } else if (wrong) {
         numberColor = textColor = borderColor = tokens.again;
         fill = tokens.again.withValues(alpha: 0.13);
         glyph = Icons.close;
+        verdict = _verdictWrong;
       } else {
         opacity = 0.45;
       }
@@ -1229,6 +1232,7 @@ class ReviewCardView extends StatelessWidget {
       fill: fill,
       opacity: opacity,
       glyph: glyph,
+      verdict: verdict,
       locked: locked,
       onTap: () => picks.pickOption(index),
     );
@@ -1248,6 +1252,7 @@ class ReviewCardView extends StatelessWidget {
     Color? fill = Colors.white.withValues(alpha: 0.03);
     double opacity = 1;
     IconData? glyph;
+    String? verdict;
     if (feedback != null) {
       final correct = feedback.correct.contains(index);
       final picked = feedback.chosen.contains(index);
@@ -1255,13 +1260,16 @@ class ReviewCardView extends StatelessWidget {
         numberColor = textColor = borderColor = tokens.good;
         fill = tokens.good.withValues(alpha: 0.12);
         glyph = Icons.check;
+        verdict = _verdictCorrect;
       } else if (correct) {
         numberColor = textColor = borderColor = tokens.warn;
         glyph = Icons.priority_high;
+        verdict = _verdictCorrectNotPicked;
       } else if (picked) {
         numberColor = textColor = borderColor = tokens.again;
         fill = tokens.again.withValues(alpha: 0.13);
         glyph = Icons.close;
+        verdict = _verdictWrong;
       } else {
         opacity = 0.45;
       }
@@ -1280,6 +1288,7 @@ class ReviewCardView extends StatelessWidget {
       fill: fill,
       opacity: opacity,
       glyph: glyph,
+      verdict: verdict,
       locked: locked,
       onTap: () => onToggleChoice(index),
     );
@@ -1296,6 +1305,7 @@ class ReviewCardView extends StatelessWidget {
     required Color? fill,
     required double opacity,
     required IconData? glyph,
+    required String? verdict,
     required bool locked,
     required VoidCallback onTap,
   }) {
@@ -1364,7 +1374,9 @@ class ReviewCardView extends StatelessWidget {
       return Opacity(
         key: ValueKey('option-$index'),
         opacity: opacity,
-        child: inner,
+        child: MergeSemantics(
+          child: Semantics(label: verdict, child: inner),
+        ),
       );
     }
     return Material(
@@ -2288,6 +2300,9 @@ const double _regionFloor = 0.38;
 const double _answeredQuestionOpacity = 0.62;
 const double _questionCodeSize = 17;
 const double _verdictGlyphSize = 16;
+const String _verdictCorrect = 'Correct';
+const String _verdictWrong = 'Wrong';
+const String _verdictCorrectNotPicked = 'Correct, not picked';
 const double _gradeCellHeight = 48;
 const double _recallCueSize = 28;
 const double _recallCueMargin = 16;

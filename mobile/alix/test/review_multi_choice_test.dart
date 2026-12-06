@@ -151,6 +151,53 @@ void main() {
     expect(toggles, isEmpty, reason: 'feedback locks the options');
   });
 
+  testWidgets('law: a checked option row speaks its verdict with its text, '
+      'and a row without a verdict speaks its number and text only', (tester) async {
+    final attempt = TextEditingController();
+    addTearDown(attempt.dispose);
+    final handle = tester.ensureSemantics();
+    const texts = ['two', 'three', 'four'];
+    String spoken(int index) =>
+        tester.getSemantics(find.text(texts[index])).label;
+
+    await tester.pumpWidget(
+      _pump(multiChoice: null, multiSelected: const {0, 1}, attempt: attempt),
+    );
+    for (final (index, text) in [(0, 'two'), (1, 'three'), (2, 'four')]) {
+      expect(
+        spoken(index),
+        '${index + 1}\n$text',
+        reason: 'before submit row $index speaks its number and text only',
+      );
+    }
+
+    for (final (chosen, expected) in [
+      (
+        const {0, 1},
+        const ['Correct\ntwo', 'Wrong\nthree', 'Correct, not picked\nfour'],
+      ),
+      (const {0}, const ['Correct\ntwo', '2\nthree', 'Correct, not picked\nfour']),
+    ]) {
+      await tester.pumpWidget(
+        _pump(
+          multiChoice: ReviewMultiChoiceFeedbackModel(
+            chosen: chosen,
+            correct: const {0, 2},
+            passed: false,
+          ),
+          multiSelected: chosen,
+          attempt: attempt,
+        ),
+      );
+      expect(
+        [for (final index in [0, 1, 2]) spoken(index)],
+        expected,
+        reason: 'picked $chosen, right {0, 2}: what each row speaks',
+      );
+    }
+    handle.dispose();
+  });
+
   testWidgets('law: after submit each option row says its verdict with a '
       'glyph in place of its number, and its text does not move', (
     tester,
