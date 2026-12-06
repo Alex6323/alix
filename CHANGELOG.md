@@ -8,13 +8,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
-- Mobile: a paired desktop is shown by name (`rust@anna-laptop`, or the machine
-  name alone without a launch profile) in the picker heading and the desktop
-  switcher, also while the desktop does not answer; its address shows only
-  until it has reported a name. `GET /api/version` gains `host`, the serving
-  machine's hostname without its domain.
-
-- Mobile: Settings → About names the commit the app was built from.
+- `GET /api/version` gains `host`, the serving machine's hostname without
+  its domain.
 
 - The pickers show what you last worked on: the deck with the latest review,
   introduced or walked card, or exam sitting, per workspace, read from the
@@ -28,10 +23,6 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   reopens that exam. In the web app that
   row carries a "last" mark and the cursor starts on it.
   `GET /api/decks` rows and members gain `last_activity_ms`.
-
-- Mobile: every item in the picker's bottom bar has its name under its
-  glyph, and search is also available inside a workspace or folder, where it
-  covers the rows that screen lists.
 
 - `alix deck guide` prints the deck-authoring guide built into this alix (the
   deck format, card shapes, diagrams, authoring practice, the init and doctor
@@ -163,12 +154,6 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   single-answer choice card then selects first and submits on Sure/Unsure.
   The mark is stored with the review; scheduling ignores it.
 
-- The phone shows a cited card's source. Tapping a revealed answer on a card
-  with `<!-- at: ... -->` citations opens the Hide sheet with a Hide / Source
-  switch; Source lists each cited path with numbered lines, or the reason the
-  excerpt is unavailable; code never wraps, and a line wider than the screen
-  scrolls sideways.
-
 - Staged hints: a `> [!TIP]` block between a card's question and its `---`
   divider is a hint. Several are offered one at a time while you answer, from
   a **Hint** chip (or `i` on the web), and opening any of them turns a pass on
@@ -187,13 +172,6 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   file, two roots where one contains the other, and a URL root in a deck
   outside a workspace.
 
-- The phone's deck list shows a strip of card tiers under each deck and
-  workspace member, one cell per card like the web drawer's heatmap, with the
-  deck's card count at its end. Strips fill in after the list appears. A search
-  field in the top bar finds decks, workspaces, and workspace members across
-  the phone's own decks and the pulled desktop copy. Deck rows no longer show
-  a placeholder icon.
-
 - Walk sessions on the server: a walk reads a deck once, served under
   `/api/walk` (the routes a trace used before; traces moved to `/api/trace`,
   below). Each answer is
@@ -208,10 +186,6 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `restart`) require the `X-Alix-Study-Revision` header that review
   mutations carry: the client echoes the `study_revision` of the state it
   last read, so a retried request cannot act on the next item.
-
-- The phone can walk a deck: **Walk** in a deck's launch sheet, set off by a
-  short centered hairline because Cram and Skip introduction do not apply to
-  it. Walk answers are graded and hints open as on the web.
 
 - The web picker can start a walk: **Walk** in a deck's Depth… menu (key `w`).
 
@@ -235,15 +209,6 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   on `/api/select`. For a pass over material you already know; a first
   encounter with a deck still wants the introduction.
 
-- The phone can cram. The launch sheet (below) starts with a **Cram** switch
-  above the three depths: switch it on, then pick a depth. Cram belongs to
-  that one launch and is never saved.
-  A crammed session also serves cards that are not due, under the same rules
-  as the web app's cram: a due card grades as a normal review, an early pass
-  only re-anchors the due date and records nothing, a miss lapses normally,
-  and retired cards stay out. Useful for loading material shortly before it
-  is needed rather than when the schedule says so.
-
 - Every published desktop archive and the Android APK now carry a
   build-provenance attestation, signed during the release run against the
   workflow identity that produced the file. Verify one with
@@ -259,9 +224,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   cap.
 
 - `GET /api/version` now also reports `profile`, the launch profile serving
-  that root, or `null` when alix was started any other way. The phone's picker
-  heads the paired desktop's section with that name instead of the address it
-  dialled, and falls back to the address when there is no profile to name.
+  that root, or `null` when alix was started any other way.
 
 - `alix deck restore` can swap the progress-only backup left by an accepted
   paired-phone push. Bare `alix doctor` reports malformed or duplicate profile
@@ -281,20 +244,6 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   line, in another block, as an uncovered second occurrence, or in the
   card's topic heading and prose. Case and whitespace are ignored and only
   whole words match.
-
-- The phone can now sync with a paired desktop: the Sync button beside the
-  desktop's heading in the picker runs a cycle over everything beneath it
-  (list, push every changed deck, pull, tidy renamed entries), app open runs
-  one in the background once the desktop answers with the same root, and a
-  review session's summary silently pushes that deck's progress. A one-line
-  status shows under that heading while a cycle runs
-  or its report is unread; tapping it opens the report (received, sent, kept,
-  phone-only, removed, renamed, left out, not on this phone, orphaned,
-  refused), and a push or pull conflict surfaces a choice naming what each
-  side discards. A desktop entry the phone has never pulled now shows as
-  its own row below the picker's entries, name and size only, tap to pull
-  it for the first time. Settings gains a "Paired desktop" row to switch
-  between saved pairings.
 
 - A deck whose exam material changed since its standing was earned shows
   that on the web deck row (the exam badge gets a dashed border), the phone
@@ -318,23 +267,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   still declares it fails to parse. The exam reads only a deck's frozen
   sources (`alix deck source add`); a reference URL belongs in `link:`.
 
-- The phone's shared-folder decks root and its `MANAGE_EXTERNAL_STORAGE`
-  permission, and the review screen's "another device wrote the store"
-  notice; decks reach the phone through the paired desktop instead.
-
 ### Changed
-
-- Phone: the deck list shows workspaces first, then loose decks, each in the
-  order of the titles shown, ignoring case. Rows used to follow file and
-  folder names, which the list does not show, with workspaces and decks
-  mixed.
-
-- Phone: a topic you meet for the first time is no longer a sheet that opens
-  by itself over its first card. It is shown once as a page in the card's
-  place, in a review and in a walk: the heading where the question stands,
-  the prose where the answer stands, an empty bar, and "Next", which shows
-  the card. When the prose is longer than the screen, "Next" is switched off
-  until it was scrolled to its end. "Context" still opens the sheet.
 
 - Deck-authoring guide: a front that refers to a label or running example
   introduced only by its topic's prose puts `(see context)` right after the
@@ -383,63 +316,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   topic prose states its answer; the card moves before that front or goes,
   or the prose changes. Steers generated decks.
 
-- Phone: a tap on the path above a source excerpt shows the whole path in a
-  small box, wrapped when it is long; the next tap closes it. A long path is
-  still cut at the start in the header itself.
-
-- Phone: a cloze blank in a sentence is as wide as the word it hides, at
-  least eight characters, and the revealed word is drawn centred inside the
-  blank on one line. The blank keeps its width hidden and revealed, so
-  Reveal and Hide no longer reflow the sentence. A hidden text too long for
-  one line, and blanks in lists, tables, quotations and code, look as before.
-
-- Phone: the speaking-person glyph on a card waiting for Reveal is smaller
-  and fainter, and a line-by-line card now shows it too, until its first
-  line is revealed.
-
-- Phone: inline code in a question is set at 17 px on the baseline of the
-  23 px question text around it, instead of at the question's own size.
-
-- Phone: once a card is answered (revealed, checked, or a choice picked) its
-  question is drawn at 62% strength, so the answer stands out against it.
-  The gaps at the line between the two are rebalanced: 20 px under the
-  question, 16 px over the answer.
-
-- Phone: a code block on a card, in a note, in the context sheet or in a
-  tutor answer has no box any more: no panel, no rounded corners, no side
-  padding. Code and prose share the left edge, and the code takes the colour
-  of inline code.
-
-- Phone: while a plain card waits for Reveal, its empty answer area shows a
-  quiet glyph of a person speaking, a cue to say the answer before revealing
-  it. A question that needs the room keeps it and the glyph stays away.
-
 - Deck-authoring guide: a front names a document or its author only when
   that document is itself what is being learned, and a statement too general
   to decide a concrete case is not asked directly. Both steer generated decks.
-
-- Phone: a sync that cannot reach the paired desktop says "Sync failed: the
-  server is unreachable." in the status line and the report, and any other
-  failure nothing else names says "Sync failed. Try again."; the technical
-  error text is no longer shown.
-
-- Phone: Hide on an answered cloze card empties its blanks again instead of
-  opening a sheet under the sentence, which left the answer readable. A
-  second tap on Hide, or a tap on the card, fills them again. Other cards
-  keep the Hide sheet.
-
-- Phone: the notice after a sync ("Synced: 3 received, ...") leaves by itself
-  after four seconds. It used to stay until it was swiped away.
-
-- Phone: the list's bottom bar has five fixed places (Search, Switch or
-  Configure, Continue, Sync, Add) on the main list and inside a workspace,
-  with Continue always in the middle. A control that cannot be used is
-  dimmed in its place; it used to be left out, which moved Continue. Sync
-  inside a workspace from the paired desktop pulls that workspace alone.
-
-- Phone: the Hide sheet has a "Close" button at its bottom edge, like the
-  Source sheet. A tap on the sheet or on the question above it no longer
-  brings the answer back; "Close" or a swipe down does.
 
 - Grading takes two steps on the web and on the phone: a grade no longer
   ends the card. Once the answer shows, "Missed it", "Partly" and "Got it"
@@ -458,63 +337,6 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   for this card." It was offered there before and was stored as Partly. The
   tutorial deck's hint card says so.
 
-- Phone: on a choice card with one answer, a tap on an option selects it
-  and no longer answers the card; a tap on another option moves the
-  selection, and a "Check" button under the card commits it, in a review and
-  in a walk. Check is dimmed until an option is selected; a tap on it
-  then shows "Pick an option first." in a small box above it. A select-all card
-  keeps its Submit button.
-
-- Phone: once a hint was opened on a card, "Got it" under it is dimmed and
-  switched off, in a review and in a walk: it keeps its place, and a tap on
-  it shows "A hint was opened, so the top grade is off for this card." in a
-  small box above the button, which closes on the next tap or after a few
-  seconds, and grades nothing. "Got it" was offered there before and was stored
-  as
-  Partly. The next card offers all three again.
-
-- Phone: in a code block on a card, in a note, in the context sheet or in a
-  tutor answer, a line too long for the block still wraps, and each wrapped
-  continuation now starts with a small dim arrow, so it is not read as a new
-  line. A block in which no line wraps looks as before. Code blocks with
-  cloze blanks are not marked yet.
-
-- Phone: the notes sheet shows one note at a time instead of all of them
-  stacked. The sheet's title is the kind of the note on screen ("Note",
-  "Tip", "Important", "Warning" or "Caution") in that kind's colour, in
-  place of the "Notes" title, the badge word above the note and the coloured
-  bar at its left; the note starts at the title's left edge. The tabs sit
-  below the note, in reach of the thumb, and a tap on a tab shows its note
-  and its title. The sheet closes with a Close button at its bottom
-  edge and has no close mark.
-
-- Phone: the context and hints sheet closes with a Close button at its
-  bottom edge, in reach of the thumb, and has no close mark; its text scrolls
-  above the button.
-
-- Phone: on a choice card that is not answered yet, the question comes
-  first: it takes the height it needs and the options keep at least 38% of
-  the card, each scrolling in its own space. After the pick (or Submit on a
-  select-all card) the answer has the room again and the question keeps 38%.
-
-- Phone: a tap on the hide sheet brings the answer back; its close mark is
-  gone. Hide and Source each open their own sheet, and the switch between
-  them in the sheet's header is gone. The Source sheet closes with a Close
-  button at its bottom edge, in reach of the thumb, and has no close mark.
-
-- Mobile: the review and the walk get a bar of labelled glyphs under the
-  card, below Reveal and the grades. Before the answer: Context, Hint, Skip.
-  After it: Context, Source, Hide, Ask, Notes. This replaces the Context and
-  Hint chips beside Reveal, the tutor glyph beside the grades, the tap on a
-  revealed answer (Hide and Source) and the review's menu (Skip). A glyph the
-  current card cannot offer is dimmed in place; one no card of the sitting
-  has offered is left out. The bar is hidden while the keyboard is open.
-  Notes no longer show under the answer: Notes opens them in a sheet, with
-  one tab per note when a card has several. Context stays available after
-  the answer, without its hint switch. Hide now also covers a choice pick, a
-  typed check and a sketch. A walk gains Skip, which moves an unanswered
-  item to the end ungraded. The tutorial's wording follows.
-
 - A source excerpt from a prose file (`.md`, `.markdown`, `.txt`, `.rst`,
   `.adoc`, `.org`, `.tex`) now wraps its long lines in the web app and the
   phone app, on fact cards and trace reveals; a code excerpt still scrolls
@@ -526,62 +348,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   answer means, what counts as a yes/no front, what topic prose may say, how
   select-all cards are built, and when a rewritten card keeps its id.
 
-- Mobile: inline code on a review card is no longer broken in the middle. A
-  span that fits on one line moves to the next line whole; a span longer than
-  one line is shown as a code block between the text around it. This holds
-  for questions, answers and notes.
-
-- Mobile: a long question is no longer cut at 38% of the review card while the
-  room below it is empty. It takes what the answer and note are not using,
-  and keeps 38% only beside a long answer. A card region that hides content
-  now fades at that edge, with a small chevron while there is more below;
-  the "more" pill that sat on top of the text is gone.
-
-- Mobile: a sync that needs nothing from you no longer leaves a "Synced:"
-  line above the deck list. When it changed what the phone holds, its
-  result shows as a brief notice with a Details button, in plain words
-  ("Synced: 3 received, 2 sent, 1 removed, 1 renamed"); a sync that only
-  sent progress to the desktop shows nothing. The line stays only for a sync
-  that needs attention (an
-  error, a conflict, a deck the server left out, or a replaced, refused or
-  orphaned entry). A running sync no longer shows a "Syncing" line either:
-  the Sync glyph in the bottom bar is dimmed until it ends.
-
-- Mobile: the main list's top bar has the app's name at the left and a
-  three-dot menu at the right holding Theme, Tutorial, Support Alix and
-  Settings, each with its glyph. The Settings page keeps Connected devices and
-  About; its
-  "Paired server" row is gone (the bottom bar's Switch item opens the same
-  sheet) and "Generate deck" is now the bottom bar's "Add" item, shown while
-  a pairing is saved and dimmed while the server is out of reach. The bar's
-  labels are verbs: "Switch" (was "Server", with a swap glyph) and, inside
-  a workspace, "Configure" (was "Settings").
-
-- Mobile: mastered decks are listed in place like any other deck; the
-  separate Mastered row and screen are gone. Workspace rows have no border.
-  The sync item is no longer tinted. The back button closes an open search.
-  The paired desktop's heading stays under the top bar while its rows scroll.
-
 - The deck row's exam line says `last exam (4 Nov) 15 / 18` where it said
   `last (4 Nov) 15 / 18`, web and phone.
 
 - A session that opens with no cards no longer becomes the deck's remembered
   launch, so the next plain open returns to the depth last actually studied.
-
-- Mobile: the app no longer calls the paired machine a desktop, since it may
-  be any machine that runs alix. Messages say "the server", or the server's
-  name in the picker's own notices once it has reported one; the switcher
-  sheet is titled "Decks from", and the Settings row and the bottom-bar
-  control are "Paired server".
-
-- Mobile: the picker's common controls moved to a bottom bar within thumb
-  reach. Search and sync (an icon button) sit there, joined by a paired-desktop
-  switch once two
-  desktops are paired; the menu stays in the top bar. A workspace's deadline
-  is now set from a workspace settings button in the opened workspace's
-  bottom bar; the long press on a workspace row is gone. A workspace nested
-  inside one pulled from a paired desktop offers no deadline control, since
-  the desktop takes a deadline only for a top-level workspace.
 
 - `alix deck generate` builds its prompt from the deck-authoring guide
   (`docs/include/deck-authoring-guide.md`) instead of its own format and quality
@@ -617,14 +388,6 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   different position than its anchor says. The span still binds to the same
   text; `alix doctor --repair-positions` rewrites the anchor.
 
-- Phone exam: each question fills the screen above a one-line answer box that
-  grows to four lines, and a hairline under the question marks where it ends,
-  as on review cards; the question counter moves into the header, and Back
-  and Next sit under the box, hidden while the keyboard is open (a tap on the
-  question closes it). Continue later is gone: the close button and the
-  system back gesture ask before leaving, and leaving keeps the exam where it
-  was left.
-
 - Phone exam: a generated exam is fetched once to the phone, which keeps it in
   a file of its own and answers it without the desktop; the desktop writes
   the exam, grades the answers it is sent and writes remediation cards from
@@ -639,10 +402,6 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   each in deck order, so coming back to a walk continues with new cards
   instead of repeating earlier misses first.
 
-- Phone: while paired, the home screen no longer says the phone's own folder
-  has no decks; the desktop's decks are the listing. The Tutorial stays in
-  Settings.
-
 - Review and walk keep the action (Reveal, Check, Submit) at the center of
   the bottom bar whatever else the card offers: **Context** takes a fixed
   slot on its left and **Hint** one on its right, and an absent one leaves
@@ -656,14 +415,6 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   spans the text column, edge to edge with the text, on the phone and in the
   browser; it was a centered, fading line at 70% width.
 
-- Phone: **End exam** under each exam question is now **Continue later**. It
-  leaves the exam open with its answers kept, so **Take exam** on the deck's
-  sheet resumes where you left off; it no longer discards the exam. The answer
-  being typed is saved as an editable draft when you leave (Continue later,
-  close, back) or when the app goes to the background, so a paused or killed
-  app no longer loses it. The exam's file on the phone keeps a `locked` flag
-  per answer.
-
 - A blank (cloze) card keeps its question at the top, where a plain card has
   it, on the phone and in the browser; it no longer sits vertically centered
   and shifts upward when the answer and note appear.
@@ -671,20 +422,6 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Phone: the **Take exam** hint reads "graded by your paired desktop", like
   **Generate exam**, and the Support row reads "Support Alix" (also on the
   site).
-
-- Phone exam: **Generate exam** prepares the exam from the deck's launch sheet
-  instead of a waiting screen. The row counts the time so far while you keep
-  studying or close the app, a tap on it offers to cancel, and it turns into a
-  filled **Take exam** when ready; the exam no longer opens by itself. A result
-  is now recorded even when the app restarted after the sitting began.
-
-- The phone's **SYNC** button pulls every entry the paired desktop lists,
-  including ones not yet on the phone, so SYNC on a freshly paired phone
-  lands the desktop's workspaces instead of doing nothing. Tapping one
-  not-yet-pulled row still pulls only that entry, the launch cycle still
-  pulls only entries already on the phone, and an entry without enough free
-  space is still refused and reported. An entry whose download the phone
-  cannot apply is reported and the cycle goes on with the rest.
 
 - Sync file fingerprints are written as 13 base32 characters (the `digest`
   field is now `fingerprint`) and the pull manifest is version 2. Phone and
@@ -825,11 +562,6 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `section_context_units` are `topic_context`, `topic_context_runs` and
   `topic_context_units`.
 
-- The phone's sync conflict choice reads "Keep the phone's progress" and
-  "Keep the desktop's progress", each naming what it keeps (the phone side
-  says when it holds no card progress), with the later save marked newer and
-  one line saying the other side is lost.
-
 - An exam is now written ahead and taken later, from its own entry rather
   than from a session. Web: the focused deck's **Generate exam** chip writes
   it in the background on the server (**Writing exam** shows the minutes and
@@ -873,9 +605,6 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   Recognize or Reconstruct never became due. It now stays exam due after
   passing, until a full sitting masters it. `alix stats` reports passed and
   mastered before the drill state.
-
-- Phone launch sheet: Walk reads "every card once, unscheduled" and Recognize
-  "pick the answer from options" (they claimed no grading and four options).
 
 - An exam result shows the point total (Pass 1, Partial 0.5), the count for
   each examined topic, and each question's shape; **mastered** appears only
@@ -1134,10 +863,6 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   without it asked with no answer text, so a typing check on it could never
   pass. Pre-1.0: add the answer to every unlabelled image blank.
 
-- On the phone, a short vertical hairline separates the deck title from the
-  "X left" counter in the review and walk bars, so a cut-off title no longer
-  runs into the count.
-
 - Review `skip` and `remove` have no default key (were `ctrl-s` and
   `ctrl-x`); the **Skip card** and **Remove card** menu items still work,
   and a button whose action has no key shows no key hint. The
@@ -1162,15 +887,6 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   rebindable in the web app; Backspace always leaves too. The picker's search
   placeholder and shortcuts sheet show the configured picker keys, and the
   trace screen spells its fixed keys as `shift+enter` and `enter`.
-
-- On the phone, tapping a deck opens the launch sheet (depth, Cram, Skip
-  introduction, Walk) instead of starting a review at the last depth, and a
-  long-press on a deck does nothing. The sheet no longer marks the last depth
-  used, and its launches are framed rows like the deck list's.
-
-- The phone's review bar names the deck instead of the check mode, a new card
-  no longer shows a `new` tag or a hint line, and a cram session's summary
-  marks **New session** as cram.
 
 - Browsing a deck no longer adds it to the recent decks; a browse leaves no
   trace.
@@ -1234,20 +950,6 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   tutor renders fenced multi-line code as code blocks and backticks as inline
   code while keeping the raw reply for follow-up questions, notes, and cards.
 
-- The phone's tutor sheet now matches the desktop tutor: a reply renders with
-  the card's own unit widgets (code blocks, checklists, tables, quotations); a
-  reply answered from the card alone says so under the latest answer; **Make
-  this a note** and **Make this a card** enable only for an answer nothing
-  was made from yet, and a note condenses only the exchanges since the last
-  one; and the conversation belongs to the review screen, so closing the
-  sheet mid-call loses nothing: the answer, note, or draft lands anyway, a
-  note saved while the sheet is closed is announced on the review screen,
-  and reopening shows the whole transcript. The next card's tutor waits
-  while the previous card's note or draft is still being made, since the
-  desktop makes one thing at a time; a desktop restarted mid-call forgets
-  the call, and the phone reports it as failed instead of waiting forever.
-  SnackBars sit on the palette ground in its ink on every theme.
-
 - Remote tutor card requests now require `deck_id` and `card_id`, and every
   remote tutor response includes `card_only`. A client that omits either id
   receives an ordinary 400 response.
@@ -1265,31 +967,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   are now buttons. Pressing one scrolls that region by most of its own height,
   so a long answer can be walked from the marker itself.
 
-- The phone's picker names the folder you opened in its bar, where the root
-  screen shows the wordmark, and drops the heading that used to repeat it in
-  the list. The wordmark itself now reads "Alix"; the lowercase spelling is
-  the command's name, not the app's.
-
-- Every row in the phone's picker now opens with a disc: a workspace's own
-  icon, or its initial when it declares none, and the card glyph for a deck.
-  Nothing sits on the right any more: no due dot, no overflow menu, no
-  chevron. Dropping the menu also drops the height it forced on a paired row,
-  which stood 24 logical pixels taller than a local one for it, and the list
-  starts off the bar by the same 6 pixels that separate its rows.
-
-- A review or trace on the phone no longer shows the alix wordmark in its bar,
-  the way a chat screen names the person rather than the app. The review's
-  check tag (NEW, FLIP, SELECT ALL and the rest) moves into the space that
-  frees, so the card itself starts where the tag used to sit and gains that
-  height for its question and answer.
-
 - An `assets/` directory that no deck in the workspace owns is left out of
   `alix share` and of a paired phone's pull instead of failing the whole
   workspace; `alix doctor` warns about it, and reports a link or an
   unreadable `assets/` root, which share and sync refuse, as an error.
-
-- The phone's sync report labels a loose deck by reading that one deck
-  file instead of listing the whole paired root first.
 
 - A paired phone's sync cycle pulls only the entries whose files changed
   since its last pull: `GET /api/sync/entries` carries a per-entry `digest`
@@ -1303,13 +984,6 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   member dedup, the prerequisite table, and the dependency forest each
   resolved every member again).
 
-- The phone keeps parsed decks in memory across picker listings. Every
-  listing used to parse every deck again; a repeat listing over unchanged
-  decks now parses none, so returning from a review to the picker costs the
-  row derivation only. Entries are validated by the file's modification time
-  and size, as the web server's cache already did, and the cache drops whole
-  once it holds more than 1024 paths.
-
 - Machine-managed progress and recent history now live under `.alix/` beside
   every deck: at the workspace root for members and in the containing folder
   for loose decks. CLI and server resolution are identical, workspace
@@ -1322,57 +996,16 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `--lan` refuses a `--token` or `[serve] token` value shorter than 16
   characters before the server binds; minted tokens are unaffected.
 
-- The mobile app now stores pairings keyed by the paired desktop's root
-  identity, keeping one entry per root instead of a single overwritten
-  config, and refuses a desktop whose `/api/version` predates that identity.
-  Pre-1.0: re-pair once after upgrading.
-
 ### Fixed
-
-- Mobile: a checked option row on a choice card speaks its verdict to a
-  screen reader ("Correct", "Wrong", "Correct, not picked") together with
-  the option's text. The check, cross and "!" glyphs used to be silent.
-  (Found by Codex.)
-
-- Mobile: a review that is restarted shows the page of its first topic
-  again when that topic is met for the first time. The restarted sitting
-  used to skip the page if the sitting before had shown it. (Found by
-  Codex.)
 
 - A personal card (made by the tutor or by an exam's remediation) shows the
   context of the topic it belongs to, on the web and on the phone. Context
   used to be switched off on every personal card, and such a card never
   opened its topic's page.
 
-- Mobile: with a desktop paired, the main list is read again when you come
-  back from a workspace or folder, so "Continue" and its mark name the
-  workspace you just studied in. The list used to keep what it showed before,
-  and "Continue" could lead to a workspace studied earlier.
-
-- Mobile: search results on the main list follow the titles shown
-  (workspaces first, then decks, each by title). A deck inside a workspace
-  used to stand right after its workspace, so it could precede a loose deck
-  with an earlier title.
-
-- Mobile: in the paired desktop's list, an entry the phone has never pulled
-  now stands where its kind and name put it (workspaces first, then decks,
-  each by the name shown). All never-pulled entries used to follow all
-  pulled ones, so a workspace could sit below a deck.
-
-- Mobile: a card picture that cannot be loaded says "Picture missing" in its
-  place. The card used to keep the picture's room and draw nothing, and a
-  masked picture or a diagram vanished without a word. The alt text is not
-  shown there, since it can give the answer away.
-
 - The tutorial and the manual no longer describe Hide as a second try before the
   grade. Hide is for producing an answer yourself after you could not; the grade
   stays the one the first attempt earned.
-
-- Mobile: a long context, a stack of hints, or a long source excerpt no longer
-  ends hard at the sheet's lower edge above Close. The edge that hides part
-  of it fades out, with the chevron while there is more below, as on the card
-  and in the notes sheet. A table or code line that scrolls sideways no
-  longer switches that chevron on or off.
 
 - A source excerpt's header names the file as the card's locator writes it
   (`tutorial-sample.py`), not the folder it resolved to on the machine showing
@@ -1385,70 +1018,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   in the middle (`No runtime "is it set yet?" flag is needed`) no longer
   splits into two paragraphs after the closing quote.
 
-- Mobile: with large system text the picker bar's labels are drawn whole and at
-  one size (their scaling stops at 1.2x) instead of being cut off.
-
-- Mobile: a deck list whose rows all fit on the screen no longer scrolls by a
-  few pixels, which let the first row slide under the server's heading.
-
-- Mobile: a deadline set or cleared on a workspace pulled from a paired
-  desktop is no longer lost on the next pull. The phone now sets it on the
-  desktop first and changes its own copy only once the desktop saved it; if
-  the desktop does not answer, nothing changes and a message says why.
-
-- Mobile: a plain folder of decks no longer offers a deadline control. Only
-  a workspace has a deadline; the list never showed a date set on a plain
-  folder.
-
 - `alix deck generate` no longer fails, and discards the generated deck,
   when its last card ends in a code block: the block's closing fence was cut
   as if it wrapped the reply.
 
-- Mobile: the tutor sheet no longer rises under the status bar when a long
-  answer fills it, and its title shows the card's inline code and other
-  styling as the card does, instead of raw backticks.
-
-- Mobile: the exam row on the deck sheet now shows why the paired desktop
-  could not generate an exam (`failed: <reason>`), and a Why it failed button
-  opens the whole text, instead of only saying that it failed.
-
-- Mobile: the exam's Continue later sits between Back and Next instead of on
-  a row of its own, leaving more room for the question, above all in
-  landscape.
-
-- Mobile: an exam being prepared on the paired desktop no longer vanishes from
-  the deck sheet when one status check goes unanswered (for example while the
-  phone sleeps); the sheet keeps showing the preparation and offers Take exam
-  once it is ready.
-
-- Mobile: when the paired desktop refuses an exam, or the phone cannot prepare
-  or cancel one, the deck sheet's exam row says so; the message used to appear
-  beneath the open sheet, where it could not be seen.
-
-- Mobile: the review bar keeps one height whether or not the tutor's Ask
-  button is offered, so the card above it no longer shifts by two pixels.
-
 - The tutor no longer says it has only the frozen excerpts on a deck whose
   sources are frozen: it reads those sources, so the warning now shows only
   when no source material is available.
-
-- Phone: "Exam ready" shows once, when the exam arrives on the phone, and names
-  the deck by its title; it no longer reappears each time a workspace opens.
-
-- Phone exam: code blocks number their lines, as on the web, so a question
-  citing "line 3" can be followed. A hairline separates a question from the
-  answer, and each question opens at its top instead of the previous
-  question's scroll position. A long question scrolls without a scrollbar.
-
-- Phone exam: leaving a prepared exam on a deck inside a workspace folder no
-  longer hides it. The picker offered "Generate exam" instead of "Take exam",
-  and the desktop refused the new exam while the old one stayed open.
-
-- Phone exam: a long question scrolls within its own area and the answer field
-  stays on screen; a question's code blocks and formatting render instead of
-  showing raw Markdown fences. Each result row shows the question it grades,
-  formatted feedback, and, below a pass, what a complete answer covers and
-  what was missed.
 
 - Alix Kids: a box whose `alix.toml` cannot be read shows "needs a grown-up"
   on the home screen and inside the box, instead of "all caught up" and "This
@@ -1460,9 +1036,6 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   grown-up" on the box, the deck, and the launch screen, instead of "all
   caught up", "New", and two disabled practice buttons.
 
-- Mobile: a deck whose file fails to load is marked `error` in the deck list
-  and does not open, instead of showing as a quiet deck with nothing due.
-
 - Remediation saves the progress store only when it revives a retired card,
   so it no longer advances the store's sync revision otherwise. A new
   remediation card lives in the deck's personal sidecar and gains a progress
@@ -1471,10 +1044,6 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   card, so a failed save writes nothing new and a retry counts every card.
   The phone also remembers which topics of an exam it already made
   remediation cards for, and does not offer them again.
-
-- The phone's exam screen shows the error when saving a remediation's cards
-  fails, and its button then reads `Remediate again`, instead of failing
-  silently.
 
 - Long prompts no longer fail to start on Codex and Copilot: every backend now
   receives the prompt on stdin, where those two took it as one command-line
@@ -1485,12 +1054,6 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   source-grounded tutor reads files instead of inventing their content, and
   they are confined to the source folder: a path outside it, `../`, or a
   symlink pointing out is refused.
-
-- The phone's sync status no longer counts one conflicted deck twice when
-  its push and the pull right after it both find the conflict.
-
-- The phone's exam screen now shows the desktop's reason when grading fails,
-  as the web does.
 
 - `alix reset --exam --all` no longer follows a directory symlink outside the
   configured decks root and clears another folder's exam progress.
@@ -1532,17 +1095,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   changed (for example after a quick Skip) is ignored; it could mark the next
   card answered before its answer was shown.
 
-- On the phone, a screen reader reads inline code as written; the invisible
-  line-break points that let long code wrap no longer enter its text.
-
 - A paired pull refuses an archive carrying a link before extracting any of
   it, as `alix receive` already did; before, it extracted into its private
   staging folder first and refused only afterwards.
-
-- On the phone, a topic context too long for the screen no longer pushes its
-  sheet
-  under the status bar, where its close mark could not be reached; the sheet
-  now stops at the top of the review or walk header.
 
 - `alix receive`, the web app's ZIP receive, and the phone's paired pull now
   extract archives with `zip` 9.1.2, clearing three advisories against the
@@ -1553,20 +1108,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   moving anything. A received archive carrying a link is now refused before
   anything is extracted, still naming the entry.
 
-- On the phone, a tutor draft that duplicates a cloze card (or any other
-  block that yields several cards) is now refused as a duplicate, as on the
-  desktop: the phone's dedup compared the wrong fingerprint, so such a draft
-  was minted twice. Remediation cards after a failed exam are checked the
-  same way.
-
 - A short answer over a long note no longer leaves a gap between them while
   the note scrolls: on both clients the note takes the room the answer is not
   using, and the answer keeps a third of the card only when its own content
   needs it. A long answer under a long note still keeps that third.
-
-- On the phone, a question typed into the tutor sheet but not yet sent
-  survives closing the sheet: reopening it on the same card shows the text
-  again. Sending it, or moving to another card, clears it.
 
 - A card drafted on a paired phone no longer vanishes at the next sync
   pull: the phone sends the accepted draft to the desktop
@@ -1602,10 +1147,6 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - A select-all card no longer makes the keyboard cursor look like a pick: the
   cursor is an outline ring, and a picked option is filled and marked with a
   check.
-
-- A phone sync no longer stops at a deck whose progress file on the phone
-  cannot be read: that file is not pushed, the pull replaces it with the
-  desktop's copy, and the sync report lists the deck as replaced.
 
 - A walk honors `reveal: line`: on the web and the phone, such a card shows
   one answer line per **Reveal** instead of the whole answer at once.
@@ -1684,16 +1225,6 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The manual said a card removed mid-session is deleted from the deck file when
   the session ends; it is deleted right away.
 
-- On the phone, a sync conflict that a background sync records during a trace
-  on a paired deck now opens the conflict choice when the trace ends, finished
-  or left early, so progress graded on the unresolved side is resolved before
-  it is pushed. A review left early now asks the same way; a finished review
-  already did.
-
-- On the phone, tapping a paired trace deck that has an unresolved sync
-  conflict opens the conflict choice instead of the trace session, so grading
-  no longer writes progress on the unresolved side.
-
 - Opening a review, a browse, or a walk now ends a running augment session,
   and closing an augment session that is no longer open answers 409 instead
   of tearing down the session that replaced it.
@@ -1731,19 +1262,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   on the server's stderr; `GET /api/sync/entries` sent an empty 500 and
   discarded the failure. The log record carries no host path.
 
-- The phone refuses to pair with a desktop whose root id is not `root-`
-  plus 26 lowercase Crockford base32 characters, and it never joins an
-  unchecked root id into its paired directory path, so a malformed or
-  path-shaped id cannot place the paired tree outside `paired/`.
-
 - An `https` pairing URL without a port now dials 443; it dialed 80.
-
-- Listing the picker no longer freezes the phone. The bridge ran the listing
-  on the UI thread, so a large workspace held the app for the whole parse;
-  it now runs on a worker while the screen stays responsive, the local
-  decks appear as soon as they are listed, and the paired desktop's follow.
-  Until the first listing answers the screen shows nothing in place of the
-  list rather than the empty-folder hint.
 
 - A picker row now reads its workspace manifest's `[defaults]`. A member of a
   `direction: both` workspace greyed out its Recall launcher and dropped its
@@ -1777,10 +1296,6 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   question was assembled, after the three distractors had been picked, which
   dropped the card out of Recognize entirely; candidates are now compared
   before the pick, so a colliding one is passed over instead.
-
-- Inline code on the phone is painted in the theme's code colour, so a code
-  span stands out from the text around it; it was distinguished by font
-  family alone.
 
 - Opening a workspace on the phone, and listing one anywhere, parses each
   member deck once instead of two or three times, classifies the folder once,
