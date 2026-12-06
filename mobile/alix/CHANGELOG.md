@@ -80,7 +80,8 @@ Release notes, so a release without its section fails loud.
 
 ### Removed
 
-- The phone's shared-folder decks root and its `MANAGE_EXTERNAL_STORAGE`
+- **Breaking:** the phone's shared-folder decks root and its
+  `MANAGE_EXTERNAL_STORAGE`
   permission, and the review screen's "another device wrote the store"
   notice; decks reach the phone through the paired desktop instead.
 
@@ -368,7 +369,8 @@ Release notes, so a release without its section fails loud.
   and size, as the web server's cache already did, and the cache drops whole
   once it holds more than 1024 paths.
 
-- The mobile app now stores pairings keyed by the paired desktop's root
+- **Breaking:** the mobile app now stores pairings keyed by the paired desktop's
+  root
   identity, keeping one entry per root instead of a single overwritten
   config, and refuses a desktop whose `/api/version` predates that identity.
   Pre-1.0: re-pair once after upgrading.

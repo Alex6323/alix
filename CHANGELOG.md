@@ -255,7 +255,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Removed
 
-- Web picker: the Mastered window, its header button and its key (`m`)
+- Breaking: web picker: the Mastered window, its header button and its key (`m`)
   are gone. A mastered deck is an ordinary row and stays in the main list
   without a search; cram it from the depth menu or sit its exam again from
   there. The `[keys.picker]` key `mastered` no longer exists; a config file
@@ -388,7 +388,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   different position than its anchor says. The span still binds to the same
   text; `alix doctor --repair-positions` rewrites the anchor.
 
-- Phone exam: a generated exam is fetched once to the phone, which keeps it in
+- Breaking: phone exam: a generated exam is fetched once to the phone, which
+  keeps it in
   a file of its own and answers it without the desktop; the desktop writes
   the exam, grades the answers it is sent and writes remediation cards from
   the gaps it is sent, and keeps nothing about a fetched exam. The
@@ -562,7 +563,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `section_context_units` are `topic_context`, `topic_context_runs` and
   `topic_context_units`.
 
-- An exam is now written ahead and taken later, from its own entry rather
+- Breaking: an exam is now written ahead and taken later, from its own entry
+  rather
   than from a session. Web: the focused deck's **Generate exam** chip writes
   it in the background on the server (**Writing exam** shows the minutes and
   a rough wait, **Stop** cancels), a notice says when it is ready, and
@@ -585,7 +587,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `ExamDto.answer_locked` are new; `POST /api/exam/start` opens only a
   prepared exam.
 
-- An exam asks three questions per topic, one for each of three ideas
+- Breaking: an exam asks three questions per topic, one for each of three ideas
   picked from the topic's idea list: never asked first, then last failed,
   then asked longest ago. It used to ask a fixed number for the whole deck
   (`[exam] num_questions`, default 5); that key is removed, and a config
@@ -610,7 +612,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   each examined topic, and each question's shape; **mastered** appears only
   for a perfect full sitting.
 
-- Exam wire: `ExamDto` drops `passed` and `is_trace` and
+- Breaking: exam wire: `ExamDto` drops `passed` and `is_trace` and
   gains `topics` (an `ExamTopicDto` per examined topic: `topic_id`,
   `fingerprint`, label, card ids, pass, verdict counts; a topic that drew no
   question is left out), `verdicts` (the sitting's counts), `full` and
@@ -638,7 +640,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   from its cards: it covers everything the source teaches within that
   topic, including what no card states yet.
 
-- Trace decks have no AI exam: finishing a trace's checkpoint path no longer
+- Breaking: trace decks have no AI exam: finishing a trace's checkpoint path no
+  longer
   opens one, and the web and phone no longer offer a trace exam or show the
   wait before retrying it. `[exam] retry_cooldown_secs` is removed, and a
   config that still sets it now fails to load.
@@ -691,7 +694,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   the review header (it had no way to skip). The row before the answer reads
   Context, the main button, then Hint, on both.
 
-- A topic now runs to the next `#` heading and nothing else ends it: a `#`
+- Breaking: a topic now runs to the next `#` heading and nothing else ends it: a
+  `#`
   with no title (also `# ##` or `# <!-- an aside -->`) is an error, "topic
   heading is empty; write its title", instead of ending the topic. A deck
   that used one fails to parse until the line is removed or given a title. An
@@ -715,7 +719,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `Ledger::` and `get_public_key`. Words inside the run split only when
   wider than the line.
 
-- A titled card table now asks its title: the `##` heading above the table is
+- Breaking: a titled card table now asks its title: the `##` heading above the
+  table is
   the question every row shows, with the row's first cell beneath it as a
   bullet, instead of a dim label over the cell. The reversed half of a
   `direction: both` or `reverse` table asks the same title with the second
@@ -750,7 +755,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   cards (`choices: multiple`) for material where several items share a
   property, such as "which of these statements are false".
 
-- Progress files record a deck's last launch as `last_launch` (`recognize`,
+- Breaking: progress files record a deck's last launch as `last_launch`
+  (`recognize`,
   `recall`, `reconstruct`, or `walk`) instead of `last_depth`, and the picker
   API's `DeckItemDto.last_depth` is now `last_launch`. A progress file that
   still carries `last_depth` no longer loads; rename the key in the file's
@@ -783,7 +789,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   workspace update`
   refuses a proposal that changes the deck's `cite:`.
 
-- Every `<!-- at: -->` locator names a `cite:` key: `<key>:<path>[:<lines>]`,
+- Breaking: every `<!-- at: -->` locator names a `cite:` key:
+  `<key>:<path>[:<lines>]`,
   or a bare `<key>` for the frozen passage of a URL root. A locator without a
   key, a key no root declares, or a path that leaves its root is an error for
   review, `alix doctor`, and freezing alike; nothing searches parent folders
@@ -820,7 +827,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   (adult sunrise `#e65b00`, ocean `#0d939f`; kids Sunrise `#e07936`, Ocean
   `#0fa4b0`), so an asked blank's outline clears 3:1 against the card.
 
-- A cloze card's question is the whole card from its `##` line down: the
+- Breaking: a cloze card's question is the whole card from its `##` line down:
+  the
   heading and every prose line, with the asked span as `⍰` and its siblings
   as `⬚`, so hidden text no longer reaches a client before the reveal
   (except a mermaid node id that spells a masked label). The reveal
@@ -832,7 +840,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   gains an `answer` flag. `⍱`, the marker around filled-in answer text in a
   revealed question, is a parse error in authored text, as `⍰` and `⬚` are.
 
-- A `blank:`, `cover:` or `crop:` line (a blank asks hidden text or an image
+- Breaking: a `blank:`, `cover:` or `crop:` line (a blank asks hidden text or an
+  image
   region, a cover masks an image region without asking, a crop shows only
   part of an image) binds to the block directly above it:
   a run of text lines, an image line, a code fence or a `$$` block. Comment
@@ -842,7 +851,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   line, or (for a rect or crop) under text is now an error. Pre-1.0: move
   such lines directly below the block they mark, above any note.
 
-- A cloze card has no answer section: it needs no answer lines, a `---`
+- Breaking: a cloze card has no answer section: it needs no answer lines, a
+  `---`
   divider on it is an error (`blank_card_divider`), and so is a `direction:`
   written on it (`blank_card_direction`). A deck-wide `direction:` still
   skips cloze cards. Pre-1.0: fold text after `---` on a cloze card into a
@@ -857,20 +867,21 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   and the book, README and slides describe a blank as hiding text in the
   block above it.
 
-- An image `blank:` requires `hidden="..."`, like a text blank, and no
+- Breaking: an image `blank:` requires `hidden="..."`, like a text blank, and no
   `blank:` accepts one that is empty once grading ignores spaces, invisible
   characters and trailing punctuation. A rect
   without it asked with no answer text, so a typing check on it could never
   pass. Pre-1.0: add the answer to every unlabelled image blank.
 
-- Review `skip` and `remove` have no default key (were `ctrl-s` and
+- Breaking: review `skip` and `remove` have no default key (were `ctrl-s` and
   `ctrl-x`); the **Skip card** and **Remove card** menu items still work,
   and a button whose action has no key shows no key hint. The
   `[keys.browse] remove` setting is gone: no browse action ever used it, and a
   config that sets it fails as an unknown key. The tutor's `ask` key defaults
   to `a` (was `?`), and its web button and menu item read **Ask**.
 
-- A config fails to load when `[keys.review] submit` holds a plain character,
+- Breaking: a config fails to load when `[keys.review] submit` holds a plain
+  character,
   which an answer field would type as text, or when two review or browse
   actions that are live at the same moment share a key; the error names the
   key and the actions.
@@ -899,7 +910,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   exam, is new: the drill introduces it like any other new card instead of
   treating it as already seen.
 
-- A trace deck's session is now called a trace, not a walk. Its web API
+- Breaking: a trace deck's session is now called a trace, not a walk. Its web
+  API
   routes moved from `/api/walk` and `/api/walk/{predict,grade,restart,leave,ask,
   ask/note}` to the same paths under `/api/trace`, and the session payload's
   `kind` is `"trace"` instead of `"walk"` (the payload is now documented as
@@ -926,7 +938,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `color-scheme`. The theme sheet's sample card previews its note the same
   way: the NOTE bar and word in the previewed palette's blue, no box.
 
-- The tutor writes a personal note as a deck-grammar note: the `>` block
+- Breaking: the tutor writes a personal note as a deck-grammar note: the `>`
+  block
   under the `<!-- note: card-id -->` marker opens with `> [!NOTE]`, and a
   block with no badge line is no longer read (`alix doctor` names it by line
   and card). A personal file written before this change still loads its cards,
@@ -950,7 +963,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   tutor renders fenced multi-line code as code blocks and backticks as inline
   code while keeping the raw reply for follow-up questions, notes, and cards.
 
-- Remote tutor card requests now require `deck_id` and `card_id`, and every
+- Breaking: remote tutor card requests now require `deck_id` and `card_id`, and
+  every
   remote tutor response includes `card_only`. A client that omits either id
   receives an ordinary 400 response.
 
@@ -984,16 +998,17 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   member dedup, the prerequisite table, and the dependency forest each
   resolved every member again).
 
-- Machine-managed progress and recent history now live under `.alix/` beside
+- Breaking: machine-managed progress and recent history now live under `.alix/`
+  beside
   every deck: at the workspace root for members and in the containing folder
   for loose decks. CLI and server resolution are identical, workspace
   `alix.toml` no longer accepts `store`, and the `--store` override and global
   deck-state fallback have been removed.
 
-- A deck's personal-file twin is now `<deck>.local.md` instead of
+- Breaking: a deck's personal-file twin is now `<deck>.local.md` instead of
   `<deck>.personal.md`, matching the private `*.local.*` naming rule.
 
-- `--lan` refuses a `--token` or `[serve] token` value shorter than 16
+- Breaking: `--lan` refuses a `--token` or `[serve] token` value shorter than 16
   characters before the server binds; minted tokens are unaffected.
 
 ### Fixed
