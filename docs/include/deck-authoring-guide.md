@@ -421,6 +421,8 @@ cards takes one topic; a long deck takes one per group of related cards.
   ambiguous. Who said it is not a scope: a front names a document or its
   author only when that document is itself what is being learned (a law, a
   specification, a guideline, a quotation).
+- No em dash on a card or in topic prose: a learner cannot type one. Use a
+  colon, a comma, or a full stop.
 - A front may refer to a local label or running example introduced only by
   this topic's prose (for example, "the original" in a shadowing example).
   Put `(see context)` immediately after that reference. Do not mark a term
