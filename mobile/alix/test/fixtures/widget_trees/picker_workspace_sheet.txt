@@ -9,6 +9,24 @@ CustomPaint
                 InkWell(tap=true, longPress=true)
                   Container
                     ConstrainedBox
+                      Padding(EdgeInsets(2.0, 11.0, 2.0, 11.0))
+                        Column
+                          Row
+                            Container
+                              ConstrainedBox
+                                Padding(EdgeInsets.zero)
+                                  Align
+                                    Text("W")
+                            SizedBox(width=12.0, height=null)
+                            Expanded
+                              Column
+                                Text("Workspace")
+          Padding(EdgeInsets(0.0, 0.0, 0.0, 6.0))
+            Opacity(1.00)
+              Material
+                InkWell(tap=true, longPress=true)
+                  Container
+                    ConstrainedBox
                       Padding(EdgeInsets(17.0, 12.0, 17.0, 12.0))
                         Column
                           Row
@@ -24,24 +42,6 @@ CustomPaint
                                 SizedBox(width=8.0, height=null)
                                 SizedBox(width=32.0, height=null) key=[<'picker-strip-count'>]
                                   Text("1")
-          Padding(EdgeInsets(0.0, 0.0, 0.0, 6.0))
-            Opacity(1.00)
-              Material
-                InkWell(tap=true, longPress=true)
-                  Container
-                    ConstrainedBox
-                      Padding(EdgeInsets(2.0, 11.0, 2.0, 11.0))
-                        Column
-                          Row
-                            Container
-                              ConstrainedBox
-                                Padding(EdgeInsets.zero)
-                                  Align
-                                    Text("W")
-                            SizedBox(width=12.0, height=null)
-                            Expanded
-                              Column
-                                Text("Workspace")
           SizedBox(width=null, height=0.0)
           Stack
       ConstrainedBox

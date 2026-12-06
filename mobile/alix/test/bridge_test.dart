@@ -107,9 +107,9 @@ void main() {
       profile: false,
     )).entries;
     expect(rows.map((r) => (r.title, r.isWorkspace, r.due)).toList(), [
-      ('Loose', false, true),
       ('Ws', true, true),
-    ]);
+      ('Loose', false, true),
+    ], reason: 'the workspace comes before the loose deck');
     final members = (await listMembers(
       root: root.path,
       dir: '${root.path}/ws',

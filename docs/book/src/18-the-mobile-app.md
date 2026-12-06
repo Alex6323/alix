@@ -32,7 +32,9 @@ version.
 
 The first screen lists the phone's own decks and, once paired, the pulled
 copy of the desktop's below them. The two are listed separately and the
-phone's own appear first; the screen stays responsive while a large
+phone's own appear first. Each list shows its workspaces first and its
+loose decks after them, both in the order of the titles shown, ignoring
+case; the screen stays responsive while a large
 workspace is still being read, and shows nothing in place of the list until
 the first answer arrives. A deck read once stays parsed in memory for as
 long as the app runs, so coming back to the list after a review does not

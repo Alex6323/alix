@@ -161,7 +161,30 @@ pub fn list_root_with(
             );
         }
     }
+    out.sort_by(|left, right| {
+        right
+            .is_workspace
+            .cmp(&left.is_workspace)
+            .then_with(|| shown_title_cmp(left, right))
+            .then_with(|| left.path.cmp(&right.path))
+    });
     out
+}
+
+fn shown_title_cmp(left: &DeckSummary, right: &DeckSummary) -> std::cmp::Ordering {
+    let shown = |row: &DeckSummary| {
+        if row.title.is_empty() {
+            row.path
+                .file_stem()
+                .map(|stem| stem.to_string_lossy().into_owned())
+                .unwrap_or_default()
+        } else {
+            row.title.clone()
+        }
+    };
+    let (left, right) = (shown(left), shown(right));
+    title::natural_cmp(&left.to_lowercase(), &right.to_lowercase())
+        .then_with(|| title::natural_cmp(&left, &right))
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -1129,6 +1152,55 @@ mod tests {
     }
 
     #[test]
+    fn a_root_lists_workspaces_before_loose_decks_and_each_by_the_title_shown() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        let deck = |file: &str, title: &str, id: &str| {
+            write(
+                &root.join(file),
+                &format!("---\ntitle: {title}\n---\n## q\na\n<!-- id: card-{id} -->\n"),
+            );
+        };
+        let workspace = |folder: &str, title: &str, id: &str| {
+            std::fs::create_dir_all(root.join(folder).join("decks")).unwrap();
+            write(
+                &root.join(folder).join("alix.toml"),
+                &format!("title = \"{title}\"\n"),
+            );
+            write(
+                &root.join(folder).join("decks/m.md"),
+                &format!("## q\na\n<!-- id: card-{id} -->\n"),
+            );
+        };
+        deck("a-first-file.md", "Zebra crossing", "qzebra");
+        deck("sodium.md", "Anti-Baking Soda", "qsoda");
+        deck("m-file.md", "deck 10", "qten");
+        deck("n-file.md", "deck 9", "qnine");
+        workspace("zeta", "Alpha", "qalpha");
+        workspace("b-folder", "rust", "qrust");
+        workspace("c-folder", "English", "qenglish");
+
+        let rows = list_root(root, &ReviewConfig::default(), T0);
+        let shown: Vec<(&str, bool)> = rows
+            .iter()
+            .map(|row| (row.title.as_str(), row.is_workspace))
+            .collect();
+        assert_eq!(
+            shown,
+            [
+                ("Alpha", true),
+                ("English", true),
+                ("rust", true),
+                ("Anti-Baking Soda", false),
+                ("deck 9", false),
+                ("deck 10", false),
+                ("Zebra crossing", false),
+            ],
+            "workspaces first, then decks, each by title without regard to case or file name"
+        );
+    }
+
+    #[test]
     fn lists_titles_and_kinds_and_skips_dot_names() {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path();
@@ -1162,9 +1234,9 @@ mod tests {
         assert_eq!(
             names,
             [
+                ("c-plain", true, false),
                 ("My Workspace", true, true),
                 ("Loose Deck", false, false),
-                ("c-plain", true, false),
             ]
         );
     }
@@ -3553,12 +3625,12 @@ mod tests {
             .collect();
         assert_eq!(
             vec![
-                (phone.path(), "phone-loose", false),
                 (phone.path(), "phone ws", true),
                 (phone.path(), "phone-member", false),
-                (paired.path(), "desk-loose", false),
+                (phone.path(), "phone-loose", false),
                 (paired.path(), "desk ws", true),
                 (paired.path(), "desk-member", false),
+                (paired.path(), "desk-loose", false),
             ],
             shape,
             "each root's own rows, every workspace followed by its members: (root, title, is_workspace)"

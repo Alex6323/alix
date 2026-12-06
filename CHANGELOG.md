@@ -324,6 +324,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Phone: the deck list shows workspaces first, then loose decks, each in the
+  order of the titles shown, ignoring case. Rows used to follow file and
+  folder names, which the list does not show, with workspaces and decks
+  mixed.
+
 - Phone: a topic you meet for the first time is no longer a sheet that opens
   by itself over its first card. It is shown once as a page in the card's
   place, in a review and in a walk: the heading where the question stands,
