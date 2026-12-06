@@ -50,15 +50,15 @@ CustomPaint
                       Padding(EdgeInsets(2.0, 0.0, 2.0, 0.0))
                         Text("Search")
               Expanded
-                InkWell(tap=true, longPress=false) key=[<'bar-sync'>]
-                  Opacity(1.00)
+                InkWell(tap=false, longPress=false) key=[<'bar-desktop'>]
+                  Opacity(0.40)
                     Column
-                      Icon(e62f)
+                      Icon(e625)
                         SizedBox(width=24.0, height=24.0)
                           Center
                       SizedBox(width=null, height=4.0)
                       Padding(EdgeInsets(2.0, 0.0, 2.0, 0.0))
-                        Text("Sync")
+                        Text("Switch")
               Expanded
                 InkWell(tap=false, longPress=false) key=[<'bar-continue'>]
                   Opacity(0.40)
@@ -69,6 +69,16 @@ CustomPaint
                       SizedBox(width=null, height=4.0)
                       Padding(EdgeInsets(2.0, 0.0, 2.0, 0.0))
                         Text("Continue")
+              Expanded
+                InkWell(tap=true, longPress=false) key=[<'bar-sync'>]
+                  Opacity(1.00)
+                    Column
+                      Icon(e62f)
+                        SizedBox(width=24.0, height=24.0)
+                          Center
+                      SizedBox(width=null, height=4.0)
+                      Padding(EdgeInsets(2.0, 0.0, 2.0, 0.0))
+                        Text("Sync")
               Expanded
                 InkWell(tap=true, longPress=false) key=[<'bar-new'>]
                   Opacity(1.00)

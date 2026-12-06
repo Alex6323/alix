@@ -24,7 +24,7 @@ class PickerView extends StatelessWidget {
     this.syncStatus,
     this.syncNotices,
     this.onOpenSyncReport,
-    this.onSyncAll,
+    this.onSync,
     this.syncBusy = false,
     this.pairedLabel,
     this.pairedEntries = const [],
@@ -68,9 +68,10 @@ class PickerView extends StatelessWidget {
   final GlobalKey<ScaffoldMessengerState>? syncNotices;
   final VoidCallback? onOpenSyncReport;
 
-  /// Syncs every entry under [pairedLabel] at once, from the bottom bar;
-  /// [syncBusy] holds it while a cycle runs.
-  final VoidCallback? onSyncAll;
+  /// The bar's Sync: on the main list every entry under [pairedLabel], in
+  /// a workspace that workspace alone. [syncBusy] holds it while a cycle
+  /// runs.
+  final VoidCallback? onSync;
   final bool syncBusy;
 
   /// The active paired desktop's label, shown as a subdued group heading
@@ -99,7 +100,7 @@ class PickerView extends StatelessWidget {
   final VoidCallback? onCloseSearch;
   final ValueChanged<PickerSearchHit>? onOpenSearchHit;
 
-  /// The bottom bar's further controls, each shown only while set.
+  /// The bottom bar's further controls, each dimmed in its slot while unset.
   final VoidCallback? onSwitchDesktop;
   final void Function(
     PickerEntry entry, {
@@ -109,7 +110,7 @@ class PickerView extends StatelessWidget {
   onOpenLast;
   final VoidCallback? onWorkspaceSheet;
 
-  /// Generates a deck on the paired server; shown while a pairing exists
+  /// Generates a deck on the paired server; set while a pairing exists
   /// and held while [newEnabled] is false (the server is out of reach).
   final VoidCallback? onNew;
   final bool newEnabled;
@@ -158,57 +159,52 @@ class PickerView extends StatelessWidget {
     final last = _lastRow();
     final lastPath = last?.path;
     final barItems = [
-      if (onOpenSearch case final open?)
-        PickerBarItem(
-          key: const Key('bar-search'),
-          label: 'Search',
-          icon: Icons.search,
-          onPressed: searchOpen ? onCloseSearch : open,
-        ),
-      if (onSwitchDesktop case final open?)
+      PickerBarItem(
+        key: const Key('bar-search'),
+        label: 'Search',
+        icon: Icons.search,
+        onPressed: searchOpen ? onCloseSearch : onOpenSearch,
+      ),
+      if (isRoot)
         PickerBarItem(
           key: const Key('bar-desktop'),
           label: 'Switch',
           icon: Icons.swap_horiz,
-          onPressed: open,
-        ),
-      if (onSyncAll case final sync?)
-        PickerBarItem(
-          key: const Key('bar-sync'),
-          label: 'Sync',
-          icon: Icons.sync,
-          onPressed: syncBusy ? null : sync,
-        ),
-      if (onWorkspaceSheet case final open?)
+          onPressed: onSwitchDesktop,
+        )
+      else
         PickerBarItem(
           key: const Key('bar-workspace'),
           label: 'Configure',
           icon: Icons.tune,
-          onPressed: open,
+          onPressed: onWorkspaceSheet,
         ),
-      if (onNew case final open?)
-        PickerBarItem(
-          key: const Key('bar-new'),
-          label: 'Add',
-          icon: Icons.add,
-          onPressed: newEnabled ? open : null,
-        ),
+      PickerBarItem(
+        key: const Key('bar-continue'),
+        label: 'Continue',
+        icon: Icons.not_started_outlined,
+        brand: true,
+        onPressed: last?.open,
+      ),
+      PickerBarItem(
+        key: const Key('bar-sync'),
+        label: 'Sync',
+        icon: Icons.sync,
+        onPressed: syncBusy ? null : onSync,
+      ),
+      PickerBarItem(
+        key: const Key('bar-new'),
+        label: 'Add',
+        icon: Icons.add,
+        onPressed: newEnabled ? onNew : null,
+      ),
     ];
-    final continueItem = onOpenLast == null
-        ? null
-        : PickerBarItem(
-            key: const Key('bar-continue'),
-            label: 'Continue',
-            icon: Icons.not_started_outlined,
-            brand: true,
-            onPressed: last?.open,
-          );
     return PopScope(
       canPop: !searchOpen,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) onCloseSearch?.call();
       },
-      child: _scaffold(context, theme, barTitle, barItems, continueItem, lastPath),
+      child: _scaffold(context, theme, barTitle, barItems, lastPath),
     );
   }
 
@@ -217,7 +213,6 @@ class PickerView extends StatelessWidget {
     ThemeData theme,
     String? barTitle,
     List<PickerBarItem> barItems,
-    PickerBarItem? continueItem,
     String? lastPath,
   ) {
     final own = [
@@ -266,9 +261,7 @@ class PickerView extends StatelessWidget {
             ),
         ],
       ),
-      bottomNavigationBar: barItems.isEmpty && continueItem == null
-          ? null
-          : PickerBottomBar(items: barItems, centre: continueItem),
+      bottomNavigationBar: PickerBottomBar(items: barItems),
       body: _withNotices(CustomScrollView(
         semanticChildCount:
             own.length + (pairedLabel == null ? 0 : 1 + paired.length),

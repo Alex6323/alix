@@ -104,18 +104,9 @@ class PickerBarItem {
 }
 
 class PickerBottomBar extends StatelessWidget {
-  const PickerBottomBar({super.key, required this.items, this.centre});
+  const PickerBottomBar({super.key, required this.items});
 
   final List<PickerBarItem> items;
-
-  /// Placed in the middle of [items]; with an odd number of them it follows
-  /// the extra one.
-  final PickerBarItem? centre;
-
-  List<PickerBarItem> get _ordered => switch (centre) {
-    null => items,
-    final centre => [...items]..insert((items.length + 1) ~/ 2, centre),
-  };
 
   static const double height = 64;
 
@@ -134,7 +125,7 @@ class PickerBottomBar extends StatelessWidget {
           height: height,
           child: Row(
             children: [
-              for (final item in _ordered)
+              for (final item in items)
                 Expanded(child: _PickerBarButton(item: item)),
             ],
           ),

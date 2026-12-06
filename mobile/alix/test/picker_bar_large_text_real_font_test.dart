@@ -37,7 +37,7 @@ void main() {
             onOpenEntry: (_) {},
             onAddTutorial: () {},
             onOpenSearch: () {},
-            onSyncAll: () {},
+            onSync: () {},
             onNew: () {},
             newEnabled: true,
             onOpenLast: (entry, {required paired, hitRoot}) {},

@@ -27,7 +27,7 @@ void main() {
         onOpenEntry: (_) {},
         onAddTutorial: () {},
         onOpenSearch: () {},
-        onSyncAll: () {},
+        onSync: () {},
         onNew: () {},
         newEnabled: true,
         onOpenLast: (entry, {required paired, hitRoot}) {},
@@ -94,7 +94,7 @@ void main() {
               onAddTutorial: () {},
               onOpenSearch: () {},
               onSwitchDesktop: () {},
-              onSyncAll: () {},
+              onSync: () {},
               onNew: () {},
               onOpenLast: (entry, {required paired, hitRoot}) {},
             ),
@@ -123,7 +123,7 @@ void main() {
     );
   }
 
-  testWidgets('screen-reader order matches the four-item visual order', (
+  testWidgets('screen-reader order matches the five-item visual order', (
     tester,
   ) async {
     final semantics = tester.ensureSemantics();
@@ -132,7 +132,7 @@ void main() {
 
       final labels = <String>[];
       void collect(SemanticsNode node) {
-        if (const {'Search', 'Sync', 'Continue', 'Add'}.contains(node.label)) {
+        if (const {'Search', 'Switch', 'Continue', 'Sync', 'Add'}.contains(node.label)) {
           labels.add(node.label);
         }
         node.visitChildren((child) {
@@ -150,7 +150,7 @@ void main() {
             .semanticsOwner!
             .rootSemanticsNode!,
       );
-      expect(labels, ['Search', 'Sync', 'Continue', 'Add']);
+      expect(labels, ['Search', 'Switch', 'Continue', 'Sync', 'Add']);
     } finally {
       semantics.dispose();
     }

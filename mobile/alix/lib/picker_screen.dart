@@ -532,6 +532,24 @@ class _PickerScreenState extends State<PickerScreen> {
     _syncController?.cycle(entry: name);
   }
 
+  /// The paired desktop's top-level entry this screen sits in, when it
+  /// shows a folder of the paired tree.
+  String? get _pairedEntryName {
+    final dir = widget.dir;
+    if (dir == null || !widget.isPairedSubtree) return null;
+    if (!dir.startsWith(widget.root)) return null;
+    final below = dir
+        .substring(widget.root.length)
+        .replaceFirst(RegExp('^[/\\\\]+'), '');
+    final name = below.split(RegExp('[/\\\\]')).first;
+    return name.isEmpty ? null : name;
+  }
+
+  void _syncEntry() {
+    final name = _pairedEntryName;
+    if (name != null) _syncController?.cycle(entry: name);
+  }
+
   Future<void> _openSyncReport() async {
     final syncController = _syncController;
     if (syncController == null) return;
@@ -1495,9 +1513,13 @@ class _PickerScreenState extends State<PickerScreen> {
               ? _controller.pairedRootEntries
               : const [],
           onOpenPairedEntry: isPairedRootScreen ? _openPairedEntry : null,
-          onSyncAll: syncController != null && isPairedRootScreen
+          onSync: syncController == null
+              ? null
+              : isPairedRootScreen
               ? _syncAll
-              : null,
+              : _pairedEntryName == null
+              ? null
+              : _syncEntry,
           syncBusy: syncController?.running ?? false,
           availableEntries: syncController != null && isPairedRootScreen
               ? syncController.availableEntries

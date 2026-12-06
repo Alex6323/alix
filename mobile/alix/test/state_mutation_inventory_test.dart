@@ -94,8 +94,8 @@ void main() {
       ],
       [
         'lib/review_screen.dart:412',
-        'lib/picker_screen.dart:1107',
-        'lib/picker_screen.dart:1459',
+        'lib/picker_screen.dart:1125',
+        'lib/picker_screen.dart:1477',
         'lib/picker/generate_sheet.dart:42',
         'lib/trace_screen.dart:129',
         'lib/walk_screen.dart:297',

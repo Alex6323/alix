@@ -431,6 +431,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Phone: the notice after a sync ("Synced: 3 received, ...") leaves by itself
   after four seconds. It used to stay until it was swiped away.
 
+- Phone: the list's bottom bar has five fixed places (Search, Switch or
+  Configure, Continue, Sync, Add) on the main list and inside a workspace,
+  with Continue always in the middle. A control that cannot be used is
+  dimmed in its place; it used to be left out, which moved Continue. Sync
+  inside a workspace from the paired desktop pulls that workspace alone.
+
 - Phone: the Hide sheet has a "Close" button at its bottom edge, like the
   Source sheet. A tap on the sheet or on the question above it no longer
   brings the answer back; "Close" or a swipe down does.

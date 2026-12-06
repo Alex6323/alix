@@ -21,7 +21,7 @@ installing outside a store; that is expected for now. The app works on
 Android 7+ and keeps its decks in private app storage. A fresh install's deck
 list is empty and offers a **Tutorial** button (see
 [The tutorial](#the-tutorial)); pairing with a desktop server (see
-[Pairing a device](19-pairing.md)) adds **Add** to the bottom bar for
+[Pairing a device](19-pairing.md)) makes the bottom bar's **Add** usable for
 generating a deck from a URL.
 
 The menu's Settings → **About** shows two versions, the app's own and the embedded
@@ -50,13 +50,15 @@ declares one; a workspace shows its own icon or its initial.
 
 The picker keeps its common controls in a **bottom bar**, within reach of
 the thumb, each with its name under its glyph; the menu stays in the top
-bar. On the main list the bar holds **Search**, **Continue**, and further
-controls as they apply: **Switch** once two desktops are paired, **Sync**
-while paired, and **Add** while paired (dimmed while the server is out of
-reach), which generates a deck on the server from a URL. Inside a workspace
-it holds Search, **Configure** (the workspace's settings), Add and Continue;
-inside a plain folder, Search, Add and Continue. The items are
-spaced evenly, with Continue in the middle place (the third of four). A mastered deck is listed
+bar. The bar has five fixed places. On the main list they are **Search**,
+**Switch**, **Continue**, **Sync** and **Add**; inside a workspace or a
+folder the second place is **Configure** (the workspace's settings) and the
+rest stay where they are, so Continue is always the middle one. A control
+that cannot be used now is dimmed in its place, never left out: Switch
+until two desktops are paired, Sync and Add until a desktop is paired (Add
+also while the server is out of reach; it generates a deck on the server
+from a URL), Configure in a plain folder, and Sync inside anything that
+did not come from the paired desktop. A mastered deck is listed
 like any other, its exam line naming the standing.
 
 The row you last worked on among those the screen shows has its title in
@@ -320,7 +322,9 @@ refused or orphaned entry) leaves a status line above the deck list until
 you open it. While the desktop cannot be reached that line reads "Sync
 failed: the server is unreachable." The notice belongs to the list: it goes when you open a deck
 or leave the list. While a cycle runs nothing is added to the screen: the
-**Sync** glyph in the bottom bar is dimmed until it ends. Tapping
+**Sync** glyph in the bottom bar is dimmed until it ends. Inside a
+workspace that came from the paired desktop, **Sync** pushes the same
+changed decks and then pulls that workspace alone. Tapping
 **Details** or the status line opens the
 full report: received, sent, kept,
 phone-only, removed, replaced, renamed, and refused categories, plus **left out on

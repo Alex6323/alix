@@ -78,12 +78,13 @@ void main() {
   VoidCallback? newItemOnTap(WidgetTester tester) =>
       tester.widget<InkWell>(find.byKey(const Key('bar-new'))).onTap;
 
-  testWidgets('the New item is absent when unpaired', (tester) async {
+  testWidgets('the New item is dimmed in its slot when unpaired', (tester) async {
     final support = temp('alix-gen-support-');
     final root = temp('alix-gen-decks-');
     await openPicker(tester, root: root.path, support: support, buildClient: (_) => FakeServerClient());
 
-    expect(find.byKey(const Key('bar-new')), findsNothing);
+    expect(find.byKey(const Key('bar-new')), findsOneWidget);
+    expect(newItemOnTap(tester), isNull);
   });
 
   testWidgets('the New item is present but disabled when paired and the desktop is unreachable', (tester) async {

@@ -166,7 +166,7 @@ void main() {
     },
   );
 
-  testWidgets('no pairing means no status line and no Sync action', (
+  testWidgets('no pairing means no status line and a dimmed Sync', (
     tester,
   ) async {
     final root = tempDir('alix-sync-status-unpaired-');
@@ -185,7 +185,11 @@ void main() {
     await settlePicker(tester);
 
     expect(find.byKey(const Key('sync-status')), findsNothing);
-    expect(find.byKey(const Key('bar-sync')), findsNothing);
+    expect(
+      tester.widget<InkWell>(find.byKey(const Key('bar-sync'))).onTap,
+      isNull,
+      reason: 'Sync keeps its slot and cannot be tapped',
+    );
   });
 
   testWidgets(

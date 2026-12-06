@@ -53,7 +53,7 @@ void main() {
           .getBottomLeft(find.byType(PickerDeckRow).last)
           .dy;
       for (final (spare, scrolls) in [(10.0, false), (-10.0, true)]) {
-        await pump(lastRowBottom + spare);
+        await pump(lastRowBottom + spare + PickerBottomBar.height);
         final position = tester
             .state<ScrollableState>(find.byType(Scrollable).first)
             .position;

@@ -297,9 +297,9 @@ void main() {
       buildClient: (_) => client,
     );
     expect(
-      find.byKey(const Key('bar-new')),
-      findsNothing,
-      reason: 'before pairing: no New bar item',
+      tester.widget<InkWell>(find.byKey(const Key('bar-new'))).onTap,
+      isNull,
+      reason: 'before pairing: the New bar item is dimmed',
     );
     await openSettings(tester);
     expect(
@@ -2394,8 +2394,8 @@ void main() {
         until: () => find.byType(BackButton).evaluate().isNotEmpty,
       );
       expect(
-        find.byKey(const Key('bar-workspace')),
-        findsNothing,
+        tester.widget<InkWell>(find.byKey(const Key('bar-workspace')).hitTestable()).onTap,
+        isNull,
         reason: 'a plain folder of decks offers no workspace sheet',
       );
       await tester.tap(find.byType(BackButton));
@@ -2404,11 +2404,15 @@ void main() {
       await tester.tap(find.text('ws'));
       await settlePicker(
         tester,
-        until: () => find.byKey(const Key('bar-workspace')).evaluate().isNotEmpty,
+        until: () => find
+            .byKey(const Key('bar-workspace'))
+            .hitTestable()
+            .evaluate()
+            .any((item) => (item.widget as InkWell).onTap != null),
       );
 
       Future<void> clearDeadline({required int untilCalls}) async {
-        await tester.tap(find.byKey(const Key('bar-workspace')));
+        await tester.tap(find.byKey(const Key('bar-workspace')).hitTestable());
         await tester.pumpAndSettle();
         await tester.tap(find.text('Clear deadline'));
         await settlePicker(
@@ -2517,7 +2521,7 @@ void main() {
         [
           false,
           <String>[],
-          ['Search', 'Continue'],
+          ['Search', 'Switch', 'Continue', 'Sync', 'Add'],
         ],
         reason: 'nothing reviewed: Continue is held and no row is marked',
       );
@@ -2568,7 +2572,7 @@ void main() {
           2,
           0,
           ['M'],
-          ['Search', 'Continue', 'Configure'],
+          ['Search', 'Configure', 'Continue', 'Sync', 'Add'],
         ],
         reason: 'Continue on the main list opens the workspace, no deck yet',
       );
@@ -2779,7 +2783,7 @@ void main() {
   );
 
   testWidgets(
-    'the bottom bar offers the desktop switch only when a second desktop is '
+    'the bottom bar\'s desktop switch is live only when a second desktop is '
     'paired, and SYNC only while paired',
     (tester) async {
       final local = tempDir('alix-picker-bar-');
@@ -2797,19 +2801,18 @@ void main() {
         );
       }
 
-      List<int> bar() => [
-        find.byKey(const Key('bar-search')).evaluate().length,
-        find.byKey(const Key('bar-desktop')).evaluate().length,
-        find.byKey(const Key('bar-sync')).evaluate().length,
+      List<bool> bar() => [
+        for (final key in const ['bar-search', 'bar-desktop', 'bar-sync'])
+          tester.widget<InkWell>(find.byKey(Key(key))).onTap != null,
       ];
 
       await pump();
-      expect(bar(), [1, 0, 0], reason: 'unpaired: search alone');
+      expect(bar(), [true, false, false], reason: 'unpaired: search alone');
 
       await savePairing(pairing(pairedRootId), support: support);
       pairedWorkspace(support, pairedRootId);
       await pump();
-      expect(bar(), [1, 0, 1], reason: 'one desktop: search and SYNC');
+      expect(bar(), [true, false, true], reason: 'one desktop: search and SYNC');
 
       await savePairing(
         const ServerConfig(
@@ -2822,7 +2825,7 @@ void main() {
       );
       await setActiveRoot(pairedRootId, support: support);
       await pump();
-      expect(bar(), [1, 1, 1], reason: 'two desktops: the switch joins');
+      expect(bar(), [true, true, true], reason: 'two desktops: the switch joins');
       final syncTop = tester.getTopLeft(find.byKey(const Key('bar-sync'))).dy;
       final listBottom = tester.getBottomLeft(find.byType(CustomScrollView)).dy;
       expect(
