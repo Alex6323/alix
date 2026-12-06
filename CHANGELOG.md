@@ -1329,6 +1329,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Mobile: with a desktop paired, the main list is read again when you come
+  back from a workspace or folder, so "Continue" and its mark name the
+  workspace you just studied in. The list used to keep what it showed before,
+  and "Continue" could lead to a workspace studied earlier.
+
 - Mobile: search results on the main list follow the titles shown
   (workspaces first, then decks, each by title). A deck inside a workspace
   used to stand right after its workspace, so it could precede a loose deck

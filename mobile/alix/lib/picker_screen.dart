@@ -254,7 +254,7 @@ class _PickerScreenState extends State<PickerScreen> {
     _otherDesktops.value = pairings > 1;
   }
 
-  Future<void> _loadPairing() async {
+  Future<void> _loadPairing({bool listed = false}) async {
     final support = await _support();
     _sittings = StartedSittings.load(support);
     final pairings = readPairings(support).length;
@@ -270,7 +270,7 @@ class _PickerScreenState extends State<PickerScreen> {
         _pairedName = null;
         _controller.setPairedRoot(null);
         _detachSyncController();
-        if (mounted) _controller.reload();
+        if (mounted && !listed) _controller.reload();
       }
       if (mounted) _controller.setServerReachable(false);
       _stopExamPolling();
@@ -291,7 +291,7 @@ class _PickerScreenState extends State<PickerScreen> {
         _pairedName = null;
         _controller.setPairedRoot(null);
         _detachSyncController();
-        if (mounted) _controller.reload();
+        if (mounted && !listed) _controller.reload();
       }
       if (mounted) _controller.setServerReachable(false);
       _stopExamPolling();
@@ -1446,7 +1446,9 @@ class _PickerScreenState extends State<PickerScreen> {
             ),
           )
           .then((_) {
-            if (mounted) unawaited(_loadPairing());
+            if (!mounted) return;
+            _controller.reload();
+            unawaited(_loadPairing(listed: true));
           }),
     );
   }
