@@ -278,8 +278,36 @@ void main() {
     expect(_hideSheet, findsOneWidget, reason: 'the answer can be hidden');
     expect(
       tester.getRect(_hideSheet).top,
-      380,
-      reason: 'the sheet starts no lower than the middle of the screen',
+      600,
+      reason: 'the sheet keeps its least height of 160 on a 760 high screen',
+    );
+  });
+
+  testWidgets('an answer in the lower half is covered from its own top edge', (tester) async {
+    addTearDown(tester.view.reset);
+    tester.view.physicalSize = const Size(1080, 2280);
+    tester.view.devicePixelRatio = 3.0;
+    final answer = GlobalKey();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: alixDark(),
+        home: Scaffold(
+          body: Stack(
+            children: [
+              Positioned(top: 450, left: 0, child: SizedBox(key: answer, width: 10, height: 10)),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    showHideSheet(answer.currentContext!);
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.getRect(_hideSheet).top,
+      450,
+      reason: 'the sheet starts at the answer (450), not above it over the question',
     );
   });
 

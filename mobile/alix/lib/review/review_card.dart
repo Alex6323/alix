@@ -2883,6 +2883,8 @@ Widget reviewNoteBody(ReviewNoteModel entry, AlixTokens tokens) {
 
 enum ReviewAnswerSheetView { hide, source }
 
+const double _hideSheetLeastHeight = 160;
+
 Future<void> showHideSheet(
   BuildContext answerContext, {
   List<ReviewCitationModel> citations = const [],
@@ -2892,7 +2894,7 @@ Future<void> showHideSheet(
   if (box == null) return Future.value();
   final screenHeight = MediaQuery.sizeOf(answerContext).height;
   final sourceTop = MediaQuery.paddingOf(answerContext).top + kToolbarHeight;
-  final lowest = math.max(sourceTop, screenHeight / 2);
+  final lowest = math.max(sourceTop, screenHeight - _hideSheetLeastHeight);
   final top = view == ReviewAnswerSheetView.source
       ? sourceTop
       : box.localToGlobal(Offset.zero).dy.clamp(sourceTop, lowest);
