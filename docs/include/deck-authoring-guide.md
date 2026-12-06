@@ -148,8 +148,8 @@ lines. A cloze card is never reversed: `direction:` on one is an error.
 A choice card: one `- [x]` answer and two or three `- [ ]` distractors,
 then `<!-- choices: single -->` directly below the last option. Without
 that line (or `choices: single` in the frontmatter) the list stays a plain
-checklist, and `alix doctor` does not report it. The note explains the
-distractors and may also say why the answer is right.
+checklist, and `alix doctor` does not report it. The note first adds to
+the right answer, then explains each distractor.
 
 ```
 ## Which keyword makes a Rust binding mutable?
@@ -159,6 +159,7 @@ distractors and may also say why the answer is right.
 - [ ] static
 <!-- choices: single -->
 > [!NOTE]
+> mut: bindings are immutable unless marked, so `let mut x` opts one in.
 > var: a JavaScript habit; Rust has no var.
 > ref: binds by reference, which says nothing about mutation.
 > static: declares a global item, not a mutable local.
@@ -451,7 +452,8 @@ cards takes one topic; a long deck takes one per group of related cards.
   asked directly: ask for the reason if the source gives one, otherwise put
   it in a note or the topic prose.
 - A note explains why the answer holds, or how it connects to another
-  idea; on a choice card, why each distractor is wrong.
+  idea; on a choice card it does that first, then says why each
+  distractor is wrong.
 
 **When a card is a choice card.** It has two or three distractors, each a
 mistaken belief a learner could really hold. Every distractor is:
@@ -467,9 +469,10 @@ These give the answer away, so reject them: absolutes ("only", "always",
 "sufficient"), absurd claims, an option far more or less specific than the
 rest, and the negation of the correct answer, which includes a flipped
 value (0 for 1, true for false). If you cannot say what mistaken belief a
-distractor represents, use a plain card instead. The card's note names each
-distractor by its content and states the mistaken premise behind it, not
-just that it is wrong.
+distractor represents, use a plain card instead. The card's note opens with
+the right answer: why it holds, or a fact the learner is glad to get with
+it, never the answer restated. Then it names each distractor by its content
+and states the mistaken premise behind it, not just that it is wrong.
 
 A select-all card has at least two correct and at least two wrong
 options. Every wrong option is a distractor as above. Every option, right or
