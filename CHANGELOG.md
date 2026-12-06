@@ -1329,6 +1329,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Mobile: search results on the main list follow the titles shown
+  (workspaces first, then decks, each by title). A deck inside a workspace
+  used to stand right after its workspace, so it could precede a loose deck
+  with an earlier title.
+
 - Mobile: in the paired desktop's list, an entry the phone has never pulled
   now stands where its kind and name put it (workspaces first, then decks,
   each by the name shown). All never-pulled entries used to follow all

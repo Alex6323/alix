@@ -85,7 +85,9 @@ the phone: its own decks and workspaces, the pulled desktop copy, and every
 deck inside a workspace. Inside a workspace or folder it searches the rows
 that screen lists. A row matches when its name contains the query,
 ignoring case. While a query is active the matching rows are listed flat,
-without the workspace tree, and "No decks match." shows when nothing does.
+without the workspace tree: workspaces first, then decks, each in the order
+of the titles shown, wherever a deck lives. "No decks match." shows when
+nothing does.
 Tapping a result opens it exactly as tapping it in the list would.
 
 **Tapping a deck** opens the launch sheet: pick the depth for this session,

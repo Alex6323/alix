@@ -703,9 +703,9 @@ mod tests {
             .collect();
         assert_eq!(
             vec![
-                (roots[0].as_str(), "mine"),
                 (roots[1].as_str(), "Desk"),
                 (roots[1].as_str(), "member"),
+                (roots[0].as_str(), "mine"),
             ],
             shape
         );

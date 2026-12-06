@@ -161,14 +161,16 @@ pub fn list_root_with(
             );
         }
     }
-    out.sort_by(|left, right| {
-        right
-            .is_workspace
-            .cmp(&left.is_workspace)
-            .then_with(|| shown_title_cmp(left, right))
-            .then_with(|| left.path.cmp(&right.path))
-    });
+    out.sort_by(shown_row_cmp);
     out
+}
+
+fn shown_row_cmp(left: &DeckSummary, right: &DeckSummary) -> std::cmp::Ordering {
+    right
+        .is_workspace
+        .cmp(&left.is_workspace)
+        .then_with(|| shown_title_cmp(left, right))
+        .then_with(|| left.path.cmp(&right.path))
 }
 
 fn shown_title_cmp(left: &DeckSummary, right: &DeckSummary) -> std::cmp::Ordering {
@@ -402,6 +404,7 @@ pub fn list_searchable_with(
             }));
         }
     }
+    out.sort_by(|left, right| shown_row_cmp(&left.row, &right.row));
     out
 }
 
@@ -3625,15 +3628,43 @@ mod tests {
             .collect();
         assert_eq!(
             vec![
-                (phone.path(), "phone ws", true),
-                (phone.path(), "phone-member", false),
-                (phone.path(), "phone-loose", false),
                 (paired.path(), "desk ws", true),
-                (paired.path(), "desk-member", false),
+                (phone.path(), "phone ws", true),
                 (paired.path(), "desk-loose", false),
+                (paired.path(), "desk-member", false),
+                (phone.path(), "phone-loose", false),
+                (phone.path(), "phone-member", false),
             ],
             shape,
-            "each root's own rows, every workspace followed by its members: (root, title, is_workspace)"
+            "every root's rows in one list, workspaces first, then decks, each by title: (root, title, is_workspace)"
+        );
+    }
+    #[test]
+    fn searchable_rows_follow_their_shown_titles_not_their_parent_workspace() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        std::fs::create_dir_all(root.join("aaa/decks")).unwrap();
+        write(&root.join("aaa/alix.toml"), "title = \"Aaa\"\n");
+        write(
+            &root.join("aaa/decks/m.md"),
+            "---\ntitle: Match Zulu\n---\n## q\na\n<!-- id: card-qm -->\n",
+        );
+        write(
+            &root.join("zzz.md"),
+            "---\ntitle: Match Beta\n---\n## q\na\n<!-- id: card-ql -->\n",
+        );
+
+        let rows = list_searchable(&[root.to_path_buf()], &ReviewConfig::default(), T0);
+
+        let matches: Vec<&str> = rows
+            .iter()
+            .map(|r| r.row.title.as_str())
+            .filter(|title| title.starts_with("Match"))
+            .collect();
+        assert_eq!(
+            vec!["Match Beta", "Match Zulu"],
+            matches,
+            "a member of an earlier workspace must not precede a loose deck with an earlier title"
         );
     }
     #[test]
