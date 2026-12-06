@@ -189,7 +189,7 @@ class ReleaseNotesTest(unittest.TestCase):
             'run: python3 scripts/release_notes.py CHANGELOG.md "${GITHUB_REF_NAME#v}"',
             "taiki-e/create-gh-release-action@",
             "taiki-e/upload-rust-binary-action@",
-            "    needs: upload-assets",
+            "    needs: [create-release, upload-assets]",
             "gh release edit",
         ]
         positions = [text.find(needle) for needle in order]
@@ -198,6 +198,17 @@ class ReleaseNotesTest(unittest.TestCase):
             positions,
             sorted(positions),
             f"release.yml order of {order} is {positions}",
+        )
+
+    def test_the_crate_notes_are_set_even_when_an_upload_failed(self):
+        text = (WORKFLOWS / "release.yml").read_text(encoding="utf-8")
+        job = text[text.index("  release-notes:"):]
+        condition = "    if: ${{ !cancelled() && needs.create-release.result == 'success' }}"
+        self.assertIn(
+            condition,
+            job,
+            f"release.yml: the release-notes job must carry '{condition.strip()}', "
+            "or a failed upload skips it",
         )
 
     def test_a_release_body_opens_with_its_sections_breaking_entries(self):

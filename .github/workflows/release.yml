@@ -94,7 +94,8 @@ jobs:
   # Last, so a failure here leaves a release that already has its binaries
   # and the changelog section as its body.
   release-notes:
-    needs: upload-assets
+    needs: [create-release, upload-assets]
+    if: ${{ !cancelled() && needs.create-release.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
