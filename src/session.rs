@@ -183,20 +183,24 @@ pub struct WholeDecks {
 
 impl WholeDecks {
     pub fn of(cards: &[Card], store: &Store) -> Self {
-        let mut met_topics = HashSet::new();
+        Self {
+            lock_graph: LockGraph::build(cards),
+            met_topics: HashSet::new(),
+        }
+        .also_met_through(cards, store)
+    }
+
+    pub fn also_met_through(mut self, cards: &[Card], store: &Store) -> Self {
         for card in cards {
             let topic = &card.topic_context;
             if !topic.is_empty()
-                && !met_topics.contains(topic)
+                && !self.met_topics.contains(topic)
                 && card.id().is_some_and(|id| store.progress(&id).is_some())
             {
-                met_topics.insert(topic.clone());
+                self.met_topics.insert(topic.clone());
             }
         }
-        Self {
-            lock_graph: LockGraph::build(cards),
-            met_topics,
-        }
+        self
     }
 }
 

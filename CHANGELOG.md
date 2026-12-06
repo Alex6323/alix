@@ -1013,6 +1013,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- A topic you first met through a card in your personal file is no longer
+  introduced a second time. When such a card was the only one of its topic you
+  had seen, the next new personal card of that topic opened the topic's page
+  again, on the web and on the phone.
+
 - A card in your personal file that carries `<!-- direction: both -->` or
   `<!-- direction: reverse -->` is reviewed in that direction, as a deck card
   is. It used to be served forward only: the reversed half never reached

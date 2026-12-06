@@ -595,7 +595,8 @@ pub fn select(
     // Read while the vector is still complete: both filters below drop cards
     // a parent block's graduation is folded from, and cards whose progress
     // says a topic was already met.
-    let whole = crate::session::WholeDecks::of(&cards[..authored_len], store);
+    let (authored, personal) = cards.split_at(authored_len);
+    let whole = crate::session::WholeDecks::of(authored, store).also_met_through(personal, store);
 
     let topology = resolve_topology(topology_sel, &augment, &deck_tokens)?;
     let topology_name = topology.map(|t| t.name.clone());
@@ -1947,6 +1948,103 @@ it reads line two\n\
         assert!(
             !build.session.topic_first_for_current(),
             "the first card's progress lies outside the region and still marks the topic met"
+        );
+    }
+
+    #[test]
+    fn a_topic_met_only_through_a_personal_card_is_not_first_again() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("d.md");
+        write_initialized(
+            &path,
+            "## Parent\nparent answer\n<!-- id: card-par -->\n\n\
+             ### Child\nchild answer\n<!-- id: card-chi -->\n\n\
+             # Ownership\nEach value has one owner.\n<!-- id: topic-own -->\n",
+        );
+        crate::personal::append_cards(
+            &path,
+            "deck-d",
+            "## met\nx\n<!-- topic: topic-own -->\n<!-- id: card-met -->\n\n\
+             ## fresh\nx\n<!-- topic: topic-own -->\n<!-- id: card-fresh -->\n",
+        )
+        .unwrap();
+        let mut store = state::open_store(&path, dir.path()).unwrap();
+        let now = 1_000_000;
+        store.get_or_insert("card-met").introduced_ms = Some(0);
+        store.get_or_insert("card-chi").introduced_ms = Some(0);
+        store.get_or_insert("card-par").recall = Some(crate::store::FsrsState {
+            stability: 10.0,
+            state: 2,
+            ..Default::default()
+        });
+
+        let tutor = tutor_deck(&path, &test_config()).unwrap();
+        let find = |id: &str| -> &Card {
+            tutor
+                .cards
+                .iter()
+                .find(|card| card.id().as_deref() == Some(id))
+                .unwrap_or_else(|| panic!("{id} is loaded"))
+        };
+        let topic = vec![
+            "Ownership".to_string(),
+            "Each value has one owner.".to_string(),
+        ];
+        assert_eq!(
+            (topic.clone(), topic),
+            (
+                find("card-met").topic_context.clone(),
+                find("card-fresh").topic_context.clone()
+            ),
+            "precondition: both personal cards carry the one topic's context"
+        );
+        assert_eq!(
+            find("card-par").block_line,
+            find("card-met").block_line,
+            "precondition: a personal block shares its line number with the authored parent block"
+        );
+        assert!(
+            crate::session::LockGraph::build(&tutor.cards)
+                .evaluate(&store)
+                .is_locked(find("card-chi")),
+            "precondition: folded into the lock graph, the personal card would lock the child"
+        );
+
+        let Selected::Review(mut build) = select(
+            vec![path],
+            &mut store,
+            &test_config(),
+            &SelectOptions {
+                depth: Some(Depth::Recall),
+                now_ms: Some(now),
+                ..Default::default()
+            },
+        )
+        .unwrap() else {
+            panic!("a fact deck selects a review session");
+        };
+        let mut served = Vec::new();
+        while let Some(id) = build.session.current_id()
+            && id != "card-fresh"
+        {
+            served.push(id);
+            build
+                .session
+                .grade(&mut store, crate::scheduler::Grade::Pass, now);
+        }
+        assert!(
+            served.contains(&"card-chi".to_string()),
+            "control: the personal cards stay out of the lock graph, so the child of the graduated parent is served, served={served:?}"
+        );
+        assert!(
+            build.session.current_id().as_deref() == Some("card-fresh")
+                && build.session.current_fresh(&store),
+            "precondition: the never-met personal card is up, served={served:?}, current={:?}",
+            build.session.current_id()
+        );
+        assert!(
+            !build.session.topic_first_for_current(),
+            "the topic was met through card-met, a personal card, and stays quiet"
         );
     }
 
