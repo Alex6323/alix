@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { test, expect, adultDeckRow, openApp } from "./helpers";
+import { test, expect, adultDeckRow, openApp, pickGrade } from "./helpers";
 import type { Page } from "@playwright/test";
 
 const WALK_WORKSPACE = path.join(__dirname, "..", ".tmp", "adult", "decks", "walk-tour");
@@ -113,9 +113,11 @@ test("a walk serves the unwalked rest, then a full pass, with the topic sheet ea
   ]);
   await expect(page.locator("#ansRegion .reveal")).toContainText("A borrowed shell");
   await expect(page.getByRole("button", { name: /^Missed it/ }), "flip answer: the three grades").toBeVisible();
+  await page.keyboard.press("3");
+  await expect(page.getByRole("button", { name: /^Next/ }), "3 picks Got it").toBeVisible();
   await Promise.all([
     page.waitForResponse((r) => r.url().endsWith("/api/walk/grade") && r.ok()),
-    page.keyboard.press("3"),
+    page.keyboard.press("Enter"),
   ]);
 
   // Done: Next walk replaces Next session and starts walk 3, a full pass.
@@ -264,7 +266,7 @@ test("a walk opens a hint on the question, and a hinted Got it leaves the card w
   await page.keyboard.press(" ");
   await Promise.all([
     page.waitForResponse((r) => r.url().endsWith("/api/walk/grade") && r.ok()),
-    page.getByRole("button", { name: /^Got it/ }).click(),
+    (await pickGrade(page, "Got it")).click(),
   ]);
 
   await expect(page.locator(".front-text")).toHaveText(HINTED_FRONT);
@@ -279,7 +281,7 @@ test("a walk opens a hint on the question, and a hinted Got it leaves the card w
   await expect(hint, "the answer offers no hint").toHaveCount(0);
   await Promise.all([
     page.waitForResponse((r) => r.url().endsWith("/api/walk/grade") && r.ok()),
-    page.getByRole("button", { name: /^Got it/ }).click(),
+    (await pickGrade(page, "Got it")).click(),
   ]);
 
   await Promise.all([

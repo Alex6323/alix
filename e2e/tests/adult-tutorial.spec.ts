@@ -29,9 +29,14 @@ async function closeTopicSheet(page: Page, step: string) {
 }
 
 async function grade(page: Page, key: string, step: string) {
+  // A grade key picks; a choice card's Enter is already its Next.
+  if (key !== "Enter") {
+    await page.keyboard.press(key);
+    await expect(page.getByRole("button", { name: /^Next/ }), `${step}: ${key} picks a grade`).toBeVisible();
+  }
   await Promise.all([
     page.waitForResponse((r) => r.url().endsWith("/api/walk/grade") && r.ok()),
-    page.keyboard.press(key),
+    page.keyboard.press("Enter"),
   ]);
   await expect(page.locator("#legend"), `${step}: graded`).toBeVisible();
 }

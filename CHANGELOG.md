@@ -441,14 +441,17 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   Source sheet. A tap on the sheet or on the question above it no longer
   brings the answer back; "Close" or a swipe down does.
 
-- Phone, a trial: once the answer shows, "Missed it", "Partly" and "Got it"
-  come first, as three equal buttons in the place of the bar under the card.
-  A tap on a grade no longer ends the card: the bar's glyphs come back, a
-  single "Next" button stands in the row above them, and the pick cannot be
-  changed. "Next" stores the picked grade and serves the next card,
-  in a review and in a walk. "Got it" stays switched off after a hint. Choice
-  cards, Recognize's "Knew it" and "Not yet", the Explain verdict and "Seen"
-  are unchanged.
+- Grading takes two steps on the web and on the phone: a grade no longer
+  ends the card. Once the answer shows, "Missed it", "Partly" and "Got it"
+  are offered; a click, tap or grade key picks one, a single "Next" button
+  takes their place, and the pick cannot be changed. "Next" stores the
+  picked grade and serves the next card, in a review and in a walk; on the
+  web it is also the `continue` key (`space` or `enter`), and a grade key
+  after the pick does nothing. On the phone the three grades stand in the
+  place of the bar under the card until one is picked, and "Got it" stays
+  switched off after a hint; on the web a "Got it" after a hint is stored
+  as Partly, as before. Choice cards, Recognize's "Knew it" and "Not yet",
+  the key-point verdict of an explain card and "Seen" are unchanged.
 
 - Phone: on a choice card with one answer, a tap on an option selects it
   and no longer answers the card; a tap on another option moves the

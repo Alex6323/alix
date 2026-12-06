@@ -47,6 +47,14 @@ export function adultDeckRow(page: Page, name: string): Locator {
   return page.locator(".deckrow").filter({ has: page.locator(".name", { hasText: name, exact: true }) });
 }
 
+// A grade is a pick that sends nothing; "Next" takes the row and sends it.
+export async function pickGrade(page: Page, grade: "Missed it" | "Partly" | "Got it"): Promise<Locator> {
+  await page.locator("#legend .chip", { hasText: new RegExp(`^${grade}`) }).click();
+  const next = page.locator("#legend .chip.primary", { hasText: /^Next/ });
+  await expect(next, `${grade} is picked`).toBeVisible();
+  return next;
+}
+
 export const test = base.extend<Fixtures>({
   // eslint-disable-next-line no-empty-pattern
   pageErrors: [

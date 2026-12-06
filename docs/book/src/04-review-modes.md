@@ -112,7 +112,8 @@ automated comparison is evidence, not the verdict: grading is still yours, so a
 mismatch you recognize as a typo (not a wrong answer) can still be graded Got it.
 
 Grading is always the same three (**missed it** / **partly** / **got it**),
-feeding FSRS *Again* / *Hard* / *Good*. See the [scheduling
+feeding FSRS *Again* / *Hard* / *Good*. A grade is picked first and stored
+by **Next**, on the web and on the phone. See the [scheduling
 chapter](05-scheduling.md) for how Recall and Reconstruct's independent schedules
 work, and how badges summarize a deck's progress at each depth.
 

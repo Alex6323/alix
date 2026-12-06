@@ -280,11 +280,13 @@ test("a finished walk offers Next walk, which restarts the walk", async () => {
   assert.deepEqual(run.calls, ["/api/walk/restart"], `calls: ${run.calls.join(", ")}`);
 });
 
-function keyHarness(state, keys, browseKeys) {
+function keyHarness(state, keys, browseKeys, replies = {}) {
   const calls = [];
+  let chips = [];
   const study = createStudy({
     api: (path, opts) => {
       calls.push(opts?.body?.grade ? `${path} ${opts.body.grade}` : path);
+      if (path in replies) return Promise.resolve(replies[path]);
       return path === "/api/browse"
         ? Promise.resolve({ cards: [{}, {}], label: "Facts" })
         : new Promise(() => {});
@@ -303,8 +305,12 @@ function keyHarness(state, keys, browseKeys) {
       hit,
       hitOutsideField,
       label,
-      chip: () => ({ disabled: false }),
-      clearLegendSides: () => {},
+      chip: (text, cls, onClick) => {
+        const c = { text, cls, onClick, disabled: false };
+        chips.push(c);
+        return c;
+      },
+      clearLegendSides: () => { chips = []; },
       setMenuContext: () => {},
       document: { getElementById: () => null, querySelectorAll: () => [] },
       legend: { innerHTML: "" },
@@ -317,7 +323,9 @@ function keyHarness(state, keys, browseKeys) {
   study.apply(state);
   const press = (key, target = { tagName: "BODY" }) =>
     study.handleKey({ key, ctrlKey: false, target, preventDefault() {} });
-  return { calls, press, study };
+  const offered = () => chips.map((c) => c.text).filter((t) => !["Ask", "Leave"].includes(t));
+  const click = (text) => chips.find((c) => c.text === text).onClick();
+  return { calls, press, study, offered, click };
 }
 
 const plain = (k) => [{ k, ctrl: false }];
@@ -350,7 +358,7 @@ test("a walked answer takes the grade keys its pick allows, and continue only af
   const keys = { reveal: plain(" "), cont: plain("z"), failed: plain("1"), partly: plain("2"), passed: plain("3") };
   const answer = (pick) => ({ kind: "walk", phase: "answer", label: "Facts", card: { id: "card-1" }, position: 1, total: 2, ...(pick ? { pick } : {}) });
   const rows = [
-    [undefined, ["Enter", "z", "1", "2", "3"], ["/api/walk/grade failed", "/api/walk/grade partly", "/api/walk/grade passed"]],
+    [undefined, ["Enter", "z", "2", "1", "3", "z"], ["/api/walk/grade partly"]],
     ["correct", ["Enter", "2", "3", "z", "1"], ["/api/walk/grade passed", "/api/walk/grade failed"]],
     ["wrong", ["Enter", "1", "2", "3", "z"], ["/api/walk/grade failed"]],
   ];
@@ -358,6 +366,101 @@ test("a walked answer takes the grade keys its pick allows, and continue only af
     const run = keyHarness(answer(pick), keys);
     for (const key of presses) run.press(key);
     assert.deepEqual(run.calls, expected, `pick=${pick}: ${presses.join(" ")} -> ${run.calls.join(", ")}`);
+  }
+});
+
+const settled = () => new Promise((resolve) => setTimeout(resolve, 0));
+const GRADE_KEYS = { reveal: plain("r"), cont: plain("z"), failed: plain("1"), partly: plain("2"), passed: plain("3") };
+const TRIO = ["Missed it", "Partly", "Got it"];
+const flipCard = { id: "card-1", answer_steps: [{ kind: "line" }] };
+const lineCard = { id: "card-1", answer_steps: [{ kind: "line" }, { kind: "line" }] };
+const reviewOf = (extra = {}) => ({ kind: "review", phase: "review", label: "Facts", mode: "flip", card: flipCard, study_revision: 1, ...extra });
+const walkAnswer = (extra = {}) => ({ kind: "walk", phase: "answer", label: "Facts", mode: "flip", card: flipCard, position: 1, total: 2, ...extra });
+// Each row brings one surface to its three grades and names the request a
+// grade travels on there.
+const GRADED_SURFACES = [
+  ["a revealed plain card", async () => { const run = keyHarness(reviewOf(), GRADE_KEYS); run.press("r"); return run; }, "/api/grade"],
+  ["a line card with its last line revealed", async () => {
+    const run = keyHarness(reviewOf({ mode: "line", card: lineCard }), GRADE_KEYS);
+    run.press("r");
+    assert.deepEqual(run.offered(), ["Reveal next"], "one line of two is not gradeable yet");
+    run.press("r");
+    return run;
+  }, "/api/grade"],
+  ["a walked answer", async () => {
+    const run = keyHarness(walkAnswer({ phase: "front" }), GRADE_KEYS, null, { "/api/walk/reveal": walkAnswer() });
+    run.press("r");
+    await settled();
+    run.calls.length = 0;
+    return run;
+  }, "/api/walk/grade"],
+];
+
+test("a clicked grade is a pick that sends nothing, and Next sends that pick", async () => {
+  for (const [surface, open, path] of GRADED_SURFACES) {
+    for (const [chipText, grade] of [["Missed it", "failed"], ["Partly", "partly"], ["Got it", "passed"]]) {
+      const run = await open();
+      assert.deepEqual(run.offered(), TRIO, `${surface}: the three grades are offered first`);
+
+      run.click(chipText);
+      assert.deepEqual(run.calls, [], `${surface}: a click on ${chipText} sent ${run.calls.join(", ")}`);
+      assert.deepEqual(run.offered(), ["Next"], `${surface}: ${chipText} left ${run.offered().join(", ")}`);
+
+      run.click("Next");
+      assert.deepEqual(run.calls, [`${path} ${grade}`], `${surface}: Next after ${chipText} sent ${run.calls.join(", ")}`);
+    }
+  }
+});
+
+test("a grade key picks, the continue key sends the pick, and a later grade key changes nothing", async () => {
+  for (const [surface, open, path] of GRADED_SURFACES) {
+    const run = await open();
+    run.press("z");
+    assert.deepEqual(run.calls, [], `${surface}: the continue key before a pick sent ${run.calls.join(", ")}`);
+    assert.deepEqual(run.offered(), TRIO, `${surface}: the continue key before a pick changed the row`);
+
+    run.press("2");
+    assert.deepEqual(run.calls, [], `${surface}: the grade key sent ${run.calls.join(", ")}`);
+    assert.deepEqual(run.offered(), ["Next"], `${surface}: the grade key left ${run.offered().join(", ")}`);
+
+    run.press("3");
+    run.press("1");
+    assert.deepEqual(run.calls, [], `${surface}: a grade key after the pick sent ${run.calls.join(", ")}`);
+
+    run.press("z");
+    assert.deepEqual(run.calls, [`${path} partly`], `${surface}: the continue key sent ${run.calls.join(", ")}`);
+  }
+});
+
+test("a pick is not carried to the next served card", async () => {
+  for (const [surface, open] of GRADED_SURFACES) {
+    const run = await open();
+    run.press("3");
+    assert.deepEqual(run.offered(), ["Next"], `${surface}: picked`);
+
+    const walking = run.study.state().kind === "walk";
+    run.study.apply(walking ? walkAnswer({ phase: "front", card: { ...flipCard, id: "card-2" }, position: 2 }) : reviewOf({ card: { ...flipCard, id: "card-2" }, study_revision: 2 }));
+    run.press("r");
+    await settled();
+    run.calls.length = 0;
+    assert.deepEqual(run.offered(), TRIO, `${surface}: the next card opened with ${run.offered().join(", ")}`);
+    run.press("z");
+    assert.deepEqual(run.calls, [], `${surface}: the old pick was sent for the next card: ${run.calls.join(", ")}`);
+  }
+});
+
+test("Recognize's two grades still grade at once", () => {
+  for (const [key, chipText, grade] of [["3", "Knew it", "passed"], ["1", "Not yet", "failed"]]) {
+    const byKey = keyHarness(reviewOf({ depth: "recognize" }), GRADE_KEYS);
+    byKey.press("r");
+    assert.deepEqual(byKey.offered(), ["Knew it", "Not yet"], "the Recognize fallback row");
+    byKey.press(key);
+    assert.deepEqual(byKey.calls, [`/api/grade ${grade}`], `key ${key} sent ${byKey.calls.join(", ")}`);
+
+    const byClick = keyHarness(reviewOf({ depth: "recognize" }), GRADE_KEYS);
+    byClick.press("r");
+    byClick.click(chipText);
+    assert.deepEqual(byClick.calls, [`/api/grade ${grade}`], `${chipText} sent ${byClick.calls.join(", ")}`);
   }
 });
 

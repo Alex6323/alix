@@ -7,7 +7,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type { Page } from "@playwright/test";
 import { test, expect } from "./helpers";
-import { adultDeckRow, openApp } from "./helpers";
+import { adultDeckRow, openApp, pickGrade } from "./helpers";
 
 const WORKSPACE = path.join(__dirname, "..", ".tmp", "adult", "decks", "confidence-lab");
 
@@ -142,7 +142,7 @@ test("a tracked flip card asks Sure or Unsure in place of Reveal and records the
   await expect(page.getByText("Oslo"), "Sure reveals the answer").toBeVisible();
   await Promise.all([
     page.waitForResponse((response) => response.url().includes("/api/grade")),
-    page.getByRole("button", { name: /^Missed it/ }).click(),
+    (await pickGrade(page, "Missed it")).click(),
   ]);
   expect(lastMark("deck-00000000000000000000000071", "card-confflip0001")).toBe("sure");
 
@@ -196,7 +196,7 @@ test("skip intro grades a never-seen card at once instead of introducing it", as
   await expect(page.getByRole("button", { name: /^Seen/ }), "no introduction").toHaveCount(0);
   await Promise.all([
     page.waitForResponse((response) => response.url().includes("/api/grade")),
-    page.getByRole("button", { name: /^Got it/ }).click(),
+    (await pickGrade(page, "Got it")).click(),
   ]);
   expect(introduces, "nothing was introduced").toEqual([]);
 });

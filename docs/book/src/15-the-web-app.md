@@ -78,8 +78,9 @@ deck.
 Each item shows its front first. A card with authored choices is answered by
 picking (the pick shows right or wrong); every other item is a flip: try to
 recall it, then **Reveal** (`space`). A `reveal: line` card shows one answer
-line per **Reveal next** instead. A flip ends with **Missed it**, **Partly**
-or **Got it** (`1`/`2`/`3`). A correct pick ends with **Next** (`space`) or
+line per **Reveal next** instead. A flip is graded **Missed it**, **Partly**
+or **Got it** (`1`/`2`/`3`), and **Next** (`space`) then ends it, in the two
+steps a session uses. A correct pick ends with **Next** (`space`) or
 the quiet **I guessed** (`1`); a wrong pick ends with **Continue** (`space`).
 A card with an authored hint offers **Hint** (`i`) on its front; opening it
 turns a Got it on that card into Partly, as in a session. Each direction of
@@ -297,6 +298,18 @@ answers** (a per-device toggle, see below) in both. The ⟳ button (also key
 restarting (scoped `alix <dir>` instances stay pinned to their folder), and
 re-fetches workspace icon images, so a regenerated emblem shows without a
 reload.
+
+Grading takes two steps. Once the answer shows, **Missed it**, **Partly**
+and **Got it** are offered (`1`/`2`/`3`). A click or key on one picks that
+grade without ending the card: the three buttons give way to a single
+**Next** button, and the pick cannot be changed. **Next** (`space` or
+`enter`, the `continue` binding) stores the picked grade and serves the next
+card. Between the pick and **Next** the card stays as it is, with its notes,
+the tutor, hiding and the source view; the grade keys do nothing. This holds
+for a revealed card, a line-by-line card once its last line shows, and a
+checked typed answer, in a session and in a walk. A choice card's **Next**
+and **Continue**, Recognize's **Knew it** and **Not yet**, the key-point
+verdict of an explain card and **Seen** end the card at once.
 
 After an answer you could not produce, you can **hide it** and produce it
 yourself, out of sight: press `h` or click the answer. The grade stays the one

@@ -100,6 +100,7 @@ export function createStudy({
   let summaryPaint = null;
   let summaryReady = false;
   let browsing = null;
+  let pickedGrade = null;
   let keys = {};
   let browseKeys = {};
 
@@ -140,6 +141,30 @@ export function createStudy({
   // failure) refetches the state, so the next click carries a fresh echo
   // instead of silently doing nothing forever.
   function grade(g)  { api("/api/grade", post({ grade: g })).then(apply).catch(() => load()); }
+  function sendGrade(g) { if (isWalking()) walkGrade(g); else grade(g); }
+  function pickGrade(g) {
+    if (pickedGrade) return;
+    pickedGrade = g;
+    renderLegend();
+  }
+  function gradeTrio() {
+    if (pickedGrade) {
+      chip("Next", "primary", () => sendGrade(pickedGrade), label(keys.cont));
+      return;
+    }
+    chip("Missed it", "failed", () => pickGrade("failed"), label(keys.failed));
+    chip("Partly", "partly", () => pickGrade("partly"), label(keys.partly));
+    chip("Got it", "passed", () => pickGrade("passed"), label(keys.passed));
+  }
+  function gradeTrioKey(e) {
+    if (pickedGrade) {
+      if (hit(e, keys.cont)) { e.preventDefault(); sendGrade(pickedGrade); }
+      return;
+    }
+    if (hit(e, keys.failed)) { e.preventDefault(); pickGrade("failed"); }
+    else if (hit(e, keys.partly)) { e.preventDefault(); pickGrade("partly"); }
+    else if (hit(e, keys.passed)) { e.preventDefault(); pickGrade("passed"); }
+  }
   function skip()    { api("/api/skip", post({})).then(apply).catch(() => load()); }
   function introduce() { api("/api/introduce", post({})).then(apply).catch(() => load()); }
   function remove()  { if (isWalking()) return; api("/api/remove", post({})).then(apply).catch(() => load()); }
@@ -270,6 +295,7 @@ export function createStudy({
       feedback,
       typelineChecked,
       confirmingLeave,
+      pickedGrade,
       explainInput,
       marks,
       keypointCursor: kpCur,
@@ -290,6 +316,7 @@ export function createStudy({
     choiceFocus = -1;
     typelineChecked = clientModel.typelineChecked;
     confirmingLeave = clientModel.confirmingLeave;
+    pickedGrade = clientModel.pickedGrade;
     explainInput = clientModel.explainInput;
     marks = clientModel.marks;
     kpCur = clientModel.keypointCursor;
@@ -1817,9 +1844,7 @@ export function createStudy({
       } else {
         // A typed check's (or TypeLine's closing) result: pure evidence — the
         // learner grades it themselves, same three-way as any other reveal.
-        chip("Missed it", "failed", () => grade("failed"), label(keys.failed));
-        chip("Partly", "partly", () => grade("partly"), label(keys.partly));
-        chip("Got it", "passed", () => grade("passed"), label(keys.passed));
+        gradeTrio();
         chip("Ask", "ask", openTutor, label(keys.ask), legendRight);
       }
     } else if (isIntroducing()) {
@@ -1888,9 +1913,7 @@ export function createStudy({
       chip("Not yet", "failed", () => grade("failed"), label(keys.failed));
       chip("Ask", "ask", openTutor, label(keys.ask), legendRight);
     } else {
-      chip("Missed it", "failed", () => grade("failed"), label(keys.failed));
-      chip("Partly", "partly", () => grade("partly"), label(keys.partly));
-      chip("Got it", "passed", () => grade("passed"), label(keys.passed));
+      gradeTrio();
       chip("Ask", "ask", openTutor, label(keys.ask), legendRight);
     }
     if (confidenceRight) chip("Hint", "quiet", openHints, label(keys.hint), confidenceRight).disabled = !hintsOffered();
@@ -1907,9 +1930,7 @@ export function createStudy({
       } else if (state.pick === "wrong") {
         chip("Continue", "primary", () => walkGrade("failed"), label(keys.cont));
       } else {
-        chip("Missed it", "failed", () => walkGrade("failed"), label(keys.failed));
-        chip("Partly", "partly", () => walkGrade("partly"), label(keys.partly));
-        chip("Got it", "passed", () => walkGrade("passed"), label(keys.passed));
+        gradeTrio();
       }
       chip("Ask", "ask", openTutor, label(keys.ask), legendRight);
     } else if (isMultiChoice()) {
@@ -2270,11 +2291,7 @@ export function createStudy({
           if (hit(e, keys.cont)) { e.preventDefault(); grade(feedback.passed ? "passed" : "failed"); }
           return;
         }
-        // A typed check's (or TypeLine's closing) result: the learner grades it,
-        // same three-way keys as any other reveal — no auto-continue.
-        if (hit(e, keys.failed)) { e.preventDefault(); grade("failed"); }
-        else if (hit(e, keys.partly)) { e.preventDefault(); grade("partly"); }
-        else if (hit(e, keys.passed)) { e.preventDefault(); grade("passed"); }
+        gradeTrioKey(e);
         return;
       }
       // While typing in a field, only Ctrl shortcuts act so plain keys stay text;
@@ -2329,10 +2346,8 @@ export function createStudy({
         else if (e.key === "Enter" && keypointsAnswered()) { e.preventDefault(); submitKeypoints(); }
         return;
       }
-      // The Recognize fallback (no MC) only ever shows two chips (Knew it / Not
-      // yet) — the partly key has no matching chip there, so it's a no-op.
+      if (!isRecognizeFallback()) { gradeTrioKey(e); return true; }
       if (hit(e, keys.failed)) { e.preventDefault(); grade("failed"); }
-      else if (hit(e, keys.partly) && !isRecognizeFallback()) { e.preventDefault(); grade("partly"); }
       else if (hit(e, keys.passed)) { e.preventDefault(); grade("passed"); }
 
     return true;
@@ -2378,9 +2393,9 @@ export function createStudy({
         else if (hit(e, keys.failed)) { e.preventDefault(); walkGrade("failed"); }
       } else if (state.pick === "wrong") {
         if (hit(e, keys.cont)) { e.preventDefault(); walkGrade("failed"); }
-      } else if (hit(e, keys.failed)) { e.preventDefault(); walkGrade("failed"); }
-      else if (hit(e, keys.partly)) { e.preventDefault(); walkGrade("partly"); }
-      else if (hit(e, keys.passed)) { e.preventDefault(); walkGrade("passed"); }
+      } else {
+        gradeTrioKey(e);
+      }
       return;
     }
     if (hintsOffered() && hitOutsideField(e, keys.hint)) { e.preventDefault(); openHints(); return; }

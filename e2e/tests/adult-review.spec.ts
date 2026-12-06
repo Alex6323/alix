@@ -12,7 +12,7 @@
 // would otherwise leak into the next one. `beforeEach` forces a clean slate.
 import type { Page } from "@playwright/test";
 import { test, expect } from "./helpers";
-import { adultDeckRow, openApp } from "./helpers";
+import { adultDeckRow, openApp, pickGrade } from "./helpers";
 
 async function skipCard(page: Page) {
   await page.locator("#kebab").click();
@@ -486,7 +486,7 @@ test("long answer variants start at the first line and show scroll hints", async
         await page.getByRole("button", { name: "Reveal" }).click();
         await expect(page.locator(".region.a")).toHaveClass(/balanced/);
         await page.route("**/api/grade", (route) => route.fulfill({ json: longAnswerState }));
-        await page.getByRole("button", { name: "Got it" }).click();
+        await (await pickGrade(page, "Got it")).click();
         await expect(page.locator(".front-text")).toHaveText("This long card follows a short card.");
         await page.getByRole("button", { name: "Reveal" }).click();
       },
@@ -1934,13 +1934,15 @@ test("grading fires POST /api/grade and advances the session", async ({ page, re
   const firstFront = await page.locator(".front-text").textContent();
   await expect(page.getByRole("button", { name: "Seen" })).toHaveCount(0);
 
-  // Reveal (Space), then grade passed ("n"): the [keys.review] defaults in
-  // src/config.rs Bindings::default.
+  // Reveal (Space), pick passed ("n"), then send it (Enter): the
+  // [keys.review] defaults in src/config.rs Bindings::default.
   await page.keyboard.press("Space");
+  await page.keyboard.press("n");
+  await expect(page.getByRole("button", { name: /^Next/ }), "n picks Got it").toBeVisible();
   const [gradeRequest, gradeResponse] = await Promise.all([
     page.waitForRequest((req) => req.url().includes("/api/grade") && req.method() === "POST"),
     page.waitForResponse((res) => res.url().includes("/api/grade") && res.request().method() === "POST"),
-    page.keyboard.press("n"),
+    page.keyboard.press("Enter"),
   ]);
   expect(gradeRequest.postDataJSON()).toEqual({ grade: "passed" });
   expect(gradeResponse.status()).toBe(200);

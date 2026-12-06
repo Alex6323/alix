@@ -20,6 +20,7 @@ test("applying a new card resets only card scoped client state", () => {
     revealed: 3,
     citationView: true,
     feedback: { passed: false },
+    pickedGrade: "partly",
     marks: [true, false],
     drawStrokes: [{ tool: "pen", points: [] }],
     drawerSelection: { deck: "facts.md", topology: "topic", region: "one" },
@@ -35,6 +36,7 @@ test("applying a new card resets only card scoped client state", () => {
   assert.equal(next.revealed, 0);
   assert.equal(next.citationView, false);
   assert.equal(next.feedback, null);
+  assert.equal(next.pickedGrade, null, "a picked grade belongs to the card it was picked on");
   assert.deepEqual(next.marks, []);
   assert.deepEqual(next.drawStrokes, []);
   assert.equal(next.drawerSelection, model.drawerSelection);

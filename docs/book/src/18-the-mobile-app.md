@@ -149,8 +149,8 @@ everything else. Once the answer shows, **Missed it**, **Partly** and
 **Got it** take the bar's place as three equal buttons. A tap on one picks
 that grade without ending the card: the bar's glyphs come back, **Next**
 stands alone in the row above them, and the pick cannot be changed.
-**Next** stores the picked grade and serves the next card. This
-grade-first order is a trial and may change. The card shows the question at the top and the answer below it; while
+**Next** stores the picked grade and serves the next card; the web app
+grades in the same two steps. The card shows the question at the top and the answer below it; while
 a plain card waits for Reveal, a small faint glyph of a person speaking
 stands in the empty answer area as a cue to say the answer first; a
 line-by-line card shows it until its first line is revealed. Once the card is

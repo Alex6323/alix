@@ -443,9 +443,11 @@ test("a pass graded right after opening a hint records Partial", async ({ page }
   await expect(page.locator(".topic-drawer")).toHaveCount(0);
 
   await page.keyboard.press("Space");
+  await page.keyboard.press("n");
+  await expect(page.getByRole("button", { name: /^Next/ }), "n picks Got it").toBeVisible();
   const [gradeResponse] = await Promise.all([
     page.waitForResponse((response) => response.url().includes("/api/grade") && response.request().method() === "POST"),
-    page.keyboard.press("n"),
+    page.keyboard.press("Space"),
   ]);
   expect(gradeResponse.status()).toBe(200);
   const graded = await gradeResponse.json();
