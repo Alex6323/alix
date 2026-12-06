@@ -70,7 +70,7 @@ test("the header menu opens the tutorial walk and its cards teach by doing", asy
   await closeTopicSheet(page, "tutorial open");
   await expect(page.locator("#hist")).toHaveText("9 left");
 
-  await expect(page.locator(".front-text"), "card 1").toContainText("Reveal this answer, then end the card");
+  await expect(page.locator(".front-text"), "card 1").toContainText("Reveal this answer, pick one of the three buttons");
   await reveal(page);
   await expect(page.getByRole("button", { name: /^Missed it/ })).toBeVisible();
   await grade(page, "3", "card 1");
@@ -177,7 +177,7 @@ test.describe("an empty decks folder", () => {
     ]);
     await expect(page.locator(".topic-drawer")).toContainText("Welcome to Alix. This is a walk");
     await closeTopicSheet(page, "empty-picker tutorial");
-    await expect(page.locator(".front-text")).toContainText("Reveal this answer, then end the card");
+    await expect(page.locator(".front-text")).toContainText("Reveal this answer, pick one of the three buttons");
     await Promise.all([
       page.waitForResponse((r) => r.url().endsWith("/api/walk/leave") && r.ok()),
       page.keyboard.press("Escape"),
