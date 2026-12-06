@@ -213,6 +213,7 @@ class _PickerScreenState extends State<PickerScreen> {
       ..showSnackBar(
         SnackBar(
           key: const Key('sync-notice'),
+          persist: false,
           content: Text(notice, maxLines: 1, overflow: TextOverflow.ellipsis),
           action: SnackBarAction(label: 'Details', onPressed: _openSyncReport),
         ),

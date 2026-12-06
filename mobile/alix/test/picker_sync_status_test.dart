@@ -117,6 +117,22 @@ void main() {
     },
   );
 
+  testWidgets('the sync notice leaves by itself after four seconds', (tester) async {
+    final support = tempDir('alix-sync-status-brief-support-');
+    final root = await pairedRoot(support);
+    final port = FakeSyncPort(rootId: 'root-test0000000000000000000000', rootDir: root.path);
+    port.tidyRenamedImpl = (listed) => const [
+      SyncRenamedEntry(old: 'A', new_: 'B'),
+    ];
+    await pumpPaired(tester, root: root, support: support, port: port);
+    final notice = find.byKey(const Key('sync-notice'));
+    expect(notice, findsOneWidget, reason: 'the notice shows after the cycle');
+
+    await tester.pump(const Duration(milliseconds: 4100));
+    await tester.pumpAndSettle();
+    expect(notice, findsNothing, reason: 'the notice is gone after four seconds');
+  });
+
   testWidgets(
     'a cycle that needs attention leaves a one-line status that truncates '
     'and opens the report sheet on tap',

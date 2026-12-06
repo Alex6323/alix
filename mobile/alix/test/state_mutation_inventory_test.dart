@@ -94,8 +94,8 @@ void main() {
       ],
       [
         'lib/review_screen.dart:412',
-        'lib/picker_screen.dart:1106',
-        'lib/picker_screen.dart:1458',
+        'lib/picker_screen.dart:1107',
+        'lib/picker_screen.dart:1459',
         'lib/picker/generate_sheet.dart:42',
         'lib/trace_screen.dart:129',
         'lib/walk_screen.dart:297',
@@ -170,7 +170,7 @@ void main() {
           ..._sites(path, 'Timer.periodic('),
         ],
       ],
-      ['lib/picker_screen.dart:443', 'lib/picker/generate_controller.dart:142'],
+      ['lib/picker_screen.dart:444', 'lib/picker/generate_controller.dart:142'],
     );
     expect([
       for (final path in paths) ..._sites(path, 'StreamSubscription'),

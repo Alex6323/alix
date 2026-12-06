@@ -423,6 +423,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   second tap on Hide, or a tap on the card, fills them again. Other cards
   keep the Hide sheet.
 
+- Phone: the notice after a sync ("Synced: 3 received, ...") leaves by itself
+  after four seconds. It used to stay until it was swiped away.
+
 - Phone: the Hide sheet has a "Close" button at its bottom edge, like the
   Source sheet. A tap on the sheet or on the question above it no longer
   brings the answer back; "Close" or a swipe down does.
