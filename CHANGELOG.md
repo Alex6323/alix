@@ -324,6 +324,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Phone: a topic you meet for the first time is no longer a sheet that opens
+  by itself over its first card. It is shown once as a page in the card's
+  place, in a review and in a walk: the heading where the question stands,
+  the prose where the answer stands, an empty bar, and "Next", which shows
+  the card. When the prose is longer than the screen, "Next" is switched off
+  until it was scrolled to its end. "Context" still opens the sheet.
+
 - Deck-authoring guide: a front that refers to a label or running example
   introduced only by its topic's prose puts `(see context)` right after the
   reference. A term the subject teaches is not marked, and setup that fits

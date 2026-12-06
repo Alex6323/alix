@@ -1,7 +1,8 @@
 // The topic affordance on the phone: a card with a topic carries no
-// heading on its face; a tap on the question opens the topic in a bottom
-// sheet, and the sitting's first introduction from a topic opens that
-// sheet by itself, once. A topic-less card has no tap target. No pairing
+// heading on its face; the Context glyph opens the topic in a bottom
+// sheet, and the sitting's first introduction from a topic shows the
+// topic as a page in the card's place, once. A topic-less card has no
+// tap target. No pairing
 // and no server are involved: the topic rides in the deck. ReviewScreen
 // calls the real bridge, so RustLib.init() is required.
 import 'dart:io';
@@ -77,10 +78,27 @@ void main() {
 
   Future<void> openContext(WidgetTester tester) => tapChip(tester, 'Context');
 
-  // Card 1 introduces the topic this sitting and opens the sheet by
-  // itself; card 2 is the steady state: the sheet waits for a tap.
+  final topicPage = find.byKey(const ValueKey('topic-page'));
+
+  Future<void> passTopicPage(WidgetTester tester) async {
+    expect(topicPage, findsOneWidget, reason: 'a topic page is shown to pass');
+    await tester.drag(
+      find.descendant(
+        of: topicPage,
+        matching: find.byKey(const ValueKey('answer-region')),
+      ),
+      const Offset(0, -20000),
+      warnIfMissed: false,
+    );
+    await tester.pumpAndSettle();
+    await tapChip(tester, 'Next');
+    expect(topicPage, findsNothing, reason: 'Next left the topic page');
+  }
+
+  // Card 1 introduces the topic this sitting behind the topic's page;
+  // card 2 is the steady state: the sheet waits for a tap.
   Future<void> advanceToSecondCard(WidgetTester tester) async {
-    await dismissSheet(tester);
+    await passTopicPage(tester);
     await tapChip(tester, 'Reveal');
     await tapChip(tester, 'Seen');
   }
@@ -334,40 +352,49 @@ void main() {
   });
 
   testWidgets(
-    'the first introduction from a topic opens the sheet by itself once; the Context glyph reopens it before and after the reveal, and the second card waits for the glyph',
+    'the first introduction from a topic shows its page once and opens no sheet; the Context glyph opens the sheet before and after the reveal, and the second card comes without the page',
     (tester) async {
       await pumpReview(tester, withTopic());
 
       expect(
-        sheetTitle,
+        topicPage,
         findsOneWidget,
         reason: "card 1 is the sitting's first introduction from the topic",
       );
-      expect((tester.widget(sheetTitle) as Text).data, _heading);
-      expect(find.text(_prose), findsOneWidget, reason: 'the prose is in the sheet');
+      expect(find.text(_heading), findsOneWidget, reason: 'the heading is on the page');
+      expect(find.text(_prose), findsOneWidget, reason: 'the prose is on the page');
+      expect(sheetTitle, findsNothing, reason: 'no sheet opens by itself');
+      expect(find.text('Reveal'), findsNothing, reason: 'the card waits behind the page');
 
-      await dismissSheet(tester);
-      expect(sheetTitle, findsNothing, reason: 'dismissed');
+      await passTopicPage(tester);
       expect(find.text(_prose), findsNothing, reason: 'the prose is never on the card face');
       await openContext(tester);
       expect(sheetTitle, findsOneWidget, reason: 'the chip is the reopen route');
       await dismissSheet(tester);
 
       await tapChip(tester, 'Reveal');
-      expect(sheetTitle, findsNothing, reason: 'a state rebuild on the same card does not reopen the sheet');
+      expect(
+        [topicPage.evaluate().length, sheetTitle.evaluate().length],
+        [0, 0],
+        reason: 'a state rebuild on the same card brings back neither page nor sheet',
+      );
       await openContext(tester);
       expect(sheetTitle, findsOneWidget, reason: 'Context stays in the bar after the reveal');
       await dismissSheet(tester);
 
       await tapChip(tester, 'Seen');
-      expect(sheetTitle, findsNothing, reason: 'card 2 from the same topic does not open the sheet');
+      expect(
+        [topicPage.evaluate().length, sheetTitle.evaluate().length],
+        [0, 0],
+        reason: 'card 2 from the same topic comes without page or sheet',
+      );
       await openContext(tester);
       expect(sheetTitle, findsOneWidget, reason: 'card 2 opens its topic from the chip');
     },
   );
 
   testWidgets(
-    'distinct topics with the same heading and front each auto-open once',
+    'distinct topics with the same heading and front each show their page once',
     (tester) async {
       await pumpReview(
         tester,
@@ -376,24 +403,16 @@ void main() {
         '# Shared\nSecond topic.\n\n## same?\na2\n',
       );
 
-      expect(sheetTitle, findsOneWidget, reason: 'the first topic opened');
-      await dismissSheet(tester);
+      expect(find.text('First topic.'), findsOneWidget, reason: 'the first topic\'s page');
+      await passTopicPage(tester);
       await tapChip(tester, 'Reveal');
       await tapChip(tester, 'Seen');
 
-      final openedAutomatically = sheetTitle.evaluate().isNotEmpty;
-      if (!openedAutomatically) await openContext(tester);
       expect(
-        find.text('Second topic.'),
-        findsOneWidget,
+        [topicPage.evaluate().length, find.text('Second topic.').evaluate().length],
+        [1, 1],
         reason:
-            'the current card carries a different topic context despite its repeated heading and front',
-      );
-      expect(
-        openedAutomatically,
-        isTrue,
-        reason:
-            'the next card belongs to a different topic, so its first introduction must open that topic even when heading and front text repeat',
+            'the next card belongs to a different topic, so its first introduction shows that topic\'s page even when heading and front text repeat',
       );
     },
   );

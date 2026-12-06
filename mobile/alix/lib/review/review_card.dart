@@ -134,6 +134,7 @@ class ReviewCardView extends StatelessWidget {
     this.answerKey,
     this.keyboardOpen = false,
     this.hintOpened = false,
+    this.onTopicRead,
   });
 
   final ReviewStateModel state;
@@ -195,6 +196,10 @@ class ReviewCardView extends StatelessWidget {
   /// A hint was opened on this card, so a top grade is stored as the middle
   /// one and is switched off.
   final bool hintOpened;
+
+  /// Non-null while the card's topic is still to be read: the topic's page
+  /// stands in the card's place, and its Next calls this.
+  final VoidCallback? onTopicRead;
 
   bool get _hasChoices => state.choices?.isNotEmpty ?? false;
   bool get _isMulti => state.choicesMultiple == true;
@@ -276,6 +281,9 @@ class ReviewCardView extends StatelessWidget {
     final card = state.card!;
     final tokens = Theme.of(context).alix;
     final answered = _answered(card);
+    if (onTopicRead case final onRead?) {
+      return _topicPage(context, card, tokens, onRead);
+    }
     if (card.frontSteps.isEmpty) {
       return _layout(
         context,
@@ -363,6 +371,43 @@ class ReviewCardView extends StatelessWidget {
             if (_awaitsFreeRecall)
               Positioned.fill(child: _recallCue(tokens)),
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _topicPage(
+    BuildContext context,
+    ReviewCardModel card,
+    AlixTokens tokens,
+    VoidCallback onRead,
+  ) {
+    final theme = Theme.of(context);
+    final heading = card.topicRuns.isEmpty ? null : card.topicRuns.first;
+    return _TopicPage(
+      key: ValueKey('topic-page:${card.topic.join('\n')}'),
+      onRead: onRead,
+      question: _region(
+        key: const ValueKey('question-region'),
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+        child: runsOrText(
+          heading,
+          card.topicTitle,
+          style: _questionStyle(context),
+          textAlign: TextAlign.center,
+        ),
+      ),
+      divider: _measured(_divider(tokens), heightFactor: 1),
+      answer: _region(
+        key: const ValueKey('answer-region'),
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: _topicProse(
+            card,
+            tokens,
+            _topicProseStyle(theme, tokens),
+          ).skip(1).toList(),
         ),
       ),
     );
@@ -620,13 +665,7 @@ class ReviewCardView extends StatelessWidget {
     required bool answered,
     bool blanksHidden = false,
   }) {
-    final style = TextStyle(
-      fontFamily: _sans,
-      fontWeight: FontWeight.w600,
-      fontSize: 23,
-      height: 1.4,
-      color: Theme.of(context).colorScheme.onSurface,
-    );
+    final style = _questionStyle(context);
     final blanksAreInputs = !blanksHidden && _blanksAreInputs(card);
     final question = blanksAreInputs || blanksHidden
         ? questionAt(card, 0)
@@ -2128,6 +2167,85 @@ class _CardBody extends StatelessWidget {
         divider: divider,
         answer: answer,
       ),
+    );
+  }
+}
+
+TextStyle _questionStyle(BuildContext context) => TextStyle(
+  fontFamily: _sans,
+  fontWeight: FontWeight.w600,
+  fontSize: 23,
+  height: 1.4,
+  color: Theme.of(context).colorScheme.onSurface,
+);
+
+/// A topic met for the first time, in the card's place: its heading as the
+/// question, its prose as the answer, and Next, which is off until the prose
+/// was on screen to its end.
+class _TopicPage extends StatefulWidget {
+  const _TopicPage({
+    super.key,
+    required this.onRead,
+    required this.question,
+    required this.divider,
+    required this.answer,
+  });
+
+  final VoidCallback onRead;
+  final Widget question;
+  final Widget divider;
+  final Widget answer;
+
+  @override
+  State<_TopicPage> createState() => _TopicPageState();
+}
+
+class _TopicPageState extends State<_TopicPage> {
+  bool _seenToEnd = false;
+
+  bool _note(ScrollMetrics metrics) {
+    if (_seenToEnd ||
+        metrics.axis != Axis.vertical ||
+        !metrics.hasContentDimensions ||
+        metrics.pixels < metrics.maxScrollExtent - 4) {
+      return false;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) setState(() => _seenToEnd = true);
+    });
+    return false;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      key: const ValueKey('topic-page'),
+      children: [
+        Expanded(
+          child: _CardBody(
+            questionFirst: false,
+            question: widget.question,
+            divider: widget.divider,
+            answer: NotificationListener<ScrollMetricsNotification>(
+              onNotification: (n) => _note(n.metrics),
+              child: NotificationListener<ScrollNotification>(
+                onNotification: (n) => _note(n.metrics),
+                child: widget.answer,
+              ),
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+          child: ReviewChip(
+            label: 'Next',
+            kind: ReviewChipKind.primary,
+            onTap: _seenToEnd ? widget.onRead : null,
+            offBecause: _seenToEnd ? null : 'Read to the end first.',
+          ),
+        ),
+        ReviewBottomBar(slots: const [], onTap: (_) {}),
+      ],
     );
   }
 }

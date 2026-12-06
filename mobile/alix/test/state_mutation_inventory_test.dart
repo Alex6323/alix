@@ -11,33 +11,34 @@ void main() {
         'notifyListeners();',
       ),
       [
-        112,
-        117,
-        122,
-        127,
-        132,
-        153,
-        163,
-        171,
-        176,
-        181,
-        186,
-        191,
-        196,
-        201,
-        206,
-        211,
-        216,
-        221,
-        226,
-        255,
+        113,
+        118,
+        123,
+        128,
+        133,
+        154,
+        164,
+        172,
+        177,
+        182,
+        187,
+        192,
+        197,
+        202,
+        207,
+        212,
+        217,
+        222,
+        227,
+        256,
+        271,
       ],
       reason:
           'setServerLive, install, choose, toggleChoice, submitChoices, '
           'check, accepted first hint, next hint, openAttempt, toggleKeypoint, '
           'reveal, '
           'the six sketch transitions (tool, begin, extend, end, undo, '
-          'clear), revealNextLine, restart, and applyCardNote own every '
+          'clear), revealNextLine, restart, applyCardNote, and readTopic own every '
           'ReviewController mutation',
     );
     expect(_linesContaining('lib/picker_screen.dart', 'setState('), isEmpty);
@@ -74,13 +75,13 @@ void main() {
     expect(
       _linesContaining('lib/walk/walk_controller.dart', 'notifyListeners();'),
       [
-        80, 87, 92, 99, 104, 114, 119, 127, 139, 147,
-        152, 157, 162, 167, 172, 177, 182, 197,
+        81, 88, 93, 100, 105, 115, 120, 128, 140, 148,
+        154, 159, 164, 169, 174, 179, 184, 199, 214,
       ],
       reason:
           'setServerLive, choose, toggleChoice, submitChoices, reveal, '
           'revealNextLine, grade, skip, openHint, openNextHint, nextWalk, the six '
-          'sketch transitions, and applyCardNote own every WalkController '
+          'sketch transitions, applyCardNote, and readTopic own every WalkController '
           'mutation',
     );
     expect(
@@ -92,12 +93,12 @@ void main() {
         ..._sites('lib/walk_screen.dart', 'ListenableBuilder('),
       ],
       [
-        'lib/review_screen.dart:423',
+        'lib/review_screen.dart:412',
         'lib/picker_screen.dart:1106',
         'lib/picker_screen.dart:1458',
         'lib/picker/generate_sheet.dart:42',
         'lib/trace_screen.dart:129',
-        'lib/walk_screen.dart:309',
+        'lib/walk_screen.dart:297',
       ],
       reason:
           'sync wiring added imports, fields, and methods above build() in '
@@ -149,6 +150,8 @@ void main() {
           'lines above both; '
           'the review bottom bar added imports, fields and sheet openers '
           'above build() in review_screen.dart and walk_screen.dart; '
+          'the topic page replaced the self-opening sheet, removing its '
+          'opener above build() in both; '
           'generate_sheet.dart is unchanged',
     );
   });

@@ -76,7 +76,6 @@ class _ReviewScreenState extends State<ReviewScreen> {
   final TextEditingController _attempt = TextEditingController();
 
   ServerClient? _client;
-  String? _autoOpenedTopic;
   final _sheets = SheetGuard();
   final _answerKey = GlobalKey();
   ReviewBarOffers _offers = ReviewBarOffers();
@@ -319,16 +318,6 @@ class _ReviewScreenState extends State<ReviewScreen> {
     if (mounted) _sheets.close(context);
   }
 
-  void _autoOpenTopic(ReviewStateModel state, ReviewCardModel? card) {
-    if (card == null || !state.topicFirst || !card.hasTopic) return;
-    final key = card.topic.join('\n');
-    if (_autoOpenedTopic == key) return;
-    _autoOpenedTopic = key;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _openTopic(card);
-    });
-  }
-
   void _resetInputs() {
     final state = _controller.state;
     final lines = state.card?.gradeableSteps.length ?? 1;
@@ -429,7 +418,6 @@ class _ReviewScreenState extends State<ReviewScreen> {
         final state = _controller.state;
         final card = state.card;
         if (card != null) _offers.absorb(card);
-        _autoOpenTopic(state, card);
         final nowMs = DateTime.now().millisecondsSinceEpoch;
         final explain =
             state.mode == ReviewMode.explain &&
@@ -485,6 +473,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
           onHide: (card) => _openAnswerSheet(card, ReviewAnswerSheetView.hide),
           onOpenNotes: _openNotes,
           barOffers: _offers,
+          onTopicRead: _controller.topicToRead ? _controller.readTopic : null,
           answerKey: _answerKey,
         );
       },

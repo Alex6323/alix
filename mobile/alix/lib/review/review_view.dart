@@ -107,6 +107,7 @@ class ReviewView extends StatelessWidget {
     required this.onHide,
     required this.onOpenNotes,
     required this.barOffers,
+    this.onTopicRead,
     required this.answerKey,
   });
 
@@ -158,6 +159,7 @@ class ReviewView extends StatelessWidget {
   final ValueChanged<ReviewCardModel> onHide;
   final ValueChanged<ReviewCardModel> onOpenNotes;
   final ReviewBarOffers barOffers;
+  final VoidCallback? onTopicRead;
   final GlobalKey answerKey;
 
   @override
@@ -209,6 +211,7 @@ class ReviewView extends StatelessWidget {
             onHide: onHide,
             onOpenNotes: onOpenNotes,
             barOffers: barOffers,
+            onTopicRead: onTopicRead,
             answerKey: answerKey,
             keyboardOpen: MediaQuery.viewInsetsOf(context).bottom > 0,
           );

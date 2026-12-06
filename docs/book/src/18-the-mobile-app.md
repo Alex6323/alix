@@ -116,8 +116,8 @@ answer, and **Skip** moves an unanswered item to the end of the walk
 ungraded; on the walk's last item it is dimmed. Missed and
 partly cards come back in the next walk, after the cards not yet walked. With
 **Cram** on, **Walk** serves every card instead, starting after the one you
-walked last. The topic sheet opens by itself the first time each walk
-reaches a topic, **Ask** reaches the tutor once an answer shows (when paired
+walked last. The topic's page comes before its first card the first time
+each walk reaches a topic, **Ask** reaches the tutor once an answer shows (when paired
 with a desktop that can run it), and the done screen's **Next walk** starts
 the next pass.
 
@@ -189,9 +189,12 @@ under the card.
 **Context** opens the topic of a card that sits under a `#` topic in its
 deck (see [Topics and sub-cards](03-the-deck-format.md#topics-and-sub-cards)):
 the heading and its prose, in a sheet. The card face names the topic nowhere
-else. The first card you ever meet from a topic opens that sheet by itself,
-once; swipe it away or tap **Close** at its bottom edge. Every later card
-from the topic waits for the glyph.
+else. Before the first card you ever meet from a topic, the topic is shown
+once as a page in the card's place: its heading where the question stands,
+its prose where the answer stands, and an empty bar. **Next** shows the card;
+when the prose is longer than the screen, **Next** is switched off until
+you have scrolled to its end. Every later card from the topic waits for the
+glyph.
 
 **Hint** opens the first of a card's [hints](03-the-deck-format.md#hints)
 in the same sheet; **Next hint** adds each later hint below the earlier

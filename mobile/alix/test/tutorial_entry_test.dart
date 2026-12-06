@@ -16,6 +16,7 @@ import 'package:alix_mobile/walk_screen.dart';
 import 'support/deck_fixture.dart';
 import 'support/fake_server_client.dart';
 import 'support/picker_listing.dart';
+import 'support/topic_page.dart';
 
 void main() {
   setUp(answerPathProvider);
@@ -57,8 +58,9 @@ void main() {
     expect(find.byType(WalkScreen), findsOneWidget, reason: '$step: a walk');
     expect(find.byType(ReviewCantOpenView), findsNothing,
         reason: '$step: it opened');
-    expect(sheetTitle, findsOneWidget,
-        reason: '$step: the tutorial topic opens on its first card');
+    expect(topicPage, findsOneWidget,
+        reason: '$step: the tutorial topic is met as a page before its first card');
+    expect(sheetTitle, findsNothing, reason: '$step: no sheet opens by itself');
     expect(File('${support.path}/tutorial/tutorial.md').existsSync(), isTrue,
         reason:
             '$step: the tutorial lives in the support dir\'s tutorial folder');
@@ -83,8 +85,7 @@ void main() {
         ['${root.path}/mine.md'],
         reason: 'menu item: nothing lands in the decks folder');
 
-    Navigator.of(tester.element(sheetTitle)).pop();
-    await tester.pumpAndSettle();
+    await passTopicPageIfShown(tester);
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(find.byType(WalkScreen), findsNothing,
@@ -161,8 +162,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    Navigator.of(tester.element(sheetTitle)).pop();
-    await tester.pumpAndSettle();
+    expect(await passTopicPageIfShown(tester), isTrue, reason: 'the tutorial topic page');
 
     Finder chip(String label) => find.widgetWithText(InkWell, label);
     Future<void> tapChip(String label) async {
@@ -218,10 +218,7 @@ void main() {
     Future<void> openTutor(WidgetTester tester, Widget walk) async {
       await tester.pumpWidget(MaterialApp(theme: alixDark(), home: walk));
       await tester.pumpAndSettle();
-      if (sheetTitle.evaluate().isNotEmpty) {
-        Navigator.of(tester.element(sheetTitle)).pop();
-        await tester.pumpAndSettle();
-      }
+      await passTopicPageIfShown(tester);
       final reveal = find.widgetWithText(InkWell, 'Reveal');
       await tester.ensureVisible(reveal);
       await tester.tap(reveal);

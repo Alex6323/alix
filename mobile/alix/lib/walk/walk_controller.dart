@@ -51,6 +51,7 @@ class WalkController extends ChangeNotifier {
   int _revealedLines = 0;
   int _openedHints = 0;
   int _served = 0;
+  String? _readTopic;
 
   WalkStateModel get state {
     final state = _state;
@@ -148,6 +149,7 @@ class WalkController extends ChangeNotifier {
   }
 
   void nextWalk() {
+    _readTopic = null;
     _install(_requirePort().restart());
     notifyListeners();
   }
@@ -194,6 +196,21 @@ class WalkController extends ChangeNotifier {
     final port = _requirePort();
     port.applyCardNote(id: id, notes: notes);
     _state = port.state;
+    notifyListeners();
+  }
+
+  /// The current card's topic is met for the first time and its page has
+  /// not been passed.
+  bool get topicToRead {
+    final card = state.card;
+    return card != null &&
+        state.topicFirst &&
+        card.hasTopic &&
+        _readTopic != card.topic.join('\n');
+  }
+
+  void readTopic() {
+    _readTopic = state.card?.topic.join('\n');
     notifyListeners();
   }
 

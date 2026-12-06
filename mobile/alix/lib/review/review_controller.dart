@@ -48,6 +48,7 @@ class ReviewController extends ChangeNotifier {
 
   ReviewPort? _port;
   ReviewStateModel? _state;
+  String? _readTopic;
   String? _openError;
   bool _revealed = false;
   int _revealedLines = 0;
@@ -252,6 +253,21 @@ class ReviewController extends ChangeNotifier {
   void applyCardNote({required String id, required List<String> notes}) {
     _requirePort().applyCardNote(id: id, notes: notes);
     _state = _requirePort().state;
+    notifyListeners();
+  }
+
+  /// The current card's topic is met for the first time and its page has
+  /// not been passed.
+  bool get topicToRead {
+    final card = state.card;
+    return card != null &&
+        state.topicFirst &&
+        card.hasTopic &&
+        _readTopic != card.topic.join('\n');
+  }
+
+  void readTopic() {
+    _readTopic = state.card?.topic.join('\n');
     notifyListeners();
   }
 

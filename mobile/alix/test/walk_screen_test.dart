@@ -85,17 +85,28 @@ void main() {
     await tap(tester, 'Next');
   }
 
-  Future<bool> dismissSheetIfOpen(WidgetTester tester) async {
-    if (sheetTitle.evaluate().isEmpty) return false;
-    Navigator.of(tester.element(sheetTitle)).pop();
+  final topicPage = find.byKey(const ValueKey('topic-page'));
+
+  Future<bool> passTopicPageIfShown(WidgetTester tester) async {
+    if (topicPage.evaluate().isEmpty) return false;
+    expect(sheetTitle, findsNothing, reason: 'no sheet opens by itself');
+    await tester.drag(
+      find.descendant(
+        of: topicPage,
+        matching: find.byKey(const ValueKey('answer-region')),
+      ),
+      const Offset(0, -20000),
+      warnIfMissed: false,
+    );
     await tester.pumpAndSettle();
+    await tap(tester, 'Next');
     return true;
   }
 
   Future<List<bool>> walkOnce(WidgetTester tester) async {
     final opened = <bool>[];
     while (chip('Next walk').evaluate().isEmpty) {
-      opened.add(await dismissSheetIfOpen(tester));
+      opened.add(await passTopicPageIfShown(tester));
       final step = 'item ${opened.length}';
       expect(
         chip('Got it'),
@@ -111,7 +122,7 @@ void main() {
     return opened;
   }
 
-  testWidgets('law: a topic sheet opens on first contact in every walk, '
+  testWidgets('law: a topic page shows on first contact in every walk, '
       'including the next walk of a one-topic deck', (tester) async {
     await pumpWalk(tester, _oneTopic);
     expect(find.text('2 left'), findsOneWidget, reason: 'open: two items left');
@@ -126,14 +137,14 @@ void main() {
       true,
       false,
       true,
-    ], reason: 'two topics: each opens on its first item');
+    ], reason: 'two topics: each shows its page on its first item');
   });
 
   testWidgets('the Context chip reopens the topic sheet in a walk', (
     tester,
   ) async {
     await pumpWalk(tester, _oneTopic);
-    expect(await dismissSheetIfOpen(tester), isTrue, reason: 'first contact');
+    expect(await passTopicPageIfShown(tester), isTrue, reason: 'first contact');
     expect(
       find.byKey(const ValueKey('question-tap')),
       findsNothing,
@@ -193,7 +204,9 @@ void main() {
     tester,
   ) async {
     await pumpWalk(tester, _oneTopic);
-    expect(sheetTitle, findsOneWidget, reason: 'first contact opens the sheet');
+    expect(await passTopicPageIfShown(tester), isTrue, reason: 'first contact');
+    await tap(tester, 'Context');
+    expect(sheetTitle, findsOneWidget, reason: 'Context opens the sheet');
     final closeMark = find.byKey(const ValueKey('topic-sheet-close'));
     expect(closeMark, findsOneWidget, reason: 'the sheet shows a Close button');
     await tester.tap(closeMark);
@@ -210,7 +223,9 @@ void main() {
     tester.view.padding = const FakeViewPadding(top: 24 * 3);
     final longProse = List.filled(60, 'Where the government sits and meets.').join('\n\n');
     await pumpWalk(tester, '# Capitals\n$longProse\n\n## capital of italy?\nRome\n');
-    expect(sheetTitle, findsOneWidget, reason: 'first contact opens the sheet');
+    expect(await passTopicPageIfShown(tester), isTrue, reason: 'first contact');
+    await tap(tester, 'Context');
+    expect(sheetTitle, findsOneWidget, reason: 'Context opens the sheet');
 
     final toolbarTop = tester.getRect(find.byType(AppBar)).bottom - kToolbarHeight;
     final sheet = tester.getRect(find.byType(TopicSheet));
@@ -236,7 +251,7 @@ void main() {
     tester,
   ) async {
     await pumpWalk(tester, _oneTopic);
-    await dismissSheetIfOpen(tester);
+    await passTopicPageIfShown(tester);
     final barHide = find.byKey(const ValueKey('bar-hide'));
     final hideSheet = find.byKey(const ValueKey('hide-sheet'));
     expect(barHide, findsNothing, reason: 'nothing to hide before the reveal');
@@ -283,7 +298,7 @@ void main() {
       '# Capitals\nWhere the government sits.\n\n'
       '## capital of italy?\n> [!TIP]\n> a city on the Tiber\n\n---\nRome\n',
     );
-    await dismissSheetIfOpen(tester);
+    await passTopicPageIfShown(tester);
     await tap(tester, 'Reveal');
     await tap(tester, 'Got it');
     await tester.tap(find.byKey(const ValueKey('bar-context')));

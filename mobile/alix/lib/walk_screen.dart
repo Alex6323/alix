@@ -65,7 +65,6 @@ class _WalkScreenState extends State<WalkScreen> {
   final TextEditingController _attempt = TextEditingController();
 
   ServerClient? _client;
-  String? _autoOpenedTopic;
   final _sheets = SheetGuard();
   final _answerKey = GlobalKey();
   ReviewBarOffers _offers = ReviewBarOffers();
@@ -285,18 +284,7 @@ class _WalkScreenState extends State<WalkScreen> {
     _controller.grade(grade);
   }
 
-  void _autoOpenTopic(bool topicFirst, ReviewCardModel? card) {
-    if (card == null || !topicFirst || !card.hasTopic) return;
-    final key = card.topic.join('\n');
-    if (_autoOpenedTopic == key) return;
-    _autoOpenedTopic = key;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _openTopic(card);
-    });
-  }
-
   void _nextWalk() {
-    _autoOpenedTopic = null;
     _controller.nextWalk();
     _offers = _controller.offers;
   }
@@ -312,7 +300,6 @@ class _WalkScreenState extends State<WalkScreen> {
         final state = _controller.state;
         final card = state.card;
         if (card != null) _offers.absorb(card);
-        _autoOpenTopic(state.topicFirst, card);
         return WalkView(
           state: state,
           served: _controller.served,
@@ -349,6 +336,7 @@ class _WalkScreenState extends State<WalkScreen> {
           onHide: (card) => _openAnswerSheet(card, ReviewAnswerSheetView.hide),
           onOpenNotes: _openNotes,
           barOffers: _offers,
+          onTopicRead: _controller.topicToRead ? _controller.readTopic : null,
           answerKey: _answerKey,
         );
       },
