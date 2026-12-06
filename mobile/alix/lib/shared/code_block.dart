@@ -4,7 +4,7 @@ const codeBlockFontFamily = 'IBM Plex Mono';
 
 TextStyle codeBlockStyle(Color foreground) => TextStyle(
   fontFamily: codeBlockFontFamily,
-  fontSize: 13,
+  fontSize: 15,
   height: 1.45,
   color: foreground,
 );

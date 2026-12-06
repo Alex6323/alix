@@ -50,6 +50,10 @@ ReviewCardModel _card() => ReviewCardModel(
 );
 
 void main() {
+  test('a code block is set at 15 px', () {
+    expect(codeBlockStyle(_tokens.code).fontSize, 15);
+  });
+
   setUpAll(loadAppFonts);
 
   testWidgets('law: a code block has no box, starts at the left edge of the '
