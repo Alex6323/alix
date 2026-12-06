@@ -140,10 +140,11 @@ another tap moves the selection; **Check** under the card commits the
 selected option and is dimmed until one is selected, when a tap on it shows
 "Pick an option first." in a small box above it (a select-all card
 commits its set with **Submit**). Under the card sits the row with the
-primary action (Reveal, then the grades), and under that a bar of glyphs
-with labels for everything else. A tap on **Missed it**, **Partly** or
-**Got it** picks that grade without ending the card: the three grades give
-way to **Next** alone in their place, and the pick cannot be changed.
+primary action (Reveal), and under that a bar of glyphs with labels for
+everything else. Once the answer shows, **Missed it**, **Partly** and
+**Got it** take the bar's place as three equal buttons. A tap on one picks
+that grade without ending the card: the bar's glyphs come back, **Next**
+stands alone in the row above them, and the pick cannot be changed.
 **Next** stores the picked grade and serves the next card. This
 grade-first order is a trial and may change. The card shows the question at the top and the answer below it; while
 a plain card waits for Reveal, a small faint glyph of a person speaking
@@ -182,9 +183,8 @@ card is answered it holds **Context**, **Source**, **Hide**, **Ask** and
 **Notes**. A glyph the current card cannot offer is dimmed in its place, so
 the others do not move; a glyph no card of the sitting has offered so far is
 left out. The bar is hidden while the keyboard is open, so close the
-keyboard to reach it on a typing card. While **Missed it**, **Partly** and
-**Got it** wait for a pick, every glyph of the bar is dimmed; the bar comes
-back once a grade is picked, before **Next**.
+keyboard to reach it on a typing card; the grades then stand in the row
+under the card.
 
 **Context** opens the topic of a card that sits under a `#` topic in its
 deck (see [Topics and sub-cards](03-the-deck-format.md#topics-and-sub-cards)):

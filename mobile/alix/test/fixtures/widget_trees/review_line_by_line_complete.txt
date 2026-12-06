@@ -40,38 +40,38 @@ Scaffold
                                   Text("second")
                     Center
                       CustomPaint
-              Padding(EdgeInsets(12.0, 10.0, 12.0, 12.0))
-                SizedBox(width=Infinity, height=null)
-                  Wrap
-                    Material
-                      CustomPaint
-                        InkWell(tap=true, longPress=false)
-                          Padding(EdgeInsets(6.0, 11.0, 6.0, 11.0))
-                            Text("Missed it")
-                    Material
-                      CustomPaint
-                        InkWell(tap=true, longPress=false)
-                          Padding(EdgeInsets(6.0, 11.0, 6.0, 11.0))
-                            Text("Partly")
-                    Material
-                      CustomPaint
-                        InkWell(tap=true, longPress=false)
-                          Padding(EdgeInsets(6.0, 11.0, 6.0, 11.0))
-                            Text("Got it")
+              SizedBox(width=null, height=0.0)
               SafeArea
                 Padding(EdgeInsets.zero)
                   SizedBox(width=null, height=64.0)
-                    Row
-                      Expanded
-                        InkWell(tap=false, longPress=false) key=[<'bar-hide'>]
-                          Opacity(0.40)
-                            Column
-                              Icon(f4a0)
-                                SizedBox(width=24.0, height=24.0)
-                                  Center
-                              SizedBox(width=null, height=4.0)
-                              Padding(EdgeInsets(2.0, 0.0, 2.0, 0.0))
-                                Text("Hide")
+                    Padding(EdgeInsets(16.0, 0.0, 16.0, 0.0))
+                      Row
+                        Expanded
+                          Material
+                            CustomPaint
+                              InkWell(tap=true, longPress=false)
+                                Padding(EdgeInsets(6.0, 0.0, 6.0, 0.0))
+                                  SizedBox(width=null, height=48.0)
+                                    Center
+                                      Text("Missed it")
+                        SizedBox(width=8.0, height=null)
+                        Expanded
+                          Material
+                            CustomPaint
+                              InkWell(tap=true, longPress=false)
+                                Padding(EdgeInsets(6.0, 0.0, 6.0, 0.0))
+                                  SizedBox(width=null, height=48.0)
+                                    Center
+                                      Text("Partly")
+                        SizedBox(width=8.0, height=null)
+                        Expanded
+                          Material
+                            CustomPaint
+                              InkWell(tap=true, longPress=false)
+                                Padding(EdgeInsets(6.0, 0.0, 6.0, 0.0))
+                                  SizedBox(width=null, height=48.0)
+                                    Center
+                                      Text("Got it")
     ConstrainedBox
       AppBar
         Material

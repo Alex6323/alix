@@ -22,12 +22,22 @@ String _deck({required bool topic, required bool hint, bool note = false}) =>
     '${note ? '> [!NOTE]\n> A count, not a lock.\n' : ''}'
     '<!-- id: card-slots -->\n';
 
-/// The bar as drawn: each slot's label, with a trailing `-` when dimmed.
-List<String> _bar(WidgetTester tester) => [
-  for (final item
-      in tester.widget<PickerBottomBar>(find.byType(PickerBottomBar)).items)
-    '${item.label}${item.onPressed == null ? '-' : ''}',
-];
+final _gradeBar = find.byKey(const ValueKey('grade-bar'));
+
+/// The bar as drawn: each slot's label, with a trailing `-` when dimmed, or
+/// the grades while they hold the bar.
+List<String> _bar(WidgetTester tester) => _gradeBar.evaluate().isNotEmpty
+    ? [
+        for (final chip in tester.widgetList<ReviewChip>(
+          find.descendant(of: _gradeBar, matching: find.byType(ReviewChip)),
+        ))
+          chip.label,
+      ]
+    : [
+        for (final item
+            in tester.widget<PickerBottomBar>(find.byType(PickerBottomBar)).items)
+          '${item.label}${item.onPressed == null ? '-' : ''}',
+      ];
 
 Future<void> _pump(
   WidgetTester tester,
@@ -178,9 +188,12 @@ void main() {
     Future<void> row(String label, List<String> expected, Future<void> Function() pump) async {
       await pump();
       expect(_bar(tester), expected, reason: label);
-      final bar = tester.getRect(find.byType(PickerBottomBar));
+      final bar = tester.getRect(
+        _gradeBar.evaluate().isNotEmpty ? _gradeBar : find.byType(PickerBottomBar),
+      );
       expect(bar.bottom, size.height, reason: '$label: the bar sits on the bottom edge');
-      for (final text in ['Reveal', 'Got it', 'Seen', 'Next']) {
+      expect(bar.height, PickerBottomBar.height, reason: '$label: the bar keeps its height');
+      for (final text in ['Reveal', 'Seen', 'Next']) {
         final chip = find.text(text);
         if (chip.evaluate().isEmpty) continue;
         expect(tester.getRect(chip).bottom, lessThan(bar.top), reason: '$label: $text is above the bar');
@@ -205,7 +218,7 @@ void main() {
       await tester.tap(find.text('Partly'));
       await tester.pump();
     };
-    await row('answered, no grade picked yet', ['Context-', 'Hide-', 'Ask-', 'Notes-'],
+    await row('answered, no grade picked yet', ['Missed it', 'Partly', 'Got it'],
         () => _pump(tester, full, revealed: true, tutor: true));
     await row('graded, no server', ['Context', 'Hide', 'Notes'],
         graded(() => _pump(tester, full, revealed: true)));
@@ -254,7 +267,7 @@ void main() {
     expect(find.byType(PickerBottomBar), findsOneWidget, reason: 'keyboard closed');
   });
 
-  testWidgets('after answering, equal grade buttons hold the centre', (tester) async {
+  testWidgets('after answering, equal grade buttons fill the bar at any text size', (tester) async {
     tester.view.physicalSize = const Size(1080, 2280);
     tester.view.devicePixelRatio = 3.0;
     addTearDown(tester.view.reset);
@@ -277,9 +290,17 @@ void main() {
         expect(rect.left >= 0 && rect.right <= width, isTrue,
             reason: '$label: grade button $rect stays on screen');
       }
-      final bar = tester.getRect(find.byType(ReviewBottomBar));
-      expect(bar.top - rects.last.bottom, lessThanOrEqualTo(13),
-          reason: '$label: no empty row between the last grade ${rects.last} and the bar $bar');
+      final bar = tester.getRect(_gradeBar);
+      for (final (index, grade) in ['Missed it', 'Partly', 'Got it'].indexed) {
+        final rect = rects[index];
+        expect(rect.top >= bar.top && rect.bottom <= bar.bottom, isTrue,
+            reason: '$label: grade button $rect is inside the bar $bar');
+        final text = tester.getRect(find.text(grade));
+        expect(text.left >= rect.left && text.right <= rect.right, isTrue,
+            reason: '$label: the label $text stays inside its button $rect');
+      }
+      expect(find.byType(ReviewBottomBar), findsNothing, reason: '$label: no tools beside the grades');
+      expect(tester.takeException(), isNull, reason: '$label: no layout error');
     }
   });
 }

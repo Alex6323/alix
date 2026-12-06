@@ -159,7 +159,7 @@ void main() {
             pinned,
           )
           in [
-            ('(e) a flip card, long question, long revealed answer', true, long, null, 40, null, false, null, _Split.answerFirst, _Regime.questionAtFloor, (240.16, 390.84)),
+            ('(e) a flip card, long question, long revealed answer', true, long, null, 40, null, false, null, _Split.answerFirst, _Regime.questionAtFloor, (264.48, 430.52)),
             ('(a) long question, long options, unanswered', true, long, 40, 0, null, false, null, _Split.questionFirst, _Regime.optionsAtFloor, null),
             ('(d) row (a) after a pick', false, long, 40, 0, _picked, false, null, _Split.answerFirst, _Regime.questionAtFloor, null),
             ('(b) short question, long options, unanswered', true, short, 40, 0, null, false, null, _Split.questionFirst, _Regime.questionWhole, null),

@@ -5,6 +5,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
+import 'package:alix_mobile/picker/picker_widgets.dart' show PickerBottomBar;
 import 'package:alix_mobile/review/blank_words.dart';
 import 'package:alix_mobile/review/masked_image.dart';
 import 'package:alix_mobile/review/review_bottom_bar.dart';
@@ -320,14 +321,12 @@ class ReviewCardView extends StatelessWidget {
         ),
         if (!keyboardOpen)
           Builder(
-            builder: (context) => _bar(
-              card,
-              answered,
-              onHide,
-              live:
-                  !_gradeRowShows(card) ||
-                  _PicksScope.of(context).grade != null,
-            ),
+            builder: (context) {
+              final picks = _PicksScope.of(context);
+              return _gradesInBar(card, picks)
+                  ? _gradeBar(context, picks)
+                  : _bar(card, answered, onHide);
+            },
           ),
       ],
     );
@@ -1589,7 +1588,9 @@ class ReviewCardView extends StatelessWidget {
 
 
   Widget _legend(BuildContext context, ReviewCardModel card, _PicksScope picks) {
-    final centre = _modeChips(card, picks);
+    final centre = _gradesInBar(card, picks)
+        ? const <Widget>[]
+        : _modeChips(card, picks);
     final inset = keyboardOpen ? MediaQuery.of(context).padding.bottom : 0.0;
     if (centre.isEmpty) return SizedBox(height: inset);
     return Padding(
@@ -1613,12 +1614,39 @@ class ReviewCardView extends StatelessWidget {
     return !_isExplain && revealed && state.depth != ReviewDepth.recognize;
   }
 
-  Widget _bar(
-    ReviewCardModel card,
-    bool answered,
-    VoidCallback onHide, {
-    required bool live,
-  }) {
+  bool _gradesInBar(ReviewCardModel card, _PicksScope picks) =>
+      !keyboardOpen && _gradeRowShows(card) && picks.grade == null;
+
+  Widget _gradeBar(BuildContext context, _PicksScope picks) {
+    final theme = Theme.of(context);
+    final cells = _gradeChips(picks, height: _gradeCellHeight);
+    return DecoratedBox(
+      key: const ValueKey('grade-bar'),
+      decoration: BoxDecoration(
+        color: theme.scaffoldBackgroundColor,
+        border: Border(top: BorderSide(color: theme.alix.line)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: SizedBox(
+          height: PickerBottomBar.height,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(
+              children: [
+                for (final (index, cell) in cells.indexed) ...[
+                  if (index > 0) const SizedBox(width: 8),
+                  Expanded(child: cell),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _bar(ReviewCardModel card, bool answered, VoidCallback onHide) {
     final tutor = tutorCard;
     final sitting = barOffers;
     final slots = reviewBarSlots(
@@ -1640,8 +1668,7 @@ class ReviewCardView extends StatelessWidget {
     );
     return ReviewBottomBar(
       slots: [
-        for (final slot in slots)
-          (item: slot.item, enabled: slot.enabled && live),
+        for (final slot in slots) (item: slot.item, enabled: slot.enabled),
       ],
       onTap: (item) => switch (item) {
         ReviewBarItem.context =>
@@ -1854,34 +1881,35 @@ class ReviewCardView extends StatelessWidget {
         ),
       ];
     }
-    return [
-      _EqualRow(
-        children: [
-          ReviewChip(
-            label: 'Missed it',
-            kind: ReviewChipKind.failed,
-            dense: true,
-            onTap: () => picks.pickGrade(ReviewGrade.fail),
-          ),
-          ReviewChip(
-            label: 'Partly',
-            kind: ReviewChipKind.partly,
-            dense: true,
-            onTap: () => picks.pickGrade(ReviewGrade.partial),
-          ),
-          ReviewChip(
-            label: 'Got it',
-            kind: ReviewChipKind.passed,
-            dense: true,
-            onTap: () => picks.pickGrade(ReviewGrade.pass),
-            offBecause: hintOpened
-                ? 'A hint was opened, so the top grade is off for this card.'
-                : null,
-          ),
-        ],
-      ),
-    ];
+    return [_EqualRow(children: _gradeChips(picks))];
   }
+
+  List<Widget> _gradeChips(_PicksScope picks, {double? height}) => [
+    ReviewChip(
+      label: 'Missed it',
+      kind: ReviewChipKind.failed,
+      dense: true,
+      height: height,
+      onTap: () => picks.pickGrade(ReviewGrade.fail),
+    ),
+    ReviewChip(
+      label: 'Partly',
+      kind: ReviewChipKind.partly,
+      dense: true,
+      height: height,
+      onTap: () => picks.pickGrade(ReviewGrade.partial),
+    ),
+    ReviewChip(
+      label: 'Got it',
+      kind: ReviewChipKind.passed,
+      dense: true,
+      height: height,
+      onTap: () => picks.pickGrade(ReviewGrade.pass),
+      offBecause: hintOpened
+          ? 'A hint was opened, so the top grade is off for this card.'
+          : null,
+    ),
+  ];
 
   Widget _verdictChip() {
     final (label, kind) = switch (verdictGrade) {
@@ -1937,6 +1965,7 @@ class ReviewChip extends StatelessWidget {
     required this.kind,
     this.onTap,
     this.dense = false,
+    this.height,
     this.offBecause,
   });
 
@@ -1944,6 +1973,7 @@ class ReviewChip extends StatelessWidget {
   final ReviewChipKind kind;
   final VoidCallback? onTap;
   final bool dense;
+  final double? height;
   final String? offBecause;
 
   @override
@@ -1991,6 +2021,17 @@ class ReviewChip extends StatelessWidget {
         foreground = theme.colorScheme.surface;
     }
     final reason = offBecause;
+    final height = this.height;
+    final text = Text(
+      label,
+      textAlign: TextAlign.center,
+      style: TextStyle(
+        fontFamily: _sans,
+        fontWeight: weight,
+        fontSize: 14,
+        color: foreground,
+      ),
+    );
     final chip = Material(
       color: fill ?? Colors.transparent,
       shape: RoundedRectangleBorder(
@@ -2001,17 +2042,18 @@ class ReviewChip extends StatelessWidget {
         onTap: reason == null ? onTap : null,
         borderRadius: BorderRadius.circular(10),
         child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: dense ? 6 : 15, vertical: 11),
-          child: Text(
-            label,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontFamily: _sans,
-              fontWeight: weight,
-              fontSize: 14,
-              color: foreground,
-            ),
+          padding: EdgeInsets.symmetric(
+            horizontal: dense ? 6 : 15,
+            vertical: height == null ? 11 : 0,
           ),
+          child: height == null
+              ? text
+              : SizedBox(
+                  height: height,
+                  child: Center(
+                    child: FittedBox(fit: BoxFit.scaleDown, child: text),
+                  ),
+                ),
         ),
       ),
     );
@@ -2123,6 +2165,7 @@ const double _regionFloor = 0.38;
 const double _answeredQuestionOpacity = 0.62;
 const double _questionCodeSize = 17;
 const double _verdictGlyphSize = 16;
+const double _gradeCellHeight = 48;
 const double _recallCueSize = 28;
 const double _recallCueMargin = 16;
 

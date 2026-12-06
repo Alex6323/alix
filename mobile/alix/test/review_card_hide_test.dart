@@ -203,7 +203,7 @@ void main() {
 
   testWidgets('a tap on the revealed answer does nothing', (tester) async {
     await _pump(tester);
-    await tester.tap(_answerRegion);
+    await tester.tap(find.text(_line1));
     await tester.pumpAndSettle();
     expect(_hideSheet, findsNothing);
   });

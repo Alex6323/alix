@@ -146,7 +146,7 @@ void main() {
     ('a question longer than the body', 400, false, ['Short.'], 0, _Regime.clipped),
     ('a long question beside a long answer', 40, true, longAnswer, 16, _Regime.cap),
     ('a long question beside a short answer', 8, true, ['Short.'], 1, _Regime.fits),
-    ('a longer question beside a short answer', 17, true, ['Short.'], 1, _Regime.yields),
+    ('a longer question beside a short answer', 20, true, ['Short.'], 1, _Regime.yields),
   ]) {
     testWidgets(
       'law: the question takes the room it needs, less what the answer '

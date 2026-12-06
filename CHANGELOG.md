@@ -417,10 +417,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   keep the Hide sheet.
 
 - Phone, a trial: once the answer shows, "Missed it", "Partly" and "Got it"
-  come first, centred under the card. The bar under the card is dimmed until
-  one of them is picked. A tap on a grade no longer ends the card: the three
-  grades give way to a single "Next" button in their place, and the pick
-  cannot be changed. "Next" stores the picked grade and serves the next card,
+  come first, as three equal buttons in the place of the bar under the card.
+  A tap on a grade no longer ends the card: the bar's glyphs come back, a
+  single "Next" button stands in the row above them, and the pick cannot be
+  changed. "Next" stores the picked grade and serves the next card,
   in a review and in a walk. "Got it" stays switched off after a hint. Choice
   cards, Recognize's "Knew it" and "Not yet", the Explain verdict and "Seen"
   are unchanged.
