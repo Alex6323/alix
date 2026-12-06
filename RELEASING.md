@@ -136,6 +136,10 @@ at. **crates.io is not automated.**
 3. **Finalize the changelog.** Rename `## [Unreleased]` → `## [X.Y.Z] - YYYY-MM-DD`,
    then add a fresh empty `## [Unreleased]` (Added / Changed / Fixed) above it.
    The release notes come from this section, so its heading must match the tag.
+   `scripts/release_notes.py` writes the release body: the section's entries
+   marked `Breaking:` are repeated first under "Breaking changes", then the
+   section follows unchanged. Mark an entry that breaks a user of the previous
+   release, or it will be missing from that block.
 4. **Live grader calibration.** Run `make calibrate` even when no grading prompt
    changed: the live models can drift independently of this repository. Each
    probe grades on every calibrated backend CLI (the list and any per-backend
@@ -233,8 +237,9 @@ The Android app releases on its **own version stream**: pubspec `version:
 X.Y.Z+N` and a **`mobile-vX.Y.Z` tag** (disjoint from the crate's `v*`
 pattern, so neither track ever triggers the other). The `mobile-release`
 workflow builds one signed arm64 APK (`alix-arm64-v8a.apk`) and attaches it
-with its `.sha256` to a GitHub Release, notes lifted from
-`mobile/alix/CHANGELOG.md`'s matching section.
+with its `.sha256` to a GitHub Release, notes written by
+`scripts/release_notes.py` from `mobile/alix/CHANGELOG.md`'s matching section
+(its `**Breaking:**` entries first).
 
 Rules:
 

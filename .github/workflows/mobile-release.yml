@@ -141,16 +141,12 @@ jobs:
             *) echo "not 16KB-aligned"; exit 1 ;;
           esac
 
-      # Release notes are this version's section of the mobile changelog;
-      # an empty section fails rather than shipping a blank release.
+      # Release notes are this version's section of the mobile changelog,
+      # its breaking entries repeated first; a missing or empty section
+      # fails rather than shipping a blank release.
       - name: Extract the release notes
         run: |
-          awk -v ver="$MOBILE_VERSION" \
-            '$0 ~ "^## \\[" ver "\\]" {on=1; next} /^## \[/ {on=0} on' \
-            mobile/alix/CHANGELOG.md > /tmp/notes.md
-          if ! grep -q '[^[:space:]]' /tmp/notes.md; then
-            echo "no [$MOBILE_VERSION] section in mobile/alix/CHANGELOG.md"; exit 1
-          fi
+          python3 scripts/release_notes.py mobile/alix/CHANGELOG.md "$MOBILE_VERSION" > /tmp/notes.md
           cat /tmp/notes.md
 
       - name: Name the artifact
