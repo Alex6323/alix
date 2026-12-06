@@ -291,6 +291,7 @@ function keyHarness(state, keys, browseKeys, replies = {}) {
         ? Promise.resolve({ cards: [{}, {}], label: "Facts" })
         : new Promise(() => {});
     },
+    fetchApi: (path) => { calls.push(path); return Promise.resolve({}); },
     post: (body) => ({ method: "POST", body }),
     storage: { getItem: () => null, setItem: () => {} },
     model: { create: createModel, applyStudyState, currentScreen, enterPicker, filledSteps, questionAt, revealStepCount },
@@ -312,7 +313,7 @@ function keyHarness(state, keys, browseKeys, replies = {}) {
       },
       clearLegendSides: () => { chips = []; },
       setMenuContext: () => {},
-      document: { getElementById: () => null, querySelectorAll: () => [] },
+      document: { getElementById: () => null, querySelector: () => null, querySelectorAll: () => [] },
       legend: { innerHTML: "" },
       legendLeft: {},
       legendRight: {},
@@ -325,7 +326,8 @@ function keyHarness(state, keys, browseKeys, replies = {}) {
     study.handleKey({ key, ctrlKey: false, target, preventDefault() {} });
   const offered = () => chips.map((c) => c.text).filter((t) => !["Ask", "Leave"].includes(t));
   const click = (text) => chips.find((c) => c.text === text).onClick();
-  return { calls, press, study, offered, click };
+  const chipNamed = (text) => chips.find((c) => c.text === text);
+  return { calls, press, study, offered, click, chipNamed };
 }
 
 const plain = (k) => [{ k, ctrl: false }];
@@ -447,6 +449,68 @@ test("a pick is not carried to the next served card", async () => {
     run.press("z");
     assert.deepEqual(run.calls, [], `${surface}: the old pick was sent for the next card: ${run.calls.join(", ")}`);
   }
+});
+
+const HINT_REASON = "A hint was opened, so the top grade is off for this card.";
+const hintedCard = { ...flipCard, hints: [[{ text: "Think north." }]] };
+// Each row opens a hint (or not) before the answer, then brings the surface
+// to its three grades.
+const hintedSurface = (walking, withHint) => async () => {
+  const front = walking ? walkAnswer({ phase: "front", card: hintedCard }) : reviewOf({ card: hintedCard });
+  const run = keyHarness(front, GRADE_KEYS, null, { "/api/walk/reveal": walkAnswer({ card: hintedCard }) });
+  if (withHint) { run.study.openHints(); await settled(); }
+  run.press("r");
+  await settled();
+  run.calls.length = 0;
+  return run;
+};
+
+test("after a hint Got it is switched off with its reason, by click and by key, and the other two still pick", async () => {
+  for (const [surface, walking, path] of [["a reviewed card", false, "/api/grade"], ["a walked card", true, "/api/walk/grade"]]) {
+    const off = await hintedSurface(walking, true)();
+    assert.deepEqual(off.offered(), TRIO, `${surface}: the row after a hint is ${off.offered().join(", ")}`);
+    assert.equal(off.chipNamed("Got it").disabled, true, `${surface}: Got it stayed live after a hint`);
+    assert.equal(off.chipNamed("Got it").title, HINT_REASON, `${surface}: the off button says "${off.chipNamed("Got it").title}"`);
+    assert.equal(off.chipNamed("Partly").disabled, false, `${surface}: Partly went off too`);
+    assert.equal(off.chipNamed("Missed it").disabled, false, `${surface}: Missed it went off too`);
+
+    off.click("Got it");
+    off.press("3");
+    assert.deepEqual(off.offered(), TRIO, `${surface}: Got it picked after a hint, row is ${off.offered().join(", ")}`);
+    off.press("z");
+    assert.deepEqual(off.calls, [], `${surface}: after a hint Got it sent ${off.calls.join(", ")}`);
+
+    for (const [key, grade] of [["2", "partly"], ["1", "failed"]]) {
+      const run = await hintedSurface(walking, true)();
+      run.press(key);
+      assert.deepEqual(run.offered(), ["Next"], `${surface}: key ${key} after a hint left ${run.offered().join(", ")}`);
+      run.press("z");
+      assert.deepEqual(run.calls, [`${path} ${grade}`], `${surface}: key ${key} after a hint sent ${run.calls.join(", ")}`);
+    }
+
+    const bare = await hintedSurface(walking, false)();
+    assert.equal(bare.chipNamed("Got it").disabled, false, `${surface}: Got it is off without a hint`);
+    bare.press("3");
+    bare.press("z");
+    assert.deepEqual(bare.calls, [`${path} passed`], `${surface}: without a hint Got it sent ${bare.calls.join(", ")}`);
+  }
+});
+
+test("a hint's switched-off Got it is not carried to the next attempt", async () => {
+  const graded = await hintedSurface(false, true)();
+  graded.press("2");
+  graded.press("z");
+  graded.study.apply(reviewOf({ card: hintedCard, study_revision: 2 }));
+  graded.press("r");
+  assert.equal(graded.chipNamed("Got it").disabled, false, "the same card served again after its grade: Got it is still off");
+
+  const left = await hintedSurface(false, true)();
+  left.study.apply(reviewOf({ card: { ...hintedCard, id: "card-2" }, study_revision: 2 }));
+  left.press("r");
+  assert.equal(left.chipNamed("Got it").disabled, false, "the next card: Got it is off without a hint there");
+  left.study.apply(reviewOf({ card: hintedCard, study_revision: 3 }));
+  left.press("r");
+  assert.equal(left.chipNamed("Got it").disabled, false, "the first card after another card came between: Got it is still off");
 });
 
 test("Recognize's two grades still grade at once", () => {

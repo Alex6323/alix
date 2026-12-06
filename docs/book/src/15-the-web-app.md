@@ -268,7 +268,10 @@ as you are still answering (on a
 the review menu opens the same sheet with the first hint; **Next hint** (or
 Enter) adds the next one under it until none are left, and reopening shows the
 ones you already opened. `c` and `i` swap the sheet between the topic and
-the hints. Opening a hint turns a pass on that card into Partial.
+the hints. Opening a hint turns a pass on that card into Partial, so once
+the answer shows **Got it** is dimmed and switched off for that card: a
+click or its key picks nothing, and hovering it says that a hint was opened.
+**Missed it** and **Partly** still pick.
 ### Confidence tracking
 
 The depth menu's **confidence** tick-box (`f`) switches tracking on or off for the

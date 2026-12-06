@@ -1,7 +1,7 @@
 // Staged hints in the adult client: a `> [!TIP]` above the divider is offered
 // one hint at a time while the answer is still being produced, the first only
-// after the server has recorded the opening, and a pass graded after that
-// records Partial. The temporary workspace is rewritten per test and removed
+// after the server has recorded the opening, and "Got it" is switched off
+// after that. The temporary workspace is rewritten per test and removed
 // afterwards, progress store included.
 import fs from "node:fs";
 import path from "node:path";
@@ -432,7 +432,7 @@ test("late feedback from the previous card cannot close the fresh card's context
   await expect(page.getByRole("button", { name: "Reveal" }), "the fresh card stays unanswered").toBeVisible();
 });
 
-test("a pass graded right after opening a hint records Partial", async ({ page }) => {
+test("after a hint Got it is switched off and says why, and Partly records Partial", async ({ page }) => {
   await introduceThenCram(page, "France", "Recall");
   await Promise.all([
     page.waitForResponse((response) => response.url().includes("/api/hint") && response.status() === 204),
@@ -443,8 +443,20 @@ test("a pass graded right after opening a hint records Partial", async ({ page }
   await expect(page.locator(".topic-drawer")).toHaveCount(0);
 
   await page.keyboard.press("Space");
+  const gotIt = page.getByRole("button", { name: "Got it" });
+  await expect(gotIt, "Got it stays in the row after a hint").toBeVisible();
+  await expect(gotIt, "Got it is switched off after a hint").toBeDisabled();
+  await expect(gotIt, "the switched-off button says why").toHaveAttribute(
+    "title",
+    "A hint was opened, so the top grade is off for this card.",
+  );
+
   await page.keyboard.press("n");
-  await expect(page.getByRole("button", { name: /^Next/ }), "n picks Got it").toBeVisible();
+  await expect(gotIt, "the Got it key picks nothing after a hint").toBeVisible();
+  await expect(page.getByRole("button", { name: /^Next/ }), "no pick was made by the Got it key").toHaveCount(0);
+
+  await page.getByRole("button", { name: "Partly" }).click();
+  await expect(page.getByRole("button", { name: /^Next/ }), "Partly still picks").toBeVisible();
   const [gradeResponse] = await Promise.all([
     page.waitForResponse((response) => response.url().includes("/api/grade") && response.request().method() === "POST"),
     page.keyboard.press("Space"),

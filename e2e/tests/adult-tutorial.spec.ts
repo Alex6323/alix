@@ -87,7 +87,8 @@ test("the header menu opens the tutorial walk and its cards teach by doing", asy
   await page.keyboard.press("Escape");
   await expect(page.locator(".hint-stack")).toHaveCount(0);
   await reveal(page);
-  await grade(page, "3", "card 3");
+  await expect(page.getByRole("button", { name: "Got it" }), "card 3: Got it is off after the hint").toBeDisabled();
+  await grade(page, "2", "card 3");
 
   await expect(page.locator(".front-text"), "card 4").toContainText("which grade takes a card out");
   const pick = page.locator(".option").filter({ has: page.locator(".opt", { hasText: "Got it", exact: true }) });

@@ -216,7 +216,7 @@ test("a grade key picks, Enter or Space sends the pick, and the next card starts
   expect(sent, `Space sent ${JSON.stringify(sent)}`).toEqual([{ grade: "passed" }, { grade: "failed" }]);
 });
 
-test("a picked Got it after a hint is sent as picked and recorded as Partial", async ({ page }) => {
+test("after a hint Got it picks nothing, and a picked Partly is sent as picked and recorded as Partial", async ({ page }) => {
   const sent = gradeRequests(page);
   await start(page, "Hinted", "Recall");
   await Promise.all([
@@ -227,10 +227,13 @@ test("a picked Got it after a hint is sent as picked and recorded as Partial", a
   await expect(page.locator(".topic-drawer")).toHaveCount(0);
 
   await page.keyboard.press("Space");
-  await chipNamed(page, "Got it").click();
+  await expect(chipNamed(page, "Got it"), "Got it is switched off after a hint").toBeDisabled();
+  await page.keyboard.press("n");
+  expect(await legendLabels(page), "the Got it key after a hint").toEqual(["Missed it", "Partly", "Got it"]);
+  await chipNamed(page, "Partly").click();
   expect(sent, `the hinted pick sent ${JSON.stringify(sent)}`).toEqual([]);
   const response = await sendWith(page, () => chipNamed(page, "Next").click());
-  expect(sent).toEqual([{ grade: "passed" }]);
+  expect(sent).toEqual([{ grade: "partly" }]);
   const graded = await response.json();
   expect(graded.partial, `grade response after a hint: ${JSON.stringify(graded)}`).toBe(1);
 });

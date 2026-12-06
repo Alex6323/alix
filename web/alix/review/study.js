@@ -101,6 +101,7 @@ export function createStudy({
   let summaryReady = false;
   let browsing = null;
   let pickedGrade = null;
+  let hintedCard = null;
   let keys = {};
   let browseKeys = {};
 
@@ -141,9 +142,10 @@ export function createStudy({
   // failure) refetches the state, so the next click carries a fresh echo
   // instead of silently doing nothing forever.
   function grade(g)  { api("/api/grade", post({ grade: g })).then(apply).catch(() => load()); }
-  function sendGrade(g) { if (isWalking()) walkGrade(g); else grade(g); }
+  function sendGrade(g) { hintedCard = null; if (isWalking()) walkGrade(g); else grade(g); }
+  function hintUsed() { return !!state && !!state.card && hintedCard === state.card.id; }
   function pickGrade(g) {
-    if (pickedGrade) return;
+    if (pickedGrade || (g === "passed" && hintUsed())) return;
     pickedGrade = g;
     renderLegend();
   }
@@ -154,7 +156,11 @@ export function createStudy({
     }
     chip("Missed it", "failed", () => pickGrade("failed"), label(keys.failed));
     chip("Partly", "partly", () => pickGrade("partly"), label(keys.partly));
-    chip("Got it", "passed", () => pickGrade("passed"), label(keys.passed));
+    const top = chip("Got it", "passed", () => pickGrade("passed"), label(keys.passed));
+    if (hintUsed()) {
+      top.disabled = true;
+      top.title = "A hint was opened, so the top grade is off for this card.";
+    }
   }
   function gradeTrioKey(e) {
     if (pickedGrade) {
@@ -305,6 +311,7 @@ export function createStudy({
       drawCanvas: drawCanvasEl,
     }, s);
     state = clientModel.state;
+    if (!state || !state.card || state.card.id !== hintedCard) hintedCard = null;
     replaceTraceSession(clientModel.trace);
     revealed = clientModel.revealed;
     citationView = clientModel.citationView;
@@ -923,6 +930,7 @@ export function createStudy({
       if (scope !== attemptScope() || !hintsOffered()) return;
       hintScope = scope;
       hintsShown = 1;
+      hintedCard = state.card.id;
       showPanel("hint");
     }, settle);
   }

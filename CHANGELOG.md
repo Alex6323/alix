@@ -448,10 +448,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   picked grade and serves the next card, in a review and in a walk; on the
   web it is also the `continue` key (`space` or `enter`), and a grade key
   after the pick does nothing. On the phone the three grades stand in the
-  place of the bar under the card until one is picked, and "Got it" stays
-  switched off after a hint; on the web a "Got it" after a hint is stored
-  as Partly, as before. Choice cards, Recognize's "Knew it" and "Not yet",
-  the key-point verdict of an explain card and "Seen" are unchanged.
+  place of the bar under the card until one is picked. Choice cards,
+  Recognize's "Knew it" and "Not yet", the key-point verdict of an explain
+  card and "Seen" are unchanged.
+
+- Web: once a hint was opened on a card, "Got it" is dimmed and switched
+  off, in a review and in a walk, as on the phone: a click or its key picks
+  nothing, and its tooltip says "A hint was opened, so the top grade is off
+  for this card." It was offered there before and was stored as Partly. The
+  tutorial deck's hint card says so.
 
 - Phone: on a choice card with one answer, a tap on an option selects it
   and no longer answers the card; a tap on another option moves the

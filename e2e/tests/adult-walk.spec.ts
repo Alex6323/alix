@@ -253,7 +253,7 @@ On a rock
 <!-- id: card-walkhinted -->
 `;
 
-test("a walk opens a hint on the question, and a hinted Got it leaves the card waiting", async ({ page }) => {
+test("a walk opens a hint on the question, Got it is off after it, and Partly leaves the card waiting", async ({ page }) => {
   fs.writeFileSync(path.join(WALK_WORKSPACE, "decks", "tide.md"), HINT_DECK);
   await page.locator("#navRefresh").click();
   await adultDeckRow(page, "Walk Tour").click();
@@ -279,16 +279,17 @@ test("a walk opens a hint on the question, and a hinted Got it leaves the card w
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: /^Reveal/ }).click();
   await expect(hint, "the answer offers no hint").toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Got it" }), "Got it is switched off after the hint").toBeDisabled();
   await Promise.all([
     page.waitForResponse((r) => r.url().endsWith("/api/walk/grade") && r.ok()),
-    (await pickGrade(page, "Got it")).click(),
+    (await pickGrade(page, "Partly")).click(),
   ]);
 
   await Promise.all([
     page.waitForResponse((r) => r.url().endsWith("/api/walk/restart") && r.ok()),
     page.getByRole("button", { name: /^Next walk/ }).click(),
   ]);
-  await closeTopicSheet(page, "after the hinted Got it");
+  await closeTopicSheet(page, "after the hinted Partly");
   await expect(page.locator(".front-text"), "the hinted card waits").toHaveText(HINTED_FRONT);
   await expect(page.locator("#hist"), "only the hinted card waits").toHaveText("1 left");
 });

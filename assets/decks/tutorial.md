@@ -43,10 +43,10 @@ Context opens the card's topic while the question is still on screen.
 > Look at which of the three grades still counts in full after you peek.
 
 ---
-Got it after a hint is stored as Partly, so this card comes back next walk until you get it without the hint.
+The top grade: after a hint Got it is switched off, so the card gets Partly at best and comes back next walk until you get it without the hint.
 > [!NOTE]
 > A hint is a nudge toward the answer, never the answer itself. Opening one
-> turns a Got it into Partly for that pass, and the card stays in the walk
+> switches Got it off for that pass, and the card stays in the walk
 > until a hintless Got it.
 <!-- id: card-4knhkazfvx6164h46x6czan8z9 -->
 
