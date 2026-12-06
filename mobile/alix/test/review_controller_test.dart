@@ -242,6 +242,39 @@ void main() {
     expect(factory.crams, [false, false]);
   });
 
+  test('a restarted review meets its first topic again', () {
+    ReviewStateModel first() =>
+        _state(topic: const ['Tides', 'prose'], topicFirst: true);
+    final controller = ReviewController(
+      factory: _FakeReviewFactory([
+        _FakeReviewPort(first()),
+        _FakeReviewPort(first()),
+      ]),
+      deckPath: '/decks/facts.md',
+      rootDir: '/decks',
+      depth: ReviewDepth.recall,
+    );
+    expect(
+      controller.topicToRead,
+      isTrue,
+      reason: 'first sitting: the topic page is owed',
+    );
+
+    controller.readTopic();
+    expect(
+      controller.topicToRead,
+      isFalse,
+      reason: 'first sitting: the page was passed',
+    );
+
+    controller.restart();
+    expect(
+      controller.topicToRead,
+      isTrue,
+      reason: 'second sitting: its state says the topic is met first again',
+    );
+  });
+
   test(
     'restart reports an open failure and can replace it with a new port',
     () {
@@ -275,6 +308,8 @@ ReviewStateModel _state({
   bool finished = false,
   List<ReviewNoteModel> note = const [],
   List<List<ReviewContentUnitModel>> hints = const [],
+  List<String> topic = const [],
+  bool topicFirst = false,
 }) {
   return ReviewStateModel(
     card: ReviewCardModel(
@@ -289,7 +324,9 @@ ReviewStateModel _state({
       hints: hints,
       images: const [],
       imagesBack: const [],
+      topic: topic,
     ),
+    topicFirst: topicFirst,
     mode: ReviewMode.explain,
     depth: ReviewDepth.recall,
     introducing: false,

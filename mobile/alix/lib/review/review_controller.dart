@@ -289,6 +289,7 @@ class ReviewController extends ChangeNotifier {
       );
       _port = port;
       _openError = null;
+      _readTopic = null;
       _install(port.state);
     } on ReviewOpenFailure catch (error) {
       _port = null;

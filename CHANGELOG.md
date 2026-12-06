@@ -1329,6 +1329,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Mobile: a review that is restarted shows the page of its first topic
+  again when that topic is met for the first time. The restarted sitting
+  used to skip the page if the sitting before had shown it. (Found by
+  Codex.)
+
 - A personal card (made by the tutor or by an exam's remediation) shows the
   context of the topic it belongs to, on the web and on the phone. Context
   used to be switched off on every personal card, and such a card never
