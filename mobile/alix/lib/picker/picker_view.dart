@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 
 import 'package:alix_mobile/picker/picker_models.dart';
@@ -356,8 +358,36 @@ class PickerView extends StatelessWidget {
   }
 
   List<Widget> _pairedRows(String? lastPath) {
-    return [
-      for (final entry in pairedEntries)
+    final available = [...availableEntries]
+      ..sort(
+        (a, b) => _shownOrder(
+          a.kind == 'workspace',
+          a.name,
+          b.kind == 'workspace',
+          b.name,
+        ),
+      );
+    var next = 0;
+    final rows = <Widget>[];
+    void addAvailable(SyncEntry entry) => rows.add(
+      PickerAvailableEntryRow(
+        entry: entry,
+        onTap: () => onPullAvailable?.call(entry.name),
+      ),
+    );
+    for (final entry in pairedEntries) {
+      while (entry.indent == 0 &&
+          next < available.length &&
+          _shownOrder(
+                available[next].kind == 'workspace',
+                available[next].name,
+                entry.isWorkspace,
+                entry.title,
+              ) <
+              0) {
+        addAvailable(available[next++]);
+      }
+      rows.add(
         PickerDeckRow(
           entry: entry,
           strip: stripFor?.call(entry.path),
@@ -365,12 +395,58 @@ class PickerView extends StatelessWidget {
           onTap: () => onOpenPairedEntry?.call(entry),
           onLongPress: _longPress(entry),
         ),
-      for (final entry in availableEntries)
-        PickerAvailableEntryRow(
-          entry: entry,
-          onTap: () => onPullAvailable?.call(entry.name),
-        ),
-    ];
+      );
+    }
+    while (next < available.length) {
+      addAvailable(available[next++]);
+    }
+    return rows;
+  }
+
+  static int _shownOrder(bool aFolder, String a, bool bFolder, String b) {
+    if (aFolder != bFolder) return aFolder ? -1 : 1;
+    final folded = _naturalOrder(a.toLowerCase(), b.toLowerCase());
+    return folded != 0 ? folded : _naturalOrder(a, b);
+  }
+
+  // Byte order with digit runs compared as numbers, as the core orders
+  // the titles it lists.
+  static int _naturalOrder(String a, String b) {
+    final left = utf8.encode(a), right = utf8.encode(b);
+    bool digit(int byte) => byte >= 0x30 && byte <= 0x39;
+    var li = 0, ri = 0;
+    while (li < left.length && ri < right.length) {
+      if (digit(left[li]) && digit(right[ri])) {
+        var le = li, re = ri;
+        while (le < left.length && digit(left[le])) {
+          le++;
+        }
+        while (re < right.length && digit(right[re])) {
+          re++;
+        }
+        var ls = li, rs = ri;
+        while (ls < le && left[ls] == 0x30) {
+          ls++;
+        }
+        while (rs < re && right[rs] == 0x30) {
+          rs++;
+        }
+        var order = (le - ls).compareTo(re - rs);
+        for (var i = 0; order == 0 && i < le - ls; i++) {
+          order = left[ls + i].compareTo(right[rs + i]);
+        }
+        if (order == 0) order = (le - li).compareTo(re - ri);
+        if (order != 0) return order;
+        li = le;
+        ri = re;
+        continue;
+      }
+      final order = left[li].compareTo(right[ri]);
+      if (order != 0) return order;
+      li++;
+      ri++;
+    }
+    return left.length.compareTo(right.length);
   }
 
   List<Widget> _searchResults(String? lastPath) {

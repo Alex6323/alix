@@ -306,9 +306,9 @@ orphaned, with a Remove action once you're done with it. A deck whose
 progress file on the phone cannot be read is not pushed, and the next pull
 puts the desktop's copy in its place, listed as replaced.
 
-A desktop entry the phone has never pulled shows below the phone's own
-entries: its name and size only, in a subdued row with no `⋮` menu and no
-review action. Tapping it pulls just that entry for the first time (**sync**
+A desktop entry the phone has never pulled shows among the pulled ones, in
+the same order (workspaces first, then decks, each by the name shown): its
+name and size only, in a subdued row with no `⋮` menu and no review action. Tapping it pulls just that entry for the first time (**sync**
 pulls it along with the rest); once it lands it becomes an ordinary entry,
 reviewable like any other.
 

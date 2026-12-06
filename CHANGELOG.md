@@ -1329,6 +1329,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Mobile: in the paired desktop's list, an entry the phone has never pulled
+  now stands where its kind and name put it (workspaces first, then decks,
+  each by the name shown). All never-pulled entries used to follow all
+  pulled ones, so a workspace could sit below a deck.
+
 - Mobile: a card picture that cannot be loaded says "Picture missing" in its
   place. The card used to keep the picture's room and draw nothing, and a
   masked picture or a diagram vanished without a word. The alt text is not
