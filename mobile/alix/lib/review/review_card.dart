@@ -1156,15 +1156,18 @@ class ReviewCardView extends StatelessWidget {
     Color borderColor = tokens.line;
     Color? fill = Colors.white.withValues(alpha: 0.03);
     double opacity = 1;
+    IconData? glyph;
     if (feedback != null) {
       final correct = index == feedback.correct;
       final wrong = index == feedback.chosen && !feedback.passed;
       if (correct) {
         numberColor = textColor = borderColor = tokens.good;
         fill = tokens.good.withValues(alpha: 0.12);
+        glyph = Icons.check;
       } else if (wrong) {
         numberColor = textColor = borderColor = tokens.again;
         fill = tokens.again.withValues(alpha: 0.13);
+        glyph = Icons.close;
       } else {
         opacity = 0.45;
       }
@@ -1182,6 +1185,7 @@ class ReviewCardView extends StatelessWidget {
       borderColor: borderColor,
       fill: fill,
       opacity: opacity,
+      glyph: glyph,
       locked: locked,
       onTap: () => picks.pickOption(index),
     );
@@ -1200,15 +1204,21 @@ class ReviewCardView extends StatelessWidget {
     Color borderColor = tokens.line;
     Color? fill = Colors.white.withValues(alpha: 0.03);
     double opacity = 1;
+    IconData? glyph;
     if (feedback != null) {
       final correct = feedback.correct.contains(index);
       final picked = feedback.chosen.contains(index);
-      if (correct) {
+      if (correct && picked) {
         numberColor = textColor = borderColor = tokens.good;
-        if (picked) fill = tokens.good.withValues(alpha: 0.12);
+        fill = tokens.good.withValues(alpha: 0.12);
+        glyph = Icons.check;
+      } else if (correct) {
+        numberColor = textColor = borderColor = tokens.warn;
+        glyph = Icons.priority_high;
       } else if (picked) {
         numberColor = textColor = borderColor = tokens.again;
         fill = tokens.again.withValues(alpha: 0.13);
+        glyph = Icons.close;
       } else {
         opacity = 0.45;
       }
@@ -1226,6 +1236,7 @@ class ReviewCardView extends StatelessWidget {
       borderColor: borderColor,
       fill: fill,
       opacity: opacity,
+      glyph: glyph,
       locked: locked,
       onTap: () => onToggleChoice(index),
     );
@@ -1241,9 +1252,18 @@ class ReviewCardView extends StatelessWidget {
     required Color borderColor,
     required Color? fill,
     required double opacity,
+    required IconData? glyph,
     required bool locked,
     required VoidCallback onTap,
   }) {
+    final number = Text(
+      '${index + 1}',
+      style: TextStyle(
+        fontFamily: monoFontFamily,
+        fontSize: 13.5,
+        color: numberColor,
+      ),
+    );
     final inner = Container(
       constraints: const BoxConstraints(minHeight: 52),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
@@ -1255,13 +1275,31 @@ class ReviewCardView extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Text(
-            '${index + 1}',
-            style: TextStyle(
-              fontFamily: monoFontFamily,
-              fontSize: 13.5,
-              color: numberColor,
-            ),
+          Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Visibility(
+                visible: glyph == null,
+                maintainSize: true,
+                maintainAnimation: true,
+                maintainState: true,
+                child: number,
+              ),
+              if (glyph != null)
+                Positioned.fill(
+                  child: OverflowBox(
+                    minWidth: _verdictGlyphSize,
+                    maxWidth: _verdictGlyphSize,
+                    minHeight: _verdictGlyphSize,
+                    maxHeight: _verdictGlyphSize,
+                    child: Icon(
+                      glyph,
+                      size: _verdictGlyphSize,
+                      color: numberColor,
+                    ),
+                  ),
+                ),
+            ],
           ),
           const SizedBox(width: 14),
           Expanded(
@@ -2084,6 +2122,7 @@ class _CardBodyLayout extends MultiChildRenderObjectWidget {
 const double _regionFloor = 0.38;
 const double _answeredQuestionOpacity = 0.62;
 const double _questionCodeSize = 17;
+const double _verdictGlyphSize = 16;
 const double _recallCueSize = 28;
 const double _recallCueMargin = 16;
 

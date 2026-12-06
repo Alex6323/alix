@@ -151,6 +151,69 @@ void main() {
     expect(toggles, isEmpty, reason: 'feedback locks the options');
   });
 
+  testWidgets('law: after submit each option row says its verdict with a '
+      'glyph in place of its number, and its text does not move', (
+    tester,
+  ) async {
+    final attempt = TextEditingController();
+    addTearDown(attempt.dispose);
+    final tokens = alixDark().alix;
+    Finder row(int index) => find.byKey(ValueKey('option-$index'));
+    Finder inRow(int index, Finder what) =>
+        find.descendant(of: row(index), matching: what);
+    Color border(int index) {
+      final box = tester.widget<Container>(inRow(index, find.byType(Container)).first);
+      return ((box.decoration! as BoxDecoration).border! as Border).top.color;
+    }
+
+    await tester.pumpWidget(
+      _pump(multiChoice: null, multiSelected: const {0, 1}, attempt: attempt),
+    );
+    final before = [
+      for (final text in ['two', 'three', 'four']) tester.getRect(find.text(text)),
+    ];
+    for (final index in [0, 1, 2]) {
+      expect(
+        tester.widget<Visibility>(inRow(index, find.byType(Visibility))).visible,
+        isTrue,
+        reason: 'before submit row $index shows its number',
+      );
+      expect(inRow(index, find.byType(Icon)), findsNothing, reason: 'before submit row $index has no glyph');
+    }
+
+    await tester.pumpWidget(
+      _pump(
+        multiChoice: ReviewMultiChoiceFeedbackModel(
+          chosen: const {0, 1},
+          correct: const {0, 2},
+          passed: false,
+        ),
+        multiSelected: const {0, 1},
+        attempt: attempt,
+      ),
+    );
+    for (final (index, name, icon, color) in [
+      (0, 'picked and right', Icons.check, tokens.good),
+      (1, 'picked and wrong', Icons.close, tokens.again),
+      (2, 'right but not picked', Icons.priority_high, tokens.warn),
+    ]) {
+      final glyph = tester.widget<Icon>(inRow(index, find.byType(Icon)));
+      expect(glyph.icon, icon, reason: '$name: the glyph');
+      expect(glyph.color, color, reason: '$name: the glyph colour');
+      expect(border(index), color, reason: '$name: the outline colour');
+      expect(
+        tester.widget<Visibility>(inRow(index, find.byType(Visibility))).visible,
+        isFalse,
+        reason: '$name: the number is not drawn',
+      );
+    }
+    expect(
+      [for (final text in ['two', 'three', 'four']) tester.getRect(find.text(text))],
+      before,
+      reason: 'the option texts keep their place',
+    );
+  });
+
   testWidgets('a passed select-all set offers Next and I guessed', (
     tester,
   ) async {

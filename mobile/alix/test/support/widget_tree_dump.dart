@@ -16,6 +16,7 @@ String normalizedWidgetTree(WidgetTester tester, Finder root) {
   void walk(Element element, int depth, {bool insideChoiceOption = false}) {
     final choiceOption =
         insideChoiceOption || _isRandomizedChoiceOption(element.widget);
+    if (choiceOption && element.widget is Icon) return;
     final description = _describe(
       element.widget,
       insideChoiceOption: choiceOption,

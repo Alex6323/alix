@@ -41,7 +41,8 @@ Scaffold
                                         ConstrainedBox
                                           Padding(EdgeInsets(17.0, 14.0, 17.0, 14.0))
                                             Row
-                                              Text("<choice-option>")
+                                              Stack
+                                                Text("<choice-option>")
                                               SizedBox(width=14.0, height=null)
                                               Expanded
                                                 Text("<choice-option>")
@@ -52,7 +53,8 @@ Scaffold
                                         ConstrainedBox
                                           Padding(EdgeInsets(17.0, 14.0, 17.0, 14.0))
                                             Row
-                                              Text("<choice-option>")
+                                              Stack
+                                                Text("<choice-option>")
                                               SizedBox(width=14.0, height=null)
                                               Expanded
                                                 Text("<choice-option>")
@@ -63,7 +65,8 @@ Scaffold
                                         ConstrainedBox
                                           Padding(EdgeInsets(17.0, 14.0, 17.0, 14.0))
                                             Row
-                                              Text("<choice-option>")
+                                              Stack
+                                                Text("<choice-option>")
                                               SizedBox(width=14.0, height=null)
                                               Expanded
                                                 Text("<choice-option>")
@@ -74,7 +77,8 @@ Scaffold
                                         ConstrainedBox
                                           Padding(EdgeInsets(17.0, 14.0, 17.0, 14.0))
                                             Row
-                                              Text("<choice-option>")
+                                              Stack
+                                                Text("<choice-option>")
                                               SizedBox(width=14.0, height=null)
                                               Expanded
                                                 Text("<choice-option>")
