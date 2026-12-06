@@ -87,6 +87,12 @@ Release notes, so a release without its section fails loud.
 
 ### Changed
 
+- Context and hints each open their own sheet. On a card with both, one
+  sheet used to carry a "Context | Hint" selector under its title; the
+  selector is gone, **Context** shows the topic alone and **Hint** shows
+  the hints alone. The opened hints are still there when the hint sheet is
+  opened again.
+
 - A fresh install no longer copies in the tutorial, `basics.md`, or the
   sample workspace, so its deck list starts empty. The empty list's "Add the
   tutorial deck" button is replaced by **Tutorial**, which opens the tutorial

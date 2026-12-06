@@ -125,7 +125,6 @@ class ReviewCardView extends StatelessWidget {
     required this.onOpenTutor,
     required this.onOpenTopic,
     this.onOpenHint,
-    this.onOpenTopicAnswered,
     this.onSkip,
     this.onOpenSource,
     this.onHide,
@@ -177,10 +176,6 @@ class ReviewCardView extends StatelessWidget {
   final ValueChanged<ReviewTutorCardModel> onOpenTutor;
   final ValueChanged<ReviewCardModel> onOpenTopic;
   final ValueChanged<ReviewCardModel>? onOpenHint;
-
-  /// Context opened from the bar once the card is answered, where the sheet
-  /// must not offer hints; without it [onOpenTopic] is called.
-  final ValueChanged<ReviewCardModel>? onOpenTopicAnswered;
 
   /// Null dims Skip: there is nowhere to move the card.
   final VoidCallback? onSkip;
@@ -1727,8 +1722,7 @@ class ReviewCardView extends StatelessWidget {
         for (final slot in slots) (item: slot.item, enabled: slot.enabled),
       ],
       onTap: (item) => switch (item) {
-        ReviewBarItem.context =>
-          (answered ? onOpenTopicAnswered ?? onOpenTopic : onOpenTopic)(card),
+        ReviewBarItem.context => onOpenTopic(card),
         ReviewBarItem.hint => onOpenHint?.call(card),
         ReviewBarItem.skip => onSkip?.call(),
         ReviewBarItem.source => onOpenSource?.call(card),
@@ -2829,29 +2823,22 @@ List<InlineRunModel> _joinRunLines(List<List<InlineRunModel>> lines) {
 
 enum ReviewHelpMode { topic, hint }
 
-Future<void> showReviewHelpSheet(
+Future<void> showHintSheet(
   BuildContext context,
   ReviewCardModel card, {
-  required ReviewHelpMode initialMode,
-  required bool offerHints,
   required ValueGetter<int> openedHints,
-  required bool Function() onOpenHint,
   required VoidCallback onNextHint,
 }) {
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
-    builder: (_) => !offerHints || card.hints.isEmpty
-        ? TopicSheet(card: card)
-        : ReviewHelpSheet(
-            card: card,
-            initialMode: initialMode,
-            offerHints: offerHints,
-            openedHints: openedHints,
-            onOpenHint: onOpenHint,
-            onNextHint: onNextHint,
-          ),
+    builder: (_) => ReviewHelpSheet(
+      card: card,
+      mode: ReviewHelpMode.hint,
+      openedHints: openedHints,
+      onNextHint: onNextHint,
+    ),
   );
 }
 
@@ -2863,23 +2850,18 @@ class TopicSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ReviewHelpSheet(
     card: card,
-    initialMode: ReviewHelpMode.topic,
-    offerHints: false,
+    mode: ReviewHelpMode.topic,
     openedHints: () => 0,
-    onOpenHint: () => false,
     onNextHint: () {},
   );
 }
 
 Future<void> showTopicSheet(BuildContext context, ReviewCardModel card) {
-  return showReviewHelpSheet(
-    context,
-    card,
-    initialMode: ReviewHelpMode.topic,
-    offerHints: false,
-    openedHints: () => 0,
-    onOpenHint: () => false,
-    onNextHint: () {},
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    builder: (_) => TopicSheet(card: card),
   );
 }
 
@@ -2887,18 +2869,14 @@ class ReviewHelpSheet extends StatefulWidget {
   const ReviewHelpSheet({
     super.key,
     required this.card,
-    required this.initialMode,
-    required this.offerHints,
+    required this.mode,
     required this.openedHints,
-    required this.onOpenHint,
     required this.onNextHint,
   });
 
   final ReviewCardModel card;
-  final ReviewHelpMode initialMode;
-  final bool offerHints;
+  final ReviewHelpMode mode;
   final ValueGetter<int> openedHints;
-  final bool Function() onOpenHint;
   final VoidCallback onNextHint;
 
   @override
@@ -2906,18 +2884,6 @@ class ReviewHelpSheet extends StatefulWidget {
 }
 
 class _ReviewHelpSheetState extends State<ReviewHelpSheet> {
-  late ReviewHelpMode _mode = widget.initialMode;
-
-  void _select(ReviewHelpMode mode) {
-    if (mode == _mode) return;
-    if (mode == ReviewHelpMode.hint &&
-        widget.openedHints() == 0 &&
-        !widget.onOpenHint()) {
-      return;
-    }
-    setState(() => _mode = mode);
-  }
-
   void _nextHint() {
     widget.onNextHint();
     setState(() {});
@@ -2930,11 +2896,8 @@ class _ReviewHelpSheetState extends State<ReviewHelpSheet> {
     final card = widget.card;
     final hints = widget.openedHints();
     final opened = hints < card.hints.length ? hints : card.hints.length;
-    final selector =
-        widget.offerHints && card.hasTopic && card.hints.isNotEmpty;
-    final title = _mode == ReviewHelpMode.topic
-        ? card.topicTitle
-        : 'Hints';
+    final topic = widget.mode == ReviewHelpMode.topic;
+    final title = topic ? card.topicTitle : 'Hints';
     return SafeArea(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(8, 8, 8, 20),
@@ -2946,43 +2909,10 @@ class _ReviewHelpSheetState extends State<ReviewHelpSheet> {
               padding: const EdgeInsets.all(12),
               child: Text(
                 title,
-                key: ValueKey(
-                  _mode == ReviewHelpMode.topic
-                      ? 'topic-sheet-title'
-                      : 'hint-sheet-title',
-                ),
+                key: ValueKey(topic ? 'topic-sheet-title' : 'hint-sheet-title'),
                 style: theme.textTheme.titleMedium,
               ),
             ),
-            if (selector) ...[
-              const SizedBox(height: 4),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: Wrap(
-                key: const ValueKey('review-help-mode-selector'),
-                spacing: 8,
-                children: [
-                  ReviewChip(
-                    key: const ValueKey('review-help-context'),
-                    label: 'Context',
-                    kind: _mode == ReviewHelpMode.topic
-                        ? ReviewChipKind.base
-                        : ReviewChipKind.quiet,
-                    onTap: () => _select(ReviewHelpMode.topic),
-                  ),
-                  ReviewChip(
-                    key: const ValueKey('review-help-hint'),
-                    label: 'Hint',
-                    kind: _mode == ReviewHelpMode.hint
-                        ? ReviewChipKind.base
-                        : ReviewChipKind.quiet,
-                    onTap: () => _select(ReviewHelpMode.hint),
-                  ),
-                ],
-                ),
-              ),
-              const SizedBox(height: 6),
-            ],
             Flexible(
               child: ScrollWithMoreHint(
                 child: SingleChildScrollView(
@@ -2990,7 +2920,7 @@ class _ReviewHelpSheetState extends State<ReviewHelpSheet> {
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: _mode == ReviewHelpMode.topic
+                    children: topic
                         ? _topicProse(
                             card,
                             tokens,

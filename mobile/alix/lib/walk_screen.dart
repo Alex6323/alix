@@ -10,9 +10,9 @@ import 'package:alix_mobile/review/notes_sheet.dart';
 import 'package:alix_mobile/review/review_card.dart'
     show
         ReviewAnswerSheetView,
-        ReviewHelpMode,
         showHideSheet,
-        showReviewHelpSheet;
+        showHintSheet,
+        showTopicSheet;
 import 'package:alix_mobile/review/review_models.dart';
 import 'package:alix_mobile/review/review_view.dart' show ReviewCantOpenView;
 import 'package:alix_mobile/review/sheet_guard.dart';
@@ -197,36 +197,21 @@ class _WalkScreenState extends State<WalkScreen> {
     conversation.retire(onDisposed: () => _retiredTutors.remove(conversation));
   }
 
-  void _showHelp(
-    ReviewCardModel card,
-    ReviewHelpMode initialMode, {
-    bool answered = false,
-  }) {
-    if (!mounted) return;
-    _sheets.show(
-      () => showReviewHelpSheet(
-        context,
-        card,
-        initialMode: initialMode,
-        offerHints: !answered,
-        openedHints: () => _controller.openedHints,
-        onOpenHint: _controller.openHint,
-        onNextHint: _controller.openNextHint,
-      ),
-    );
-  }
-
   void _openTopic(ReviewCardModel card) {
-    _showHelp(card, ReviewHelpMode.topic);
-  }
-
-  void _openTopicAnswered(ReviewCardModel card) {
-    _showHelp(card, ReviewHelpMode.topic, answered: true);
+    if (!mounted) return;
+    _sheets.show(() => showTopicSheet(context, card));
   }
 
   void _openHint(ReviewCardModel card) {
-    if (!_controller.openHint()) return;
-    _showHelp(card, ReviewHelpMode.hint);
+    if (!_controller.openHint() || !mounted) return;
+    _sheets.show(
+      () => showHintSheet(
+        context,
+        card,
+        openedHints: () => _controller.openedHints,
+        onNextHint: _controller.openNextHint,
+      ),
+    );
   }
 
   void _openNotes(ReviewCardModel card) {
@@ -329,7 +314,6 @@ class _WalkScreenState extends State<WalkScreen> {
           onNextWalk: _nextWalk,
           onOpenTutor: _openTutor,
           onOpenTopic: _openTopic,
-          onOpenTopicAnswered: _openTopicAnswered,
           onSkip: _controller.canSkip ? _skip : null,
           onOpenSource: (card) =>
               _openAnswerSheet(card, ReviewAnswerSheetView.source),

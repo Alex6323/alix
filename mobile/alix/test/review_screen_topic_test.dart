@@ -11,7 +11,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:alix_mobile/review/review_card.dart'
-    show ReviewHelpMode, ReviewHelpSheet, TopicSheet;
+    show ReviewChip, ReviewHelpMode, ReviewHelpSheet, TopicSheet;
 import 'package:alix_mobile/shared/inline_models.dart';
 import 'package:alix_mobile/review/review_models.dart';
 import 'package:alix_mobile/review_screen.dart';
@@ -207,27 +207,23 @@ void main() {
       final sheetFinder = find.byType(ReviewHelpSheet);
       final close = find.byKey(const ValueKey('topic-sheet-close'));
 
-      for (final (name, model, mode, offerHints, selector, scrolls) in [
-        ('context only', card(topic: [_heading, _prose]), ReviewHelpMode.topic, false, false, false),
-        ('hints only', card(hints: ['first clue']), ReviewHelpMode.hint, true, false, false),
+      for (final (name, model, mode, scrolls) in [
+        ('context only', card(topic: [_heading, _prose]), ReviewHelpMode.topic, false),
+        ('hints only', card(hints: ['first clue']), ReviewHelpMode.hint, false),
         (
           'both, on context',
           card(topic: [_heading, _prose], hints: ['first clue']),
           ReviewHelpMode.topic,
-          true,
-          true,
           false,
         ),
         (
           'both, on hints',
           card(topic: [_heading, _prose], hints: ['first clue']),
           ReviewHelpMode.hint,
-          true,
-          true,
           false,
         ),
-        ('long context', card(topic: [_heading, longProse]), ReviewHelpMode.topic, false, false, true),
-        ('long hint', card(hints: [longProse]), ReviewHelpMode.hint, true, false, true),
+        ('long context', card(topic: [_heading, longProse]), ReviewHelpMode.topic, true),
+        ('long hint', card(hints: [longProse]), ReviewHelpMode.hint, true),
       ]) {
         final navigator = GlobalKey<NavigatorState>();
         await tester.pumpWidget(
@@ -247,10 +243,8 @@ void main() {
                   constraints: const BoxConstraints(maxHeight: 320),
                   child: ReviewHelpSheet(
                     card: model,
-                    initialMode: mode,
-                    offerHints: offerHints,
+                    mode: mode,
                     openedHints: () => 1,
-                    onOpenHint: () => true,
                     onNextHint: () {},
                   ),
                 ),
@@ -261,10 +255,23 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(
-          find.byKey(const ValueKey('review-help-mode-selector')),
-          selector ? findsOneWidget : findsNothing,
-          reason: '$name: fixture, the mode selector',
+          find.descendant(of: sheetFinder, matching: find.byType(ReviewChip)),
+          findsNothing,
+          reason: '$name: the sheet holds no chip to another sheet',
         );
+        if (name.startsWith('both')) {
+          final topicMode = mode == ReviewHelpMode.topic;
+          expect(
+            find.text('first clue'),
+            topicMode ? findsNothing : findsOneWidget,
+            reason: '$name: hint text belongs to the hint sheet alone',
+          );
+          expect(
+            find.text(_prose),
+            topicMode ? findsOneWidget : findsNothing,
+            reason: '$name: topic prose belongs to the context sheet alone',
+          );
+        }
         expect(
           find.descendant(of: sheetFinder, matching: find.byIcon(Icons.close)),
           findsNothing,

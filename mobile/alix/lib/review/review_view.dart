@@ -102,7 +102,6 @@ class ReviewView extends StatelessWidget {
     required this.onOpenHint,
     required this.onRestart,
     required this.onSkip,
-    required this.onOpenTopicAnswered,
     required this.onOpenSource,
     required this.onHide,
     required this.onOpenNotes,
@@ -154,7 +153,6 @@ class ReviewView extends StatelessWidget {
   final ValueChanged<ReviewCardModel> onOpenHint;
   final VoidCallback onRestart;
   final VoidCallback onSkip;
-  final ValueChanged<ReviewCardModel> onOpenTopicAnswered;
   final ValueChanged<ReviewCardModel> onOpenSource;
   final ValueChanged<ReviewCardModel> onHide;
   final ValueChanged<ReviewCardModel> onOpenNotes;
@@ -206,7 +204,6 @@ class ReviewView extends StatelessWidget {
             onOpenTopic: onOpenTopic,
             onOpenHint: onOpenHint,
             onSkip: onSkip,
-            onOpenTopicAnswered: onOpenTopicAnswered,
             onOpenSource: onOpenSource,
             onHide: onHide,
             onOpenNotes: onOpenNotes,

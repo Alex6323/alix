@@ -290,7 +290,7 @@ void main() {
     );
   });
 
-  testWidgets('after the answer a walk still offers Context, without a hint switch', (
+  testWidgets('after the answer a walk still offers Context, without a hint', (
     tester,
   ) async {
     await pumpWalk(
@@ -305,9 +305,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(sheetTitle, findsOneWidget, reason: 'Context opens after the answer');
     expect(
-      find.byKey(const ValueKey('review-help-mode-selector')),
+      find.text('a city on the Tiber'),
       findsNothing,
-      reason: 'no hints after the answer',
+      reason: 'the context sheet holds no hint',
     );
     // The open sheet's barrier takes a real tap; call the handler itself.
     tester.widget<InkWell>(find.byKey(const ValueKey('bar-hide'))).onTap!();

@@ -203,10 +203,10 @@ you have scrolled to its end. Every later card from the topic waits for the
 glyph.
 
 **Hint** opens the first of a card's [hints](03-the-deck-format.md#hints)
-in the same sheet; **Next hint** adds each later hint below the earlier
-ones, and reopening restores the hints already shown. When both context and
-hints exist, the sheet's selector swaps between them without losing that
-stack. In every form the sheet's text scrolls above a **Close** button
+in a sheet of its own, titled **Hints**; **Next hint** adds each later hint
+below the earlier ones, and reopening restores the hints already shown. The
+context sheet holds no hint and the hint sheet no context: each glyph opens
+its own sheet. In both, the sheet's text scrolls above a **Close** button
 that stays at the bottom edge, and an edge that hides part of the text fades
 out, with the chevron while there is more below. Opening a hint turns a pass on the card into Partial, so once the
 card is answered the context sheet no longer offers hints, and **Got it**

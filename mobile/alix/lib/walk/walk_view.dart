@@ -39,7 +39,6 @@ class WalkView extends StatelessWidget {
     required this.onNextWalk,
     required this.onOpenTutor,
     required this.onOpenTopic,
-    required this.onOpenTopicAnswered,
     required this.onSkip,
     required this.onOpenSource,
     required this.onHide,
@@ -77,7 +76,6 @@ class WalkView extends StatelessWidget {
   final VoidCallback onNextWalk;
   final ValueChanged<ReviewTutorCardModel> onOpenTutor;
   final ValueChanged<ReviewCardModel> onOpenTopic;
-  final ValueChanged<ReviewCardModel> onOpenTopicAnswered;
   final VoidCallback? onSkip;
   final ValueChanged<ReviewCardModel> onOpenSource;
   final ValueChanged<ReviewCardModel> onHide;
@@ -174,7 +172,6 @@ class WalkView extends StatelessWidget {
             onOpenTutor: onOpenTutor,
             onOpenTopic: onOpenTopic,
             onOpenHint: onOpenHint,
-            onOpenTopicAnswered: onOpenTopicAnswered,
             onSkip: onSkip,
             onOpenSource: onOpenSource,
             onHide: onHide,

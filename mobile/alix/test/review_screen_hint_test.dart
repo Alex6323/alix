@@ -113,10 +113,6 @@ void main() {
     expect(find.byKey(const ValueKey('hint-sheet-title')), findsOneWidget);
     expect(find.text('first clue'), findsOneWidget);
     expect(find.text('second clue'), findsNothing);
-    expect(
-      find.byKey(const ValueKey('review-help-mode-selector')),
-      findsNothing,
-    );
     expect(find.byKey(const ValueKey('next-hint')), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('next-hint')));
@@ -203,10 +199,11 @@ void main() {
 
     expect(find.byKey(const ValueKey('topic-sheet-title')), findsOneWidget);
     expect(
-      find.byKey(const ValueKey('review-help-mode-selector')),
+      find.text('first clue'),
       findsNothing,
       reason: 'a hint opened now would lower the grade',
     );
+    expect(find.byKey(const ValueKey('next-hint')), findsNothing);
     final hide = tester.widget<InkWell>(chip('Hide'));
     hide.onTap!();
     await tester.pumpAndSettle();
@@ -217,40 +214,51 @@ void main() {
     );
   });
 
-  testWidgets('context and opened hints share one retained panel', (
+  testWidgets('context and hints each open their own sheet', (
     tester,
   ) async {
     final root = deckRoot(
-      'shared',
+      'own-sheets',
       '# Capitals\nUse the river and country together.\n\n$twoHints',
     );
     makeDue(root);
     await pumpReview(tester, root);
-    await tapChip(tester, 'Context');
+    final inSheet = find.byType(BottomSheet);
+    Finder sheetChip(String label) => find.descendant(
+      of: inSheet,
+      matching: find.widgetWithText(ReviewChip, label),
+    );
 
+    await tapChip(tester, 'Context');
     expect(find.byKey(const ValueKey('topic-sheet-title')), findsOneWidget);
     expect(find.text('Use the river and country together.'), findsOneWidget);
-    expect(
-      find.byKey(const ValueKey('review-help-mode-selector')),
-      findsOneWidget,
-    );
-    expect(find.text('first clue'), findsNothing);
+    expect(sheetChip('Hint'), findsNothing, reason: 'context sheet: no Hint chip');
+    expect(find.text('first clue'), findsNothing, reason: 'context sheet: no hint text');
+    expect(find.byKey(const ValueKey('next-hint')), findsNothing);
 
-    await tester.tap(find.byKey(const ValueKey('review-help-hint')));
-    await tester.pumpAndSettle();
+    await closeHelp(tester);
+    await tapChip(tester, 'Hint');
+    expect(find.byKey(const ValueKey('hint-sheet-title')), findsOneWidget);
     expect(find.text('first clue'), findsOneWidget);
+    expect(sheetChip('Context'), findsNothing, reason: 'hint sheet: no Context chip');
+    expect(
+      find.text('Use the river and country together.'),
+      findsNothing,
+      reason: 'hint sheet: none of the topic prose',
+    );
     await tester.tap(find.byKey(const ValueKey('next-hint')));
     await tester.pumpAndSettle();
     expect(find.text('second clue'), findsOneWidget);
 
-    await tester.tap(find.byKey(const ValueKey('review-help-context')));
-    await tester.pumpAndSettle();
+    await closeHelp(tester);
+    await tapChip(tester, 'Context');
     expect(find.text('Use the river and country together.'), findsOneWidget);
-    expect(find.text('first clue'), findsNothing);
-    await tester.tap(find.byKey(const ValueKey('review-help-hint')));
-    await tester.pumpAndSettle();
-    expect(find.text('first clue'), findsOneWidget);
-    expect(find.text('second clue'), findsOneWidget);
+    expect(find.text('first clue'), findsNothing, reason: 'context again: no hint text');
+
+    await closeHelp(tester);
+    await tapChip(tester, 'Hint');
+    expect(find.text('first clue'), findsOneWidget, reason: 'reopened: first hint kept');
+    expect(find.text('second clue'), findsOneWidget, reason: 'reopened: second hint kept');
   });
 
   testWidgets('the Hint chip follows every answer-production boundary', (
