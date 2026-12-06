@@ -82,6 +82,7 @@ class InlineRuns extends StatelessWidget {
     this.maxLines,
     this.wholeCode = false,
     this.codeFontSize,
+    this.codeFontWeight,
     this.blankWords,
   });
 
@@ -95,6 +96,7 @@ class InlineRuns extends StatelessWidget {
   final int? maxLines;
   final bool wholeCode;
   final double? codeFontSize;
+  final FontWeight? codeFontWeight;
 
   /// The word of every asked blank of these runs, in reading order. With
   /// it a blank takes the room of its word, shown or not.
@@ -526,7 +528,11 @@ class InlineRuns extends StatelessWidget {
           ? codeColor
           : style.color,
       fontFamily: run.code ? _mono : style.fontFamily,
-      fontWeight: run.bold ? FontWeight.w700 : style.fontWeight,
+      fontWeight: run.bold
+          ? FontWeight.w700
+          : run.code
+          ? codeFontWeight ?? style.fontWeight
+          : style.fontWeight,
       fontStyle: run.italic ? FontStyle.italic : style.fontStyle,
       fontSize: scriptSize,
       decoration: decorations.isEmpty

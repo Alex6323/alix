@@ -672,6 +672,7 @@ class ReviewCardView extends StatelessWidget {
         askedHoleSpanBuilder: askedHoleSpanBuilder,
         wholeCode: true,
         codeFontSize: _questionCodeSize,
+        codeFontWeight: FontWeight.w400,
         blankWords: words?.single,
       );
     }
@@ -697,6 +698,7 @@ class ReviewCardView extends StatelessWidget {
               askedHoleSpanBuilder: askedHoleSpanBuilder,
               wholeCode: true,
               codeFontSize: _questionCodeSize,
+              codeFontWeight: FontWeight.w400,
               blankWords: words?.elementAtOrNull(textAt[index]),
             ),
             ReviewCodeModel(:final lines) => codeBlock(
