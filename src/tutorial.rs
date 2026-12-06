@@ -199,7 +199,7 @@ mod tests {
                 1 => {
                     assert_eq!(
                         (
-                            "Reveal this answer, then end the card with one of the three buttons under it. What do they mean?",
+                            "Reveal this answer, pick one of the three buttons under it, then press Next. What do they mean?",
                             vec!["Missed it, Partly, Got it: how recalling went, in your own honest judgement.".to_string()],
                         ),
                         (card.front.as_str(), card.back.clone()),

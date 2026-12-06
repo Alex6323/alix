@@ -18,7 +18,7 @@ picks up where you left off. This text is the deck's topic, the background
 its cards share; you can bring it back on any card.
 <!-- id: topic-0y57ab87atj4kzbm9m80prstb7 -->
 
-## Reveal this answer, then end the card with one of the three buttons under it. What do they mean?
+## Reveal this answer, pick one of the three buttons under it, then press Next. What do they mean?
 Missed it, Partly, Got it: how recalling went, in your own honest judgement.
 > [!NOTE]
 > In a walk the result is remembered: a card you got stays out of the next
@@ -31,8 +31,9 @@ Missed it, Partly, Got it: how recalling went, in your own honest judgement.
 ## This deck has a topic: the text that framed it before the first card. Open it again with Context, then reveal.
 Context opens the card's topic while the question is still on screen.
 > [!NOTE]
-> A topic opens by itself the first time a walk reaches one of its cards.
-> After that it waits behind Context: on the phone in the bar under the
+> A topic is shown by itself the first time a walk reaches one of its
+> cards: on the phone as a page before the card, on the web as a sheet over
+> it. After that it waits behind Context: on the phone in the bar under the
 > card, before and after the answer; on the web the `c` key, until the
 > answer shows. Authors put the background there, so the question itself
 > stays short.
@@ -57,7 +58,8 @@ The top grade: after a hint Got it is switched off, so the card gets Partly at b
 <!-- choices: single -->
 > [!NOTE]
 > A choice card: you pick instead of recalling, and the pick does part of the
-> grading. Partly and Missed it both keep the card waiting, so a hintless Got
+> grading. On the phone a tap selects an option and Check commits it; on the
+> web a click commits it at once. Partly and Missed it both keep the card waiting, so a hintless Got
 > it is the one grade that ends its walks.
 <!-- id: card-1paet2c4b21yhy31r9m85tzarj -->
 
