@@ -6,10 +6,15 @@ marked breaking (`- Breaking: ...` or `- **Breaking:** ...`), they are
 repeated first under `## Breaking changes`, so a reader updating from the
 previous release meets them before the full list.
 
-Stdlib only. Usage: release_notes.py CHANGELOG VERSION
+With `--check` nothing is printed: the exit code says whether the body would
+fit a GitHub Release, and a section with no entries passes.
+
+Stdlib only. Usage: release_notes.py [--check] CHANGELOG VERSION
 """
 import re
 import sys
+
+LIMIT = 125_000
 
 MARKER = re.compile(r"^- (\*\*)?Breaking(?: \([^)]*\))?:(\*\*)? ?")
 
@@ -80,17 +85,37 @@ def release_body(text, version):
     return "\n".join(out) + "\n"
 
 
+def too_long(body, path, version):
+    if len(body) <= LIMIT:
+        return None
+    return (
+        f"the release body for [{version}] in {path} is {len(body)} characters;"
+        f" a GitHub Release takes at most {LIMIT}"
+    )
+
+
 def main(argv):
-    if len(argv) != 3:
-        print("usage: release_notes.py CHANGELOG VERSION", file=sys.stderr)
+    args = argv[1:]
+    check = args[:1] == ["--check"]
+    if check:
+        args = args[1:]
+    if len(args) != 2:
+        print("usage: release_notes.py [--check] CHANGELOG VERSION", file=sys.stderr)
         return 2
-    path, version = argv[1], argv[2]
+    path, version = args
     with open(path, encoding="utf-8") as handle:
         body = release_body(handle.read(), version)
     if body is None:
+        if check:
+            return 0
         print(f"no [{version}] section with entries in {path}", file=sys.stderr)
         return 1
-    sys.stdout.write(body)
+    refusal = too_long(body, path, version)
+    if refusal:
+        print(refusal, file=sys.stderr)
+        return 1
+    if not check:
+        sys.stdout.write(body)
     return 0
 
 

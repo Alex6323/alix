@@ -65,4 +65,11 @@ if committed=$(git show "HEAD:$file" 2>/dev/null); then
         fail "release headings decreased vs HEAD ($head_count -> $headings); the file looks truncated"
 fi
 
+# The release body rendered from [Unreleased] must fit a GitHub Release.
+notes="$(dirname "$0")/release_notes.py"
+for log in "$file" mobile/alix/CHANGELOG.md; do
+    [ -f "$log" ] || continue
+    python3 "$notes" --check "$log" Unreleased || fail "the [Unreleased] release body of $log does not fit"
+done
+
 echo "changelog-check: $headings release headings, skeleton intact"

@@ -139,7 +139,10 @@ at. **crates.io is not automated.**
    `scripts/release_notes.py` writes the release body: the section's entries
    marked `Breaking:` are repeated first under "Breaking changes", then the
    section follows unchanged. Mark an entry that breaks a user of the previous
-   release, or it will be missing from that block.
+   release, or it will be missing from that block. A GitHub Release body
+   takes at most 125,000 characters: `make changelog-check` renders both
+   `[Unreleased]` sections and fails when one would not fit, and the release
+   workflow renders the body before it creates the release.
 4. **Live grader calibration.** Run `make calibrate` even when no grading prompt
    changed: the live models can drift independently of this repository. Each
    probe grades on every calibrated backend CLI (the list and any per-backend

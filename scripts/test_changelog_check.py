@@ -25,6 +25,23 @@ class ChangelogCheckTest(unittest.TestCase):
         self.assertEqual(0, result.returncode, result.stderr)
         self.assertIn("skeleton intact", result.stdout)
 
+    def test_an_unreleased_section_too_long_for_a_release_body_fails(self):
+        for name, entry_length, code in [
+            ("under the limit", 1_000, 0),
+            ("over the limit", 130_000, 1),
+        ]:
+            with self.subTest(name=name):
+                unreleased = SKELETON.replace(
+                    "### Added\n\n", "### Added\n\n- " + "x" * entry_length + "\n\n"
+                )
+                result = run_check(HEAD + unreleased + RELEASED)
+                self.assertEqual(
+                    code, result.returncode, f"{name}: {result.stdout}{result.stderr}"
+                )
+                if code:
+                    self.assertIn("at most 125000", result.stderr)
+                    self.assertIn("does not fit", result.stderr)
+
     def test_one_version_released_twice_under_different_dates_fails(self):
         second = "## [0.1.0] - 2026-02-02\n\n### Fixed\n- A merge duplicate.\n"
         result = run_check(HEAD + SKELETON + second + RELEASED)

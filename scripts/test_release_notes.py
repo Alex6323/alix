@@ -183,6 +183,23 @@ class ReleaseNotesTest(unittest.TestCase):
                         f"{workflow}: the step at '{anchor}' must run {needle}",
                     )
 
+    def test_the_crate_notes_are_rendered_before_the_release_and_set_after_the_uploads(self):
+        text = (WORKFLOWS / "release.yml").read_text(encoding="utf-8")
+        order = [
+            'run: python3 scripts/release_notes.py CHANGELOG.md "${GITHUB_REF_NAME#v}"',
+            "taiki-e/create-gh-release-action@",
+            "taiki-e/upload-rust-binary-action@",
+            "    needs: upload-assets",
+            "gh release edit",
+        ]
+        positions = [text.find(needle) for needle in order]
+        self.assertNotIn(-1, positions, f"release.yml lacks one of {order}: {positions}")
+        self.assertEqual(
+            positions,
+            sorted(positions),
+            f"release.yml order of {order} is {positions}",
+        )
+
     def test_a_release_body_opens_with_its_sections_breaking_entries(self):
         for name, text, version, expected in BODIES:
             with self.subTest(name=name):
@@ -211,6 +228,55 @@ class ReleaseNotesTest(unittest.TestCase):
                         (code, out, err),
                         f"[{version}]: exit code, stdout, stderr",
                     )
+
+    def test_a_body_over_the_release_limit_is_refused_in_both_modes(self):
+        lead = "### Added\n\n- "
+        fits = release_notes.LIMIT - len(lead) - 1
+        with tempfile.TemporaryDirectory() as directory:
+            changelog = pathlib.Path(directory) / "CHANGELOG.md"
+            for name, filler, code in [
+                ("exactly at the limit", fits, 0),
+                ("one character over", fits + 1, 1),
+            ]:
+                changelog.write_text(
+                    f"{heading('2.0.0', '2026-01-03')}\n\n{lead}{'x' * filler}\n",
+                    encoding="utf-8",
+                )
+                for mode in ([], ["--check"]):
+                    with self.subTest(name=name, mode=mode):
+                        run = subprocess.run(
+                            [sys.executable, str(SCRIPT), *mode, str(changelog), "2.0.0"],
+                            capture_output=True,
+                            text=True,
+                        )
+                        printed = len(run.stdout)
+                        expected = release_notes.LIMIT if code == 0 and not mode else 0
+                        self.assertEqual(
+                            (run.returncode, printed),
+                            (code, expected),
+                            f"{name}, mode {mode}: exit code and characters printed;"
+                            f" stderr: {run.stderr}",
+                        )
+                        if code:
+                            self.assertIn(
+                                f"is {release_notes.LIMIT + 1} characters", run.stderr
+                            )
+                            self.assertIn(f"at most {release_notes.LIMIT}", run.stderr)
+
+    def test_check_mode_passes_a_section_without_entries(self):
+        with tempfile.TemporaryDirectory() as directory:
+            changelog = pathlib.Path(directory) / "CHANGELOG.md"
+            changelog.write_text("## [Unreleased]\n\n### Added\n\n", encoding="utf-8")
+            run = subprocess.run(
+                [sys.executable, str(SCRIPT), "--check", str(changelog), "Unreleased"],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(
+                (run.returncode, run.stdout, run.stderr),
+                (0, "", ""),
+                "an empty skeleton under --check: exit code, stdout, stderr",
+            )
 
 
 if __name__ == "__main__":
