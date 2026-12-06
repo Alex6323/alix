@@ -82,7 +82,7 @@ then grade yourself
 ## Reveal this answer, hide it again, then bring it back. What is hiding for?
 Producing the answer yourself after you could not, with it out of sight. The grade stays the one your first attempt earned.
 > [!NOTE]
-> On the phone, tap Hide in the bar under the card and the sheet itself
+> On the phone, tap Hide in the bar under the card, and Close on the sheet
 > to bring the answer back. On the web, press `h` or click the answer; the
 > corner marker says what the next press does, and a choice pick, a typed
 > check and a sketch have nothing to hide there.

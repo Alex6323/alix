@@ -423,6 +423,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   second tap on Hide, or a tap on the card, fills them again. Other cards
   keep the Hide sheet.
 
+- Phone: the Hide sheet has a "Close" button at its bottom edge, like the
+  Source sheet. A tap on the sheet or on the question above it no longer
+  brings the answer back; "Close" or a swipe down does.
+
 - Phone, a trial: once the answer shows, "Missed it", "Partly" and "Got it"
   come first, as three equal buttons in the place of the bar under the card.
   A tap on a grade no longer ends the card: the bar's glyphs come back, a

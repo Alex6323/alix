@@ -217,7 +217,8 @@ failing to: a sheet
 rises from the answer's top edge to the bottom of the screen while the
 question stays in view. On a choice card it covers the options, on a typed
 check your text and its correction, on a drawing card the sketch and the
-answer. A tap on the sheet, or a swipe down, brings the answer back. A
+answer. **Close** at the sheet's bottom edge, or a swipe down, brings the
+answer back; a tap anywhere else leaves the sheet up. A
 cloze card shows its answer inside its sentence, so there **Hide** opens no
 sheet: the blanks look as they did before the answer, anything revealed
 under the sentence goes too, and a second tap on **Hide** or a tap on the

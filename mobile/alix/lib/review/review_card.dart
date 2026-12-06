@@ -3104,6 +3104,7 @@ Future<void> showHideSheet(
   return showModalBottomSheet<void>(
     context: answerContext,
     isScrollControlled: true,
+    isDismissible: view != ReviewAnswerSheetView.hide,
     barrierColor: Colors.transparent,
     backgroundColor: Color.alphaBlend(
       theme.alix.line,
@@ -3118,8 +3119,8 @@ Future<void> showHideSheet(
 }
 
 /// One sheet over a revealed answer, in one of two views. Hide covers the
-/// answer from its top edge down for a self-test and closes on a tap; Source
-/// shows the card's citations from the top bar down.
+/// answer from its top edge down for a self-test; Source shows the card's
+/// citations from the top bar down.
 class HideSheet extends StatelessWidget {
   const HideSheet({
     super.key,
@@ -3140,23 +3141,23 @@ class HideSheet extends StatelessWidget {
     return GestureDetector(
       key: const ValueKey('hide-sheet'),
       behavior: HitTestBehavior.opaque,
-      onTap: hiding ? () => Navigator.of(context).pop() : null,
       child: SizedBox(
         height: height,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(8, 8, 8, 20),
           child: Column(
             children: [
-              SizedBox(
-                key: const ValueKey('answer-sheet-header'),
-                height: 48,
-                child: Center(
-                  child: Text(
-                    hiding ? 'Hide' : 'Source',
-                    style: theme.textTheme.titleMedium,
+              if (height >= _hideSheetLeastHeight)
+                SizedBox(
+                  key: const ValueKey('answer-sheet-header'),
+                  height: 48,
+                  child: Center(
+                    child: Text(
+                      hiding ? 'Hide' : 'Source',
+                      style: theme.textTheme.titleMedium,
+                    ),
                   ),
                 ),
-              ),
               Expanded(
                 child: hiding
                     ? Center(
@@ -3165,22 +3166,21 @@ class HideSheet extends StatelessWidget {
                           Icons.visibility_off_outlined,
                           size: 40,
                           color: tokens.dim,
-                          semanticLabel: 'Answer hidden, tap to show it',
+                          semanticLabel: 'Answer hidden',
                         ),
                       )
                     : _SourceSheet(citations: citations),
               ),
-              if (!hiding)
-                SizedBox(
-                  width: double.infinity,
-                  height: 48,
-                  child: TextButton(
-                    key: const ValueKey('hide-sheet-close'),
-                    onPressed: () => Navigator.of(context).pop(),
-                    style: TextButton.styleFrom(foregroundColor: tokens.dim),
-                    child: const Text('Close'),
-                  ),
+              SizedBox(
+                width: double.infinity,
+                height: 48,
+                child: TextButton(
+                  key: const ValueKey('hide-sheet-close'),
+                  onPressed: () => Navigator.of(context).pop(),
+                  style: TextButton.styleFrom(foregroundColor: tokens.dim),
+                  child: const Text('Close'),
                 ),
+              ),
             ],
           ),
         ),

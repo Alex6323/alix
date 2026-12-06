@@ -192,14 +192,45 @@ void main() {
         findsNothing,
         reason: 'the sheet does not show the answer',
       );
-      expect(_hideClose, findsNothing, reason: 'the Hide view has no close mark');
+      final close = tester.getRect(_hideClose);
+      expect(
+        [sheet.bottom - close.bottom <= 24, close.width >= sheet.width - 32, close.height >= 48],
+        [true, true, true],
+        reason: 'Close spans the sheet\'s bottom edge: sheet $sheet, button $close',
+      );
+      expect(
+        find.descendant(of: _hideClose, matching: find.text('Close')),
+        findsOneWidget,
+        reason: 'the close button is labelled',
+      );
 
-      await tester.tapAt(sheet.bottomLeft + const Offset(30, -40));
+      for (final (where, point) in [
+        ('the sheet', sheet.center),
+        ('the sheet\'s header', sheet.topCenter + const Offset(0, 30)),
+        ('the question above the sheet', question.center),
+      ]) {
+        await tester.tapAt(point);
+        await tester.pumpAndSettle();
+        expect(_hideSheet, findsOneWidget, reason: 'a tap on $where leaves the sheet up');
+      }
+
+      await tester.tap(_hideClose);
       await tester.pumpAndSettle();
-      expect(_hideSheet, findsNothing, reason: 'a tap on the sheet dismissed it');
+      expect(_hideSheet, findsNothing, reason: 'Close dismissed the sheet');
       expect(find.text(_line1), findsOneWidget, reason: 'the answer shows again');
     },
   );
+
+  testWidgets('a swipe down on the hide sheet shows the answer again', (tester) async {
+    await _pump(tester);
+    await tester.tap(find.text('Partly'));
+    await tester.pump();
+    await tester.tap(_barHide);
+    await tester.pumpAndSettle();
+    await tester.fling(_hideSheet, const Offset(0, 300), 1500);
+    await tester.pumpAndSettle();
+    expect(_hideSheet, findsNothing, reason: 'the swipe dismissed the sheet');
+  });
 
   testWidgets('a tap on the revealed answer does nothing', (tester) async {
     await _pump(tester);
