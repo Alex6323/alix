@@ -133,6 +133,9 @@ A cloze card hides one span of the sentence on its own `## ` line.
 A cloze card has no answer section: no answer lines and no `---`. Each
 `<!-- blank: span hidden="..." -->` line makes one card that asks that
 span, so two lines on one sentence make two cards asking different words.
+While one span is asked, the sentence's other spans stay hidden too. Read
+the sentence with every span removed: if what is left no longer tells which
+words are wanted, hide fewer spans or write one sentence per span.
 If the hidden text occurs more than once in the sentence, add
 `occurrence=2` (counted from 1) to pick which, as in
 `<!-- blank: span hidden="ACK" occurrence=2 -->`. A note goes below the blank
