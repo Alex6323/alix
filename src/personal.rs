@@ -80,9 +80,18 @@ pub fn read(deck_path: &Path, subject: &str) -> Personal {
             .cards
             .into_iter()
             .filter(|parsed| parsed.card.id().is_some())
-            .map(|parsed| ParsedSidecarCard {
-                topic_line: file_line(parsed.topic_line),
-                ..parsed
+            .flat_map(|parsed| {
+                let topic_line = file_line(parsed.topic_line);
+                let topic_id = parsed.topic_id;
+                let direction = parsed.card.direction.unwrap_or_default();
+                parsed
+                    .card
+                    .in_direction(direction)
+                    .map(move |card| ParsedSidecarCard {
+                        card,
+                        topic_id: topic_id.clone(),
+                        topic_line,
+                    })
             })
             .collect(),
         notes: crate::parser::notes(&text),

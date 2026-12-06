@@ -786,7 +786,9 @@ Two kinds of block live there, in any order:
   before it naming the deck topic the card belongs to: a `# ` topic's id, or
   the deck's own id for the cards before the first `# ` heading. It joins the
   session after the deck's own cards and is drilled and scheduled like any
-  other, but it does not count toward the deck's card count. A card with no
+  other, but it does not count toward the deck's card count. A
+  `<!-- direction: -->` line on the card works as it does in a deck; the
+  deck's own frontmatter `direction:` does not reach it. A card with no
   topic line, a topic line anywhere but directly before the id line, or a
   second topic line is skipped on its own (the other cards still load, and
   the skipped card keeps its progress), with a warning when the deck opens

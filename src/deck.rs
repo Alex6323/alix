@@ -220,21 +220,7 @@ impl Deck {
             let mut card = card;
             card.sampling = card.sampling.or(settings.sampling);
             let direction = card.direction.or(settings.direction).unwrap_or_default();
-            // Keying on the region (not direction) stops a deck-wide "both" from
-            // reversing region cards.
-            if card.is_blank_card() || direction == Direction::Forward {
-                expanded.push(card);
-            } else {
-                let reversed = card.reversed();
-                match direction {
-                    Direction::Reverse => expanded.push(reversed),
-                    Direction::Both => {
-                        expanded.push(card);
-                        expanded.push(reversed);
-                    }
-                    Direction::Forward => unreachable!("handled above"),
-                }
-            }
+            expanded.extend(card.in_direction(direction));
         }
         let cards = expanded;
         let mut load_warnings = load_warnings;

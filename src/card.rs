@@ -378,6 +378,14 @@ impl Card {
             .unwrap_or(&self.front)
     }
 
+    pub fn in_direction(self, direction: Direction) -> impl Iterator<Item = Card> {
+        // A region card is never reversed, whatever the deck-wide direction.
+        let reversed =
+            (!self.is_blank_card() && direction != Direction::Forward).then(|| self.reversed());
+        let forward = (reversed.is_none() || direction == Direction::Both).then_some(self);
+        forward.into_iter().chain(reversed)
+    }
+
     pub fn reversed(&self) -> Card {
         let back = self.back.join("\n");
         let mut card = Card::plain(

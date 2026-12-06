@@ -1013,6 +1013,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- A card in your personal file that carries `<!-- direction: both -->` or
+  `<!-- direction: reverse -->` is reviewed in that direction, as a deck card
+  is. It used to be served forward only: the reversed half never reached
+  review, the walk, or the phone. A deck's own frontmatter `direction:` still
+  does not apply to personal cards.
+
 - A personal card (made by the tutor or by an exam's remediation) shows the
   context of the topic it belongs to, on the web and on the phone. Context
   used to be switched off on every personal card, and such a card never

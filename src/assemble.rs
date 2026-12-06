@@ -215,7 +215,10 @@ pub fn bind_personal(
     let mut cards = Vec::with_capacity(parsed.len());
     for (k, parsed) in parsed.into_iter().enumerate() {
         let mut card = parsed.card;
-        card.line = PERSONAL_LINE_BASE + k;
+        card.line = cards
+            .last()
+            .filter(|forward: &&Card| card.reversed && forward.token == card.token)
+            .map_or(PERSONAL_LINE_BASE + k, |forward| forward.line);
         card.subject = Arc::clone(subject);
         card.deck_id = Arc::clone(deck_id);
         let named = parsed.topic_id.as_str();
@@ -2677,6 +2680,105 @@ it reads line two\n\
                 flags.as_slice(),
                 "walk over {ids:?}: a topic opens on its first card, personal or authored"
             );
+        }
+    }
+
+    #[test]
+    fn a_personal_both_directions_card_keeps_both_items_and_their_topic_context() {
+        let rows: [(&str, &str, &str, &[&str]); 3] = [
+            (
+                "both",
+                "",
+                "<!-- direction: both -->\n",
+                &["card-p1", "card-p1-r"],
+            ),
+            (
+                "reverse",
+                "",
+                "<!-- direction: reverse -->\n",
+                &["card-p1-r"],
+            ),
+            ("deck-wide both", "direction: both\n", "", &["card-p1"]),
+        ];
+        for (direction, deck_wide, directive, expected) in rows {
+            let dir = tempfile::tempdir().unwrap();
+            let path = dir.path().join("d.md");
+            std::fs::write(
+                &path,
+                format!(
+                    "---\nid: \"deck-d\"\n{deck_wide}---\n\
+                     # B\nprose of b\n<!-- id: topic-b -->\n\n## b\nx\n<!-- id: card-b1 -->\n"
+                ),
+            )
+            .unwrap();
+            crate::personal::append_cards(
+                &path,
+                "deck-d",
+                &format!(
+                    "## hund\ndog\n{directive}\
+                     <!-- topic: topic-b -->\n<!-- id: card-p1 -->\n\n\
+                     ## after\nx\n<!-- topic: topic-b -->\n<!-- id: card-p2 -->\n"
+                ),
+            )
+            .unwrap();
+            crate::personal::append_note(&path, "deck-d", "card-p2", &["mine".to_string()])
+                .unwrap();
+            let deck = Deck::load(&path).unwrap();
+            let topic = vec!["B".to_string(), "prose of b".to_string()];
+            assert_eq!(
+                topic, deck.cards[0].topic_context,
+                "{direction}: precondition, the authored card carries B's heading and prose"
+            );
+
+            let tutor = tutor_deck(&path, &test_config()).unwrap();
+            let loaders: [(&str, Vec<Card>); 2] = [
+                ("personal_cards", personal_cards(&deck).cards),
+                ("tutor_deck", tutor.cards[tutor.authored_len..].to_vec()),
+            ];
+            for (loader, cards) in loaders {
+                let (halves, after) = cards.split_at(cards.len() - 1);
+                assert_eq!(
+                    expected
+                        .iter()
+                        .map(|id| Some(id.to_string()))
+                        .collect::<Vec<_>>(),
+                    halves.iter().map(Card::id).collect::<Vec<_>>(),
+                    "{direction}, {loader}: the personal card is expanded like an authored one"
+                );
+                for half in halves {
+                    assert_eq!(
+                        topic,
+                        half.topic_context,
+                        "{direction}, {loader}: {:?} carries its topic's context",
+                        half.id()
+                    );
+                    assert_eq!(
+                        halves[0].line,
+                        half.line,
+                        "{direction}, {loader}: {:?} is a sibling of the block's first item",
+                        half.id()
+                    );
+                }
+                assert_eq!(
+                    Some("card-p2".to_string()),
+                    after[0].id(),
+                    "{direction}, {loader}: the next block follows the expanded one"
+                );
+                assert_ne!(
+                    halves[0].line, after[0].line,
+                    "{direction}, {loader}: the next block is not a sibling of the expanded one"
+                );
+                if loader == "tutor_deck" {
+                    assert_eq!(
+                        (0, vec![crate::card::Note::plain("mine".to_string())]),
+                        (
+                            halves.iter().map(|half| half.notes.len()).sum::<usize>(),
+                            after[0].notes.clone()
+                        ),
+                        "{direction}: a note addressed to the next block lands on it alone"
+                    );
+                }
+            }
         }
     }
 
