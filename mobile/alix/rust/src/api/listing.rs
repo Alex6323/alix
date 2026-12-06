@@ -284,7 +284,7 @@ mod tests {
             .iter()
             .map(|r| (r.title.as_str(), r.is_workspace, r.due))
             .collect();
-        assert_eq!(titles, [("Loose", false, true), ("Ws", true, true)]);
+        assert_eq!(titles, [("Ws", true, true), ("Loose", false, true)]);
 
         let members = list_members(root.to_string_lossy().into_owned(),
             root.join("ws").to_string_lossy().into_owned(),
