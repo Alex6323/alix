@@ -232,7 +232,8 @@ Widget diagramWidget(ReviewDiagramModel unit, {required bool answered}) {
         File(unit.src),
         width: unit.width.toDouble(),
         fit: BoxFit.scaleDown,
-        errorBuilder: (_, _, _) => const SizedBox.shrink(),
+        errorBuilder: (_, _, _) =>
+            PictureMissing(height: unit.height.toDouble()),
       ),
     );
   }

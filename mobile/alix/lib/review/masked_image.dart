@@ -4,6 +4,34 @@ import 'package:flutter/material.dart';
 
 import 'package:alix_mobile/review/mask_geometry.dart';
 import 'package:alix_mobile/review/review_models.dart';
+import 'package:alix_mobile/theme.dart';
+
+class PictureMissing extends StatelessWidget {
+  const PictureMissing({super.key, required this.height});
+
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = Theme.of(context).alix;
+    return SizedBox(
+      height: height.clamp(48.0, 180.0),
+      child: Center(
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.broken_image_outlined, size: 18, color: tokens.dim),
+            const SizedBox(width: 8),
+            Text(
+              'Picture missing',
+              style: TextStyle(fontSize: 14, color: tokens.dim),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
 
 /// A card image drawn with its region masks (ADR 0034), sharing the web
 /// clients' vocabulary: the asked region shows the blank glyph, a sibling
@@ -39,6 +67,7 @@ class _MaskedCardImageState extends State<MaskedCardImage> {
   ImageStreamListener? _listener;
   ImageInfo? _info;
   bool _reported = false;
+  bool _failed = false;
 
   @override
   void initState() {
@@ -53,6 +82,7 @@ class _MaskedCardImageState extends State<MaskedCardImage> {
       // The old card's pixels must not paint under the new card's masks:
       // back to the empty pre-size state until the new source resolves.
       _reported = false;
+      _failed = false;
       _info?.dispose();
       _info = null;
       _resolve();
@@ -85,6 +115,8 @@ class _MaskedCardImageState extends State<MaskedCardImage> {
         });
       }
       _checkAskedGone(info.image);
+    }, onError: (_, _) {
+      if (mounted) setState(() => _failed = true);
     });
     _stream = stream;
     _listener = listener;
@@ -124,6 +156,7 @@ class _MaskedCardImageState extends State<MaskedCardImage> {
 
   @override
   Widget build(BuildContext context) {
+    if (_failed) return PictureMissing(height: widget.height);
     final info = _info;
     // Nothing renders until the source's size is known; a broken pre-load
     // state would place masks over nothing.

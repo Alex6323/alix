@@ -641,7 +641,12 @@ class ReviewCardView extends StatelessWidget {
     bool answered,
   ) {
     if (image.regions.isEmpty && image.crop == null) {
-      return Image.file(File(image.src), height: 180, semanticLabel: image.alt);
+      return Image.file(
+        File(image.src),
+        height: 180,
+        semanticLabel: image.alt,
+        errorBuilder: (_, _, _) => const PictureMissing(height: 180),
+      );
     }
     return MaskedCardImage(
       provider: FileImage(File(image.src)),

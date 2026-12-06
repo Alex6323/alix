@@ -210,6 +210,8 @@ Because the paths are ordinary
 Markdown, such a deck renders identically in the web app and in any Markdown
 viewer that opens the file directly (GitHub, Obsidian, a plain preview pane).
 `alix doctor` warns about an image file it can't find, but doesn't fail on it.
+The mobile app shows "Picture missing" in the place of a picture it cannot
+load.
 
 Inside a [workspace](08-workspaces.md) the base is the **workspace root**, the
 folder holding `alix.toml`, not the `decks/` folder the member sits in. So a

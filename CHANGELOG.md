@@ -1329,6 +1329,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Mobile: a card picture that cannot be loaded says "Picture missing" in its
+  place. The card used to keep the picture's room and draw nothing, and a
+  masked picture or a diagram vanished without a word. The alt text is not
+  shown there, since it can give the answer away.
+
 - The tutorial and the manual no longer describe Hide as a second try before the
   grade. Hide is for producing an answer yourself after you could not; the grade
   stays the one the first attempt earned.
