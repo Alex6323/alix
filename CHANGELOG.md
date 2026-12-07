@@ -8,6 +8,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+### Changed
+
+### Fixed
+
+## [0.9.0] - 2026-12-07
+
+### Added
+
 - `GET /api/version` gains `host`, the serving machine's hostname without
   its domain.
 
@@ -141,7 +149,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `POST /api/tutorial` opens it, and `WalkDto.tutorial` marks it.
 
 - The build's git commit, `-dirty` when built from uncommitted changes:
-  `alix --version` prints it (`alix 0.8.0 (c152742caa38)`), and the server's
+  `alix --version` prints it (`alix 0.9.0 (c152742caa38)`), and the server's
   startup banner, its log, the bug report, and `GET /api/version` (`commit`)
   carry it. A build without a git checkout shows the version alone.
 
@@ -268,6 +276,28 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   sources (`alix deck source add`); a reference URL belongs in `link:`.
 
 ### Changed
+
+- Breaking: every `/api/*` request that carries an `Origin` header is refused
+  with 403 (`{"error":"foreign origin"}`) unless that header names the
+  request's own `Host`. Before, a page on another website could act on a
+  local alix through your browser, up to removing a deck. The served web
+  apps and clients that send no `Origin` (the phone app, curl) are
+  unaffected. A reverse proxy must forward the `Host` header, or the web
+  app's requests are refused. DNS rebinding against a server without a token
+  is not covered; launch with `--token` to require one (ADR 0068).
+
+- `alix workspace generate` plans carry no `@source:` line per item. The
+  planning prompt asks only for each item's kind, title, and `requires:`.
+  Each deck's sources still come from the files its cards were written
+  from.
+
+- Passing a deck file to `alix` reports that the path is a deck file and
+  that `alix` serves a decks folder or a workspace, with the same two
+  remedies (run `alix` and pick the deck, or serve its folder).
+
+- Selecting more than one deck for review or browse reports `review one
+  deck at a time` or `browse one deck at a time`, without the trailing
+  parenthetical.
 
 - Deck-authoring guide: a front that refers to a label or running example
   introduced only by its topic's prose puts `(see context)` right after the
@@ -404,12 +434,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   instead of repeating earlier misses first.
 
 - Review and walk keep the action (Reveal, Check, Submit) at the center of
-  the bottom bar whatever else the card offers: **Context** takes a fixed
-  slot on its left and **Hint** one on its right, and an absent one leaves
-  its slot blank, on the phone and in the browser. On the phone the three
-  grade buttons have equal widths, centered as a group, and **Ask** is a
-  speech-bubble button at their right. With large text, side chips move to
-  a line of their own and the grade buttons stack, at full size; a browser
+  the bottom bar whatever else the card offers: in the browser **Context**
+  takes a fixed slot on its left and **Hint** one on its right, and an absent
+  one leaves its slot blank. On the phone the three grade buttons have equal
+  widths and stack, at full size, when they do not fit one row; a browser
   narrower than 640px wraps the bar as before.
 
 - The line between a review card's question and answer is now solid and
@@ -420,7 +448,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   it, on the phone and in the browser; it no longer sits vertically centered
   and shifts upward when the answer and note appear.
 
-- Phone: the **Take exam** hint reads "graded by your paired desktop", like
+- Phone: the **Take exam** hint reads "graded by your paired server", like
   **Generate exam**, and the Support row reads "Support Alix" (also on the
   site).
 
@@ -481,8 +509,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   invalid input.
 
 - A deck's frozen exam sources travel with it: `alix deck copy|move|remove|
-  restore`, `alix workspace remove`, paired sync, a workspace update, and
-  `alix explore` merging carry or remove `sources/deck-<token>/` exactly as
+  restore`, removing a workspace in the web app, paired sync, a workspace
+  update, and `alix workspace generate` merging carry or remove
+  `sources/deck-<token>/` exactly as
   they do the deck's assets, and every landing verifies the copies before the
   deck is written. The machine-local roots file
   `sources/deck-<token>/manifest.local.toml` never leaves the machine: share,
@@ -690,9 +719,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   in the middle of the card. `CardDto` gains `hole_steps`.
 
 - Review: **Skip** leaves the web's bottom row and moves into the ☰ menu as
-  **Skip card**, and the phone gains the same **Skip card** in a new ⋮ menu in
-  the review header (it had no way to skip). The row before the answer reads
-  Context, the main button, then Hint, on both.
+  **Skip card**, and the phone gains **Skip** in the bar under the card (it
+  had no way to skip). The web's row before the answer reads Context, the
+  main button, then Hint.
 
 - Breaking: a topic now runs to the next `#` heading and nothing else ends it: a
   `#`
@@ -704,14 +733,16 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - A card's topic context (its `#` heading and the prose under it) no longer
   shows on the card face. It opens as a sheet that slides up from the bottom
-  of the page, takes only the room its prose needs, and carries a `×` in its
-  top-right corner; a click on the dimmed page, `c` or Escape (web) and a
-  swipe down (phone) also close it. Until the answer shows, a quiet
-  **Context** chip opens it: in the bottom row on the web (also `c` and the
-  review menu's **Context** entry), left of Reveal on the phone. The first
-  card ever introduced from a topic opens the sheet by itself, once; review
-  state marks that card (`topic_first`), and a topic with any progress stays
-  quiet in later sittings.
+  of the page and takes only the room its prose needs. On the web it carries
+  a `×` in its top-right corner, and a click on the dimmed page, `c` or
+  Escape also close it; until the answer shows, a quiet **Context** chip in
+  the bottom row opens it (also `c` and the review menu's **Context**
+  entry), and the first card ever introduced from a topic opens the sheet by
+  itself, once. On the phone **Context** in the bar under the card opens it,
+  **Close** or a swipe down closes it, and a topic met for the first time is
+  shown once as a page in the card's place. Review state marks that card
+  (`topic_first`), and a topic with any progress stays quiet in later
+  sittings.
 
 - A long inline code run wraps after its punctuation (`::`, `.`, `(`, `/`
   and the like) on the web, the children's page and the phone, instead of
@@ -731,9 +762,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   On the web, `h` or a click on the answer lays a cover with an eye-off glyph
   over it and hides the note; on a cited card the hide marker sits beside
   the source marker, and a click on the answer hides it rather than swapping
-  in the source (the marker and `s` still do). On the phone, a tap on the
-  answer hides it under a **Hide** sheet that rises from the answer's top
-  edge, leaving the question in view; its close mark shows the answer again.
+  in the source (the marker and `s` still do). On the phone, **Hide** in the
+  bar under the card covers it with a sheet that rises from the answer's top
+  edge, leaving the question in view; **Close** or a swipe down shows the
+  answer again.
 
 - Question and answer prose on the web and on the phone is left-aligned
   inside a block that shrinks to its content and is centred in the card: a
@@ -743,13 +775,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   line by line and set the answer at the column's left edge. A note stays
   left-aligned at the full column width.
 
-- The note region sits at the bottom of the card, directly above the buttons,
-  sized to its content, on the web and on the phone alike: a long note takes
-  room from the answer down to a third of the card, past which the note
-  scrolls inside its own region. The web's fixed 30% note cap and the phone's
-  single scrolling column (the note following the answer) are gone; the
-  phone's question, answer and note are now three regions that scroll on
-  their own.
+- On the web the note region sits at the bottom of the card, directly above
+  the buttons, sized to its content: a long note takes room from the answer
+  down to a third of the card, past which the note scrolls inside its own
+  region; the fixed 30% note cap is gone. On the phone the note leaves the
+  card: **Notes** in the bar under the card opens it in a sheet, and the
+  question and the answer are two regions that scroll on their own.
 
 - The deck generator and the manual's card-shape guide now name select-all
   cards (`choices: multiple`) for material where several items share a
@@ -815,9 +846,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   card's first locator whose key names a local root; a card with no such
   locator browses no `cite:` root. A URL root is never browsed.
 
-- The web apps and the mobile app draw every unrevealed cloze blank as an empty
-  outlined pill of one fixed width, asked or hidden, so the gap never hints at
-  the answer's length; the asked pill carries a faint accent fill, and a
+- The web apps draw every unrevealed cloze blank as an empty outlined pill of
+  one fixed width, asked or hidden, so the gap never hints at the answer's
+  length; on the phone a blank in a sentence is as wide as the word it hides,
+  at least eight characters. The asked pill carries a faint accent fill, and a
   hidden sibling's pill is muted and dashed, so the two differ without colour.
   Reveal fills the card's own blanks in the question itself, highlighted in the
   accent colour, and no separate answer area repeats them. A `reveal: line`
@@ -987,7 +1019,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   unreadable `assets/` root, which share and sync refuse, as an error.
 
 - A paired phone's sync cycle pulls only the entries whose files changed
-  since its last pull: `GET /api/sync/entries` carries a per-entry `digest`
+  since its last pull: `GET /api/sync/entries` carries a per-entry `fingerprint`
   over the pull manifest's file rows, and the phone compares it with the
   manifest it holds. A pull that lands keeps the modification time of every
   file whose bytes did not change, so the picker re-parses only what the
@@ -1012,6 +1044,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   characters before the server binds; minted tokens are unaffected.
 
 ### Fixed
+
+- `/api/select`, `/api/browse`, `/api/deck-drawer`, `/api/grade`,
+  `/api/walk/grade`, and `/api/trace/grade` read their body through a
+  256 KiB cap. They kept reading for as long as
+  a client kept sending.
 
 - A topic you first met through a card in your personal file is no longer
   introduced a second time. When such a card was the only one of its topic you
@@ -1364,6 +1401,54 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   text around the fault. The retry reason used to start with a copy of the
   reply, so its size cap cut the complaint off and the model was told nothing
   about what to correct.
+
+### Release gates
+
+- Recovery drill, 2026-12-07, Linux only, one file system, against the
+  release candidate. Run: a forced kill at a random moment during a grade,
+  a workspace reset, a deck move and a deck remove (250 trials each), and a
+  progress document cut short, altered by one byte, and emptied. No trial
+  left an unreadable progress document, and a damaged one was reported by
+  name and never overwritten. A killed deck move can leave the deck in both
+  workspaces, which `alix doctor` does not report. Not run: a full disk, an
+  operating-system restart, a progress document without read permission,
+  an interrupted sync or workspace update, and every injection on macOS
+  and Windows.
+
+- The removal of the build plan's `@source:` line was checked with one
+  real `alix workspace generate` run on a small source: three items were
+  planned and built, every locator resolved, and `alix doctor` passed. All
+  three items were traces; a deck item built without that line was not
+  exercised.
+
+- The semantic documentation audit (`make docs-audit`) did not reach a clean
+  sample. Five rounds ran on the candidate; every round reported findings,
+  every finding outside the pictures was verified against the code and
+  fixed, and the rounds stopped after the first one without a P0 or P1.
+  The fifth round's findings were fixed without a rerun, so those edits,
+  this section, and the calibration record went out unaudited. Two findings
+  of the audit were faults in the server and were fixed in code: the
+  uncapped request bodies and the foreign-origin requests listed above.
+
+- The site's carousel pictures, the slide pictures, and the example pictures
+  under `docs/examples/` predate this release and show controls it changed
+  (the Skip chip, "Ask tutor", the exam's results page). They are re-taken
+  for the next release. The README's three pictures are current.
+
+- The old-format audit (`make old-format-audit`) is a sampler too. It
+  passed on its fifth round; a sixth, run after the server fixes, found two
+  more code paths and a test name, since removed or renamed. No round
+  followed that last fix.
+
+- Grader calibration (`make calibrate`) passed on the candidate, 15 tests
+  over Claude, Codex and Copilot; its matrix is stored under
+  `docs/release-records/`. The card-shape evaluation (`make shape-eval`)
+  passed, 6 tests, on the final authoring guide.
+
+- The foreign-origin refusal was proven with raw requests against a real
+  server and the browser test suite still passes; no test drives a real
+  browser from a second site. DNS rebinding against a server without a
+  token is a known open gap.
 
 ## [0.8.0] - 2026-09-02
 
@@ -2180,7 +2265,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   without ever answering. Revealing an answer no longer records anything:
   `POST /api/reveal` is removed, and revealing then leaving meets the card as
   new next sitting, reversing the earlier reveal-counts-as-encounter
-  behaviour on Alex's ruling that only the Seen acknowledgment introduces a
+  behaviour on the ruling that only the Seen acknowledgment introduces a
   card. The whole "acquire" vocabulary is renamed to "introduction"
   (`/api/acquire` → `/api/introduce`, `StateDto` `acquire`/`acquired` →
   `introducing`/`introduced`, config `acquire_cooldown` →
@@ -3844,7 +3929,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - the deck listing was quadratic in collection size (each loose deck probed its
   parent folder as a workspace, and that probe read every sibling deck); a
-  325-deck folder took seconds per listing, now milliseconds
+  folder of a few hundred decks took seconds per listing, now milliseconds
 
 - **The session summary no longer reads all zeros after a first pass.** A
   fresh deck's first sitting is acquire-only (attempt-first exposure, no

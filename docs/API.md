@@ -47,7 +47,7 @@ so is every client.
   one decks folder with its own state (`--lan --port <p>` per instance). Each
   instance is its own host/port/token triple to pair against.
 - `GET /api/version` →
-  `{"version":"0.8.0","commit":"c152742caa38","root_id":"root-00000000000000000000000000","profile":"study","host":"study-box"}`
+  `{"version":"0.9.0","commit":"c152742caa38","root_id":"root-00000000000000000000000000","profile":"study","host":"study-box"}`
   is the cheap "am I talking to alix, and which served folder" check. `profile`
   names the launch profile serving this root, and is `null` when the server was
   started any other way (an explicit config path, a scoped folder, the default
