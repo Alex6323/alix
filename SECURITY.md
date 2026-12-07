@@ -57,8 +57,10 @@ Alix is local-first, but some optional features cross trust boundaries:
   card content, cited excerpts, fetched public sources, or explicitly granted
   local source context to that provider;
 - a `source` citation identifies evidence but does not activate Alix's
-  live-source grant; `[ask] source_access = true` also requires a declared
-  deck or workspace `exam`;
+  live-source grant; that grant is `[ask] source_access = true`, and a
+  workspace's `alix.toml` can set `source_access` for its own decks in
+  either direction, so inspect a received workspace's manifest before
+  using AI on it;
 - each per-deck progress document supports one active writer; independently
   owned decks may be written on different devices, but synchronization conflict
   warnings are not authentication or a same-deck merge protocol; and
