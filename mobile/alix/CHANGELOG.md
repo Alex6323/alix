@@ -7,6 +7,8 @@ Release notes, so a release without its section fails loud.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-07
+
 ### Added
 
 - The menu's **Tutorial**, and a **Tutorial** button on an empty deck list,
@@ -46,7 +48,8 @@ Release notes, so a release without its section fails loud.
   the phone's own decks and the pulled desktop copy. Deck rows no longer show
   a placeholder icon.
 
-- The phone can walk a deck: **Walk** in a deck's launch sheet. Walk answers are graded and hints open as on the web.
+- The phone can walk a deck: **Walk** in a deck's launch sheet. Walk answers
+  are graded and hints open as on the web.
 
 - The phone can cram. The launch sheet (below) starts with a **Cram** switch
   above the three depths: switch it on, then pick a depth. Cram belongs to

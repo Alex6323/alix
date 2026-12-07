@@ -1,0 +1,6 @@
+The phone syncs decks and progress with a paired desktop alix on your
+local network; the shared-folder decks root is gone. New on the phone:
+Walk and Cram from a deck's launch sheet, an exam that stays open when you
+leave it or restart the app, a card's cited source, draw cards, and
+Notes, Context, Hide and Hint in a bar under the card. A fresh install
+starts empty; the tutorial is in the menu.
