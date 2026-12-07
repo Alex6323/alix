@@ -45,6 +45,11 @@ code never recognizes an old format. Concretely, a violation is ANY of:
   (2026-08-03). The `contains()` strings such guards must quote are
   sanctioned. Test identifiers should still describe the current
   behavior rather than naming the old format.
+- `alix doctor`'s warning for an initialized deck at a workspace's root
+  ("workspace decks belong in `decks/`; this file is not discovered",
+  from `workspace::misplaced_deck_files`): it states the current layout
+  rule for a file a user can place there today, and stays by the
+  maintainer's explicit ruling (2026-12-07).
 - Version pins and format-version checks of the current design
   (`format-version: 1` is current, not compat).
 - Prose history in ADRs and the changelog. The book and other user docs
