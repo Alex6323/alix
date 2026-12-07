@@ -612,9 +612,7 @@ fn a_deck_file_argument_errors_with_a_picker_pointer() {
 }
 
 #[test]
-fn the_review_subcommand_is_gone() {
-    // `alix review x.md` now parses as a launcher path plus an unexpected
-    // extra positional — the subcommand no longer exists.
+fn alix_review_is_not_a_command() {
     let out = alix(&["review", "x.md"]);
     assert!(
         !out.status.success(),
@@ -3565,11 +3563,7 @@ fn undersized_local_source_proceeds_without_yes() {
 }
 
 #[test]
-fn a_populated_workspace_no_longer_blocks_the_build() {
-    // A populated `--workspace` used to bail before exploring (added, then
-    // reverted the same day, once staging-then-merge landed): the build now
-    // always stages and merges, so a populated destination must never stop
-    // the run before it even reaches exploration/the backend.
+fn a_populated_workspace_does_not_block_the_build() {
     let dir = TempDir::new().unwrap();
     let src = dir.path().join("src");
     std::fs::create_dir_all(&src).unwrap();
