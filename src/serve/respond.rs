@@ -39,6 +39,18 @@ pub(super) fn is_authorized(
     presented.is_some_and(|p| ct_eq(p.as_bytes(), token.as_bytes()))
 }
 
+// Scheme-blind: a TLS proxy that forwards `Host` serves the page as https.
+pub(super) fn is_same_origin(origin: Option<&str>, host: Option<&str>) -> bool {
+    let Some(origin) = origin else { return true };
+    let authority = origin
+        .strip_prefix("http://")
+        .or_else(|| origin.strip_prefix("https://"));
+    match (authority, host) {
+        (Some(authority), Some(host)) => authority.eq_ignore_ascii_case(host),
+        _ => false,
+    }
+}
+
 // Constant-time so checking the pairing token doesn't leak it through
 // timing. Length is not secret, so an early mismatch return is safe.
 pub(super) fn ct_eq(a: &[u8], b: &[u8]) -> bool {

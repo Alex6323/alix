@@ -7679,6 +7679,16 @@ const POST_ROUTE_BODY_LIMITS: &[(&str, BodyLimit)] = &[
     ("/api/remote/generate/close", BodyLimit::None),
 ];
 
+/// A share request that gets through must not start the real transfer tool.
+fn without_a_transfer_tool<R>(path: &str, send: impl FnOnce() -> R) -> R {
+    if path == "/api/share" {
+        let no_tools = TempDir::new().unwrap();
+        with_empty_path(no_tools.path(), send)
+    } else {
+        send()
+    }
+}
+
 fn serve_source(file: &str) -> String {
     std::fs::read_to_string(
         Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -7762,7 +7772,6 @@ fn law_every_post_route_answers_a_body_past_its_cap_without_reading_on() {
         ("X-Alix-Root", root_id.as_str()),
         ("X-Alix-Pulled-Revision", "none"),
     ];
-    let no_tools = TempDir::new().unwrap();
     let mut failures = Vec::new();
     for (path, limit) in POST_ROUTE_BODY_LIMITS {
         let (cap, sent, want) = match *limit {
@@ -7773,13 +7782,9 @@ fn law_every_post_route_answers_a_body_past_its_cap_without_reading_on() {
         let mut body = br#"{"deck":"sample.md","pad":""#.to_vec();
         body.resize(sent, b'x');
         let declared = cap + 1 + if sent > cap { 4096 } else { 0 };
-        let send = || post_stalled(&base, path, &headers, declared, &body);
-        // An unread share body means "share everything": no real transfer tool may start.
-        let got = if *path == "/api/share" {
-            with_empty_path(no_tools.path(), send)
-        } else {
-            send()
-        };
+        let got = without_a_transfer_tool(path, || {
+            post_stalled(&base, path, &headers, declared, &body)
+        });
         let ok = match (got, want) {
             (None, _) => false,
             (Some(status), Some(want)) => status == want,
@@ -13354,4 +13359,176 @@ fn closing_a_running_grading_job_ends_its_model_call() {
          wait on it: {settled:?}, calls {:?}",
         model.lines("calls.log")
     );
+}
+
+fn api_routes_in_the_dispatch_source() -> Vec<(&'static str, String)> {
+    let source = serve_source("mod.rs");
+    let mut routes = Vec::new();
+    for (method, arm) in [("GET", "(Method::Get,"), ("POST", "(Method::Post,")] {
+        for line in source.lines().filter(|l| l.contains(arm)) {
+            routes.extend(
+                line.split('"')
+                    .filter(|part| part.starts_with("/api/"))
+                    .map(|path| (method, path.to_string())),
+            );
+        }
+    }
+    routes
+}
+
+fn folder_bytes(root: &Path) -> Vec<(PathBuf, Vec<u8>)> {
+    let mut files = Vec::new();
+    let mut pending = vec![root.to_path_buf()];
+    while let Some(dir) = pending.pop() {
+        for entry in std::fs::read_dir(&dir).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                pending.push(path);
+            } else {
+                files.push((path.clone(), std::fs::read(&path).unwrap()));
+            }
+        }
+    }
+    files.sort();
+    files
+}
+
+/// What a page on another site can send without a preflight: a POST whose
+/// content type is one of the three a form may use, carrying JSON text.
+#[test]
+fn a_cross_site_simple_request_is_refused_and_changes_nothing() {
+    for content_type in ["text/plain", "application/x-www-form-urlencoded"] {
+        let (base, guard) = spawn_test_server_fixture(None, |dir| {
+            std::fs::write(
+                dir.join("throwaway.md"),
+                FIXTURE_DECK.replace("deck-sample", "deck-throwaway"),
+            )
+            .unwrap();
+        });
+        let cross_site = |path: &str, body: &str| {
+            http(
+                &base,
+                "POST",
+                path,
+                &[
+                    ("Content-Type", content_type),
+                    ("Origin", "https://example.org"),
+                ],
+                body.as_bytes(),
+            )
+        };
+
+        let select = cross_site("/api/select", r#"{"deck":"sample.md"}"#);
+        let state = get_json(&base, "/api/state");
+        assert_eq!(
+            (403, true),
+            (select.status, state["card"].is_null()),
+            "{content_type} select: status and whether no session opened: {state}"
+        );
+
+        for path in ["/api/library/remove/preview", "/api/library/remove"] {
+            let resp = cross_site(path, r#"{"name":"throwaway.md"}"#);
+            assert_eq!(
+                (403, true),
+                (resp.status, guard.dir().join("throwaway.md").exists()),
+                "{content_type} {path}: status and whether the deck file is still there"
+            );
+        }
+    }
+}
+
+#[test]
+fn law_every_api_route_refuses_a_foreign_origin_and_changes_nothing() {
+    let (base, guard) = spawn_test_server();
+    let authority = base.strip_prefix("http://").unwrap();
+    let port = authority.rsplit(':').next().unwrap();
+    let rebound = format!("http://evil.example:{port}");
+    let other_port = "http://127.0.0.1:1".to_string();
+    let foreign = ["https://example.org", "null", &rebound, &other_port];
+
+    let routes = api_routes_in_the_dispatch_source();
+    assert!(
+        routes.len() > 80,
+        "the route scan found only {}",
+        routes.len()
+    );
+    assert_eq!(200, http(&base, "GET", "/api/decks", &[], &[]).status);
+    let state_before = get_json(&base, "/api/state");
+    let files_before = folder_bytes(guard.dir());
+
+    let mut failures = Vec::new();
+    for (method, path) in &routes {
+        for origin in foreign {
+            let resp = without_a_transfer_tool(path, || {
+                http(
+                    &base,
+                    method,
+                    path,
+                    &[
+                        ("Content-Type", "text/plain"),
+                        ("Origin", origin),
+                        ("X-Alix-Study-Revision", "0"),
+                    ],
+                    br#"{"deck":"sample.md","name":"sample.md"}"#,
+                )
+            });
+            let body = String::from_utf8_lossy(&resp.body).to_string();
+            if resp.status != 403 || body != r#"{"error":"foreign origin"}"# {
+                failures.push(format!(
+                    "{method} {path} Origin: {origin} -> {} {body:.60}",
+                    resp.status
+                ));
+            }
+        }
+    }
+    assert!(
+        failures.is_empty(),
+        "{} request(s) with a foreign Origin were not refused:\n{}",
+        failures.len(),
+        failures.join("\n")
+    );
+    assert_eq!(
+        state_before,
+        get_json(&base, "/api/state"),
+        "no refused request may open or move a session"
+    );
+    assert!(
+        files_before == folder_bytes(guard.dir()),
+        "no refused request may write, create, or delete a file in the served folder"
+    );
+}
+
+#[test]
+fn a_request_from_the_servers_own_origin_or_with_no_origin_is_served() {
+    let (base, _guard) = spawn_test_server();
+    let authority = base.strip_prefix("http://").unwrap();
+    let own = format!("http://{authority}");
+    let own_behind_tls = format!("https://{authority}");
+    let rows: [(&str, Option<&str>); 3] = [
+        ("no Origin header", None),
+        ("the served page's origin", Some(&own)),
+        (
+            "the same authority behind a TLS proxy",
+            Some(&own_behind_tls),
+        ),
+    ];
+    for (label, origin) in rows {
+        let mut headers = vec![("Content-Type", "application/json")];
+        if let Some(origin) = origin {
+            headers.push(("Origin", origin));
+        }
+        let decks = http(&base, "GET", "/api/decks", &headers, &[]);
+        let select = http(
+            &base,
+            "POST",
+            "/api/select",
+            &headers,
+            br#"{"deck":"sample.md"}"#,
+        );
+        assert_eq!(
+            (200, 200),
+            (decks.status, select.status),
+            "{label}: GET /api/decks and POST /api/select"
+        );
+    }
 }

@@ -331,6 +331,40 @@ fn unconfigured_token_leaves_everything_open() {
 }
 
 #[test]
+fn an_origin_is_the_servers_own_only_when_its_authority_equals_the_host() {
+    let rows: [(Option<&str>, Option<&str>, bool); 13] = [
+        (None, Some("127.0.0.1:7777"), true),
+        (None, None, true),
+        (Some("http://127.0.0.1:7777"), Some("127.0.0.1:7777"), true),
+        (Some("https://alix.example"), Some("alix.example"), true),
+        (
+            Some("http://Desk.Local:7777"),
+            Some("desk.local:7777"),
+            true,
+        ),
+        (Some("http://127.0.0.1:7777"), None, false),
+        (Some("https://example.org"), Some("127.0.0.1:7777"), false),
+        (Some("http://127.0.0.1:7778"), Some("127.0.0.1:7777"), false),
+        (Some("http://127.0.0.1"), Some("127.0.0.1:7777"), false),
+        (
+            Some("http://127.0.0.1:7777/"),
+            Some("127.0.0.1:7777"),
+            false,
+        ),
+        (Some("null"), Some("127.0.0.1:7777"), false),
+        (Some("127.0.0.1:7777"), Some("127.0.0.1:7777"), false),
+        (Some("ftp://127.0.0.1:7777"), Some("127.0.0.1:7777"), false),
+    ];
+    for (origin, host, own) in rows {
+        assert_eq!(
+            own,
+            is_same_origin(origin, host),
+            "Origin {origin:?} against Host {host:?}"
+        );
+    }
+}
+
+#[test]
 fn tutor_url_source_context_requires_a_fetch_capable_grant() {
     assert!(can_fetch_url_sources(&AskConfig::default()));
 

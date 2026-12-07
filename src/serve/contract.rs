@@ -2473,6 +2473,17 @@ fn removaldto_wire_shape() {
 }
 
 #[test]
+fn refusaldto_wire_shape() {
+    pin(
+        "RefusalDto",
+        &RefusalDto {
+            error: "foreign origin",
+        },
+        json!({ "error": "foreign origin" }),
+    );
+}
+
+#[test]
 fn removalfailuredto_wire_shape() {
     let dto = RemovalFailureDto {
         target: "rust".to_string(),

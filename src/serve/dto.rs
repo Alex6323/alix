@@ -466,6 +466,11 @@ pub(super) struct RemovalDto {
     pub(super) dependents: Vec<String>,
 }
 
+#[derive(Serialize)]
+pub(super) struct RefusalDto {
+    pub(super) error: &'static str,
+}
+
 #[derive(Debug, Serialize)]
 pub(super) struct RemovalFailureDto {
     pub(super) target: String,

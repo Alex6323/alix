@@ -269,6 +269,33 @@ earlier readers bypassed the cap: `/api/choose` (2026-08-02) and, until
 `/api/walk/grade`, and `/api/trace/grade`, which parsed straight off the
 socket and kept reading for as long as a client kept sending.
 
+Every `/api/*` request that carries an `Origin` header is refused with 403
+unless that header names the request's own `Host` (ADR 0068). The check runs
+before authorization and routing, with or without a token. It exists because
+a tokenless loopback server authorizes every request and reads a JSON body
+under any content type: a page on another site, open in the same browser,
+could post to `http://127.0.0.1:<port>/api/...` without a preflight. Against
+the server before this check, such a request opened a session through
+`POST /api/select` and deleted a deck through `POST /api/library/remove`;
+routes that require the `X-Alix-Study-Revision` header were not reachable
+that way. The reproduction sent a browser's headers over a socket and did not
+use a real browser. A request without an `Origin` header passes, which is
+what the phone app and other non-browser clients send, so the check stops a
+browser acting for another site and nothing else. The scheme is not
+compared, so a TLS proxy must forward the `Host` header. The server sends no
+CORS headers and answers no preflight. Regression evidence:
+`law_every_api_route_refuses_a_foreign_origin_and_changes_nothing`,
+`a_cross_site_simple_request_is_refused_and_changes_nothing`,
+`a_request_from_the_servers_own_origin_or_with_no_origin_is_served`
+(`tests/api.rs`), and
+`an_origin_is_the_servers_own_only_when_its_authority_equals_the_host`
+(`src/serve/tests.rs`).
+
+The `Host` header itself is not checked. A hostile domain that re-resolves to
+`127.0.0.1` (DNS rebinding) sends a `Host` and an `Origin` that agree, so a
+tokenless server answers its page as its own: `GET /api/decks` with
+`Host: evil.example:<port>` is answered 200. See the known gaps.
+
 The pairing token also authorizes paired sync. A holder can export one complete
 picker entry, including that person's progress documents, `*.local.*`
 sidecars, and `alix.local.toml`, and can replace one progress document only
@@ -691,6 +718,7 @@ safe or accurate.
 | Scenario | Existing mitigation | Residual risk / operator action |
 | --- | --- | --- |
 | Another LAN device discovers Alix | Loopback default; LAN is explicit; `/api/*` needs a random token. | Use only a trusted LAN or put Alix behind a VPN/TLS reverse proxy. Replace a disclosed configured token and restart. |
+| A page on another site sends requests to the local server from the learner's browser | Every `/api/*` request with an `Origin` that is not the request's own `Host` is refused with 403 before routing (ADR 0068); no CORS headers are sent, so a preflight fails. | DNS rebinding is not refused on a tokenless server: the rebound page's `Origin` and `Host` agree. Launch with `--token` to require a token on loopback as well. The page shell and `/img/<key>` are not checked. |
 | Pairing token leaks through a URL | API accepts a bearer header after bootstrap. | Treat the URL as a credential; do not publish screenshots, history, logs, or bookmarks containing it. |
 | A paired sync client targets the wrong library or stale progress | The root header is checked before body and document reads; the per-deck revision is compared on the Study owner thread; conflicts write nothing and return the current revision. | A valid token still authorizes bulk entry export and progress replacement for its root. Review the explicit conflict choice and keep independent backups. |
 | A paired client removes the wrong library row | Removal resolves only catalog-owned names, refuses active sessions, previews the exact Alix-owned set, and reports partial failures without disclosing host paths. | The token authorizes irreversible deletion. Verify the typed name and preview, keep independent backups, and run `alix doctor` after a partial failure. |
@@ -709,7 +737,17 @@ safe or accurate.
 
 - LAN pairing has no TLS, accounts, roles, revocation list, rate limiting, or
   security audit log.
-- The public shell and image route are outside pairing-token authentication.
+- The public shell and image route are outside pairing-token authentication
+  and outside the `Origin` check.
+- A server without a token does not check the `Host` header, so DNS rebinding
+  is open on the default launch: a hostile domain that re-resolves to
+  `127.0.0.1` is served as the server's own page and can read every API
+  response and remove decks. Which `Host` names a tokenless server should
+  answer to is undecided (an Android emulator reaches it as `10.0.2.2`).
+  Whether current browsers' local-network protections stop this has not been
+  tested. A server with a token is not exposed this way.
+- The cross-site reproduction and its fix were exercised over a socket with a
+  browser's headers, not with a real browser.
 - Browser security headers are not applied centrally.
 - Profile tokens may be stable and URL bootstrap can expose them through normal
   browser tooling.
@@ -780,7 +818,10 @@ safe or accurate.
 
 The most relevant deterministic checks currently live beside their controls:
 
-- `src/serve/tests.rs`: token scope and authorization behavior;
+- `src/serve/tests.rs`: token scope and authorization behavior, and the
+  `Origin` comparison;
+- `tests/api.rs`: every `/api/` route refuses a foreign `Origin` and changes
+  nothing; every request body is read through a capped reader;
 - `src/serve/respond.rs`: constant-time token comparison and capped reads;
 - `src/log.rs` and `tests/cli.rs`: local-only bounded logging, content and
   name exclusion, and per-instance file separation;

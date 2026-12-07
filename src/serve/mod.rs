@@ -427,6 +427,21 @@ pub fn run_review(
                     popped: Instant::now(),
                     since_start: started_at.elapsed(),
                 });
+                if path.starts_with("/api/")
+                    && !is_same_origin(
+                        header_value(&request, "Origin"),
+                        header_value(&request, "Host"),
+                    )
+                {
+                    respond_json_status(
+                        request,
+                        403,
+                        &RefusalDto {
+                            error: "foreign origin",
+                        },
+                    );
+                    continue;
+                }
                 if !is_authorized(
                     &path,
                     header_value(&request, "Authorization"),
