@@ -93,12 +93,12 @@ void main() {
         ..._sites('lib/walk_screen.dart', 'ListenableBuilder('),
       ],
       [
-        'lib/review_screen.dart:397',
-        'lib/picker_screen.dart:1125',
-        'lib/picker_screen.dart:1479',
+        'lib/review_screen.dart:396',
+        'lib/picker_screen.dart:1124',
+        'lib/picker_screen.dart:1478',
         'lib/picker/generate_sheet.dart:42',
         'lib/trace_screen.dart:129',
-        'lib/walk_screen.dart:282',
+        'lib/walk_screen.dart:281',
       ],
       reason:
           'sync wiring added imports, fields, and methods above build() in '
@@ -152,6 +152,9 @@ void main() {
           'above build() in review_screen.dart and walk_screen.dart; '
           'the topic page replaced the self-opening sheet, removing its '
           'opener above build() in both; '
+          'the server probe reading any answer as live removed a line above '
+          'every site in review_screen.dart, picker_screen.dart and '
+          'walk_screen.dart; '
           'generate_sheet.dart is unchanged',
     );
   });
@@ -170,7 +173,7 @@ void main() {
           ..._sites(path, 'Timer.periodic('),
         ],
       ],
-      ['lib/picker_screen.dart:444', 'lib/picker/generate_controller.dart:142'],
+      ['lib/picker_screen.dart:443', 'lib/picker/generate_controller.dart:142'],
     );
     expect([
       for (final path in paths) ..._sites(path, 'StreamSubscription'),

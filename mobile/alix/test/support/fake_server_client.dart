@@ -75,9 +75,7 @@ class FakeServerClient implements ServerClient {
   // ── probe (version / backendName) ────────────────────────────────────
   final String? versionReply;
 
-  /// `VersionDto.root_id` on a non-null [versionReply]; pass null to
-  /// exercise the pairing sheet's "too old for sync" refusal.
-  final String? rootIdReply;
+  final String rootIdReply;
 
   /// `VersionDto.profile`: the desktop's launch profile, null when it was
   /// started without one.

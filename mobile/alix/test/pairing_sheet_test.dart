@@ -112,7 +112,7 @@ void main() {
     expect(readActivePairing(support), isNull, reason: 'a refused token must not persist');
   });
 
-  testWidgets('an older server version shows the too-old inline message', (tester) async {
+  testWidgets('a desktop reporting any version pairs when its replies are valid', (tester) async {
     final support = temp('alix-support-');
     await openPairSheet(
       tester,
@@ -127,10 +127,10 @@ void main() {
     await tester.tap(find.text('Pair'));
     await tester.pumpAndSettle();
 
-    expect(
-      find.textContaining('alix 0.5.0 found, this app needs 0.6.0 or newer'),
-      findsOneWidget,
-    );
+    expect(find.textContaining('Paired with 192.168.1.9'), findsOneWidget,
+        reason: 'version 0.5.0 with a valid root id: the sheet closes on the paired note');
+    expect(readActivePairing(support)?.rootId, 'root-test0000000000000000000000',
+        reason: 'version 0.5.0 with a valid root id: the pairing is saved');
   });
 
   testWidgets('a successful pair persists the config, keyed by root_id, and shows a SnackBar',
@@ -181,28 +181,6 @@ void main() {
 
     expect(find.textContaining("this server's root id is malformed"), findsOneWidget);
     expect(readActivePairing(support), isNull);
-  });
-
-  testWidgets('a server whose /api/version carries no root_id is refused', (tester) async {
-    final support = temp('alix-support-');
-    await openPairSheet(
-      tester,
-      support: support,
-      buildClient: (_) => FakeServerClient(versionReply: '0.6.0', rootIdReply: null),
-    );
-
-    await tester.enterText(
-      find.byKey(const ValueKey('pairing-url-field')),
-      'http://desktop.local:7777/?token=abc123',
-    );
-    await tester.tap(find.text('Pair'));
-    await tester.pumpAndSettle();
-
-    expect(
-      find.textContaining("this server's alix is older than this app's sync"),
-      findsOneWidget,
-    );
-    expect(readActivePairing(support), isNull, reason: 'a refused server must not persist');
   });
 
   testWidgets('the sheet names a paired server that reported a name', (tester) async {

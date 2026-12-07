@@ -105,7 +105,7 @@ void main() {
             currentThemeId: 'dark',
             onSetTheme: (_) async {},
             buildClient: (_) =>
-                FakeServerClient(versionReply: minServerVersion),
+                FakeServerClient(versionReply: '0.9.0'),
             buildSyncPort: (_, _) => port!,
           ),
         ),

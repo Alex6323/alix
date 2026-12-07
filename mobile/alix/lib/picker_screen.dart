@@ -348,8 +348,7 @@ class _PickerScreenState extends State<PickerScreen> {
     } finally {
       client.close();
     }
-    final live =
-        probe != null && compareVersions(probe.version, minServerVersion) >= 0;
+    final live = probe != null;
     if (mounted) _controller.setServerReachable(live);
     _configureExamPolling(config, live: live);
 

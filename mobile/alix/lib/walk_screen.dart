@@ -141,8 +141,7 @@ class _WalkScreenState extends State<WalkScreen> {
       );
       return;
     }
-    final live =
-        probe != null && compareVersions(probe.version, minServerVersion) >= 0;
+    final live = probe != null;
     if (!live || !mounted) {
       client.close();
       return;

@@ -81,7 +81,7 @@ void main() {
           currentThemeId: 'dark',
           onSetTheme: (_) async {},
           buildClient: (_) =>
-              FakeServerClient(versionReply: minServerVersion, profileReply: profile),
+              FakeServerClient(versionReply: '0.9.0', profileReply: profile),
           buildSyncPort: (_, _) => port,
         ),
       ),
@@ -535,7 +535,7 @@ void main() {
             currentThemeId: 'dark',
             onSetTheme: (_) async {},
             buildClient: (_) => FakeServerClient(
-              versionReply: minServerVersion,
+              versionReply: '0.9.0',
               rootIdReply: 'root-test0000000000000000000000',
             ),
             buildSyncPort: (config, _) {

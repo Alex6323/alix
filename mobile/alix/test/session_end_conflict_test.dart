@@ -468,7 +468,7 @@ void main() {
     (tester) async {
       final remediated = contract('GradingReply.remediated');
       final client = FakeServerClient(
-        versionReply: minServerVersion,
+        versionReply: '0.9.0',
         gradingReplies: [
           GradingAnswered(
             remediated,

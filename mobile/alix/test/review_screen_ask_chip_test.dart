@@ -111,23 +111,6 @@ void main() {
     expect(find.byKey(const ValueKey('ask-glyph')), findsNothing);
   });
 
-  testWidgets('an older paired server: the Ask chip does not exist', (tester) async {
-    final support = tempSupport();
-    await savePairing(
-      const ServerConfig(host: '127.0.0.1', port: 7777, token: 'tok', rootId: 'root-test0000000000000000000000'),
-      support: support,
-    );
-
-    await pumpReview(
-      tester,
-      support: support,
-      buildClient: (_) => FakeServerClient(versionReply: '0.5.0'),
-    );
-    await reveal(tester);
-
-    expect(find.byKey(const ValueKey('ask-glyph')), findsNothing);
-  });
-
   testWidgets(
       'a refused token (401 on the probe): no chip, the exact re-pair SnackBar, '
       'and Re-pair opens the pairing sheet', (tester) async {

@@ -1,6 +1,6 @@
 // The phone's HTTP client for a paired desktop's `/api/remote/*` surface
 // (the tutor and AI exam borrowed from the desktop's own AI backend), the
-// `alix --lan` pairing-URL parser, the min-version gate, and the small
+// `alix --lan` pairing-URL parser, and the small
 // typed DTOs of its wire shapes. dart:io only, no
 // package:http: one small `HttpClient`, called rarely, does not earn a dep.
 import 'dart:convert';
@@ -109,47 +109,17 @@ ServerConfig? parsePairingUrl(String input) {
   return ServerConfig(scheme: uri.scheme, host: uri.host, port: port, token: token);
 }
 
-/// Numeric, semver-shaped compare of `major.minor.patch`: a missing part
-/// counts as zero, any `-`/`+` suffix is stripped before comparing. Not a
-/// real semver parser, just enough for the min-server-version gate. Returns
-/// negative/zero/positive like [Comparable.compare].
-int compareVersions(String a, String b) {
-  List<int> parts(String v) {
-    final core = v.split(RegExp(r'[-+]')).first;
-    final segments = core.split('.');
-    return List.generate(
-      3,
-      (i) => i < segments.length ? int.tryParse(segments[i]) ?? 0 : 0,
-    );
-  }
-
-  final pa = parts(a);
-  final pb = parts(b);
-  for (var i = 0; i < 3; i++) {
-    final cmp = pa[i].compareTo(pb[i]);
-    if (cmp != 0) return cmp;
-  }
-  return 0;
-}
-
-/// The oldest desktop crate version this app's remote surface understands
-/// (the `/api/remote/*` routes shipped in 0.6.0). The pairing sheet refuses
-/// an older server rather than call routes it does not have.
-const minServerVersion = '0.6.0';
-
-/// The reply to `GET /api/version`. Mirrors `VersionDto`; `rootId` is null
-/// when the server did not send `root_id` (a desktop older than the sync
-/// surface), the signal the pairing sheet refuses on.
+/// The reply to `GET /api/version`. Mirrors `VersionDto`.
 class ServerVersion {
   const ServerVersion({
     required this.version,
-    this.rootId,
+    required this.rootId,
     this.profile,
     this.host,
   });
 
   final String version;
-  final String? rootId;
+  final String rootId;
 
   final String? profile;
   final String? host;
@@ -679,7 +649,7 @@ enum DeadlineCall { saved, refused, unreachable, expired }
 
 abstract class ServerClient {
   /// The paired server's version and root identity (`GET /api/version`), or
-  /// null if it cannot be reached or does not answer with JSON.
+  /// null if it cannot be reached or its reply is not a valid one.
   Future<ServerVersion?> version();
 
   /// The configured AI backend's display name (`GET /api/ask-info`,
@@ -810,10 +780,11 @@ class HttpServerClient implements ServerClient {
   Future<ServerVersion?> version() async {
     final json = await _get('/api/version');
     final version = _asString(json?['version']);
-    if (version == null) return null;
+    final rootId = _asString(json?['root_id']);
+    if (version == null || rootId == null) return null;
     return ServerVersion(
       version: version,
-      rootId: _asString(json?['root_id']),
+      rootId: rootId,
       profile: _asString(json?['profile']),
       host: _asString(json?['host']),
     );

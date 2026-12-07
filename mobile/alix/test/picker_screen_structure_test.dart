@@ -287,7 +287,7 @@ void main() {
   ) async {
     final root = tempDir('alix-picker-structure-pairing-');
     final support = tempDir('alix-picker-structure-pairing-support-');
-    final client = FakeServerClient(versionReply: minServerVersion);
+    final client = FakeServerClient(versionReply: '0.9.0');
     await pumpPicker(
       tester,
       root: root,
@@ -412,7 +412,7 @@ void main() {
     Completer<void>? gradingCloseGate,
     bool expireOnGradingClose = false,
   }) => FakeServerClient(
-    versionReply: minServerVersion,
+    versionReply: '0.9.0',
     idleBeforeStart: true,
     examStartSitting: corpusSitting(),
     examGetReplies: [deskState('ready', corpusSitting())],
@@ -591,7 +591,7 @@ void main() {
       final fixture = await examFixture('exam-ready-by-claim');
       writeExamDeck(fixture.root, 'other.md', 'Other exam');
       final desk = FakeServerClient(
-        versionReply: minServerVersion,
+        versionReply: '0.9.0',
         idleBeforeStart: true,
         examStartSittings: [corpusSitting(), 'sitting-of-the-other-deck'],
         examGetReplies: [deskState('generating', corpusSitting())],
@@ -635,7 +635,7 @@ void main() {
       final fixture = await examFixture('exam-claim-blocked');
       writeExamDeck(fixture.root, 'other.md', 'Other exam');
       final desk = FakeServerClient(
-        versionReply: minServerVersion,
+        versionReply: '0.9.0',
         idleBeforeStart: true,
         examStartSitting: corpusSitting(),
         examGetReplies: [deskState('ready', corpusSitting())],
@@ -732,7 +732,7 @@ void main() {
     await pumpExamPicker(tester, root: fixture.root, support: fixture.support, deskFor: (_) => desk);
     await generateAndFetch(tester);
     await savePairing(pairing(otherRootId), support: fixture.support);
-    final other = FakeServerClient(versionReply: minServerVersion, examGetReplies: const [idleDesk]);
+    final other = FakeServerClient(versionReply: '0.9.0', examGetReplies: const [idleDesk]);
     await pumpExamPicker(
       tester,
       root: fixture.root,
@@ -835,13 +835,13 @@ void main() {
     (tester) async {
       final fixture = await examFixture('exam-switch-pairing');
       final desk = FakeServerClient(
-        versionReply: minServerVersion,
+        versionReply: '0.9.0',
         idleBeforeStart: true,
         examStartSitting: corpusSitting(),
         examGetReplies: [deskState('generating', corpusSitting())],
         examCarriedReply: unmatchedContractExam(),
       );
-      final other = FakeServerClient(versionReply: minServerVersion, examGetReplies: const [idleDesk]);
+      final other = FakeServerClient(versionReply: '0.9.0', examGetReplies: const [idleDesk]);
       FakeServerClient deskFor(ServerConfig config) => config.rootId == pairedRootId ? desk : other;
       await pumpExamPicker(tester, root: fixture.root, support: fixture.support, deskFor: deskFor);
       await openDeck(tester);
@@ -874,7 +874,7 @@ void main() {
       final fixture = await examFixture('exam-claim-unreachable');
       final gates = <int, Completer<RemoteExam?>>{};
       final desk = FakeServerClient(
-        versionReply: minServerVersion,
+        versionReply: '0.9.0',
         examStartSitting: corpusSitting(),
         examGetReplies: const [idleDesk],
         examGetGates: gates,
@@ -1152,7 +1152,7 @@ void main() {
     (tester) async {
       final fixture = await examFixture('exam-held-reads');
       final desk = FakeServerClient(
-        versionReply: minServerVersion,
+        versionReply: '0.9.0',
         idleBeforeStart: true,
         examStartSitting: corpusSitting(),
         examGetReplies: [deskState('generating', corpusSitting())],
@@ -1231,7 +1231,7 @@ void main() {
   testWidgets('a ready exam this phone did not start is neither fetched nor announced', (tester) async {
     final fixture = await examFixture('exam-ready-elsewhere');
     final desk = FakeServerClient(
-      versionReply: minServerVersion,
+      versionReply: '0.9.0',
       examGetReplies: [deskState('ready', 'a-sitting-another-client-started')],
       examCarriedReply: unmatchedContractExam(),
     );
@@ -1252,7 +1252,7 @@ void main() {
     (tester) async {
       final fixture = await examFixture('exam-ready-after-restart');
       final before = FakeServerClient(
-        versionReply: minServerVersion,
+        versionReply: '0.9.0',
         idleBeforeStart: true,
         examStartSitting: corpusSitting(),
       );
@@ -1265,7 +1265,7 @@ void main() {
       await tester.pumpAndSettle();
       StartedSittings.forgetLoaded();
       final after = FakeServerClient(
-        versionReply: minServerVersion,
+        versionReply: '0.9.0',
         examGetReplies: [deskState('ready', corpusSitting())],
         examCarriedReply: unmatchedContractExam(),
       );
@@ -1281,7 +1281,7 @@ void main() {
   testWidgets('two live pickers announce one fetched exam only once', (tester) async {
     final fixture = await examFixture('exam-ready-two-pickers');
     final starter = FakeServerClient(
-      versionReply: minServerVersion,
+      versionReply: '0.9.0',
       idleBeforeStart: true,
       examStartSitting: corpusSitting(),
     );
@@ -1292,7 +1292,7 @@ void main() {
     StartedSittings.forgetLoaded();
 
     final shared = FakeServerClient(
-      versionReply: minServerVersion,
+      versionReply: '0.9.0',
       examGetReplies: [deskState('ready', corpusSitting())],
       examCarriedReply: unmatchedContractExam(),
     );
@@ -1325,7 +1325,7 @@ void main() {
     (tester) async {
       final fixture = await examFixture('exam-cancel');
       final desk = FakeServerClient(
-        versionReply: minServerVersion,
+        versionReply: '0.9.0',
         idleBeforeStart: true,
         examStartSitting: corpusSitting(),
       );
@@ -1372,7 +1372,7 @@ void main() {
       final fixture = await examFixture('exam-unanswered-poll');
       final unanswered = Completer<RemoteExam?>();
       final desk = FakeServerClient(
-        versionReply: minServerVersion,
+        versionReply: '0.9.0',
         idleBeforeStart: true,
         examStartSitting: corpusSitting(),
         examGetReplies: [
@@ -1421,11 +1421,11 @@ void main() {
         examGetGates: {1: unanswered},
       );
       final clients = <FakeServerClient>[
-        FakeServerClient(versionReply: minServerVersion),
+        FakeServerClient(versionReply: '0.9.0'),
         rootExamClient,
-        FakeServerClient(versionReply: minServerVersion),
+        FakeServerClient(versionReply: '0.9.0'),
         FakeServerClient(),
-        FakeServerClient(versionReply: minServerVersion),
+        FakeServerClient(versionReply: '0.9.0'),
       ];
       var clientIndex = 0;
       await pumpPicker(
@@ -1463,7 +1463,7 @@ void main() {
     final fixture = await examFixture('exam-start-poll-race');
     final stalePoll = Completer<RemoteExam?>();
     final desk = FakeServerClient(
-      versionReply: minServerVersion,
+      versionReply: '0.9.0',
       examStartSitting: corpusSitting(),
       examGetReplies: const [idleDesk],
       examGetGates: {0: stalePoll},
@@ -1495,7 +1495,7 @@ void main() {
       final fixture = await examFixture('exam-start-fresh-poll');
       final stalePoll = Completer<RemoteExam?>();
       final desk = FakeServerClient(
-        versionReply: minServerVersion,
+        versionReply: '0.9.0',
         examStartSitting: corpusSitting(),
         examGetReplies: [idleDesk, idleDesk, deskState('ready', corpusSitting())],
         examGetGates: {0: stalePoll},
@@ -1531,7 +1531,7 @@ void main() {
     final fixture = await examFixture('exam-cancel-poll-race');
     final stalePoll = Completer<RemoteExam?>();
     final desk = FakeServerClient(
-      versionReply: minServerVersion,
+      versionReply: '0.9.0',
       examStartSitting: corpusSitting(),
       examGetReplies: const [idleDesk],
       examGetGates: {2: stalePoll},
@@ -1576,7 +1576,7 @@ void main() {
   ) async {
     final fixture = await examFixture('exam-start-expired');
     final desk = FakeServerClient(
-      versionReply: minServerVersion,
+      versionReply: '0.9.0',
       examGetReplies: const [idleDesk],
       expireOnExamStart: true,
     );
@@ -1600,7 +1600,7 @@ void main() {
     (tester) async {
       final fixture = await examFixture('exam-start-refused');
       final desk = FakeServerClient(
-        versionReply: minServerVersion,
+        versionReply: '0.9.0',
         examGetReplies: const [idleDesk],
         examStartReply: false,
       );
@@ -1633,7 +1633,7 @@ void main() {
   testWidgets('a start reply that names no sitting is refused and puts no start record', (tester) async {
     final fixture = await examFixture('exam-start-without-sitting');
     final desk = FakeServerClient(
-      versionReply: minServerVersion,
+      versionReply: '0.9.0',
       idleBeforeStart: true,
     );
     await pumpExamPicker(tester, root: fixture.root, support: fixture.support, deskFor: (_) => desk);
@@ -1690,7 +1690,7 @@ void main() {
     final fixture = await examFixture('exam-cancel-after-dispose');
     final gate = Completer<void>();
     final desk = FakeServerClient(
-      versionReply: minServerVersion,
+      versionReply: '0.9.0',
       idleBeforeStart: true,
       examStartSitting: corpusSitting(),
       examCloseGate: gate,
@@ -1727,7 +1727,7 @@ void main() {
         support: support,
       );
       final busyClient = FakeServerClient(
-        versionReply: minServerVersion,
+        versionReply: '0.9.0',
         generateGetReplies: const [
           RemoteGenerate(phase: 'generating', elapsed: 2),
           RemoteGenerate(
@@ -1804,7 +1804,7 @@ void main() {
 
   Future<void> startThenRestart(WidgetTester tester, ({Directory root, Directory support, String deck}) fixture) async {
     final starter = FakeServerClient(
-      versionReply: minServerVersion,
+      versionReply: '0.9.0',
       idleBeforeStart: true,
       examStartSitting: corpusSitting(),
     );
@@ -1821,7 +1821,7 @@ void main() {
       final fixture = await examFixture('exam-claim-own');
       await startThenRestart(tester, fixture);
       final desk = FakeServerClient(
-        versionReply: minServerVersion,
+        versionReply: '0.9.0',
         nullFirstExamGetCalls: 1,
         examGetReplies: [deskState('ready', corpusSitting())],
         examCarriedReply: unmatchedContractExam(),
@@ -1856,7 +1856,7 @@ void main() {
       writeExamDeck(fixture.root, 'other.md', 'Other exam');
       await startThenRestart(tester, fixture);
       final desk = FakeServerClient(
-        versionReply: minServerVersion,
+        versionReply: '0.9.0',
         nullFirstExamGetCalls: 1,
         examStartSittings: const ['sitting-of-the-other-deck'],
         examGetReplies: [deskState('ready', corpusSitting())],
@@ -1892,7 +1892,7 @@ void main() {
     (tester) async {
       final fixture = await examFixture('exam-handoff-expired');
       final desk = FakeServerClient(
-        versionReply: minServerVersion,
+        versionReply: '0.9.0',
         idleBeforeStart: true,
         examStartSitting: corpusSitting(),
         examGetReplies: [deskState('ready', corpusSitting())],
@@ -1998,7 +1998,7 @@ void main() {
     final fixture = await examFixture('exam-start-guard');
     final gates = <int, Completer<RemoteExam?>>{};
     final desk = FakeServerClient(
-      versionReply: minServerVersion,
+      versionReply: '0.9.0',
       examStartSitting: corpusSitting(),
       examGetReplies: const [idleDesk],
       examGetGates: gates,
@@ -2056,7 +2056,7 @@ void main() {
     (tester) async {
       final fixture = await examFixture('exam-failed-closed');
       final desk = FakeServerClient(
-        versionReply: minServerVersion,
+        versionReply: '0.9.0',
         idleBeforeStart: true,
         examStartSittings: [corpusSitting(), 'the-next-sitting'],
         examGetReplies: [
@@ -2093,7 +2093,7 @@ void main() {
   testWidgets('an expired pairing at the claim before a start explains how to recover', (tester) async {
     final fixture = await examFixture('exam-claim-expired');
     final desk = FakeServerClient(
-      versionReply: minServerVersion,
+      versionReply: '0.9.0',
       examStartSitting: corpusSitting(),
       examGetReplies: const [idleDesk],
       expireOnExamGetCall: 1,
@@ -2115,7 +2115,7 @@ void main() {
       final fixture = await examFixture('exam-blocked-discard-expired');
       writeExamDeck(fixture.root, 'other.md', 'Other exam');
       final desk = FakeServerClient(
-        versionReply: minServerVersion,
+        versionReply: '0.9.0',
         idleBeforeStart: true,
         examStartSitting: corpusSitting(),
         examGetReplies: [deskState('ready', corpusSitting())],
@@ -2186,7 +2186,7 @@ void main() {
       final fixture = await examFixture('exam-claim-expired-after-write');
       writeExamDeck(fixture.root, 'other.md', 'Other exam');
       final desk = FakeServerClient(
-        versionReply: minServerVersion,
+        versionReply: '0.9.0',
         idleBeforeStart: true,
         examStartSitting: corpusSitting(),
         examGetReplies: [deskState('generating', corpusSitting())],
@@ -2227,7 +2227,7 @@ void main() {
       final fixture = await examFixture('exam-claim-unsaved-after-write');
       writeExamDeck(fixture.root, 'other.md', 'Other exam');
       final desk = FakeServerClient(
-        versionReply: minServerVersion,
+        versionReply: '0.9.0',
         idleBeforeStart: true,
         examStartSitting: corpusSitting(),
         examGetReplies: [deskState('generating', corpusSitting())],
@@ -2339,7 +2339,7 @@ void main() {
     (tester) async {
       final fixture = await examFixture('exam-failed-not-ours');
       final desk = FakeServerClient(
-        versionReply: minServerVersion,
+        versionReply: '0.9.0',
         examStartSitting: corpusSitting(),
         examGetReplies: const [
           RemoteExam(
@@ -2374,7 +2374,7 @@ void main() {
       localToml.writeAsStringSync('[review]\ndeadline = "2099-01-01"\n');
       Directory('${paired.path}/plain').createSync();
       writeTestDeck('${paired.path}/plain/p.md', '## q?\na\n');
-      final desk = FakeServerClient(versionReply: minServerVersion);
+      final desk = FakeServerClient(versionReply: '0.9.0');
       await pumpPicker(
         tester,
         root: local,
@@ -2723,7 +2723,7 @@ void main() {
 
       await pump(
         FakeServerClient(
-          versionReply: minServerVersion,
+          versionReply: '0.9.0',
           profileReply: 'rust',
           rootIdReply: 'root-test0000000000000000000001',
         ),
@@ -2736,7 +2736,7 @@ void main() {
 
       await pump(
         FakeServerClient(
-          versionReply: minServerVersion,
+          versionReply: '0.9.0',
           profileReply: 'rust',
           hostReply: 'anna-laptop',
         ),
@@ -2788,7 +2788,7 @@ void main() {
     (tester) async {
       final local = tempDir('alix-picker-bar-');
       final support = tempDir('alix-picker-bar-support-');
-      final desk = FakeServerClient(versionReply: minServerVersion);
+      final desk = FakeServerClient(versionReply: '0.9.0');
       Future<void> pump() async {
         await tester.pumpWidget(const SizedBox.shrink());
         await pumpPicker(
@@ -2847,7 +2847,7 @@ class _FakeAccess implements PlatformAccess {
 class _FailFirstExamCloseClient extends FakeServerClient {
   _FailFirstExamCloseClient({required String sitting})
     : super(
-        versionReply: minServerVersion,
+        versionReply: '0.9.0',
         idleBeforeStart: true,
         examStartSitting: sitting,
       );

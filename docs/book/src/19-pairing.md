@@ -58,9 +58,8 @@ unreachable desktop never gets stored silently. It shows one inline line
 naming what went wrong:
 
 - an unparseable paste: `that does not look like an alix pairing URL`
-- a desktop it can't reach: `no alix answered at <host>:<port>`
-- a desktop too old for this app's remote surface: `alix <version> found,
-  this app needs 0.6.0 or newer`
+- a desktop it can't reach, or one whose reply is not a valid one:
+  `no alix answered at <host>:<port>`
 - a desktop that answers but rejects the token (most often a server that
   restarted, and minted a fresh token, since the URL was printed):
   `alix answered but refused this token. Copy a fresh pairing URL from the server.`
@@ -136,11 +135,11 @@ optional guidance, the desktop generates the deck text the same way
 `alix deck generate` does, then the phone asks where to save it (an in-app
 folder browser) and writes it under a collision-free file name. Add shows
 while a pairing is saved and stays dimmed until the phone has confirmed the
-paired desktop is reachable and new enough.
+paired desktop is reachable.
 
 The Ask button and writing an exam both depend on the phone having confirmed
-the paired desktop is reachable and running at least version 0.6.0; there is no
-retry chrome for a dead or too-old server: the Ask button simply is not there,
+the paired desktop is reachable; there is no
+retry chrome for a dead server: the Ask button simply is not there,
 and the **Generate exam** row is disabled with a short hint (an exam already
 fetched stays open, and only grading it and turning its gaps into cards need
 the desktop; one still waiting on the desktop is fetched the next time the app

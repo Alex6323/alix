@@ -104,22 +104,7 @@ class _PairSheetState extends State<_PairSheet> {
       });
       return;
     }
-    final version = probe.version;
-    if (compareVersions(version, minServerVersion) < 0) {
-      setState(() {
-        _busy = false;
-        _status = 'alix $version found, this app needs $minServerVersion or newer';
-      });
-      return;
-    }
     final rootId = probe.rootId;
-    if (rootId == null) {
-      setState(() {
-        _busy = false;
-        _status = "this server's alix is older than this app's sync";
-      });
-      return;
-    }
     try {
       sync_bridge.pairedRootDirFor(support: widget.support.path, rootId: rootId);
     } on Object {

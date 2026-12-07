@@ -257,7 +257,7 @@ void main() {
           supportDir: support,
           currentThemeId: 'dark',
           onSetTheme: (_) async {},
-          buildClient: (_) => FakeServerClient(versionReply: minServerVersion),
+          buildClient: (_) => FakeServerClient(versionReply: '0.9.0'),
           buildSyncPort: (_, _) => port,
         ),
       ),

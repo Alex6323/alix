@@ -12,7 +12,7 @@ import 'package:alix_mobile/server_client.dart';
 void main() {
   test('a server is named from its profile and host, whichever it reports', () {
     String? name(String? profile, String? host) =>
-        ServerVersion(version: '1.0.0', profile: profile, host: host).name;
+        ServerVersion(version: '1.0.0', rootId: 'root-00000000000000000000000000', profile: profile, host: host).name;
     expect(
       [
         name('rust', 'anna-laptop'),
@@ -91,38 +91,6 @@ void main() {
         parsePairingUrl('http://[::1]:7777/?token=abc123'),
         const ServerConfig(host: '::1', port: 7777, token: 'abc123'),
       );
-    });
-  });
-
-  group('compareVersions', () {
-    test('equal versions compare as zero', () {
-      expect(compareVersions('0.6.0', '0.6.0'), 0);
-    });
-
-    test('a greater patch wins', () {
-      expect(compareVersions('0.6.1', '0.6.0'), greaterThan(0));
-      expect(compareVersions('0.6.0', '0.6.1'), lessThan(0));
-    });
-
-    test('a greater minor wins', () {
-      expect(compareVersions('0.7.0', '0.6.9'), greaterThan(0));
-    });
-
-    test('a greater major wins', () {
-      expect(compareVersions('1.0.0', '0.99.99'), greaterThan(0));
-    });
-
-    test('missing parts count as zero', () {
-      expect(compareVersions('0.6', '0.6.0'), 0);
-    });
-
-    test('a pre-release or build suffix is ignored', () {
-      expect(compareVersions('0.6.0-rc1', '0.6.0'), 0);
-      expect(compareVersions('0.6.0+build5', '0.6.0'), 0);
-    });
-
-    test('comparison is numeric, not lexicographic', () {
-      expect(compareVersions('10.0.0', '9.9.9'), greaterThan(0));
     });
   });
 
@@ -325,7 +293,10 @@ void main() {
       final s = await startServer((request) async {
         seen.add(request.headers.value(HttpHeaders.authorizationHeader) ?? '');
         await request.drain<void>();
-        await respondJson(request, 200, {'version': '0.6.0'});
+        await respondJson(request, 200, {
+          'version': '0.6.0',
+          'root_id': 'root-00000000000000000000000000',
+        });
       });
       final client = HttpServerClient(ServerConfig(host: '127.0.0.1', port: s.port, token: 'secret-tok'));
       addTearDown(client.close);
@@ -418,6 +389,7 @@ void main() {
         await request.drain<void>();
         await respondJson(request, 200, {
           'version': '0.6.0',
+          'root_id': 'root-00000000000000000000000000',
           'surprise': 42,
           'nested': {'a': 1},
         });
@@ -444,18 +416,24 @@ void main() {
       expect(probe!.rootId, 'root-00000000000000000000000000');
     });
 
-    test('version() reads rootId as null when the wire omits root_id', () async {
-      final s = await startServer((request) async {
-        await request.drain<void>();
-        await respondJson(request, 200, {'version': '0.5.0'});
-      });
-      final client = HttpServerClient(ServerConfig(host: '127.0.0.1', port: s.port, token: 'x'));
-      addTearDown(client.close);
+    test('a version reply missing a required field reads as no reply', () async {
+      const replies = [
+        ('no root_id', {'version': '0.9.0'}),
+        ('no version', {'root_id': 'root-00000000000000000000000000'}),
+      ];
+      for (final (label, body) in replies) {
+        final s = await startServer((request) async {
+          await request.drain<void>();
+          await respondJson(request, 200, body);
+        });
+        final client = HttpServerClient(ServerConfig(host: '127.0.0.1', port: s.port, token: 'x'));
 
-      final probe = await client.version();
-      expect(probe, isNotNull);
-      expect(probe!.version, '0.5.0');
-      expect(probe.rootId, isNull);
+        final probe = await client.version();
+        client.close();
+        await s.close(force: true);
+
+        expect(probe, isNull, reason: '$label: got version ${probe?.version}, expected no reply');
+      }
     });
 
     test('getAsk maps a corpus-shaped RemoteAskDto, including its draft', () async {

@@ -87,6 +87,12 @@ Release notes, so a release without its section fails loud.
 
 ### Changed
 
+- **Breaking:** pairing no longer checks the desktop's version. A desktop of
+  any version pairs when its replies are valid, and an older desktop is not
+  named as such any more: a version reply without a root id reads as no
+  reply (`no alix answered at <host>:<port>`), and a route the desktop lacks
+  fails like any other request.
+
 - Context and hints each open their own sheet. On a card with both, one
   sheet used to carry a "Context | Hint" selector under its title; the
   selector is gone, **Context** shows the topic alone and **Hint** shows

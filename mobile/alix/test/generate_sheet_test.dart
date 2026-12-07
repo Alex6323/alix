@@ -36,8 +36,8 @@ void main() {
         support: support,
       );
 
-  // A paired desktop that answers the picker's mount-time liveness probe with
-  // a compatible version, so the "Add" bar item (enabled only on a live probe,
+  // A paired desktop that answers the picker's mount-time liveness probe,
+  // so the "Add" bar item (enabled only on a live probe,
   // not merely a saved config) is enabled. A plain FakeServerClient (version
   // null) leaves it disabled, and no pairing leaves it absent.
   FakeServerClient reachable({
@@ -46,7 +46,7 @@ void main() {
     bool expireOnGenerateGet = false,
   }) =>
       FakeServerClient(
-        versionReply: minServerVersion,
+        versionReply: '0.9.0',
         generateGetReplies: generateGetReplies,
         expireOnGenerateStart: expireOnGenerateStart,
         expireOnGenerateGet: expireOnGenerateGet,
