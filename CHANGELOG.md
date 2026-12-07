@@ -1437,8 +1437,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - The old-format audit (`make old-format-audit`) is a sampler too. It
   passed on its fifth round; a sixth, run after the server fixes, found two
-  more code paths and a test name, since removed or renamed. No round
-  followed that last fix.
+  more code paths and a test name. One path was removed and the test
+  renamed; the other, the `-bak` name that a share leaves at home, stays as
+  a current privacy rule and is marked so in the audit prompt. No round
+  followed.
 
 - Grader calibration (`make calibrate`) passed on the candidate, 15 tests
   over Claude, Codex and Copilot; its matrix is stored under
