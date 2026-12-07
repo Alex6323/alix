@@ -30,7 +30,8 @@ defaults for the card keys below: `choices: single` (every task list is a
 choice card, so the per-card line may be left out), `reveal: line`,
 `direction: both`, `input: draw`, `review: sequential` (serve the cards in
 file order instead of by schedule) and `sampling: off` (see card tables).
-Never write an `id:` key. Any other key draws a warning and is ignored.
+Never write an `id:` key. Write no other key: an unknown one draws a warning
+and is ignored.
 
 **Topics.** A line starting with `# ` (one hash, a space, a title) opens a
 topic: a section of the deck. The heading and the prose paragraphs under it

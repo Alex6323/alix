@@ -41,7 +41,8 @@ This installs the pinned npm deps (`npm ci` — see "Dependency hygiene"
 below), installs the Chromium browser Playwright needs, then runs
 `playwright test`. Playwright starts the servers itself (kids on `:7788`,
 adult on `:7789`, kids-graded on `:7787`, each over its own scratch decks
-copy — see "The fixture contract"), waits for them to answer, runs the suite,
+copy, and adult-empty on `:7790` over an empty scratch decks folder; see
+"The fixture contract"), waits for them to answer, runs the suite,
 and tears them down.
 Nothing needs to be started by hand, and nothing should be — don't
 background-launch either server yourself; let Playwright's `webServer` own
@@ -158,7 +159,8 @@ where it is rather than fixed:
   fixture code must not recreate or guess them.
 - Playwright's `globalSetup` (and, redundantly, each server's own
   `webServer` command — see `prepare-fixtures.cjs`) copies the whole
-  `fixtures/decks` folder into a scratch `.tmp/<kids|adult>/decks` before
+  `fixtures/decks` folder into a scratch `.tmp/<kids|adult|kids-graded>/decks`
+  (and creates an empty `.tmp/adult-empty/decks`) before
   each run, so the servers' `progress/` and `recent.json` writes never land
   in the repo, and the two clients' stores never collide.
 

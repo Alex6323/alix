@@ -1,6 +1,7 @@
 # 0036: A heading is study structure, not deck metadata
 
-- Status: Accepted (terminator clause superseded by 0037)
+- Status: Accepted
+- Amended by: 0037 (the section-terminator clause)
 - Evidence: topic_context_units in src/serve/dto.rs
 - Details evolved 2026-09-02: sub-cards stack to `######` (the ATX
   ceiling); seven or more hashes are ordinary prose, not an error.

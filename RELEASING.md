@@ -214,7 +214,8 @@ at. **crates.io is not automated.**
 10. **Publish to crates.io (manual):** first `make package-verify`, which builds
    the crate from its own tarball the way crates.io will; a file the code
    `include_*!`s but the allowlist omits fails there and nowhere earlier
-   (0.8.0's card-shape guide did). Then `make publish` from `main`: it takes
+   (0.8.0's card-shape guide did). Then `make publish` from the branch that
+   carries the release (`main`, unless a release branch was cut): it takes
    the version from `Cargo.toml`, refuses unless the tag `vX.Y.Z` exists,
    sits in HEAD's history, and is the same commit origin carries (the one
    the release workflow built), and unless the tree is clean; then it checks

@@ -24,7 +24,9 @@ emergency override, but it disables the corruption and asset-mix-up check and
 is not the recommended install path. Building from a checkout works too (`git
 clone`, then `make install`).
 
-Any of those puts `alix` on your `PATH`. Check it:
+`cargo install` and `make install` put `alix` in Cargo's bin directory. The
+installer puts it in `~/.local/bin` (or `ALIX_BIN_DIR`) and, when that folder
+is not on your `PATH`, prints the line that adds it. Check it:
 
 ```sh
 alix --help
@@ -84,8 +86,8 @@ alix
 
 `alix` opens the web app (printing its URL); pick `srs.md` there and **Learn** it.
 The question shows in the browser; you recall the answer, press a key to reveal
-it, then grade yourself: **failed** (you missed it), **partly** (got the gist but
-stumbled), or **passed**. Your grade moves the card along its schedule, so cards
+it, then grade yourself: **Missed it**, **Partly** (got the gist but
+stumbled), or **Got it**. Your grade moves the card along its schedule, so cards
 you know come back rarely and cards you miss come back soon. That self-graded
 reveal is **flip mode**, the default; later chapters cover the modes that make you
 *type* the answer, pick from choices, or reveal it line by line.
@@ -96,7 +98,7 @@ When nothing is due, there's nothing to review; come back when cards mature.
 
 That page `alix` opens is the **picker**, over your decks directory (`~/decks` by
 default; change it with `decks_dir` in the config). It groups your decks into
-Workspaces, Recent, and Folders and is driven by Vim-style keys (`j`/`k` to move,
+Workspaces, Decks, and Folders and is driven by Vim-style keys (`j`/`k` to move,
 `Enter` to open, `/` to filter by name). Every review starts here; there's no
 direct deck launch. This is what the desktop launcher opens. Focus a deck and
 press **Browse** to read through its cards with no grading or scheduling.

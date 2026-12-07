@@ -453,8 +453,9 @@ A card's topic is never on the card face. The first card you ever meet from
 a topic opens the whole topic in a sheet that slides up from the bottom, once; after
 that, in this sitting and every later one, a **Context** chip in the bottom
 row opens it until the answer shows, as do the `c` key and the review menu's
-**Context** entry; the Android app does the same with its **Context** chip,
-and opens the sheet by itself under the same rule (see [The mobile app](18-the-mobile-app.md#reviewing)). The kids
+**Context** entry. The Android app shows the topic once as a page in the
+card's place under the same rule, and keeps **Context** in its bar before
+and after the answer (see [The mobile app](18-the-mobile-app.md#reviewing)). The kids
 client does not expose topic context.
 
 A topic heading line takes no directives and no card ID, because a topic owns
@@ -694,7 +695,7 @@ does not know.
 8601 date for the last two. Put both people and any AI that helped in `authors`.
 These five are yours to fill in and alix never changes them.
 
-Apart from `id`, frontmatter carries only what differs from the defaults, and a command-line flag always overrides it. The full set of
+Apart from `id`, frontmatter carries only what differs from the defaults. The full set of
 frontmatter and per-card keys gets its own *Directives reference* chapter.
 
 Key order never matters and yours is never diagnosed. Frontmatter alix itself

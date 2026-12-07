@@ -75,8 +75,7 @@ Release notes, so a release without its section fails loud.
   refused), and a push or pull conflict surfaces a choice naming what each
   side discards. A desktop entry the phone has never pulled now shows as
   its own row below the picker's entries, name and size only, tap to pull
-  it for the first time. Settings gains a "Paired desktop" row to switch
-  between saved pairings.
+  it for the first time.
 
 ### Removed
 

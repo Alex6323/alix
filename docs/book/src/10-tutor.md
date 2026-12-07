@@ -37,12 +37,13 @@ fenced block that the panel renders as code rather than showing the fence
 markers. The raw reply is still kept for follow-up questions and for making a
 note or card.
 
-One conversation spans the **whole review run**. For Claude, `alix` uses
+With Claude, one conversation spans the **whole review run**: `alix` uses
 `--session-id` for the first question and `--resume` for each follow-up, so the
-model remembers earlier cards and questions efficiently. Other backends re-inline
-the accumulated Q&A transcript into each prompt, so the context carries over, at
-the cost of a growing prompt rather than a resumed session. Either way you can ask
-how the current card relates to one from ten minutes ago, and the tutor knows.
+model remembers earlier cards and questions, and you can ask how the current
+card relates to one from ten minutes ago. Other backends re-inline the Q&A
+transcript of the current card into each prompt, at the cost of a growing
+prompt; that transcript starts empty on each new card, so they do not remember
+earlier cards.
 
 Ask is available wherever you serve, including over `--lan`, but the request
 runs the model CLI on the host machine, so, like `--lan` in general, only
@@ -59,8 +60,8 @@ notes cover every new point. Each point has to stand on its own with only the
 card in front of you: an example that exists only in the conversation is
 either carried into the note as a short code block or left out, so a saved
 note never points at a chat that is gone. Notes aren't part of the card's
-identity, so its progress is untouched: you just keep the insight. The action
-has no default key; bind one with `make_note` in `[keys.review]` (see
+identity, so its progress is untouched: you just keep the insight. The action's
+default key is `ctrl-s`; rebind it with `make_note` in `[keys.review]` (see
 [Configuration](16-configuration.md)).
 
 **Make this a note** and **Make this a card** stay disabled until the tutor

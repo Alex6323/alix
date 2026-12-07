@@ -20,7 +20,8 @@ Reach for a workspace when one of these becomes true:
   `[defaults]` table is written once and every member inherits it, instead of
   the same `direction:` or `reveal:` line at the top of six files.
 - **One deck should come before another.** `requires` only means something
-  between members: it decides which decks are unlocked yet, and draws the
+  between members: it decides which decks' exams are unlocked yet (drilling is never
+  locked), and draws the
   [dependency tree](09-dependencies.md) in the picker.
 - **The material has a source you want to keep.** Only a workspace member can
   **freeze** its evidence: a card can cite lines of a file through an

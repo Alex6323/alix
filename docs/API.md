@@ -703,8 +703,8 @@ nothing personal is written while it runs:
 `/api/walk/ask/card/create` answer `403`, including a request from a client
 that still shows an earlier walk. Every open rewrites the tutorial's files
 when they differ from the shipped ones and resumes its progress. A failure to
-write them is a 500 with the plain-text body `the tutorial folder could not be
-written` (the detail, which names the folder, goes to the server's stderr only);
+write them is a 500 with the plain-text body `the tutorial could not be
+opened` (the detail, which names the folder, goes to the server's stderr only);
 a server with no
 platform data folder answers 503. A kids audience gets `403`.
 
@@ -720,7 +720,7 @@ Statuses: all endpoints can additionally return 401 (token) — omitted below.
 | GET | `/api/bug-report` | – | private diagnostics ZIP | 500 collection or archive failure |
 | GET | `/api/doctor` | – | `DoctorDto` | – |
 | GET | `/api/pair` | – | `PairDto` | – |
-| GET | `/api/decks` | – | `DeckListDto` | – |
+| GET | `/api/decks` | – | `DeckListDto` | 500 listing failure |
 | GET | `/api/state` | – | `StateDto` (or `BrowseDto` while browsing) | – |
 | GET | `/api/ask-info` | – | `AskInfoDto` | – |
 | GET | `/api/keys` | – | web-private (§7) | – |
@@ -737,12 +737,12 @@ machine's `host`.
 
 | Method | Path | Body | Response | Errors |
 |---|---|---|---|---|
-| POST | `/api/select` | `{deck, topology?, region?, depth?, cram?, skip_introduction?, session?, track_confidence?}` | `StateDto` \| `TraceSessionDto` (branch on `kind`) | 400 bad body / unknown deck / build failure |
+| POST | `/api/select` | `{deck, topology?, region?, depth?, cram?, skip_introduction?, session?, track_confidence?}` | `StateDto` \| `TraceSessionDto` (branch on `kind`) | 400 bad body / unknown deck / build failure; 500 progress flush failure |
 | POST | `/api/browse` | `{deck}` | `BrowseDto` | 400 (same causes) |
 | POST | `/api/deck-drawer` | `{deck}` | `DeckDrawerDto` | never errors; empty DTO on any failure |
 | POST | `/api/reset` | `{deck}` | `ResetDto` | 400 bad body / unknown deck / load failure |
 | POST | `/api/workspace/deadline` | `{name, date}` (`date`: `"YYYY-MM-DD"` \| `null`, required) | `DeckListDto` (refreshed) | 400 bad body / missing or bad date / not a workspace row; 500 write failure |
-| POST | `/api/deselect` | – | `StateDto` | – |
+| POST | `/api/deselect` | – | `StateDto` | 500 progress flush failure |
 | POST | `/api/grade` | `{grade}` or `{covered, total}` | `StateDto` | 400 neither shape; 409 no session |
 | POST | `/api/skip` | – | `StateDto` | 409 |
 | POST | `/api/introduce` | – | `StateDto` | 409 |
@@ -851,7 +851,7 @@ See §4.12 for ordering, header grammar, and the route-specific status tables.
 | POST | `/api/exam/answer` | `{text, goto?}` | `ExamDto` | 409 |
 | POST | `/api/exam/grade` | `{text}` | `ExamDto` | 409 |
 | POST | `/api/exam/remediate` | – | `ExamDto` | 409 |
-| POST | `/api/exam/close` | – | `StateDto` | – |
+| POST | `/api/exam/close` | – | `StateDto` | 500 progress flush failure |
 
 ### Augment
 
@@ -874,13 +874,13 @@ See §4.12 for ordering, header grammar, and the route-specific status tables.
 | POST | `/api/trace/ask` | `{question}` | `AskDto` | 409 |
 | GET | `/api/trace/ask` | – | `AskDto` | 409 |
 | POST | `/api/trace/ask/note` | – | `AskDto` | 409 |
-| POST | `/api/trace/leave` | – | `StateDto` | 409 |
+| POST | `/api/trace/leave` | – | `StateDto` | 500 progress flush failure |
 
 ### Walk
 
 | Method | Path | Body | Response | Errors |
 |---|---|---|---|---|
-| POST | `/api/walk` | `{deck}` | `WalkDto` | 400 bad body / unknown deck / folder / trace deck / unreadable progress / load failure; 500 progress flush failure |
+| POST | `/api/walk` | `{deck, cram?}` | `WalkDto` | 400 bad body / unknown deck / folder / trace deck / unreadable progress / load failure; 500 progress flush failure |
 | POST | `/api/tutorial` | – | `WalkDto` (`tutorial: true`) | 403 kids; 500 tutorial files not writable (text body) / progress unreadable / flush failure; 503 no data folder |
 | GET | `/api/walk` | – | `WalkDto` (poll) | 409 not walking |
 | POST | `/api/walk/choose` | `{index}` or `{indices}` | `ChooseFeedbackDto` \| `MultiChooseFeedbackDto` | 400 no revision / bad body / not on the front / not a choice item / shape mismatch; 409 |
@@ -948,6 +948,7 @@ The review-session payload; returned by every review action.
 | Key | Type | Meaning |
 |---|---|---|
 | `kind` | string | Always `"review"` — the discriminator vs `TraceSessionDto`. |
+| `study_revision` | number | Monotonic identity of the current review transition; card-relative mutations echo it in `X-Alix-Study-Revision`. |
 | `phase` | string | `"select"` \| `"review"` \| `"done"` *(closed)*. `done` is session end. |
 | `card` | CardDto? | Null in select phase and when done. |
 | `choices` | [string]? | Choice options; the correct indices are never sent (see `ChooseFeedbackDto`). |
@@ -1368,7 +1369,10 @@ Clients must treat an id as an opaque string and never parse it as a number.
 | Key | Type | Meaning |
 |---|---|---|
 | `version` | string | The crate version. |
+| `commit` | string | The commit the server was built from; empty when it was built without a git checkout. |
 | `root_id` | string | Stable identity of the served folder, `root-` plus 26 canonical Crockford base32 characters. |
+| `profile` | string? | The launch profile serving this root; null when it has none. |
+| `host` | string? | The serving machine's hostname without its domain; null when the system reports none. |
 
 ### SyncEntriesDto / SyncEntryDto
 
@@ -1694,7 +1698,7 @@ attempted and failed; one target's error doesn't stop the rest from running).
 | `choices_multiple` | bool? | `true` on a select-all item: submit `indices`. Null otherwise. |
 | `choice_runs` | [[InlineRun]]? | Display projection of `choices`, in index lockstep; null with it. |
 | `topic_first` | bool | True on the first item of each nonempty topic in this walk: present the topic by itself. |
-| `mode` | string | `choice` \| `flip`. |
+| `mode` | string | `choice` \| `line` (a `reveal: line` item) \| `flip`. |
 | `input` | string | `type` \| `draw`, as on `StateDto`. |
 | `position` | number | How many items this walk has passed: the 0-based index of the current item, equal to `total` at `done`. |
 | `total` | number | Items in this walk. |
@@ -1933,12 +1937,13 @@ they may change without notice and native clients must not depend on them:
 - **Request bodies are documented here but not snapshot-tested** (responses
   are). Body field names come from the same Rust-field convention.
 - **No CORS** (see §3) — a browser client must be served same-origin by alix.
-- **Two GET endpoints return ZIP bytes rather than JSON.**
+- **Three GET endpoints return ZIP bytes rather than JSON.**
   `GET /api/share/zip` carries staged deck material as §4.8's offline fallback
   to wormhole. `GET /api/bug-report` carries only redacted diagnostics,
-  token-free config, and hashed deck inventory. Both use
-  `Content-Disposition: attachment` and `Cache-Control: no-store`. Neither
-  endpoint uploads anything.
+  token-free config, and hashed deck inventory. `GET /api/sync/pull` carries
+  one entry for a paired client (§4.12). All three use
+  `Content-Disposition: attachment` and `Cache-Control: no-store`. None
+  uploads anything.
 - **`POST /api/receive/zip` is the one non-JSON API *request***, deliberately:
   the request body is raw `application/zip` bytes (§4.9), not a JSON envelope
   — avoids a base64 dependency for what's already a binary transfer. Capped at

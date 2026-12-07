@@ -17,12 +17,12 @@ grade, works out when the card is next due.
 
 Grading feeds FSRS a rating:
 
-- **failed** → *Again*, a lapse; the card comes back soon and its interval shrinks
-- **partly** → *Hard*, a weak success; a shorter next interval than a clean pass
-- **passed** → *Good*, the interval grows
+- **Missed it** (grade `failed`) → *Again*, a lapse; the card comes back soon and its interval shrinks
+- **Partly** (`partly`) → *Hard*, a weak success; a shorter next interval than a clean pass
+- **Got it** (`passed`) → *Good*, the interval grows
 
 So a card you keep getting right stretches to longer and longer intervals, a miss
-pulls it back in, and a **partly** (you got the gist but stumbled) lands in
+pulls it back in, and a **Partly** (you got the gist but stumbled) lands in
 between. Early on the first successful reviews are minutes-to-hours apart (FSRS's
 short-term *learning* steps); a card **graduates** into the review phase (where
 intervals grow to days, then weeks) only after **two** spaced correct recalls,
@@ -65,7 +65,7 @@ never read) but it isn't simply handed to you either, whichever depth you're
 reviewing at. The first encounter is a **low-stakes attempt**, then the answer,
 then one key (**Seen**) records it *without a grade*. Usually: the front shows
 first, you try, then reveal. You can then **hide and show the answer again**
-(`h` or a click on it on the web, a tap on it on the phone) to self-test the
+(`h` or a click on it on the web, **Hide** in the bar on the phone) to self-test the
 fresh encoding before you press Seen, as on any revealed card (see
 [The web app](15-the-web-app.md)). If the card has authored choice options, or the deck has AI
 distractors (`alix deck augment --target choices`) and the card is **atomic**

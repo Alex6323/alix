@@ -35,17 +35,19 @@ through with **← / →**); otherwise it is a single whole-deck bar. On a works
 → enters it, and Esc or Backspace backs out. After a session, **Leave** (on the summary)
 or **Esc** (also the footer's **Back** chip while inside a drill-in) returns
 here, so you can switch decks without restarting. Every review starts from
-this screen; there's no direct deck launch. A focused deck's split
+this screen; there's no direct deck launch. A focused deck's
 **Depth…** button opens the depth menu ([Scheduling](05-scheduling.md))
 without starting it.
 
-A fact deck with an exam has one separate **Take exam** action (`x`).
+A fact deck with an exam has one separate exam chip (`x`) in the footer:
+**Generate exam** until the exam is written (a **Writing exam** chip and
+**Stop** meanwhile), then **Take exam**.
 **Learn** and Enter still start a drill when the exam is due; they never
-start the exam. **Take exam** fills with the accent color only when the exam
+start the exam. The chip fills with the accent color only when the exam
 is due and unlocked. A locked exam stays unfilled and disabled with a lock
 glyph. The Depth menu does not repeat the exam action, and a session summary
-does not offer an exam. An **only what needs work** tick always follows
-**Take exam**, ticked by default; untick it to take a full sitting. It is
+does not offer an exam. An **only what needs work** tick follows
+**Generate exam**, ticked by default; untick it to take a full sitting. It is
 disabled while the exam is locked or every topic has passed, since the
 sitting then covers every topic either way. Results show the point
 total, each topic's count and status, and the shape of every question.

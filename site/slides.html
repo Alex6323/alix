@@ -371,7 +371,7 @@ Consistency, Availability, Partition tolerance.
           <li><b>Not an answer machine</b> — it won&#8217;t do tonight&#8217;s homework.</li>
           <li><b>Not a chat wrapper</b> — the AI never floats free of a card, a deck, a source.</li>
           <li><b>Not gamified</b> — no streaks, no XP, no leaderboards.</li>
-          <li><b>Not a cloud service</b> — no accounts, nothing to sync, nothing that can shut down and take your decks with it.</li>
+          <li><b>Not a cloud service</b> — no accounts, no hosted sync, nothing that can shut down and take your decks with it.</li>
           <li><b>Not a content marketplace</b> — you bring or generate the material from your sources.</li>
         </ul>
       </div>
@@ -392,7 +392,7 @@ Consistency, Availability, Partition tolerance.
     <h2>What you should <em class="k">know</em> before trying it.</h2>
     <ul class="pts">
       <li>Early software, pre-1.0 — rough edges, and breaking changes still happen.</li>
-      <li>Browser-based and local. A native Android app exists (sideload-only, no store listing yet); no sync service.</li>
+      <li>Browser-based and local. A native Android app exists (sideload-only, no store listing yet); it syncs with a paired desktop on your local network, not through a sync service.</li>
       <li>The AI features need an AI CLI installed and signed in — Claude by default; Gemini, Codex, and Copilot work too. That usually means a paid account you already have.</li>
       <li>The flashcard core runs entirely without AI — offline, standalone.</li>
       <li>Privacy: everything stays on your machine, except the AI calls you explicitly make through your own account.</li>
@@ -430,7 +430,7 @@ Consistency, Availability, Partition tolerance.
     <table class="tbl">
       <tr><td>alix deck generate &lt;lecture-url&gt;</td><td>turn something you must learn into a deck</td></tr>
       <tr><td>alix</td><td>review it — the deck picker opens in your browser</td></tr>
-      <tr><td>alix &#8594; Exam</td><td>when it&#8217;s drilled: prove you understood it — one click in the picker</td></tr>
+      <tr><td>alix &#8594; Exam</td><td>when it&#8217;s drilled: prove you understood it: Generate exam in the picker, then Take exam</td></tr>
     </table>
     <p class="sub">Binaries for Linux, macOS, Windows — or <span style="font-family:var(--mono)">cargo install alix</span>. MIT/Apache-2.0, source on GitHub.</p>
   </div>
@@ -479,7 +479,7 @@ Consistency, Availability, Partition tolerance.
       <li>Questions are written fresh from the deck&#8217;s frozen sources (<span style="font-family:var(--mono)">alix deck source add</span>), favoring application and connections over card facts.</li>
       <li>Grading strictness: <span style="font-family:var(--mono)">strict / balanced / lenient</span>, an exam setting in your config.</li>
       <li>Failing produces <em>remediation cards</em> from your actual gaps — re-drill, re-sit.</li>
-      <li>A deck turns <em>exam due</em> once every card graduates to FSRS&#8217;s review phase — no separate unlock knob to set.</li>
+      <li>A deck turns <em>exam due</em> once every card has been answered right at least once — no separate unlock knob to set.</li>
       <li>Drilling is never locked — prerequisites gate only the <em>exam</em>.</li>
     </ul>
   </div>

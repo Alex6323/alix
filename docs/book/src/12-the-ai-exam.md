@@ -165,8 +165,8 @@ Back/Next, then a per-question breakdown). It is one of a deck's launches
 (the ways to start working on a deck), next to the review depths and Walk,
 and you can sit it at any time as practice, before drilling too:
 
-- **In the browser:** the **Generate exam** chip (key `x`) in the deck's
-  focus drawer, the panel that opens under a focused deck in the picker (see
+- **In the browser:** the **Generate exam** chip (key `x`) in the picker's
+  footer while the deck is focused (see
   [Choosing decks in the browser](15-the-web-app.md#choosing-decks-in-the-browser)),
   starts writing the exam on the server. While it runs, a **Writing exam**
   chip shows the minutes so far and a rough wait, beside a **Stop** chip; a
@@ -191,16 +191,17 @@ and you can sit it at any time as practice, before drilling too:
   row reads `fetching…`, a notice says `Exam ready: <deck title>.`, and the
   row then reads **Take exam**, filled; the exam opens only when you tap it. From then on the exam is only on the phone, and it
   opens and can be answered to the end without the desktop. The desktop writes
-  one exam at a time: the row shows `the desktop refused the exam` when it does
+  one exam at a time: the row shows `<server name> refused the exam` (`the server` when it
+  reported no name) when it does
   not take the request, for example while it is writing another exam (wait for
   it, or cancel it from its deck's row), or when it cannot be reached. Three
   lines say the desktop is needed, each at its own step. On the deck's sheet,
-  **Generate exam** reads `needs a paired desktop` while the app has not
+  **Generate exam** reads `needs a paired server` while the app has not
   reached the paired desktop ([the pairing
   chapter](19-pairing.md#whats-borrowed-once-paired) says when it checks), and
-  **Take exam** reads `grading needs your paired desktop` then, or `graded by
-  your paired desktop` otherwise: it opens either way. On the exam screen,
-  `Grading needs the paired desktop.` shows when you submit, or tap **Turn the
+  **Take exam** reads `grading needs your paired server` then, or `graded by
+  your paired server` otherwise: it opens either way. On the exam screen,
+  `Grading needs the paired server.` shows when you submit, or tap **Turn the
   gaps into cards**, and the desktop does not answer: your answers stay on the
   phone, and the buttons then read `Submit again` and `Remediate again`.
 

@@ -32,7 +32,8 @@ Every Accepted record names what proves it is in force:
 cannot drift ahead of the code. Repeat the line for several markers. Use
 `- Evidence: none, <why>` for a record that constrains no identifier, such as a
 scope boundary or a policy. An Accepted record without either form fails the
-check.
+check. A record whose Status line says `NOT yet implemented` is skipped: it
+claims nothing the code could contradict.
 
 An ADR has one of these statuses:
 

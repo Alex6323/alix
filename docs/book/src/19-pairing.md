@@ -2,8 +2,10 @@
 
 alix's web server can lend a paired phone its AI backend for the tutor, the
 exam, deck generation, and
-note-taking, over `/api/remote/*`: the phone keeps its own decks and
-progress, the desktop only computes answers.
+note-taking, over `/api/remote/*`, and sync with it over `/api/sync/*`. The
+phone keeps its own decks and progress. The desktop mostly computes answers;
+what a paired phone can make it write is listed under
+[What the remote surface does](#what-the-remote-surface-does).
 
 ## The pairing token changes on every restart
 
@@ -11,7 +13,8 @@ progress, the desktop only computes answers.
 starts. This is the single biggest papercut in pairing a device: if an app
 that paired fine yesterday suddenly can't reach the server, the token most
 likely changed on the last restart. Re-pair with the freshly printed URL, or
-pin one that never changes:
+pin one that never changes (a launch profile made with `alix profile add`
+already has one in its config):
 
 ```toml
 [serve]
@@ -25,8 +28,15 @@ be at least 16 characters; `--lan` refuses a shorter one before it binds.
 ## What the remote surface does
 
 Nothing under `/api/remote/*` writes the server's own progress store,
-session, decks, or recent list; it only computes an answer and hands it
-back. A tutor question re-sends the whole conversation with every call,
+session, decks, or recent list. It computes an answer and hands it back,
+with three exceptions: a note or a card made from a tutor answer is also
+appended to the deck's personal sidecar (`<deck>.local.md`) on the desktop
+when the desktop serves that deck, and a generated exam is kept in the
+served folder's `.alix/exam/remote.json` until the phone closes or replaces
+it. Separately, the same token lets the phone sync: it reads the served
+entries (deck files, sources, progress, and personal sidecars) and pushes
+its progress documents back, which replaces the desktop's copy of that
+deck's progress. A tutor question re-sends the whole conversation with every call,
 since the server keeps no session for a remote client. When the stable deck
 and card ids match what the desktop serves, the tutor uses the desktop's
 assembled card, notes, links, frozen evidence, and allowed live source root,
@@ -38,11 +48,11 @@ phone, which holds it and takes it without the desktop; the desktop only grades
 the answers it is sent, and the result, any remediation cards, and what counts
 as mastered stay the phone's to keep. A deck generation call hands back the
 full deck text and a suggested file name; a note condense hands back up to
-three lines. Either way the phone decides where they land: the decks folder
-or the deck file, never the server.
+three lines. The phone decides where a generated deck lands on the phone;
+the desktop does not save it.
 
-The server side of this ships from 0.6.0; see `docs/API.md`, section 4.11,
-for the wire contract if you're building against it.
+See `docs/API.md`, sections 4.11 and 4.12, for the wire contract if you're
+building against it.
 
 ## Pairing the mobile app
 
@@ -59,21 +69,25 @@ naming what went wrong:
 
 - an unparseable paste: `that does not look like an alix pairing URL`
 - a desktop it can't reach, or one whose reply is not a valid one:
-  `no alix answered at <host>:<port>`
+  `no alix answered at <host>:<port>`. The app needs the desktop's version
+  reply to carry both `version` and `root_id`; a reply without either is
+  treated as no answer.
 - a desktop that answers but rejects the token (most often a server that
   restarted, and minted a fresh token, since the URL was printed):
   `alix answered but refused this token. Copy a fresh pairing URL from the server.`
+- a desktop whose root id the app cannot use:
+  `this server's root id is malformed`
 
-On success the sheet closes with a note of which host you paired with. The
+On success the sheet closes with a note of which server you paired with. The
 same **Connected devices** row reopens the sheet later, now showing the
-current `host:port` and an **Unpair** button; unpairing only clears the
+server's name (`host:port` when it reports none) and an **Unpair** button; unpairing only clears the
 saved config, nothing else on the phone changes.
 
 ## What's borrowed once paired
 
 Once paired, review gains things it doesn't have offline:
 
-- An **Ask** button, a speech bubble at the right edge of the bottom bar,
+- An **Ask** button, a speech bubble in the bottom bar,
   shown once you've attempted the current card (revealed
   it, picked a choice, submitted a typed answer, or walked all its lines)
   but not before: the same attempt-first rule the web tutor follows. It opens
@@ -120,7 +134,7 @@ Once paired, review gains things it doesn't have offline:
   Pass/Partial/Fail breakdown per question and, when an answer missed key
   points, a **Turn the gaps into cards** button. Every result and any
   remediation cards land in the phone's own progress store, exactly like an
-  offline grade, matching the rule above: the server computes, the phone keeps.
+  offline grade: the desktop grades, the phone keeps the result.
   [The exam chapter](12-the-ai-exam.md#sitting-the-exam) lists what the rows say,
   how to discard an exam, and what happens when the deck changed since the exam
   was written (a stale exam is not graded and can only be discarded; a
@@ -130,12 +144,11 @@ Once paired, review gains things it doesn't have offline:
 A [trace deck](13-trace-decks.md) runs entirely on-device: predict, reveal,
 and self-grade each checkpoint. It has no AI exam or paired-only capstone.
 
-The bottom bar also gains **Add**: give it a URL and
+The bottom bar's **Add** becomes usable: give it a URL and
 optional guidance, the desktop generates the deck text the same way
 `alix deck generate` does, then the phone asks where to save it (an in-app
-folder browser) and writes it under a collision-free file name. Add shows
-while a pairing is saved and stays dimmed until the phone has confirmed the
-paired desktop is reachable.
+folder browser) and writes it under a collision-free file name. Add is always in the bar and
+stays dimmed until the phone has confirmed the paired desktop is reachable.
 
 The Ask button and writing an exam both depend on the phone having confirmed
 the paired desktop is reachable; there is no
@@ -167,5 +180,8 @@ this from happening in the first place.
 This is plain HTTP on your local network. The bearer token guards against
 someone stumbling onto the server by accident, not against a hostile
 network: anyone already on your LAN who gets hold of the token can use it.
+The token is not scoped to the phone's calls: it authorizes the whole
+`/api/*` surface, including reading the served decks, progress, and personal
+sidecars through sync and replacing a deck's progress with a pushed document.
 For anything beyond your own LAN, put alix behind a VPN or a reverse proxy;
 alix itself will not grow TLS or accounts.

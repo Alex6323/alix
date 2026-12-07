@@ -17,7 +17,11 @@ themes (the three Kids palettes are web-only; see
 
 Grab `alix-arm64-v8a.apk` from the project's GitHub Releases (the
 `alix mobile vX.Y.Z` releases) and install it. Android will warn about
-installing outside a store; that is expected for now. The app works on
+installing outside a store; that is expected for now. The release also
+carries `alix-arm64-v8a.apk.sha256` and a build provenance attestation; to
+check a download, run `sha256sum -c alix-arm64-v8a.apk.sha256` beside both
+files and `gh attestation verify alix-arm64-v8a.apk --repo Alex6323/alix`.
+The app works on
 Android 7+ and keeps its decks in private app storage. A fresh install's deck
 list is empty and offers a **Tutorial** button (see
 [The tutorial](#the-tutorial)); pairing with a desktop server (see

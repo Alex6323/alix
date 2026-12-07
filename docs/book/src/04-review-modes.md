@@ -45,7 +45,7 @@ identity: adding or changing it never resets progress.
 ## Session depths: Recognize, Recall, Reconstruct
 
 Every review session runs at one of three independent depths, picked when you
-start it with the web picker's split **Depth…** button, whose small ▾ opens a menu
+start it with the web picker's **Depth…** button, which opens a menu
 of the three (on the keyboard: `v`, then `1`/`2`/`3`; `Esc` cancels; rebindable in
 [`[keys.picker]`](16-configuration.md)). The menu also carries the **cram**
 tick-box (`c`); see [Cramming](05-scheduling.md), the **confidence** tick-box
@@ -53,8 +53,8 @@ tick-box (`c`); see [Cramming](05-scheduling.md), the **confidence** tick-box
 tick-box (`s`) that grades never-seen cards at once instead of introducing
 them first (for this launch only), **Walk** (`w`), a
 review without the scheduler ([Walking a deck](15-the-web-app.md#walking-a-deck)).
-A deck with an exam is sat from the drawer's **Take exam** chip (`x`), not
-from this menu ([The AI exam](12-the-ai-exam.md)). The main button repeats the
+A deck's exam is started from the picker footer's exam chip (`x`; **Generate
+exam**, then **Take exam** once it is written), not from this menu ([The AI exam](12-the-ai-exam.md)). The main button repeats the
 deck's last launch, remembered per deck: **Learn** at its last depth, or
 **Walk** after a walk. The first time you ever open a
 deck, that default is Recognize only when every card has a genuine
