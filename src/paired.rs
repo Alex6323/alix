@@ -2733,7 +2733,7 @@ mod tests {
     }
 
     #[test]
-    fn a_stored_version_1_pull_manifest_is_refused() {
+    fn a_pull_manifest_of_another_version_is_refused() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("pull.json");
         let stored = r#"{"version":1,"root_id":"root-00000000000000000000000000","entry":"Biology","kind":"deck","files":[],"decks":[]}"#;
