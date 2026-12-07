@@ -272,10 +272,11 @@ always about the walk's current item and minting into the walked deck. The
 walk's card routes take no `X-Alix-Study-Revision` and `403` for a kids
 audience like their review counterparts. On the tutorial walk (§4.13) the note
 and both card routes answer `403`; asking stays open.
-Frozen excerpts are always supplied as evidence. When neither a readable
-local `cite:` root nor a fetchable `link:` URL is available, `status` carries a deterministic
-warning that the tutor has only the frozen evidence rather than the full
-current source.
+Frozen excerpts are always supplied as evidence. When the tutor is given
+none of the deck's frozen sources (`sources/<deck-id>/`) and neither a
+readable local `cite:` root nor a fetchable `link:` URL is available, `status`
+carries a deterministic warning that the tutor has only the frozen evidence
+rather than the full current source.
 
 `POST /api/ask/card/draft` asks the tutor to distill the conversation into one
 draft card, following the same polling pattern: it starts a background call
@@ -855,7 +856,7 @@ See §4.12 for ordering, header grammar, and the route-specific status tables.
 | POST | `/api/exam/generate` | `{deck, needs_work_only?}` | `PreparingJobsDto` (an already running job is kept) | 400 unknown deck; 409 declares no sources / locked / a current exam is already prepared |
 | GET | `/api/exam/preparing` | – | `PreparingJobsDto` | – |
 | POST | `/api/exam/generate/cancel` | `{deck}` | `PreparingJobsDto` (the jobs left) | 400 unknown deck |
-| POST | `/api/exam/start` | `{deck}` | `ExamDto` | 400 unknown deck; 409 nothing prepared / prepared exam stale (kept for regeneration) / declares no sources / locked |
+| POST | `/api/exam/start` | `{deck}` | `ExamDto` | 400 unknown deck; 409 nothing prepared / prepared exam stale (kept for regeneration) / declares no sources / locked; 500 progress flush failure |
 | GET | `/api/exam` | – | `ExamDto` (poll) | 409 |
 | POST | `/api/exam/answer` | `{text, goto?}` | `ExamDto` | 409 |
 | POST | `/api/exam/grade` | `{text}` | `ExamDto` | 409 |
@@ -866,11 +867,11 @@ See §4.12 for ordering, header grammar, and the route-specific status tables.
 
 | Method | Path | Body | Response | Errors |
 |---|---|---|---|---|
-| POST | `/api/augment/open` | `{deck}` | `AugmentDto` | 400 unknown deck; 409 load failure |
+| POST | `/api/augment/open` | `{deck}` | `AugmentDto` | 400 unknown deck; 409 load failure; 500 progress flush failure |
 | POST | `/api/augment/generate` | `{targets: [{target, with?}]}` | `AugmentDto` | 409 |
 | GET | `/api/augment` | – | `AugmentDto` (poll) | 409 |
 | POST | `/api/augment/remove` | `{target, topology?}` | `AugmentDto` | 409 |
-| POST | `/api/augment/close` | – | `StateDto` | 409 |
+| POST | `/api/augment/close` | – | `StateDto` | 409; 500 progress flush failure |
 
 ### Trace
 
@@ -1271,7 +1272,8 @@ per region; the same `Cell` shape as `DeckDrawerDto.heatmap`)
 
 ### MemberDto
 
-`DeckItemDto`'s fields minus the group-only ones, plus `indent: number` and
+`DeckItemDto`'s fields minus `recent`, `is_workspace`, `description`,
+`members`, `path`, `icon`, `icon_svg` and `deadline`, plus `indent: number` and
 `tree: string` (the `├─`/`└─` branch prefix) — both *(presentational)*.
 `selectable` is always `true` here — a member row is always a deck file,
 never a group.

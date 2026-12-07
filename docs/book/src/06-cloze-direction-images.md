@@ -169,8 +169,8 @@ The two directions get **distinct progress**, are kept apart in the queue, and a
 removed together; the reversed card keeps the note. It's best for single-line
 cards. A cloze card is never reversed: a deck-wide `direction:` skips it, and
 a `direction:` written on the card itself is an error. When a reversed card's question side
-comes from several answer lines, they render as separate centred lines rather than
-running together.
+comes from several answer lines, they render as separate lines, left-aligned in
+a centred block, rather than running together.
 
 ## Image cards
 

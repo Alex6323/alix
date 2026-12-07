@@ -810,7 +810,7 @@ Nothing in this file is a copy of anything in the deck, so nothing here can go
 stale. The card id is the only link, and it never changes.
 
 alix writes this file for you: the tutor's **Make this a card**, its
-**Make a note**, and the exam's remediation cards all land here. You can also
+**Make this a note**, and the exam's remediation cards all land here. You can also
 edit it by hand. Personal files are never listed as decks of their own, and
 `alix share` leaves them at home in both directions: a bundle you send never
 carries one, and a bundle you receive can't overwrite yours.

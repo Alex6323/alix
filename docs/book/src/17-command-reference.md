@@ -85,8 +85,9 @@ relevant documents in memory without creating an authoritative combined file.
   skip the prompt). On a workspace it also clears each deck's exam state and
   personal-card schedules in the workspace's own store, after one confirmation.
 - `alix reset <target> --exam` (or `--exam --all`): clear only exam state, per
-  deck: each card's exam result, the deck's passed and mastered instants, and
-  its last full count. Drilling progress stays. Before asking, it names the
+  deck: each topic's exam result, the deck's passed and mastered instants, its
+  last full count, and the record of the material that standing was earned on.
+  Drilling progress stays. Before asking, it names the
   decks whose exams this will lock: dependents in the same folder or workspace
   that have never sat their own exam. Not combinable with `--card`.
   A target progress document that does not parse is removed with the rest,

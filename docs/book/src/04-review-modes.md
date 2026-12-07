@@ -170,8 +170,8 @@ deck file or how it's graded.
 
 ## The check badge
 
-In the web frontend a small badge above the answer names the check you're doing
-right now (`flip`, `line`, `typing`, `typing · line`, `choice`, or
+In the web frontend a small badge at the top of the card, above the question,
+names the check you're doing right now (`flip`, `line`, `typing`, `typing · line`, `choice`, or
 `explain`), so how you'll
 interact is clear before you commit. It badges the *present* interaction, not
 the depth: a Recognize pick shows `choice` whatever the card's own mode is.

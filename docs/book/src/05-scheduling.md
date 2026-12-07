@@ -189,9 +189,10 @@ walk, and the deck not yet mastered). For those decks, drilling the cards
 never finishes them: passing the **AI exam** unlocks dependents (*passed*),
 and a perfect full sitting finishes the deck (*mastered*). That's the subject
 of a later chapter.
-On the web, Learn and Enter keep drilling an exam-due deck. The separate
-**Take exam** action is filled when the exam is due and unlocked; it does not
-appear again in the Depth menu or on a session summary.
+On the web, Learn and Enter keep drilling an exam-due deck. The separate exam
+chip (**Generate exam**, then **Take exam** once the exam is written) is filled
+when the exam is due and unlocked; it does not appear again in the Depth menu
+or on a session summary.
 
 ## Unlocks, in one line
 

@@ -150,8 +150,9 @@ hop by hop:
    is the normal per-card SRS.
 4. **Done** - after the last hop the trace drill is complete. There is no exam
    or separate capstone. The checkpoints keep their ordinary SRS state, and the
-   trace reaches **Finished** when they graduate. A dependent deck that names the
-   trace in `requires:` waits for that state.
+   trace reaches **Finished** when they graduate. A trace has no exam, so it
+   never gates a deck that names it in `requires:`
+   (see [Dependencies](09-dependencies.md#unlocks)).
 
 ## Immediate freezing
 

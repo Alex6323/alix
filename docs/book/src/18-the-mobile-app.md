@@ -360,9 +360,9 @@ and ready percent, colored to flag urgency inside the last week or past
 due) and again once you drill in, the same readout as the web picker.
 Open the workspace and tap **Configure** in the bottom
 bar to set, move, or clear it; the sheet holds the deadline alone today. A
-plain folder of decks has no deadline and shows no such button, and neither
-does a workspace nested inside one pulled from a paired desktop, whose
-desktop takes a deadline only for a top-level workspace. The date lives
+plain folder of decks has no deadline, so Configure is dimmed there. It is
+dimmed too in a workspace nested inside one pulled from a paired desktop,
+whose desktop takes a deadline only for a top-level workspace. The date lives
 in the workspace's own `alix.local.toml` (see [Workspaces](08-workspaces.md));
 the phone's own offline sessions bend their scheduling toward the date
 exactly as the desktop does.
