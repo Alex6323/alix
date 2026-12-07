@@ -1747,7 +1747,7 @@ void main() {
         buildClient: (_) => busyClient,
         pollInterval: const Duration(seconds: 10),
         // A pairing is active (the New bar item needs it), so the
-        // root screen now also runs the app-open sync cycle; a fake port
+        // root screen also runs the app-open sync cycle; a fake port
         // keeps it off the real network and, listing nothing, leaves no
         // status line for this test's tree to capture.
         buildSyncPort: (_, _) => FakeSyncPort(

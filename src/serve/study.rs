@@ -2626,7 +2626,7 @@ mod tests {
     }
 
     #[test]
-    fn a_single_recognition_pass_no_longer_earns_the_deck_badge() {
+    fn a_single_recognition_pass_does_not_earn_the_deck_badge() {
         // Under ADR 0033 the recognize badge means mature-at-recognize, the
         // same bar the other depths always had; one pass is a learning-state
         // schedule far below it. The badge write path itself is exercised
@@ -2648,7 +2648,7 @@ mod tests {
             state
                 .store
                 .badge_earned(&deck_id, crate::depth::Depth::Recognize),
-            "one pass is not maturity; the flag-era instant badge is gone"
+            "one pass is not maturity, so it earns no badge"
         );
     }
 

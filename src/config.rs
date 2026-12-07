@@ -1753,7 +1753,7 @@ mod tests {
     }
 
     #[test]
-    fn a_review_depth_key_is_now_rejected() {
+    fn a_review_depth_key_is_rejected() {
         assert!(Config::from_toml("[review]\ndepth = 2\n").is_err());
     }
 

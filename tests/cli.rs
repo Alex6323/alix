@@ -598,8 +598,7 @@ fn deck_move_requires_confirmation_and_reports_progress() {
 
 #[test]
 fn a_deck_file_argument_errors_with_a_picker_pointer() {
-    // `alix <deck>` was removed — the picker is the one way into a review. The
-    // guard fires before any server binds, so this is testable headless.
+    // The guard fires before any server binds, so this is testable headless.
     let dir = TempDir::new().unwrap();
     let deck = write(dir.path(), "a.md", VALID_DECK);
     let out = alix(&[&deck]);
@@ -616,7 +615,7 @@ fn alix_review_is_not_a_command() {
     let out = alix(&["review", "x.md"]);
     assert!(
         !out.status.success(),
-        "the review subcommand should be gone"
+        "`alix review` should not be a command"
     );
 }
 
@@ -2540,7 +2539,7 @@ fn a_failed_unreadable_document_removal_does_not_partially_reset_readable_member
     }
 
     // Simulate a sync tool replacing the damaged path while the user is
-    // reading the confirmation. remove_file must now fail after confirmation.
+    // reading the confirmation. remove_file must fail after confirmation.
     std::fs::remove_file(&garbage).unwrap();
     std::fs::create_dir(&garbage).unwrap();
     stdin.write_all(b"yes\n").unwrap();
@@ -2617,7 +2616,7 @@ fn orphans_are_never_auto_pruned_and_reset_orphans_clears_them() {
     // Orphaned progress: a store key matching no live card, or a whole
     // progress document matching no live deck (a stripped id comment, a
     // hand-deleted deck), is evidence. A normal reset never sweeps it; only
-    // the explicit `reset --orphans` does. A deck-level orphan is now a
+    // the explicit `reset --orphans` does. A deck-level orphan is a
     // whole `progress/<id>.json` document (deck-level state is single-valued
     // per document, not a shared map), so a second real deck keeps
     // `reset --orphans` from collapsing to a single-document open that would
@@ -4293,7 +4292,7 @@ fn bare_and_rooted_doctor_share_the_in_folder_store() {
     let bare = String::from_utf8_lossy(&alix(&["doctor", "--config", cfg]).stdout).into_owned();
     assert!(bare.contains(&in_folder), "bare doctor store, got:\n{bare}");
 
-    // Explicit root resolves to the SAME store (the gotcha is gone).
+    // Explicit root resolves to the SAME store (no divergence between the two).
     let rooted =
         String::from_utf8_lossy(&alix(&["doctor", dir, "--config", cfg]).stdout).into_owned();
     assert!(
@@ -7605,7 +7604,7 @@ fn doctor_recommends_initializing_deck_like_markdown() {
 }
 
 #[test]
-fn doctor_reports_a_manifest_exam_key_as_an_unknown_field_and_the_picker_shows_the_error() {
+fn doctor_reports_an_undefined_manifest_key_as_an_unknown_field_and_the_picker_shows_the_error() {
     let dir = TempDir::new().unwrap();
     let ws = dir.path().join("ws");
     std::fs::create_dir_all(ws.join("decks")).unwrap();
@@ -10248,11 +10247,11 @@ fn doctor_repair_sources_refreezes_a_drifted_source_only_when_asked() {
         stderr(&out)
     );
 
-    for old in ["--repair-source-locators", "--warn-on-source-locator-drift"] {
-        let out = run(&["doctor", ws, old]);
+    for flag in ["--repair-source-locators", "--warn-on-source-locator-drift"] {
+        let out = run(&["doctor", ws, flag]);
         assert!(
-            !out.status.success() && stderr(&out).contains(old),
-            "{old}: an unknown flag: {}",
+            !out.status.success() && stderr(&out).contains(flag),
+            "{flag}: an unknown flag: {}",
             stderr(&out)
         );
     }

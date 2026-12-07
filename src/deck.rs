@@ -2601,7 +2601,7 @@ mod tests {
         std::fs::write(&path, "## a\nb\n").unwrap();
         assert_eq!("Eng-Sayings", Deck::load(&path).unwrap().display_name());
 
-        // An H1 is topic context now, never a name.
+        // An H1 is topic context, never a name.
         std::fs::write(&path, "# English Sayings\n\n## a\nb\n").unwrap();
         assert_eq!("Eng-Sayings", Deck::load(&path).unwrap().display_name());
 

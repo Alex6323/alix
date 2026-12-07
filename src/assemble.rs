@@ -1138,9 +1138,6 @@ mod tests {
             ),
         )
         .unwrap();
-        // Two id directives used to parse, with the LAST one winning, while a
-        // rewrite targets the first: the repair looked applied and the cards
-        // still shared an identity.
         let error = Deck::load(&loser).unwrap_err();
         assert!(
             format!("{error}").contains("already carries an `id:`"),

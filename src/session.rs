@@ -4056,7 +4056,7 @@ mod tests {
         let (mut store, _dir) = empty_store();
         // Four due cards; card 3 is the most overdue but sits last in the walk.
         // Selecting by due_at (not rank) then presenting by rank keeps the deep
-        // overdue card in the capped sitting; the old topo-sort-then-truncate
+        // overdue card in the capped sitting, where truncating the walk order
         // would drop it for two shallow-rank cards.
         let all = cards(4);
         let now = 10 * 604_800_000;

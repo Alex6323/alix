@@ -1136,8 +1136,8 @@ mod tests {
             .iter()
             .map(|r| (r.title.as_str(), r.is_trace))
             .collect();
-        // The trace name is condensed here too now (D10): one name per deck
-        // across every surface.
+        // The trace name is condensed here too: one name per deck across every
+        // surface.
         assert_eq!(vec![("facts", false), ("How It Flows", true)], flags);
     }
 
@@ -3397,7 +3397,7 @@ mod tests {
         assert!(status.new_cards);
         assert_eq!(
             "", status.badge,
-            "a started deck's row no longer carries a k/N counter"
+            "a started deck's row carries no k/N counter"
         );
         assert_eq!(None, status.badge_depth);
         assert!(!status.badge_dotted);

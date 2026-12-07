@@ -232,7 +232,7 @@ void main() {
         isNotNull,
       );
 
-      // A real entries() match now runs a real pull attempt (staging dir,
+      // A real entries() match runs a real pull attempt (staging dir,
       // zip target), real dart:io the fake test zone never services on its
       // own; same gotcha as the never-pulled-entry pull below.
       await tester.runAsync(() async {

@@ -2504,8 +2504,7 @@ mod tests {
         });
         assert!(
             serde_json::from_value::<DiagramGeometry>(geometry).is_err(),
-            "a label without `source` (a geometry frozen before the field) \
-             must fail loud as ordinary invalid input"
+            "a label without `source` must fail loud as ordinary invalid input"
         );
     }
 

@@ -427,7 +427,7 @@ fn stamp_deck_with_mode(path: &Path, initialize: bool) -> Result<StampOutcome, S
 /// One duplicate resolution the caller's scan authorized.
 pub struct TokenRepair<'a> {
     /// The authored `id:` value, which is the only spelling a deck file holds:
-    /// a cloze hole, a table row, a reversed half, and a region all suffix it
+    /// a table row, a reversed half, and a region all suffix it
     /// to compose their own id, and none of those spellings is written down.
     pub base_token: &'a str,
     /// The losing block's 1-based first line. The id comment trails its block,

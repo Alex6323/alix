@@ -203,7 +203,7 @@ mod tests {
                             vec!["Missed it, Partly, Got it: how recalling went, in your own honest judgement.".to_string()],
                         ),
                         (card.front.as_str(), card.back.clone()),
-                        "card 1: the instruction and answer no longer teach the grade trio"
+                        "card 1: the instruction and answer teach the grade trio"
                     );
                     walk.reveal();
                     assert_eq!(

@@ -1290,7 +1290,7 @@ mod tests {
     }
 
     #[test]
-    fn the_intro_line_is_gone_from_every_consumer() {
+    fn the_intro_line_is_absent_from_every_consumer() {
         let source_root = src_root();
         for card_style in STYLES {
             let style = card_style.as_str();
@@ -1960,7 +1960,7 @@ mod tests {
         );
         assert!(
             validate_card_style(without_the_invocation, &spec).is_err(),
-            "the shape the prompt used to prescribe is exactly what the validator rejects, \
+            "a task list without the invocation is exactly what the validator rejects, \
              which is why the instruction has to name the invocation"
         );
     }

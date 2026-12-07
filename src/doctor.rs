@@ -589,7 +589,7 @@ mod tests {
     fn a_deck_with_an_unknown_key_is_an_ordinary_uninitialized_candidate() {
         let dir = tempfile::tempdir().unwrap();
         std::fs::write(
-            dir.path().join("old.md"),
+            dir.path().join("notes.md"),
             "---\norigin: ../src\n---\n## q\na\n",
         )
         .unwrap();

@@ -2731,8 +2731,7 @@ mod tests {
         store.save().unwrap();
 
         // Deck-level state follows the id, so a reopen under a new filename
-        // (same document, same deck_id) still finds it: the subject argument
-        // no longer rebinds anything.
+        // (same document, same deck_id) still finds it.
         let renamed = Store::open_deck(&path, "deck1", "new.md").unwrap();
         assert!(renamed.deck_passed("deck1"));
         assert!(renamed.get("card-one").is_some());
@@ -4508,13 +4507,13 @@ mod tests {
         assert!(parsed.is_err(), "{parsed:?}");
 
         let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("deck-old.json");
+        let path = dir.path().join("deck-a.json");
         std::fs::write(
             &path,
-            r#"{"version":1,"deck_id":"deck-old","subject":"old.md","revision":1,"cards":{"card-a":{"exam_result":{"at_ms":1,"pass":true}}}}"#,
+            r#"{"version":1,"deck_id":"deck-a","subject":"notes.md","revision":1,"cards":{"card-a":{"exam_result":{"at_ms":1,"pass":true}}}}"#,
         )
         .unwrap();
-        let opened = Store::open_deck(&path, "deck-old", "old.md").err();
+        let opened = Store::open_deck(&path, "deck-a", "notes.md").err();
         assert!(
             matches!(opened, Some(StoreError::Format { .. })),
             "ordinary invalid input: {opened:?}"

@@ -357,10 +357,9 @@ fn spawn_test_server_impl(
         .port();
     let base = format!("http://127.0.0.1:{port}");
     let opts = review_options(&base, token.map(str::to_string));
-    // `/api/select` now runs the real classifier/assembler (`assemble::select`)
-    // instead of a hand-rolled stub; give it the default pacing (max_session
-    // 10, new_cards_percent 30), and pin the instance store to this fixture's
-    // own state root.
+    // `/api/select` runs the real classifier/assembler (`assemble::select`);
+    // give it the default pacing (max_session 10, new_cards_percent 30), and
+    // pin the instance store to this fixture's own state root.
     let opts = ReviewOptions {
         cfg: AssembleConfig {
             pacing: Pacing {
@@ -392,8 +391,8 @@ fn spawn_test_server_impl(
 /// augment-generation tests, un-augmented) and `choice-armed.md` (for the
 /// choose/order tests, with cached AI distractors so a Recognize session
 /// builds a real pick). Identity is the token, so the two copies carry
-/// DISTINCT literal tokens (c1.. vs ca1..) to keep their ids apart — the
-/// filename no longer separates them. Distractors are never sampled from
+/// DISTINCT literal tokens (c1.. vs ca1..) to keep their ids apart.
+/// Distractors are never sampled from
 /// sibling answers, so only the armed copy renders choices. See
 /// [`spawn_full_server_fixture`].
 const CHOICE_DECK: &str = "---\nformat-version: 1\nid: \"deck-choice\"\n---\n## 1 + 1\n2\n<!-- id: card-c1 -->\n\n## 2 + 2\n4\n<!-- id: card-c2 -->\n\n\
@@ -556,9 +555,8 @@ fn launch_full_server(
     if let Some(cmd) = ask_command {
         opts.cfg.ask.command = cmd.to_str().unwrap().to_string();
     }
-    // A picked trace deck now traces (predict → verify) via the real
-    // classifier/assembler (`assemble::select`) instead of a hand-rolled
-    // per-fixture stub.
+    // A picked trace deck traces (predict → verify) via the real
+    // classifier/assembler (`assemble::select`).
     let mut opts = ReviewOptions {
         cfg: AssembleConfig {
             pacing: Pacing {
@@ -3431,7 +3429,7 @@ fn every_member_deck_name_from_api_decks_is_selectable() {
 /// `/api/select` rejects a group row. The authoritative rule and its error
 /// message live in `assemble::select` and are unit-tested there
 /// (`select_rejects_a_folder_of_decks`); this test only pins the
-/// client-visible status code — `/api/select` now runs the real classifier,
+/// client-visible status code — `/api/select` runs the real classifier,
 /// so the 400 here comes from `select`'s own "is a folder" bail.
 #[test]
 fn a_workspace_row_name_is_not_selectable() {
@@ -3457,11 +3455,8 @@ fn a_workspace_row_name_is_not_selectable() {
 
 /// The store-scoping policy `assemble::store_for` implements, end to end: a
 /// workspace member's grade lands in the workspace's own progress document,
-/// not the served instance's state root. The old `store_for` closure this
-/// harness stubbed out ignored its
-/// `paths` argument and always opened the instance store, so this is the
-/// first test able to exercise the real precedence (now wired via
-/// `run_review` → `cfg.instance_store` → `assemble::store_for`).
+/// not the served instance's state root, through the real precedence
+/// (`run_review` → `cfg.instance_store` → `assemble::store_for`).
 #[test]
 fn grading_a_workspace_member_writes_the_workspace_store_not_the_instance_store() {
     let (base, guard) = spawn_test_server_fixture(None, write_animals_workspace);
@@ -4103,7 +4098,7 @@ fn post_api_browse_with_an_unknown_deck_yields_400() {
 fn post_api_browse_serializes_card_images_as_lists_with_alt() {
     // A back card carries two image embeds (the second without an alt); a
     // divided front card carries one. Both sides serialize as ordered
-    // `{ src, alt }` lists, and the old scalar `img`/`img_back` keys are gone.
+    // `{ src, alt }` lists, with no scalar `img`/`img_back` keys.
     const IMG_DECK: &str = "---\nformat-version: 1\nid: \"deck-images\"\n---\n## Back images\nWaxing\n\
                             ![a moon](moon.png)\n![](crescent.png)\n<!-- id: card-bi1 -->\n\n\
                             ## Front image\n![the sun](sun.png)\n\n\
@@ -4144,11 +4139,10 @@ fn post_api_browse_serializes_card_images_as_lists_with_alt() {
         "front card has no back image: {body}"
     );
 
-    // The old scalar keys are gone from the wire.
-    assert!(cards[0].get("img").is_none(), "old img key removed: {body}");
+    assert!(cards[0].get("img").is_none(), "no scalar img key: {body}");
     assert!(
         cards[0].get("img_back").is_none(),
-        "old img_back key removed: {body}"
+        "no scalar img_back key: {body}"
     );
 }
 
@@ -4182,9 +4176,9 @@ fn post_api_deck_drawer_returns_a_flat_heatmap_for_the_fixture_deck() {
 
 #[test]
 fn post_api_deck_drawer_reads_acknowledged_and_shown_cards_both_as_seen() {
-    // The old tier lied: an acknowledged card read `acquired` ("correct at
-    // least once") without any answer. Under ADR 0035 the tier reads what the
-    // learner DID, so with no pass anywhere both cards sit at `seen`.
+    // Under ADR 0035 the tier reads what the learner DID, so an acknowledged
+    // card is not `acquired` ("correct at least once") without any answer:
+    // with no pass anywhere both cards sit at `seen`.
     let (base, _guard) = spawn_test_server();
     select_fixture(&base);
     post_gated(&base, "/api/introduce", "{}");
@@ -5258,11 +5252,10 @@ fn selecting_with_skip_introduction_serves_a_fresh_card_for_grading() {
     assert_eq!(0, body["introduced"], "and introduces nothing: {body}");
 }
 
-/// Revealing was deleted whole (ADR 0035): seeing an answer and leaving
-/// persists nothing, so the card is met as new next sitting, and the endpoint
-/// is gone rather than published as a no-op.
+/// Seeing an answer and leaving persists nothing, so the card is met as new
+/// next sitting, and no reveal endpoint exists.
 #[test]
-fn reveal_endpoint_is_gone_and_abandonment_reintroduces_as_new() {
+fn abandoning_a_card_reintroduces_it_as_new_and_reveal_is_not_an_endpoint() {
     let (base, _guard) = spawn_test_server();
     let resp = select_fixture(&base);
     let body: serde_json::Value = serde_json::from_slice(&resp.body).unwrap();
@@ -5270,7 +5263,7 @@ fn reveal_endpoint_is_gone_and_abandonment_reintroduces_as_new() {
     let front = body["card"]["front"].as_str().unwrap().to_string();
 
     let resp = post_gated(&base, "/api/reveal", "{}");
-    assert_eq!(404, resp.status, "the endpoint no longer exists");
+    assert_eq!(404, resp.status, "`/api/reveal` is not an endpoint");
 
     post_json(&base, "/api/deselect", "{}");
     let resp = select_fixture(&base);
@@ -6593,7 +6586,7 @@ fn a_prepared_exam_resumes_after_leaving_is_used_up_by_grading_and_goes_stale_wi
     assert_eq!(
         Some(false),
         deck_row_flag(&base, "examws/examdeck.md", "exam_prepared"),
-        "step 5: the deck row no longer offers it"
+        "step 5: the deck row does not offer it"
     );
     let ideas: serde_json::Value = serde_json::from_str(
         &std::fs::read_to_string(exam_dir.join("deck-examdeck.json")).unwrap(),
@@ -8017,9 +8010,9 @@ fn a_mastery_save_failure_surfaces_and_the_mastery_survives_repair() {
 
 // ── Trace (a two-hop trace deck) ───────────────────────────────────────────
 
-/// `/api/select` now classifies through the real `assemble::select` (no more
-/// per-fixture stub) — this pins that the trace fixture still
-/// round-trips as a trace through that real classifier, not a harness replica.
+/// `/api/select` classifies through the real `assemble::select`; this pins that
+/// the trace fixture round-trips as a trace through that real classifier, not
+/// a harness replica.
 #[test]
 fn selecting_a_trace_deck_returns_a_trace_through_the_real_classifier() {
     let (base, _guard) = spawn_full_server(None);
@@ -8574,8 +8567,8 @@ fn a_walk_picks_flips_saves_each_step_restarts_where_it_stopped_and_yields_to_ot
     );
 }
 
-const OLD_TUTORIAL_DECK: &str = "---\nformat-version: 1\nid: \"deck-oldtutorial\"\n---\n\
-## an old seeded tutorial card\nkept as an ordinary deck\n<!-- id: card-oldtut1 -->\n";
+const TUTORIAL_NAMED_DECK: &str = "---\nformat-version: 1\nid: \"deck-tutorialnamed\"\n---\n\
+## a card in a deck named tutorial\nkept as an ordinary deck\n<!-- id: card-tutnamed1 -->\n";
 
 fn spawn_tutorial_server(tutorial_base: &Path, ask_command: Option<&Path>) -> (String, Guard) {
     let tutorial_base = tutorial_base.to_path_buf();
@@ -8583,7 +8576,7 @@ fn spawn_tutorial_server(tutorial_base: &Path, ask_command: Option<&Path>) -> (S
         ask_command,
         |dir| {
             write_walk_deck(dir);
-            std::fs::write(dir.join("tutorial.md"), OLD_TUTORIAL_DECK).unwrap();
+            std::fs::write(dir.join("tutorial.md"), TUTORIAL_NAMED_DECK).unwrap();
         },
         |opts| opts.tutorial_base = Some(tutorial_base),
     )
@@ -8759,23 +8752,26 @@ fn the_menu_tutorial_is_a_walk_outside_the_library() {
 
     assert!(
         listed_after.to_string().contains("\"tutorial.md\""),
-        "old deck: the picker still lists it: {listed_after}"
+        "tutorial.md deck: the picker lists it: {listed_after}"
     );
     let base_before = snapshot_dir(&tutorial_base);
-    let old = json_of(&post_json(&base, "/api/walk", r#"{"deck":"tutorial.md"}"#));
+    let walked = json_of(&post_json(&base, "/api/walk", r#"{"deck":"tutorial.md"}"#));
     assert_eq!(
-        (Some("card-oldtut1"), true),
-        (old["card"]["id"].as_str(), old.get("tutorial").is_none()),
-        "old deck: walked as an ordinary deck: {old}"
+        (Some("card-tutnamed1"), true),
+        (
+            walked["card"]["id"].as_str(),
+            walked.get("tutorial").is_none()
+        ),
+        "tutorial.md deck: walked as an ordinary deck: {walked}"
     );
-    walk_item(&base, &old, "passed");
+    walk_item(&base, &walked, "passed");
     assert_eq!(
         (true, true),
         (
-            walked_ms_in(guard.dir(), "tutorial.md", "card-oldtut1").is_some(),
+            walked_ms_in(guard.dir(), "tutorial.md", "card-tutnamed1").is_some(),
             base_before == snapshot_dir(&tutorial_base)
         ),
-        "old deck: (progress in the decks folder's store, the tutorial base untouched)"
+        "tutorial.md deck: (progress in the decks folder's store, the tutorial base untouched)"
     );
 }
 
@@ -9419,9 +9415,8 @@ fn ask_card_draft_and_create_are_refused_for_a_kids_audience() {
 /// /api/workspace/deadline`, checking both the file `set_deadline` writes and
 /// the refreshed `/api/decks` payload the endpoint hands back in the same
 /// round trip. Pins the catalog's date-arithmetic and workspace-gating path
-/// (`deck_catalog`'s `is_ws.then(...)`) under test for the first time: until
-/// now only `set_deadline`'s own file-writing unit tests exercised the write
-/// side, and no test read the `deadline` readout back off a real workspace.
+/// (`deck_catalog`'s `is_ws.then(...)`) by reading the `deadline` readout back
+/// off a real workspace after each write.
 #[test]
 fn workspace_deadline_set_and_clear_round_trip_through_the_file_and_the_decks_readout() {
     let (base, guard) = spawn_test_server_fixture(None, write_workspace_fixture);
@@ -13084,8 +13079,8 @@ fn closing_a_running_grading_job_ends_its_model_call() {
         settled
             .as_ref()
             .is_some_and(|poll| poll["phase"] == "results"),
-        "the second job takes the one release line, so the closed job's call no longer \
-         waits on it: {settled:?}, calls {:?}",
+        "the second job takes the one release line, so the closed job's call does not \
+         wait on it: {settled:?}, calls {:?}",
         model.lines("calls.log")
     );
 }

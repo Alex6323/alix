@@ -139,9 +139,9 @@ class FakeSyncPort implements SyncPort {
 
   List<String> Function(List<String> listed)? pairedOrphansImpl;
 
-  // Defaults to the same "known minus listed" rule the lib now owns, so a
-  // test that never sets pairedOrphansImpl (nearly all of them) keeps
-  // seeing orphans derived from pairedEntriesImpl exactly as before.
+  // Defaults to the same "known minus listed" rule the lib owns, so a test
+  // that never sets pairedOrphansImpl (nearly all of them) sees orphans
+  // derived from pairedEntriesImpl.
   @override
   List<String> pairedOrphans(List<String> listed) {
     final impl = pairedOrphansImpl;

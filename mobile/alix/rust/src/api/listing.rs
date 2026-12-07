@@ -509,7 +509,7 @@ mod tests {
         let rows = list();
         let base = rows.iter().find(|r| r.title == "base").unwrap();
         assert!(base.mastered, "mastered once a full sitting scores every point");
-        assert!(!base.exam_due, "no longer awaiting the exam");
+        assert!(!base.exam_due, "not awaiting the exam");
         assert!(!base.exam_changed, "control: the material is as it was sat");
 
         let mut text = std::fs::read_to_string(&base_path).unwrap();
