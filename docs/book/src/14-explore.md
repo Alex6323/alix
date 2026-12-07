@@ -15,7 +15,7 @@ Each item is tagged `[trace]` or `[deck]`, chosen by the **shape of the
 knowledge**: a *path* you predict hop by hop becomes a trace; a *table of facts* —
 a config's knobs, a store's on-disk format — becomes a facts deck. Each carries its
 `requires:` prerequisites (the list is a valid dependency order, foundations
-first) and a source scope. The `--goal` scopes coverage: a broad goal spans
+first). The `--goal` scopes coverage: a broad goal spans
 every subsystem; a narrow one collapses to its slice and traces it in more detail.
 `--plan` is read-only — it prints the plan and stops, so you can author the items
 yourself (`alix deck generate` [a trace](13-trace-decks.md) or

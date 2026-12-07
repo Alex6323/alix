@@ -6263,10 +6263,8 @@ fn generate_workspace_applies_goal_language_audience_and_card_style() {
          Spine   basics\n\n\
          1. [deck] Institutions\n\
             requires: none\n\
-            @source: notes.md\n\
          2. [deck] Terms\n\
-            requires: 1\n\
-            @source: notes.md\n",
+            requires: 1\n",
     );
     let filled = write(
         dir.path(),
@@ -6404,10 +6402,8 @@ fn generated_workspace_reports_one_stub_and_stays_silent_at_zero_frozen_assets()
          Spine   first to second\n\n\
          1. [deck] First\n\
             requires: none\n\
-            @source: https://example.org/first\n\
          2. [deck] Second\n\
-            requires: 1\n\
-            @source: https://example.org/second\n",
+            requires: 1\n",
     );
     let filled = write(
         dir.path(),
@@ -6789,7 +6785,7 @@ fn generate_workspace_with_a_one_item_plan_still_builds_a_workspace() {
     let plan = write(
         dir.path(),
         "plan.txt",
-        "1. [deck] The facts\n   requires: none\n   @source: notes.md\n",
+        "1. [deck] The facts\n   requires: none\n",
     );
     let deck = write(dir.path(), "generated.txt", "## Generated Q\nGenerated A\n");
     let cli = dir.path().join("fake-claude");

@@ -938,7 +938,6 @@ mod tests {
                 kind: crate::explore::Kind::Deck,
                 title: "Facts".to_string(),
                 requires: Vec::new(),
-                source: "notes.md".to_string(),
             }],
             spec,
         )

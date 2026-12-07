@@ -61,12 +61,6 @@ fn explore_prompt(source: &str, spec: &GenerationSpec, url: bool, cfg: &TraceCon
          you have no write or shell access."
             .to_string()
     };
-    let scope = if url {
-        "the same URL"
-    } else {
-        "the whole source `.`, or a narrower path (a subdirectory or single file) \
-         for a tightly-scoped item"
-    };
     let mut p = format!(
         "You are EXPLORING a source for a learner whose GOAL is:\n\n    {goal}\n\n\
          Produce the ordered SET OF MEANS — facts decks and traces — that, \
@@ -103,9 +97,9 @@ fn explore_prompt(source: &str, spec: &GenerationSpec, url: bool, cfg: &TraceCon
          Source  <one line: what this source is>\n\
          Spine   <the single most central path, arrow-joined nouns>\n\n\
          1. [deck]  <a short topic noun phrase, e.g. the deck format>\n   \
-         requires: none\n   @source: <{scope}>\n\
+         requires: none\n\
          2. [trace] <the path-question, e.g. how deck text becomes a list of Cards>\n   \
-         requires: 1\n   @source: <{scope}>\n\
+         requires: 1\n\
          3. …\n\n\
          Tag EVERY item [trace] or [deck]. Keep each title SHORT — one line, a \
          handful of words: a [deck] is a noun phrase naming the topic (`the crate \
@@ -114,12 +108,7 @@ fn explore_prompt(source: &str, spec: &GenerationSpec, url: bool, cfg: &TraceCon
          `X: a, b, and c` enumerations, no parenthetical lists; the cards hold the \
          detail. Do not resolve line numbers or write cards/checkpoints — later \
          steps do that. Use as many items as the goal needs (stop at saturation), \
-         ordered by prerequisite.\n\n\
-         `@source:` FORMAT: a [deck]'s source must be actual FILE path(s), never a \
-         bare directory. For several files, join them \
-         with ` + `, writing the FIRST as a full path and the rest RELATIVE to its \
-         directory, e.g. `@source: <root>/README.md + src/lib.rs`. A [trace] may \
-         use a single directory or file as its locator base."
+         ordered by prerequisite."
     );
     if let Some(extra) = cfg
         .extra
@@ -413,7 +402,6 @@ pub struct Item {
     pub kind: Kind,
     pub title: String,
     pub requires: Vec<usize>,
-    pub source: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -441,17 +429,14 @@ pub fn parse_plan(plan: &str) -> Vec<Item> {
                 kind,
                 title,
                 requires: Vec::new(),
-                source: String::new(),
             });
-        } else if let Some(item) = items.last_mut() {
-            if let Some(rest) = t.strip_prefix("requires:") {
-                item.requires = rest
-                    .split(|c: char| !c.is_ascii_digit())
-                    .filter_map(|p| p.parse().ok())
-                    .collect();
-            } else if let Some(rest) = t.strip_prefix("@source:") {
-                item.source = rest.trim().to_string();
-            }
+        } else if let Some(item) = items.last_mut()
+            && let Some(rest) = t.strip_prefix("requires:")
+        {
+            item.requires = rest
+                .split(|c: char| !c.is_ascii_digit())
+                .filter_map(|p| p.parse().ok())
+                .collect();
         }
     }
     items
@@ -963,7 +948,6 @@ mod tests {
             kind: Kind::Deck,
             title: "Facts".to_string(),
             requires: Vec::new(),
-            source: "notes.md".to_string(),
         }];
         assert_eq!(
             explore_prompt(".", &off, false, &config),
@@ -1063,14 +1047,12 @@ mod tests {
                 kind: Kind::Deck,
                 title: "Basics".to_string(),
                 requires: Vec::new(),
-                source: ".".to_string(),
             },
             Item {
                 num: 2,
                 kind: Kind::Trace,
                 title: "The path".to_string(),
                 requires: vec![1],
-                source: ".".to_string(),
             },
         ];
         let p = fill_prompt(&items, &spec("understand the source"));
@@ -1090,7 +1072,6 @@ mod tests {
             kind: Kind::Deck,
             title: "Institutions".to_string(),
             requires: Vec::new(),
-            source: "notes.md".to_string(),
         }];
         assert!(
             crate::authoring_guide::part(crate::authoring_guide::Part::Shapes)
@@ -1122,7 +1103,6 @@ mod tests {
             kind: Kind::Deck,
             title: "Institutions".to_string(),
             requires: Vec::new(),
-            source: "notes.md".to_string(),
         }];
         let spec = crate::generate::GenerationSpec {
             goal: "understand the institutions".to_string(),
@@ -1151,14 +1131,12 @@ mod tests {
                 kind: Kind::Deck,
                 title: "Facts".to_string(),
                 requires: Vec::new(),
-                source: "notes.md".to_string(),
             },
             Item {
                 num: 2,
                 kind: Kind::Trace,
                 title: "Flow".to_string(),
                 requires: vec![1],
-                source: ".".to_string(),
             },
         ];
         let spec = GenerationSpec {
@@ -1279,6 +1257,21 @@ mod tests {
         }
     }
 
+    #[test]
+    fn the_plan_prompt_asks_for_tagged_items_with_requirements_and_nothing_else_per_item() {
+        for (label, source, url) in [("folder", ".", false), ("url", "https://example.org", true)] {
+            let prompt = explore_prompt(
+                source,
+                &spec("understand the repo"),
+                url,
+                &TraceConfig::default(),
+            );
+            assert!(prompt.contains("requires: none"), "{label}: {prompt}");
+            assert!(!prompt.contains("@source"), "{label}: {prompt}");
+            assert!(!prompt.contains("join them"), "{label}: {prompt}");
+        }
+    }
+
     // The fake backend is a /bin/sh script (`testutil` is unix-only).
     #[cfg(unix)]
     #[test]
@@ -1316,24 +1309,20 @@ Spine   a -> b
 
 1. [deck]  The deck format: markers and directives
    requires: none
-   @source: README.md
 2. [trace] How text becomes Cards
    requires: 1
-   @source: src/parser.rs
 10. [trace] How a request is served
     requires: 1, 2
-    @source: src/serve.rs
 ";
 
     #[test]
-    fn parse_plan_extracts_items_kinds_requires_and_source() {
+    fn parse_plan_extracts_items_kinds_and_requires() {
         let items = parse_plan(SAMPLE_PLAN);
         assert_eq!(3, items.len());
         assert_eq!(Kind::Deck, items[0].kind);
         assert_eq!(1, items[0].num);
         assert!(items[0].title.starts_with("The deck format"));
         assert!(items[0].requires.is_empty());
-        assert_eq!("README.md", items[0].source);
         assert_eq!(Kind::Trace, items[1].kind);
         assert_eq!(vec![1], items[1].requires);
         assert_eq!(10, items[2].num);
