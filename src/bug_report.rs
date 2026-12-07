@@ -745,12 +745,13 @@ mod tests {
     fn the_inventory_counts_only_real_decks_wherever_they_sit() {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path();
-        for sub in ["augment", "sources", "sub"] {
+        for sub in ["augment", "sources", "sub", "progress"] {
             std::fs::create_dir(root.join(sub)).unwrap();
         }
         for (name, text) in [
             ("a.md", DECK),
             ("sub/b.md", DECK),
+            ("progress/listed.md", DECK),
             ("augment/skipped.md", DECK),
             ("sources/skipped.md", DECK),
             ("notes.txt", DECK),
@@ -774,6 +775,7 @@ mod tests {
         assert_eq!(
             vec![
                 Path::new("a.md").to_path_buf(),
+                Path::new("progress").join("listed.md"),
                 Path::new("sub").join("b.md")
             ],
             found
