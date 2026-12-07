@@ -116,7 +116,7 @@ print("docs-audit: tokens " + " ".join(parts))
 PYEOF
 
 mv "$tmp_report" "$report"
-rm -f "$tmp_json"
+mv "$tmp_json" "${report%.md}.json"
 trap - EXIT HUP INT TERM
 cat "$report"
 

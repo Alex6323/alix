@@ -108,6 +108,10 @@ feature work, or unrelated architecture improvements.
 
 ## Required output
 
+The complete report is your final message. If you are prompted again after
+delivering it (a check-in, a finished helper), repeat the complete report;
+never answer with a summary of it.
+
 The first line must be exactly one of:
 
 ```text
