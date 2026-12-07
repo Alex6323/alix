@@ -217,7 +217,7 @@ export function createPicker({
     }
   });
 
-  // The deck-selection screen, mirroring the terminal picker. Three groups:
+  // The deck-selection screen. Three groups:
   // Workspaces (each with its last-progress time), loose Decks, and
   // Folders and single-launch: click a deck to start its trace or review, or
   // open a workspace/folder to drill
@@ -438,15 +438,15 @@ export function createPicker({
 
     // A single deck/member row. `gated` toggles the nothing-due gate; `wsName` is
     // the workspace to return into; `dflt` whether it shows before any filter;
-    // `showKind` tags a trace (only in a drill-in, like the TUI — Recent omits it).
+    // `showKind` tags a trace (only in a drill-in; Recent omits it).
     function deckRow(it, gated, wsName, dflt, showKind) {
       // Drilling is never blocked by the lock, so dim only a deck with nothing to
       // launch (nothing due). A drillable locked deck stays bright but keeps 🔒.
       const dimmed = gated && !it.reviewable;
       const row = el("div", "deckrow" + (dimmed ? " dim" : ""));
       row.tabIndex = 0;
-      // The dependency-tree branch prefix (├─/└─/│), drawn for workspace members
-      // like the TUI; it provides the indentation, and is hidden while filtering
+      // The dependency-tree branch prefix (├─/└─/│), drawn for workspace
+      // members; it provides the indentation, and is hidden while filtering
       // (a filtered subset is no longer a tree). An exam-locked deck has no row
       // glyph — the footer names the lock for the focused row.
       if (it.tree) row.appendChild(treeGuides(it.tree));

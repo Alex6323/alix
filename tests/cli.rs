@@ -3361,10 +3361,7 @@ fn augment_target_format_caches_a_reshape() {
 }
 
 #[test]
-fn augment_target_format_also_covers_a_decks_virtual_card() {
-    // A deck's synthesized virtual (remediation) cards get the same format
-    // treatment as its authored ones — `set_format` keys by the synth card's
-    // real `Card::id`, so a re-drilled remediation card is reshaped too.
+fn augment_target_format_also_covers_a_decks_personal_card() {
     let dir = TempDir::new().unwrap();
     let deck = write(
         dir.path(),
@@ -4287,8 +4284,7 @@ fn bare_and_rooted_doctor_share_the_in_folder_store() {
     let dir = decks.path().to_str().unwrap();
     let in_folder = decks.path().display().to_string();
 
-    // No DIR: the "configured setup" branch must use the in-folder store,
-    // not the global platform store.
+    // No DIR: the "configured setup" branch uses the in-folder store.
     let bare = String::from_utf8_lossy(&alix(&["doctor", "--config", cfg]).stdout).into_owned();
     assert!(bare.contains(&in_folder), "bare doctor store, got:\n{bare}");
 
@@ -4377,7 +4373,7 @@ fn stats_on_an_unrelated_loose_deck_ignores_the_configured_decks_dir() {
 }
 
 #[test]
-fn reset_all_clears_the_decks_dir_root_store_not_the_global_one() {
+fn reset_all_reads_the_decks_dir_root_store() {
     // Same discriminator as above, against `reset --all`.
     let decks = tempfile::tempdir().unwrap();
     write(decks.path(), "math.md", VALID_DECK);
@@ -4398,8 +4394,7 @@ fn reset_all_clears_the_decks_dir_root_store_not_the_global_one() {
     let out = alix(&["reset", "--all", "--yes", "--config", cfg]);
     assert!(
         !out.status.success(),
-        "reset --all must read the decks directory state root, not the \
-         platform state root: stdout:\n{}",
+        "reset --all must read the decks directory state root: stdout:\n{}",
         stdout(&out)
     );
 }

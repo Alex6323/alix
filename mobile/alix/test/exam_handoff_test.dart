@@ -27,7 +27,7 @@ StartedSitting _sitting({
     deckId: deckId,
     cards: null,
     eligible: true,
-    sourced: 'xxh64-0123456789abcdef',
+    sourced: '028t5cy4tqkff',
     unsourcedCards: const [],
     unsourcedTopics: const [],
   ),

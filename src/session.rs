@@ -4415,10 +4415,10 @@ mod tests {
     #[test]
     fn a_personal_card_joins_the_roster_and_is_served() {
         let (mut store, _dir) = empty_store();
-        let synth = personal_card(&mut store, "deck.md", "personal back", 0);
+        let personal = personal_card(&mut store, "deck.md", "personal back", 0);
         let now = DEFAULT_INTRODUCTION_COOLDOWN_MS + 1_000;
         let session = Session::new(
-            vec![synth],
+            vec![personal],
             &mut store,
             sched(),
             SessionOptions::default(),
@@ -4431,11 +4431,11 @@ mod tests {
     #[test]
     fn grading_a_personal_card_updates_store_cards() {
         let (mut store, _dir) = empty_store();
-        let synth = personal_card(&mut store, "deck.md", "personal back", 0);
-        let id = synth.id().unwrap();
+        let personal = personal_card(&mut store, "deck.md", "personal back", 0);
+        let id = personal.id().unwrap();
         let now = DEFAULT_INTRODUCTION_COOLDOWN_MS + 1_000;
         let mut session = Session::new(
-            vec![synth],
+            vec![personal],
             &mut store,
             sched(),
             SessionOptions::default(),
@@ -4452,10 +4452,10 @@ mod tests {
     #[test]
     fn a_personal_card_is_not_treated_as_unseen() {
         let (mut store, _dir) = empty_store();
-        let synth = personal_card(&mut store, "deck.md", "personal back", 0);
+        let personal = personal_card(&mut store, "deck.md", "personal back", 0);
         let now = DEFAULT_INTRODUCTION_COOLDOWN_MS + 1_000;
         let session = Session::new(
-            vec![synth],
+            vec![personal],
             &mut store,
             sched(),
             SessionOptions::default(),
@@ -4467,25 +4467,25 @@ mod tests {
     #[test]
     fn a_missed_personal_card_reappears_on_its_fsrs_due() {
         let (mut store, _dir) = empty_store();
-        let synth = personal_card(&mut store, "deck.md", "personal back", 0);
-        let synth_id = synth.id();
+        let personal = personal_card(&mut store, "deck.md", "personal back", 0);
+        let personal_id = personal.id();
         let deck_card = card("deck.md", 0);
         store.get_or_insert(&deck_card.id().unwrap()).introduced_ms = Some(0);
 
         let now = DEFAULT_INTRODUCTION_COOLDOWN_MS + 60_000;
         let mut session = Session::new(
-            vec![synth, deck_card],
+            vec![personal, deck_card],
             &mut store,
             sched(),
             SessionOptions::default(),
             now,
         );
 
-        assert_eq!(synth_id, session.current().unwrap().id());
+        assert_eq!(personal_id, session.current().unwrap().id());
         session.grade(&mut store, Grade::Fail, now);
         session.grade(&mut store, Grade::Pass, now + 1000);
         session.poll(&mut store, now + DEFAULT_INTRODUCTION_COOLDOWN_MS + 60_000);
-        assert_eq!(synth_id, session.current().unwrap().id());
+        assert_eq!(personal_id, session.current().unwrap().id());
     }
 
     #[test]
@@ -4518,9 +4518,9 @@ mod tests {
     #[test]
     fn next_due_at_includes_personal_cards() {
         let (mut store, _dir) = empty_store();
-        let synth = personal_card(&mut store, "deck.md", "personal back", 1000);
+        let personal = personal_card(&mut store, "deck.md", "personal back", 1000);
         let session = Session::new(
-            vec![synth],
+            vec![personal],
             &mut store,
             sched(),
             SessionOptions::default(),
@@ -4535,8 +4535,8 @@ mod tests {
     #[test]
     fn a_personal_card_is_retired_when_its_interval_reaches_the_cap() {
         let (mut store, _dir) = empty_store();
-        let synth = personal_card(&mut store, "deck.md", "personal back", 0);
-        let id = synth.id().unwrap();
+        let personal = personal_card(&mut store, "deck.md", "personal back", 0);
+        let id = personal.id().unwrap();
         let options = SessionOptions {
             retire_after_days: Some(4),
             ..SessionOptions::default()
@@ -4544,7 +4544,7 @@ mod tests {
 
         let now = DEFAULT_INTRODUCTION_COOLDOWN_MS + 1_000;
         let mut session = Session::new(
-            vec![synth.clone()],
+            vec![personal.clone()],
             &mut store,
             sched(),
             options.clone(),
@@ -4555,7 +4555,7 @@ mod tests {
 
         let now = 86_460_000;
         let mut session = Session::new(
-            vec![synth.clone()],
+            vec![personal.clone()],
             &mut store,
             sched(),
             options.clone(),
@@ -4569,7 +4569,7 @@ mod tests {
         assert_eq!(2, state.total_reviews);
 
         let session = Session::new(
-            vec![synth.clone()],
+            vec![personal.clone()],
             &mut store,
             sched(),
             options.clone(),
@@ -4579,7 +4579,7 @@ mod tests {
         assert_eq!(
             0,
             count_eligible(
-                std::slice::from_ref(&synth),
+                std::slice::from_ref(&personal),
                 &store,
                 sched().as_ref(),
                 Depth::Recall,
@@ -4592,8 +4592,8 @@ mod tests {
     #[test]
     fn raising_retire_after_un_retires_a_personal_card() {
         let (mut store, _dir) = empty_store();
-        let synth = personal_card(&mut store, "deck.md", "personal back", 0);
-        let id = synth.id().unwrap();
+        let personal = personal_card(&mut store, "deck.md", "personal back", 0);
+        let id = personal.id().unwrap();
         store.get_or_insert(&id).recall = Some(crate::store::FsrsState {
             state: 2,
             scheduled_days: 10,
@@ -4607,7 +4607,7 @@ mod tests {
         assert_eq!(
             0,
             count_eligible(
-                std::slice::from_ref(&synth),
+                std::slice::from_ref(&personal),
                 &store,
                 sched.as_ref(),
                 Depth::Recall,
@@ -4618,7 +4618,7 @@ mod tests {
         assert_eq!(
             1,
             count_eligible(
-                std::slice::from_ref(&synth),
+                std::slice::from_ref(&personal),
                 &store,
                 sched.as_ref(),
                 Depth::Recall,
@@ -4631,13 +4631,13 @@ mod tests {
     #[test]
     fn a_retired_personal_card_is_excluded_from_the_queue_and_counts() {
         let (mut store, _dir) = empty_store();
-        let synth = personal_card(&mut store, "deck.md", "personal back", 0);
-        let id = synth.id().unwrap();
+        let personal = personal_card(&mut store, "deck.md", "personal back", 0);
+        let id = personal.id().unwrap();
         store.get_or_insert(&id).recall = Some(retired_fsrs());
 
         let now = DEFAULT_INTRODUCTION_COOLDOWN_MS + 1_000;
         let session = Session::new(
-            vec![synth.clone()],
+            vec![personal.clone()],
             &mut store,
             sched(),
             SessionOptions::default(),
@@ -4648,19 +4648,26 @@ mod tests {
         let cap = Some(DEFAULT_RETIRE_AFTER_DAYS);
         assert_eq!(
             0,
-            count_eligible(&[synth], &store, sched().as_ref(), Depth::Recall, now, cap)
+            count_eligible(
+                &[personal],
+                &store,
+                sched().as_ref(),
+                Depth::Recall,
+                now,
+                cap
+            )
         );
     }
 
     #[test]
     fn retire_only_at_cap_not_below() {
         let (mut store, _dir) = empty_store();
-        let synth = personal_card(&mut store, "deck.md", "personal back", 0);
-        let id = synth.id().unwrap();
+        let personal = personal_card(&mut store, "deck.md", "personal back", 0);
+        let id = personal.id().unwrap();
 
         let now = DEFAULT_INTRODUCTION_COOLDOWN_MS + 1_000;
         let mut session = Session::new(
-            vec![synth],
+            vec![personal],
             &mut store,
             sched(),
             SessionOptions::default(),

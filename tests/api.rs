@@ -4167,7 +4167,10 @@ fn post_api_deck_drawer_returns_a_flat_heatmap_for_the_fixture_deck() {
         body["heatmap"],
         "body: {body}"
     );
-    assert!(body.get("deck_due").is_none(), "deck_due removed: {body}");
+    assert!(
+        body.get("deck_due").is_none(),
+        "the drawer carries no deck_due: {body}"
+    );
     assert!(
         body["description"].is_null(),
         "no description in the fixture: {body}"
@@ -4177,7 +4180,7 @@ fn post_api_deck_drawer_returns_a_flat_heatmap_for_the_fixture_deck() {
 #[test]
 fn post_api_deck_drawer_reads_acknowledged_and_shown_cards_both_as_seen() {
     // Under ADR 0035 the tier reads what the learner DID, so an acknowledged
-    // card is not `acquired` ("correct at least once") without any answer:
+    // card is not `learning` ("correct at least once") without any answer:
     // with no pass anywhere both cards sit at `seen`.
     let (base, _guard) = spawn_test_server();
     select_fixture(&base);
@@ -5560,7 +5563,7 @@ fn post_api_deselect_returns_to_the_picker_state_dto() {
     assert!(body["card"].is_null(), "body: {body}");
 }
 
-// ── Session-batched store flush ─────────────────────────────────────────
+// ── Store flush ─────────────────────────────────────────────────────────
 
 #[test]
 fn a_grade_persists_immediately_and_survives_deselect() {
@@ -11119,8 +11122,8 @@ fn snapshot_dir(dir: &Path) -> HashMap<PathBuf, Vec<u8>> {
 /// grading desk, a tutor ask+draft+note round trip, and a full remote deck
 /// generation against ONE server, then diffs the store file's bytes AND a
 /// whole-tree snapshot of the decks dir before and after: a grade must not
-/// mark the deck mastered, a remediation must not create server-side virtual
-/// cards, a generation must not save the deck it returns: any of those would
+/// mark the deck mastered, a remediation must not save the cards it returns,
+/// a generation must not save the deck it returns: any of those would
 /// show up here as changed bytes or a new file. The bounded writes are
 /// asserted where they happen: a ready exam's file, gone again at its close,
 /// and the sidecar a card create appends.

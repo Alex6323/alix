@@ -2792,7 +2792,7 @@ mod tests {
         );
         let mut rows: Vec<Row> = vec![
             (
-                "per-section ranges",
+                "per-topic ranges",
                 Box::new(|_| ranged("notes.md".into())),
                 vec!["1|One", "2|Two"],
             ),

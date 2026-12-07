@@ -4588,9 +4588,9 @@ mod tests {
         let [topic] = by_topic.as_slice() else {
             panic!("one failed topic gives one entry: {by_topic:?}");
         };
-        let synth = parser::parse_str("d.md", &topic.cards).unwrap();
-        assert_eq!("Why does X?", synth[0].front);
-        assert_eq!(vec!["point one".to_string()], synth[0].back);
+        let parsed = parser::parse_str("d.md", &topic.cards).unwrap();
+        assert_eq!("Why does X?", parsed[0].front);
+        assert_eq!(vec!["point one".to_string()], parsed[0].back);
         assert_eq!(&Phase::Remediated, s.phase());
         assert_eq!(None, s.remediated_count());
     }

@@ -467,7 +467,7 @@ void main() {
       addTearDown(client.close);
       const ideas = {
         'version': 1,
-        'material': 'xxh64-0123456789abcdef',
+        'material': '028t5cy4tqkff',
         'topics': <Object>[],
       };
 

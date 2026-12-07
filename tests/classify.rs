@@ -63,7 +63,7 @@ fn matching_sidecar_is_clean() {
 }
 
 #[test]
-fn personal_md_with_no_personal_for_is_parent_missing() {
+fn a_local_md_with_no_personal_for_is_parent_missing() {
     // Rule 1: "A `.local.md` file with no `personal_for` at all is also this [ParentMissing]."
     let files = vec![fe("x.local.md", None, None, &[])];
     let (roles, findings) = classify(&files);

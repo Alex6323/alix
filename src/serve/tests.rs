@@ -1530,7 +1530,7 @@ fn a_group_row_aggregates_member_reviewability_instead_of_hardcoding_true() {
 }
 
 #[test]
-fn a_plain_folders_member_badge_reads_the_served_instance_store_not_the_global_default() {
+fn a_plain_folders_member_badge_reads_the_served_instance_store() {
     let dir = tempfile::tempdir().unwrap();
     let folder = dir.path().join("letters");
     std::fs::create_dir(&folder).unwrap();

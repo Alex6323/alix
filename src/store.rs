@@ -2398,8 +2398,8 @@ mod tests {
     }
 
     #[test]
-    fn a_stale_positional_key_survives_wipe_and_lists_as_an_orphan() {
-        // A `-N` key is not part of the id grammar, so token selection cannot
+    fn a_key_outside_the_id_grammar_survives_wipe_and_lists_as_an_orphan() {
+        // A `-0` suffix is not part of the id grammar, so token selection cannot
         // claim it; the raw string comparison in `orphans` still surfaces it
         // for `reset --orphans`.
         let dir = tempfile::tempdir().unwrap();

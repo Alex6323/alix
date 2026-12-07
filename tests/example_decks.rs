@@ -1,4 +1,4 @@
-//! Guards that the example decks committed in the repo still pass `alix deck check`.
+//! Guards that the example decks committed in the repo still pass `alix doctor`.
 //!
 //! These decks are referenced from the README and the book and are meant to be
 //! runnable, so a change that breaks them should fail CI rather than rot

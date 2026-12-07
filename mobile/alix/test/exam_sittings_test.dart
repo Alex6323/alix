@@ -33,7 +33,7 @@ Map<String, dynamic> _record({
   'announced': true,
   'cards': ['card-a', 'card-b'],
   'eligible': true,
-  'sourced': 'xxh64-0123456789abcdef',
+  'sourced': '028t5cy4tqkff',
   'unsourced_cards': ['card-c'],
   'unsourced_topics': ['topic-x'],
   'fetched': false,
@@ -55,7 +55,7 @@ StartedSitting _sitting({
     deckId: deckId,
     cards: cards,
     eligible: true,
-    sourced: 'xxh64-0123456789abcdef',
+    sourced: '028t5cy4tqkff',
     unsourcedCards: const ['card-c'],
     unsourcedTopics: const ['topic-x'],
   ),
@@ -110,7 +110,7 @@ void main() {
     expect(partial.start.deckId, 'deck-1', reason: 'start.deckId after reload');
     expect(partial.start.cards, ['card-a', 'card-b'], reason: 'start.cards after reload');
     expect(partial.start.eligible, isTrue, reason: 'start.eligible after reload');
-    expect(partial.start.sourced, 'xxh64-0123456789abcdef', reason: 'start.sourced after reload');
+    expect(partial.start.sourced, '028t5cy4tqkff', reason: 'start.sourced after reload');
     expect(partial.start.unsourcedCards, ['card-c'], reason: 'start.unsourcedCards after reload');
     expect(partial.start.unsourcedTopics, ['topic-x'], reason: 'start.unsourcedTopics after reload');
     expect(

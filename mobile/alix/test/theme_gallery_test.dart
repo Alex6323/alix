@@ -42,7 +42,7 @@ Set<String> _parseNonKidsThemeIds(String js) {
 /// [data-theme="dark"]` counts for "dark"). Values are kept as raw CSS text
 /// (hex, rgba(...), or otherwise, e.g. a color-mix() call) - only the keys a
 /// caller actually looks up get resolved to a Color, so declarations this
-/// port doesn't consume (--note-bg, --panel-top, ...) never need parsing.
+/// port doesn't consume (--note-code, --panel-top, ...) never need parsing.
 /// No nested `{}` appears inside a theme's own var block in this file (only
 /// the unrelated @font-face/@media rules do, and those never mention
 /// `[data-theme=...]`), so a simple non-nesting brace match is sufficient.

@@ -426,15 +426,13 @@ document.addEventListener("click", () => menu.classList.remove("open"));
 function setMenuContext(ctx) {
   document.querySelectorAll("#menu .m-picker").forEach((b) => { b.style.display = ctx === "picker" ? "" : "none"; });
   // Ask is the one .m-review item that also makes sense mid-trace; the
-  // rest (Remove card, Promote) are per-deck-card actions a trace checkpoint
-  // doesn't have, so they get their own narrower checks below.
+  // rest are per-card actions a trace checkpoint doesn't have, so they get
+  // their own narrower checks below.
   document.querySelectorAll("#menu .m-review").forEach((b) => { b.style.display = (ctx === "review" || ctx === "trace" || ctx === "walk") ? "" : "none"; });
   document.getElementById("mContext").style.display = (ctx === "review" || ctx === "walk") && study && study.contextOffered() ? "" : "none";
   document.getElementById("mHint").style.display = (ctx === "review" || ctx === "walk") && study && study.hintsOffered() ? "" : "none";
   document.getElementById("mSkip").style.display = ctx === "review" && study && study.skipOffered() ? "" : "none";
   document.getElementById("mRemove").style.display = ctx === "review" ? "" : "none";
-  // (a remediation card) — narrower than the other .m-review items, so it
-  // gets its own check on top of the context toggle.
   barNav.style.display = ctx === "picker" ? "" : "none";
 }
 

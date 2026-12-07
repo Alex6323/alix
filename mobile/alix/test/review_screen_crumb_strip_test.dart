@@ -6,12 +6,11 @@
 // CrumbStrip directly against
 // hand-built fixtures - deterministic, fast, no native init needed. That
 // sidesteps a real wall: building a genuine topology-ordered session needs
-// the deck's actual Card::id hashes, and the mobile bridge exposes no way
-// to read a card's id from Dart (CardView carries front/back/etc but no
-// id; mintTutorCard's returned id belongs to an unrelated minted virtual,
-// not a deck card). CLAUDE.md also forbids hand-computing Card::id outside
-// the lib ("a wrong id fails silently"), so re-deriving the hash in the
-// test is not an option either. See the task report for the full writeup.
+// the deck's actual card ids, and the mobile bridge exposes no way to read
+// a card's id from Dart (CardView carries front/back/etc but no id;
+// mintTutorCard's returned id belongs to a personal card, not a deck card).
+// CLAUDE.md also forbids computing a Card::id outside the lib ("a wrong id
+// fails silently"), so deriving one in the test is not an option either.
 //
 // The null-path and "review still renders" checks below DO drive the real
 // embedded core (ReviewScreen over a plain fact deck, mirroring

@@ -246,7 +246,6 @@ test("the Recall chip carries the sitting's scope so a re-select cannot widen it
       topology: "order",
       region: "intro",
       recognize_gap: { recall: 4 },
-      exam_due: [],
     },
     DONE,
   );

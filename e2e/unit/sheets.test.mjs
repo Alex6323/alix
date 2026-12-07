@@ -321,7 +321,7 @@ test("partial library removal stays in the sheet and directs recovery", async ()
     body: {
       error: "removal incomplete",
       completed: ["decks/one.md"],
-      failed: "progress/deck-one.json",
+      failed: ".alix/progress/deck-one.json",
       recovery: "Run alix doctor to inspect and repair the remaining artifacts.",
     },
   });
@@ -348,7 +348,7 @@ test("partial library removal stays in the sheet and directs recovery", async ()
   assert.equal(run.nodes.removeGo.disabled, true);
   assert.equal(run.nodes.removeGo.textContent, "Removal stopped");
   assert.match(run.nodes.removeStatus.textContent, /decks\/one\.md/);
-  assert.match(run.nodes.removeStatus.textContent, /progress\/deck-one\.json/);
+  assert.match(run.nodes.removeStatus.textContent, /\.alix\/progress\/deck-one\.json/);
   assert.match(run.nodes.removeStatus.textContent, /alix doctor/);
 });
 

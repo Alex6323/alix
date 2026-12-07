@@ -92,11 +92,11 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let mut r = RecentDecks::load(dir.path().join("recent.json"));
         for i in 0..(CAP + 10) {
-            r.record(&[PathBuf::from(format!("{i}.txt"))], i as u64);
+            r.record(&[PathBuf::from(format!("{i}.md"))], i as u64);
         }
         assert_eq!(CAP, r.entries().len());
         assert_eq!(
-            PathBuf::from(format!("{}.txt", CAP + 9)),
+            PathBuf::from(format!("{}.md", CAP + 9)),
             r.entries()[0].path
         );
     }
@@ -106,12 +106,12 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("recent.json");
         let mut r = RecentDecks::load(&path);
-        r.record(&[PathBuf::from("deck.txt")], 42);
+        r.record(&[PathBuf::from("deck.md")], 42);
         r.save().unwrap();
 
         let r2 = RecentDecks::load(&path);
         assert_eq!(1, r2.entries().len());
-        assert_eq!(PathBuf::from("deck.txt"), r2.entries()[0].path);
+        assert_eq!(PathBuf::from("deck.md"), r2.entries()[0].path);
         assert_eq!(42, r2.entries()[0].last_used_ms);
     }
 

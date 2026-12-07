@@ -116,7 +116,8 @@ where it is rather than fixed:
       `kids-multiple-choice.spec.ts`), live and stale source excerpts
       (`adult-source-excerpt.spec.ts`), the inline trace
       (`adult-trace-inline.spec.ts`), topic context (`kids-review.spec.ts`),
-      the adult context-pill layout, and the sub-card graduation lock
+      the adult review layout under a long topic context, and the sub-card
+      graduation lock
       (`adult-review.spec.ts`).
     * `source-fact.rs`, `source-stale.rs`, and `trace-source.txt`: the live
       source files those decks cite; `source-stale.rs` deliberately drifts
@@ -129,7 +130,7 @@ where it is rather than fixed:
 
       ```sh
       alix deck augment e2e/fixtures/decks/animals/decks/wild.md \
-        --target choices --store e2e/fixtures/decks/animals
+        --target choices
       ```
 
       It's committed so the suite needs no AI backend and no network at test

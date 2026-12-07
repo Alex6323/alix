@@ -2890,8 +2890,8 @@ it reads line two\n\
             &[],
         )
         .cards;
-        let mut synth = cards.remove(0);
-        let id = synth.id().unwrap();
+        let mut card = cards.remove(0);
+        let id = card.id().unwrap();
 
         let mut cache =
             AugmentCache::open(std::env::temp_dir().join("nonexistent-augment-personal.json"));
@@ -2903,13 +2903,13 @@ it reads line two\n\
                 note: None,
                 mode: Some(Mode::LineByLine),
             },
-            synth.format_fingerprint(),
+            card.format_fingerprint(),
         );
-        cache.apply_format(&mut synth);
+        cache.apply_format(&mut card);
 
-        assert_eq!("Name the parts", synth.front);
-        assert_eq!(["A", "B", "C"], *synth.back_for_display());
-        assert_eq!(Some(id), synth.id(), "reshaping must not change identity");
+        assert_eq!("Name the parts", card.front);
+        assert_eq!(["A", "B", "C"], *card.back_for_display());
+        assert_eq!(Some(id), card.id(), "reshaping must not change identity");
     }
 
     #[test]
@@ -2951,14 +2951,14 @@ it reads line two\n\
             panic!("a fact deck must review");
         };
 
-        let synth = build
+        let card = build
             .session
             .cards()
             .iter()
             .find(|c| c.id().as_deref() == Some(personal_id.as_str()))
             .expect("the injected personal card should be in the session");
-        assert_eq!("Reshaped personal front", synth.front);
-        assert_eq!(["Reshaped personal back"], *synth.back_for_display());
+        assert_eq!("Reshaped personal front", card.front);
+        assert_eq!(["Reshaped personal back"], *card.back_for_display());
     }
 
     #[test]
@@ -2986,12 +2986,12 @@ it reads line two\n\
         cache.save().unwrap();
 
         let tutor = tutor_deck(&path, &test_config()).unwrap();
-        let synth = tutor
+        let card = tutor
             .cards
             .iter()
             .find(|card| card.id().as_deref() == Some(personal_id.as_str()))
             .expect("the injected personal card should be in the tutor deck");
-        assert_eq!(Some("cached personal note"), synth.only_note());
+        assert_eq!(Some("cached personal note"), card.only_note());
     }
 
     #[test]

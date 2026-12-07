@@ -166,8 +166,7 @@ void main() {
 
   // TypeLine reconstructs one step at a time. Opening every field at once
   // lets the learner read ahead and submits the whole answer on the first
-  // Check, which is the mode's whole point gone. Found by Codex against
-  // c5af0a44; the defect predates it (mobile TypeLine was never progressive).
+  // Check, which defeats the mode.
   testWidgets('typeline opens only the next gradeable step', (tester) async {
     final card = _card(const ['first step', 'second step']);
 

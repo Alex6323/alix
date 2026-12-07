@@ -1243,7 +1243,7 @@ mod tests {
 
     fn card() -> Card {
         Card::plain(
-            Arc::from("deck.txt"),
+            Arc::from("deck.md"),
             "Why?".to_string(),
             vec!["Because.".to_string()],
             vec![crate::card::Note::plain("a note".to_string())],
@@ -1279,7 +1279,7 @@ mod tests {
         assert!(p.contains("concise tutor"));
         assert!(!p.contains("working directory"));
         assert!(p.contains("https://docs.rs/tokio"));
-        assert!(p.contains("Deck: deck.txt"));
+        assert!(p.contains("Deck: deck.md"));
         assert!(p.contains("Front: Why?"));
         assert!(p.contains("Because."));
         assert!(p.contains("Note: a note"));

@@ -5711,8 +5711,6 @@ a
         );
     }
 
-    /// Classification by `tags:` is deliberately not a format concept;
-    /// the key takes the ordinary unknown-key lint.
     #[test]
     fn a_tags_key_is_an_ordinary_unknown_key() {
         let deck = parse(
@@ -8378,8 +8376,7 @@ a
     }
 
     /// A deck's `<!-- -->` comments are alix vocabulary, not editorial prose,
-    /// so recognition is what decides the lint. Word count decided it before,
-    /// which split the unrecognized set arbitrarily.
+    /// so recognition is what decides the lint.
     #[test]
     fn every_comment_is_recognized_machinery_or_lints_whatever_its_word_count() {
         for (comment, recognized, why) in [
