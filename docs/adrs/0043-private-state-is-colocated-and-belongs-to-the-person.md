@@ -7,6 +7,8 @@
 - Refines:
   [ADR 0019](0019-workspace-artifact-layout.md) and
   [ADR 0022](0022-workspace-and-user-file-ownership.md)
+- Amended by: 0044 (the CLI `--store` override, and the ignore list of
+  root-level private files)
 
 ## Context
 

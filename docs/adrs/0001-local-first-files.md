@@ -9,6 +9,8 @@
   state files to stable-ID per-deck documents, and
   [ADR 0022](0022-workspace-and-user-file-ownership.md), which separates
   shareable workspace files from private user files.
+- Amended by: 0044 (where private state is kept: `progress/` and
+  `recent.json` beside the decks, and the configurable user root)
 
 ## Decision history
 

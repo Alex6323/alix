@@ -96,7 +96,7 @@ grading and card identity keep using the source text.
 
 | Command | What it does |
 |---|---|
-| `alix` | Open the web app to pick a deck or workspace |
+| `alix` | Serve the web app (open the printed URL) to pick a deck or workspace |
 | `alix profile` | Define and launch a named instance per person (decks, port, kids/adult) |
 | `alix deck generate <source>` | Draft one deck from a page, a file, or a folder (`--trace` for a trace) |
 | `alix workspace generate <dir>` | Explore a folder for a learning plan and build a workspace |

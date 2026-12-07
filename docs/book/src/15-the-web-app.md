@@ -294,8 +294,9 @@ To set an unanswered card aside for later in the session, use **Skip card** in
 the review menu (`skip` has no default key; bind one in `[keys.review]`).
 A dim **"N left"** count in the header shows how many cards the session still
 holds; it can tick up when a card you missed cools back in for its retry. The
-**☰ menu** is context-aware: during review it holds **Ask** and,
-when available, **Context**; a trace holds **Ask**. On the deck
+**☰ menu** is context-aware: during review it holds **Ask**, **Remove card**
+(which deletes the card from the deck file) and, when available, **Context**,
+**Hint** and **Skip card**; a trace holds **Ask**. On the deck
 picker, the library actions above plus **keyboard
 shortcuts**, **Tutorial** and **about**, with **Theme…** and **Draw
 answers** (a per-device toggle, see below) in both. The ⟳ button (also key
@@ -405,6 +406,13 @@ with `--lan` auto-generates a **pairing token** and requires it on
 attaches the token for you. AI requests still run the model CLI on the host, so
 only use `--lan` on a network you trust. The default port lives in the `[serve]`
 config section; `--port` overrides it.
+
+An `/api/*` request whose `Origin` header does not name the request's own
+`Host` is refused with 403, which keeps other websites open in your browser
+from calling the server; a reverse proxy must therefore forward the browser's
+`Host` header. A server started without a token, the default on `127.0.0.1`,
+is not protected against DNS rebinding; start it with `--token` to close that
+(see [Security posture](19-pairing.md#security-posture)).
 
 `alix <dir>` serves that folder as a **self-contained scoped root**: its own
 catalog, shareable augmentation and assets, plus private per-deck progress and

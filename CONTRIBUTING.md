@@ -18,7 +18,8 @@ Codex, and Copilot are also supported via `[ask] backend`. The **library crate
 consumers.
 
 It's early and changing fast — expect rough edges and breaking changes (the
-README says it outright: don't trust it with serious learning yet). What it's
+README says it outright: formats still change before 1.0, so keep an
+independent backup of study history you care about). What it's
 *aiming* at — the "north star" in [`CLAUDE.md`](CLAUDE.md) — is to turn the things
 you read into understanding you've actually verified, not just remembered.
 

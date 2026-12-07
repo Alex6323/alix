@@ -84,6 +84,6 @@ list), how it's driven (the entry point), its spine (the central file), and
 finally the first paths worth tracing, each hop revealing the real lines
 cited under the `cite:` root `src` it declares for the source, as
 [a trace build](13-trace-decks.md) does. It's
-written to a file (`-o`, default `explore.md`; `--into` places it inside a
-workspace), and you trace it from the [web picker](15-the-web-app.md): run `alix`
+written to a file (`-o`, default `explore.md`, relative to the current
+directory; `--into` places it inside a workspace), and you trace it from the [web picker](15-the-web-app.md): run `alix`
 and pick it.

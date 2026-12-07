@@ -185,3 +185,9 @@ The token is not scoped to the phone's calls: it authorizes the whole
 sidecars through sync and replacing a deck's progress with a pushed document.
 For anything beyond your own LAN, put alix behind a VPN or a reverse proxy;
 alix itself will not grow TLS or accounts.
+
+An `/api/*` request whose `Origin` header does not name the request's own
+`Host` is refused with 403, so a reverse proxy must forward the browser's
+`Host` header unchanged. This check does not stop DNS rebinding: a server
+started without a token is not protected against it, so start it with
+`--token`.

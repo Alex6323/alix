@@ -561,7 +561,8 @@ to the learner.
 <!-- ANCHOR: sources -->
 **Sources for the exam.** The exam is alix's test of understanding: an AI
 writes open questions from the deck's source files and grades the
-learner's typed answers against them, and passing it marks the deck done.
+learner's typed answers against them; passing it unlocks the decks that
+build on this one, and a full exam with every answer right marks it mastered.
 Sources are attached by command after `alix deck init`, never written into
 the deck: there is no frontmatter key for them. Only a workspace deck can
 have sources, and a deck without sources has no exam.

@@ -20,7 +20,7 @@ Routine implementation choices do not need ADRs.
 ## File names and status
 
 Use the next four-digit sequence number and a short noun phrase:
-`0002-card-identity.md`.
+`0003-minted-card-identity.md`.
 
 Every Accepted record names what proves it is in force:
 

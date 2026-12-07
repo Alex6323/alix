@@ -11,6 +11,8 @@
   [ADR 0022](0022-workspace-and-user-file-ownership.md) and
   [ADR 0026](0026-self-describing-ids-and-named-locator-fields.md), which
   replaces the identifier and source vocabulary without changing the layout.
+- Amended by: 0044 (the root-level `progress/` of the layout tree, and the
+  selected user root for progress)
 
 ## Context
 

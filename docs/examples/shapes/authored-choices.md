@@ -22,6 +22,6 @@ id: "deck-4pw3s7ceswqmr0w2adks32qqf8"
 - [ ] Bytes arrive within a bounded time
 - [ ] Each write becomes exactly one read
 > [!NOTE]
-> There is no timing guarantee, and the stream carries no message
-> boundaries: the second and third options are the usual confusions.
+> TCP bounds no delivery time, and a stream carries no message
+> boundaries, so one write can arrive split across several reads.
 <!-- id: card-4s6kq3e2xwj7anx8y9kfy95b7z -->

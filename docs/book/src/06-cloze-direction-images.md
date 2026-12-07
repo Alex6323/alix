@@ -38,17 +38,19 @@ This makes two cards. One blanks `mut` and shows the rest; the other blanks
 the asked span shown as `⍰` and the *other* spans hidden as `⬚`, so no card
 gives away its siblings' answers. You only produce the hidden text. On reveal
 the question fills the asked span in place; the siblings stay hidden, and no
-separate answer repeats it. The web and mobile apps draw every unrevealed
+separate answer repeats it. The web apps draw every unrevealed
 blank as an empty outlined pill of one fixed width, so the gap never hints at
-the answer's length. The asked pill is faintly filled with the accent colour; a
+the answer's length; on the phone a blank in a sentence is as wide as the
+word it hides, at least eight characters. The asked pill is faintly filled with the accent colour; a
 sibling's is muted and dashed. Filled text is highlighted in the accent
 colour. A card asking several spans at once (a named group) fills one span per
 press under `reveal: line`, all at once under `flip`.
 
 When you type a cloze card (at Reconstruct), the web and phone apps make each
 asked blank the typing field itself: type each answer in its gap and press
-Enter (on the phone the keyboard's action moves to the next gap, and on the
-last one checks).
+Enter. With several gaps on the web, Enter moves to the next gap and
+Shift+Enter checks; on the phone the keyboard's action moves to the next gap,
+and on the last one checks.
 Each gap is checked against its own answer, so swapping two answers is two
 misses. The result shows in the gaps: a right answer turns green, and a miss
 shows what you typed, struck through, before the answer. A blank inside a code

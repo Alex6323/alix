@@ -6,6 +6,8 @@
 - Retrospective: No
 - Supersedes:
   [ADR 0030](0030-personal-data-lives-in-a-sidecar-file.md)
+- Amended by: 0044 (the sidecar's file name: `<deck>.personal.md` is
+  `<deck>.local.md`)
 
 ## Context
 

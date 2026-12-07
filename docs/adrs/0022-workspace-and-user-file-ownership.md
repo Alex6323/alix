@@ -10,6 +10,8 @@
   [ADR 0001](0001-local-first-files.md),
   [ADR 0019](0019-workspace-artifact-layout.md), and
   [ADR 0021](0021-deck-owned-frozen-assets.md)
+- Amended by: 0044 (the root-level `progress/` and `recent.json` of the
+  `UserFiles` tree, the `--store` option, and the user-root fallbacks)
 
 ## Context
 

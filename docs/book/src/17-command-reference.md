@@ -129,7 +129,8 @@ own result needs: for `deck` an existing workspace to write into, for
   `--review`, `--print`; `--into <workspace>` writes it into that workspace's
   `decks/` instead of the decks dir, and the workspace must already exist).
   - with **`--trace`** → that deck is a [trace](13-trace-decks.md) authored
-    over the source (`-o/--output` defaults to `explore.md`).
+    over the source (`-o/--output` defaults to `explore.md`, written relative
+    to the current directory unless `--into` is given).
     `--trace --plan` prints a ranked menu of suggested traces instead.
   - given an existing **`trace:` stub deck** → builds its checkpoints in place.
 - **`alix workspace generate <dir>`** → the directory is explored for an
@@ -294,7 +295,8 @@ and the limit ([how big a topic may be](12-the-ai-exam.md#how-big-a-topic-may-be
 
 ## Config & health
 
-- `alix config`: show the active key bindings; `alix config --init` writes the
+- `alix config`: show the default config file's review and browse key
+  bindings and its `[ask]` and `[generate]` settings; `alix config --init` writes the
   file.
 - `alix bug-report [--out <dir>] [--include-deck <path>]`: write a local ZIP
   containing the bounded diagnostic logs, platform, version, and build

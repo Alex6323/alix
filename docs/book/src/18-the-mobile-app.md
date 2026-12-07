@@ -110,8 +110,9 @@ switches are independent: a cram over a deck you already know usually wants
 both, a first pass over new material wants neither. Like Cram, it belongs to
 the launch and is off again the next time the sheet opens.
 
-The last row of the sheet, below a short centered hairline, is **Walk**: Cram and Skip
-introduction do not apply to it. A walk is a review without the scheduler: you are
+The last row of the sheet, below a short centered hairline, is **Walk**: Skip
+introduction does not apply to it, and Cram changes which cards it serves
+(below). A walk is a review without the scheduler: you are
 quizzed card by card and grade each answer, and nothing is scheduled. It is
 the same walk the web app runs (see
 [Walking a deck](15-the-web-app.md#walking-a-deck)). Tapping a trace deck
@@ -357,7 +358,7 @@ that desktop's rows scroll past.
 A workspace's personal "ready by" date shows on its row (date, days left,
 and ready percent, colored to flag urgency inside the last week or past
 due) and again once you drill in, the same readout as the web picker.
-Open the workspace and tap the **workspace settings** button in the bottom
+Open the workspace and tap **Configure** in the bottom
 bar to set, move, or clear it; the sheet holds the deadline alone today. A
 plain folder of decks has no deadline and shows no such button, and neither
 does a workspace nested inside one pulled from a paired desktop, whose

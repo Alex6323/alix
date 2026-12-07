@@ -4,7 +4,8 @@
 bindings, point at a different decks directory, or tune the AI features. It
 lives in the platform's config directory (on Linux
 `~/.config/alix/config.toml`); create it with `alix config --init`, and
-inspect the active key bindings with `alix config`.
+print the default config file's review and browse key bindings and its
+`[ask]` and `[generate]` settings with `alix config`.
 
 ## Key bindings
 
@@ -211,7 +212,7 @@ settings:
 - **`[exam]`**: the AI exam: `model`, `effort` (unset: `[ask] effort`;
   a workspace's `alix.local.toml` may set its own), `timeout_secs` (3600),
   `pass_threshold` (1.0), `strictness` (`balanced`), and `extra`.
-- **`[trace]`**: the `generate deck --trace` and `workspace generate` planning
+- **`[trace]`**: the `deck generate --trace` and `workspace generate` planning
   passes: `model` defaults to
   unset, which resolves to the backend's strong model where it defines one
   (Claude: `opus`), and `effort` defaults to `"high"` (the build is

@@ -84,7 +84,8 @@ documents in the same folder remain ordinary files.
 alix
 ```
 
-`alix` opens the web app (printing its URL); pick `srs.md` there and **Learn** it.
+`alix` serves the web app and prints its URL; open that in your browser, pick
+`srs.md` there and **Learn** it.
 The question shows in the browser; you recall the answer, press a key to reveal
 it, then grade yourself: **Missed it**, **Partly** (got the gist but
 stumbled), or **Got it**. Your grade moves the card along its schedule, so cards
@@ -96,7 +97,7 @@ When nothing is due, there's nothing to review; come back when cards mature.
 
 ## The deck picker
 
-That page `alix` opens is the **picker**, over your decks directory (`~/decks` by
+The page `alix` serves is the **picker**, over your decks directory (`~/decks` by
 default; change it with `decks_dir` in the config). It groups your decks into
 Workspaces, Decks, and Folders and is driven by Vim-style keys (`j`/`k` to move,
 `Enter` to open, `/` to filter by name). Every review starts here; there's no
@@ -106,11 +107,13 @@ press **Browse** to read through its cards with no grading or scheduling.
 ## The everyday commands
 
 ```sh
-alix stats srs.md     # a progress overview
-alix list srs.md      # every card with its per-depth schedule and due time
-alix doctor srs.md    # lint the deck (syntax errors, duplicate cards)
-alix reset srs.md     # clear stored progress (also --card / --all)
+alix stats ~/decks/srs.md     # a progress overview
+alix list ~/decks/srs.md      # every card with its per-depth schedule and due time
+alix doctor ~/decks/srs.md    # lint the deck (syntax errors, duplicate cards)
+alix reset ~/decks/srs.md     # clear stored progress (also --card / --all)
 ```
+
+The deck is named by its path, here the file saved in `~/decks` above.
 
 A session is one deck; review them one at a time. From here the book goes deep:
 the next chapter is the [deck format](03-the-deck-format.md) in full, then

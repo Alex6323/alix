@@ -34,9 +34,8 @@ Release notes, so a release without its section fails loud.
   glyph, and search is also available inside a workspace or folder, where it
   covers the rows that screen lists.
 
-- The phone shows a cited card's source. Tapping a revealed answer on a card
-  with `<!-- at: ... -->` citations opens the Hide sheet with a Hide / Source
-  switch; Source lists each cited path with numbered lines, or the reason the
+- The phone shows a cited card's source. On a revealed card with
+  `<!-- at: ... -->` citations, **Source** in the bar under the card lists each cited path with numbered lines, or the reason the
   excerpt is unavailable; code never wraps, and a line wider than the screen
   scrolls sideways.
 
@@ -47,9 +46,7 @@ Release notes, so a release without its section fails loud.
   the phone's own decks and the pulled desktop copy. Deck rows no longer show
   a placeholder icon.
 
-- The phone can walk a deck: **Walk** in a deck's launch sheet, set off by a
-  short centered hairline because Cram and Skip introduction do not apply to
-  it. Walk answers are graded and hints open as on the web.
+- The phone can walk a deck: **Walk** in a deck's launch sheet. Walk answers are graded and hints open as on the web.
 
 - The phone can cram. The launch sheet (below) starts with a **Cram** switch
   above the three depths: switch it on, then pick a depth. Cram belongs to
@@ -61,8 +58,9 @@ Release notes, so a release without its section fails loud.
   is needed rather than when the schedule says so.
 
 - The picker heads the paired desktop's section with the name of the launch
-  profile serving it instead of the address it dialled, and falls back to
-  the address when there is no profile to name.
+  profile serving it (`profile@host`, or the machine name alone without a
+  profile) instead of the address it dialled; the address shows only until
+  the desktop has reported a name.
 
 - The phone can now sync with a paired desktop: the Sync button beside the
   desktop's heading in the picker runs a cycle over everything beneath it
@@ -86,10 +84,9 @@ Release notes, so a release without its section fails loud.
 
 ### Changed
 
-- **Breaking:** pairing no longer checks the desktop's version. A desktop of
-  any version pairs when its replies are valid, and an older desktop is not
-  named as such any more: a version reply without a root id reads as no
-  reply (`no alix answered at <host>:<port>`), and a route the desktop lacks
+- **Breaking:** pairing no longer checks the desktop's version. A desktop
+  pairs when its replies are valid: a version reply without a root id reads
+  as no reply (`no alix answered at <host>:<port>`), and a route the desktop lacks
   fails like any other request.
 
 - Context and hints each open their own sheet. On a card with both, one
@@ -214,8 +211,7 @@ Release notes, so a release without its section fails loud.
   the card, each scrolling in its own space. After the pick (or Submit on a
   select-all card) the answer has the room again and the question keeps 38%.
 
-- A tap on the hide sheet brings the answer back; its close mark is
-  gone. Hide and Source each open their own sheet, and the switch between
+- The hide sheet's close mark is gone. Hide and Source each open their own sheet, and the switch between
   them in the sheet's header is gone. The Source sheet closes with a Close
   button at its bottom edge, in reach of the thumb, and has no close mark.
 
@@ -271,14 +267,12 @@ Release notes, so a release without its section fails loud.
 - The app no longer calls the paired machine a desktop, since it may
   be any machine that runs alix. Messages say "the server", or the server's
   name in the picker's own notices once it has reported one; the switcher
-  sheet is titled "Decks from", and the Settings row and the bottom-bar
-  control are "Paired server".
+  sheet is titled "Decks from".
 
 - The picker's common controls moved to a bottom bar within thumb
-  reach. Search and sync (an icon button) sit there, joined by a paired-desktop
-  switch once two
-  desktops are paired; the menu stays in the top bar. A workspace's deadline
-  is now set from a workspace settings button in the opened workspace's
+  reach. Search, **Switch** (the paired-server switcher) and sync sit there;
+  the menu stays in the top bar. A workspace's deadline
+  is now set from **Configure** in the opened workspace's
   bottom bar; the long press on a workspace row is gone. A workspace nested
   inside one pulled from a paired desktop offers no deadline control, since
   the desktop takes a deadline only for a top-level workspace.
@@ -292,14 +286,13 @@ Release notes, so a release without its section fails loud.
   was left.
 
 - While paired, the home screen no longer says the phone's own folder
-  has no decks; the desktop's decks are the listing. The Tutorial stays in
-  Settings.
+  has no decks; the desktop's decks are the listing.
 
-- **End exam** under each exam question is now **Continue later**. It
-  leaves the exam open with its answers kept, so **Take exam** on the deck's
-  sheet resumes where you left off; it no longer discards the exam. The answer
-  being typed is saved as an editable draft when you leave (Continue later,
-  close, back) or when the app goes to the background, so a paused or killed
+- **End exam** under each exam question is gone. Leaving an exam (close,
+  back) keeps it open with its answers, so **Take exam** on the deck's
+  sheet resumes where you left off; leaving no longer discards the exam. The answer
+  being typed is saved as an editable draft when you leave
+  or when the app goes to the background, so a paused or killed
   app no longer loses it. The exam's file on the phone keeps a `locked` flag
   per answer.
 

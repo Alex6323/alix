@@ -6,15 +6,13 @@ description: >-
 id: "deck-3na8f2nm1bcqhd2cacvam3y23c"
 ---
 
-## Ownership in Rust
-When the owner leaves scope, the value is dropped.
+## When the owner leaves scope, the value is dropped.
 <!-- blank: span hidden="dropped" b:3nk4vq -->
 > [!NOTE]
 > The point is deterministic release: no garbage collector decides when.
 <!-- id: card-11555cmyqk4h7bdmhwy15gy3ct -->
 
-## Sunlight's travel time
-Light takes about 8 minutes to reach Earth from the Sun.
+## Light takes about 8 minutes to reach Earth from the Sun.
 <!-- blank: span hidden="8" b:8w2xzc -->
 > [!NOTE]
 > Close enough to notice: a solar flare is seen after it happened.

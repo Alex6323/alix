@@ -79,21 +79,27 @@ where it is rather than fixed:
   `tests/adult-review.spec.ts`.
 - **Ask Alix's real model call** is never made. Adult tutor interaction is
   exercised with a deterministic intercepted `AskDto`, including its
-  unsaved-conversation guard and return to the originating card; the kids
-  tutor and an actual AI round trip remain uncovered because they would make
+  unsaved-conversation guard and return to the originating card, and the kids
+  tutor's polling path with intercepted replies
+  (`tests/kids-tutor-poll.spec.ts`); an actual AI round trip remains
+  uncovered because it would make
   the suite slow, non-deterministic, and backend-dependent.
 - **Done/restart.** Neither client's "review again" control is clicked. The
   adult grading test does reach the summary screen (`.summary`) as a
   side effect of proving a grade ends the session, but stops there.
-- **Themes** (the settings-menu colour swatches, both clients) are never
-  opened or applied.
+- **Themes.** No test picks a palette from its swatch. The adult theme sheet
+  is opened once for its sample note, and some tests set a palette directly
+  on the page to check colours.
 - **`prefers-reduced-motion`** behavior is never exercised (no test emulates
   that media feature).
 - **The pairing-token gate** (a 401 under `alix --lan`) never fires — neither
   fixture server runs with `--lan`, so no token is required.
 - Anything AI-backed beyond the tutor (the exam, `augment`, `generate`) is
-  adult-only and out of scope for kids v1 regardless, and isn't driven here
-  either, for the same non-determinism reason as Ask Alix.
+  adult-only and out of scope for kids v1 regardless, and no real call is
+  made here either, for the same non-determinism reason as Ask Alix. The
+  adult exam's launch, question and result screens are exercised against
+  intercepted `/api/exam/*` replies (`tests/adult-exam-launch.spec.ts`,
+  `tests/adult-exam-text.spec.ts`).
 
 ## The fixture contract
 
@@ -148,8 +154,8 @@ where it is rather than fixed:
   developer's real platform config — their real decks dir and AI backend.
 - **No `progress/` or `recent.json` under `fixtures/`, ever.**
   `.gitignore` blocks progress documents under `fixtures/decks/**/`, and
-  `prepare-fixtures.cjs` refuses to copy private state even if it somehow
-  shows up locally. Progress is per-run state, not a
+  `prepare-fixtures.cjs` leaves out a `progress` directory or a
+  `recent.json` even if one shows up locally; it filters nothing else. Progress is per-run state, not a
   fixture: every run must start from a deck nobody has reviewed yet, so it
   actually exercises the never-seen (*introduction*) path. Committing a pre-warmed
   store would also be a ticking clock: due-ness is computed against wall

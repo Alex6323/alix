@@ -145,7 +145,8 @@ so is every client.
    Every `StateDto` carries `study_revision`, the monotonic identity of the
    current review transition. **Echo it in the `X-Alix-Study-Revision`
    header on every card-relative POST** (`/api/grade`, `/api/skip`,
-   `/api/introduce`, `/api/check`, `/api/choose`, `/api/remove`,
+   `/api/introduce`, `/api/check`, `/api/choose`, `/api/hint`,
+   `/api/confidence`, `/api/remove`,
    `/api/restart`, `/api/ask`, `/api/ask/note`,
    `/api/ask/card/draft`, `/api/ask/card/create`). A missing or malformed
    header is a 400. A stale revision is a 409 and mutates nothing, so
@@ -746,9 +747,9 @@ machine's `host`.
 | Method | Path | Body | Response | Errors |
 |---|---|---|---|---|
 | POST | `/api/select` | `{deck, topology?, region?, depth?, cram?, skip_introduction?, session?, track_confidence?}` | `StateDto` \| `TraceSessionDto` (branch on `kind`) | 400 bad body / unknown deck / build failure; 500 progress flush failure |
-| POST | `/api/browse` | `{deck}` | `BrowseDto` | 400 (same causes) |
+| POST | `/api/browse` | `{deck}` | `BrowseDto` | 400 (same causes); 500 progress flush failure |
 | POST | `/api/deck-drawer` | `{deck}` | `DeckDrawerDto` | never errors; empty DTO on any failure |
-| POST | `/api/reset` | `{deck}` | `ResetDto` | 400 bad body / unknown deck / load failure |
+| POST | `/api/reset` | `{deck}` | `ResetDto` | 400 bad body / unknown deck / load failure; 500 progress flush failure |
 | POST | `/api/workspace/deadline` | `{name, date}` (`date`: `"YYYY-MM-DD"` \| `null`, required) | `DeckListDto` (refreshed) | 400 bad body / missing or bad date / not a workspace row; 500 write failure |
 | POST | `/api/deselect` | – | `StateDto` | 500 progress flush failure |
 | POST | `/api/grade` | `{grade}` or `{covered, total}` | `StateDto` | 400 neither shape; 409 no session |
@@ -756,8 +757,8 @@ machine's `host`.
 | POST | `/api/introduce` | – | `StateDto` | 409 |
 | POST | `/api/check` | `{lines: [string]}` | `CheckFeedbackDto` | 400 bad body / no card; 409 |
 | POST | `/api/choose` | `{index, card}` for a single pick, `{indices, card}` for select-all (`card`: the current `card.id`, required) | `ChooseFeedbackDto` \| `MultiChooseFeedbackDto` | 400 bad body / no question / shape mismatch; 409 no session / another card |
-| POST | `/api/hint` | `{card}` (the current `card.id`, required) | 204, no body | 400 bad body; 409 no session / stale revision / another card / a card without hints |
-| POST | `/api/confidence` | `{card, confidence}` (`card`: the current `card.id`, required; `confidence`: `"sure"` \| `"unsure"` *(closed)*) | 204, no body | 400 bad body; 409 no session / stale revision / another card / tracking off |
+| POST | `/api/hint` | `{card}` (the current `card.id`, required) | 204, no body | 400 bad body / missing revision header; 409 no session / stale revision / another card / a card without hints |
+| POST | `/api/confidence` | `{card, confidence}` (`card`: the current `card.id`, required; `confidence`: `"sure"` \| `"unsure"` *(closed)*) | 204, no body | 400 bad body / missing revision header; 409 no session / stale revision / another card / tracking off |
 | POST | `/api/remove` | – | `StateDto` | 409 |
 | POST | `/api/restart` | – | `StateDto` | 409 |
 
@@ -960,7 +961,7 @@ The review-session payload; returned by every review action.
 | `phase` | string | `"select"` \| `"review"` \| `"done"` *(closed)*. `done` is session end. |
 | `card` | CardDto? | Null in select phase and when done. |
 | `choices` | [string]? | Choice options; the correct indices are never sent (see `ChooseFeedbackDto`). |
-| `choices_multiple` | bool? | `true` when the served pick is select-all-that-apply (`choices: multiple`): submit `indices`, not `index`. Absent on a single pick and off `choice` mode. |
+| `choices_multiple` | bool? | `true` when the served pick is select-all-that-apply (`choices: multiple`): submit `indices`, not `index`. Null on a single pick and off `choice` mode. |
 | `choice_runs` | [[InlineRun]]? | Display projection for `choices`, in exact index lockstep. Null when `choices` is null. |
 | `keypoints` | [string]? | Explain-check rubric lines. |
 | `keypoint_runs` | [[InlineRun]]? | Display projection for `keypoints`, in exact index lockstep. Null when `keypoints` is null. |
