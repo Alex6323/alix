@@ -19,10 +19,11 @@ Reach for a workspace when one of these becomes true:
 - **Several decks belong together and should share settings.** The
   `[defaults]` table is written once and every member inherits it, instead of
   the same `direction:` or `reveal:` line at the top of six files.
-- **One deck should come before another.** `requires` only means something
+- **One deck should come before another.** `requires` gates exams only
   between members: it decides which decks' exams are unlocked yet (drilling is never
-  locked), and draws the
-  [dependency tree](09-dependencies.md) in the picker.
+  locked), and only a member can have the sources an exam needs. The
+  [dependency tree](09-dependencies.md) in the picker is drawn for a plain
+  folder too.
 - **The material has a source you want to keep.** Only a workspace member can
   **freeze** its evidence: a card can cite lines of a file through an
   `<!-- at: -->` locator that names a `cite:` root (a folder or URL the deck
@@ -91,8 +92,8 @@ problem.
 
 Starting from nothing instead? `alix workspace init <dir>` (`--title` to name
 it) scaffolds an empty workspace: an `alix.toml`, an `alix.local.toml`, and an
-empty `decks/` plus `assets/`. Both TOML files come fully commented, each key
-explained inline, so they document themselves. The fixed layout is:
+empty `decks/` plus `assets/`. Both TOML files come with their common keys
+commented out and explained inline. The fixed layout is:
 
 ```text
 spanish/
@@ -267,7 +268,8 @@ this workspace's decks only: `retention` (the recall probability
 [FSRS](05-scheduling.md#fsrs), alix's scheduler, aims for), `retire_after`
 (the interval at which a card [retires](05-scheduling.md#retiring-cards)),
 `introduction_cooldown` (the gap between seeing a new card and its first
-quiz), and the pacing keys `max_session` / `new_cards_percent`:
+quiz), and the pacing keys `max_session` / `new_cards_percent`. It also takes
+`[exam] effort`, overriding the global exam effort for this workspace:
 
 ```toml
 # ~/decks/spanish/alix.local.toml

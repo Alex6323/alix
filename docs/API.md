@@ -1297,8 +1297,8 @@ would otherwise paint the best-known cards `learned-weak`. `locked` is
 orthogonal to the tier: it is true when the card is a sub-card whose parent
 has not graduated, so it is typically true alongside `unseen`. A locked card
 counts toward the deck totals but is served by no session.
-`topologies: [{name, principle, regions: [{name, cells: [Cell]}]}]` (present
-only when the deck has a topology augmentation; `cells` are the same shape as
+`topologies: [{name, principle, regions: [{name, cells: [Cell]}]}]` (always
+present, empty when the deck has no topology augmentation; `cells` are the same shape as
 `heatmap`), and a nested progress funnel `total`, `seen`,
 `graduated`, `retired` (all `number`). `total` is the deck's card count (not
 derivable from `heatmap`, which lists only stamped cards); the rest count cards

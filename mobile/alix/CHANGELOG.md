@@ -311,7 +311,7 @@ Release notes, so a release without its section fails loud.
   cannot apply is reported and the cycle goes on with the rest.
 
 - The phone's sync conflict choice reads "Keep the phone's progress" and
-  "Keep the desktop's progress", each naming what it keeps (the phone side
+  "Keep the server's progress", each naming what it keeps (the phone side
   says when it holds no card progress), with the later save marked newer and
   one line saying the other side is lost.
 
@@ -471,10 +471,6 @@ Release notes, so a release without its section fails loud.
 - The exam row on the deck sheet now shows why the paired desktop
   could not generate an exam (`failed: <reason>`), and a Why it failed button
   opens the whole text, instead of only saying that it failed.
-
-- The exam's Continue later sits between Back and Next instead of on
-  a row of its own, leaving more room for the question, above all in
-  landscape.
 
 - An exam being prepared on the paired desktop no longer vanishes from
   the deck sheet when one status check goes unanswered (for example while the

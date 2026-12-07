@@ -459,7 +459,8 @@ A `Vec<u8>` (its bytes).
 
 A `cite:` key is lowercase (`[a-z][a-z0-9_-]*`). Its root is a folder, relative
 to the workspace folder (the deck's own folder for a loose deck), or a URL,
-which is never fetched: a URL root only holds frozen passages. A workspace's
+which is never fetched at review: a URL root only holds frozen passages, read
+once when a trace is built from the page. A workspace's
 `alix.toml` declares roots every member sees in a `[cite]` table
 (`code = "src"`), and a deck may not repeat a manifest key or declare a root
 inside another root it sees. The locator is the same shape a

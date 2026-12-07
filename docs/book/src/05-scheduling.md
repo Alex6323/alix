@@ -179,8 +179,8 @@ A deck's **state** is derived from how far its cards have progressed, and shown 
 the picker and `alix stats`:
 
 - **not started**: you haven't reviewed any card yet
-- **started**: somewhere in between
-- **finished** (`done ✓`): every card has **graduated** (reached FSRS's review
+- **started** (`in progress` in `alix stats`): somewhere in between
+- **finished** (`finished ✓`): every card has **graduated** (reached FSRS's review
   phase, past the initial learning steps)
 
 A deck with [sources](12-the-ai-exam.md#sources) adds a state between started and finished:
@@ -199,7 +199,8 @@ Passing also drives dependencies, with no extra syntax: a deck's **exam** is
 locked while any of its *sourced* prerequisites hasn't passed its own exam. The
 deck itself stays drillable throughout. Passing a foundation's exam unlocks the
 exams that build on it. The lock applies to the exam only, never to drilling,
-and is recomputed live. The
+and is recomputed live, except that a deck whose exam has been sat once
+stays unlocked. The
 dependencies chapter covers it in full.
 
 ## Cramming

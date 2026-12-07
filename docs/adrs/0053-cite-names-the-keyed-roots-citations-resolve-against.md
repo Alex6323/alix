@@ -11,6 +11,9 @@
 - Evidence: fn a_generator_reuses_the_root_holding_its_input_or_declares_src_or_refuses in src/cite.rs
 - Evidence: fn a_url_trace_build_freezes_each_passage_verbatim_under_the_src_root in tests/cli.rs
 - Evidence: fn a_transfer_is_refused_for_every_used_key_whose_root_differs_in_the_destination in src/cite.rs
+- Details evolved 2026-12-07: rule 13's drift flag is now
+  `alix doctor --warn-on-cite-locator-drift` (`src/cli/main.rs`); the rule is
+  unchanged.
 - Recorded: 2026-10-17
 - Retrospective: No
 - Amended by: 0064 (rule 1's `exam:` key and the tutor listing `exam:`

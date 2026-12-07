@@ -86,9 +86,12 @@ alix
 
 `alix` serves the web app and prints its URL; open that in your browser, pick
 `srs.md` there and **Learn** it.
-The question shows in the browser; you recall the answer, press a key to reveal
-it, then grade yourself: **Missed it**, **Partly** (got the gist but
-stumbled), or **Got it**. Your grade moves the card along its schedule, so cards
+A card you have never seen is introduced first: you reveal it and press
+**Seen**, ungraded, and its first quiz comes after a settle gap (5 minutes by
+default).
+From then on the question shows in the browser; you recall the answer, press a
+key to reveal it, then grade yourself: pick **Missed it**, **Partly** (got the
+gist but stumbled), or **Got it**, and **Next** stores the grade. Your grade moves the card along its schedule, so cards
 you know come back rarely and cards you miss come back soon. That self-graded
 reveal is **flip mode**, the default; later chapters cover the modes that make you
 *type* the answer, pick from choices, or reveal it line by line.

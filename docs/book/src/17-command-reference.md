@@ -25,6 +25,9 @@ file records and mirror the named targets to stderr). The session depth is
 picked in the picker's split Depth… menu, an order or region in its focus
 drawer ([scheduling](05-scheduling.md)), and the card order is the deck's
 `review:` directive.
+When a default profile is set, a bare `alix` without a folder or `--config`
+launches that profile and ignores `--lan`, `--port`, `--token`, and
+`--session`; only `--log` carries over.
 How each card is checked comes from its `reveal:` combined with the
 session's depth ([reveal & session depths](04-review-modes.md)), not a flag.
 

@@ -28,7 +28,8 @@ drilled a topic, `alix` examines you with fresh questions generated from the
 source material itself, never from your cards, because grading you on your own
 cards is circular and trivially passable. An AI examiner reads your answers
 against the source and decides whether you've actually got it. Only then does the
-topic count as *passed*, and only then does it unlock what depends on it; a
+topic count as *passed*, and once every topic of a deck has passed, the deck
+unlocks what depends on it; a
 full exam with every answer right marks it *mastered*.
 
 That last word is load-bearing. **`alix` only calls something mastered when your

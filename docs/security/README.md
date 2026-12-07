@@ -198,8 +198,9 @@ The mobile build excludes desktop server listeners, sharing, and provider
 subprocesses, but the embedded core is not a sandbox. Parsers and filesystem
 code still process content supplied to the app. The app reads and writes only
 its own app-private storage; it requests no broad filesystem permission
-(Android's `MANAGE_EXTERNAL_STORAGE`), so decks reach it only as bundled
-samples, through the paired desktop's `Generate deck`, or through a sync
+(Android's `MANAGE_EXTERNAL_STORAGE`), so decks reach it only as the one
+embedded tutorial deck (written to the app's own `tutorial/` folder), through
+the paired desktop's `Generate deck`, or through a sync
 pull (`docs/book/src/18-the-mobile-app.md`,
 `docs/book/src/19-pairing.md`). Syncing writes only under the phone's own
 `paired/<root-id>/` app storage and reads or writes only the paired
@@ -577,8 +578,11 @@ the symlink-resolved file must lie inside the symlink-resolved root, so
 neither a crafted locator nor a symlink in a received tree reads outside it
 (`CitationRoots::resolve` in `src/cite.rs`). There is no ancestor retry and no
 search for a bare file name, so a mistyped path fails instead of resolving to
-a same-named file elsewhere. A URL root is provenance only: alix never fetches
-it, and a passage under it is served from its frozen object. This is the boundary for Alix's built-in grant. A user can
+a same-named file elsewhere. A URL root is never fetched at review: a passage
+under it is served from its frozen object. The page is read at build time
+only, when a trace or workspace generation from a URL source grants the
+backend `WebFetch` and tells it to fetch the page once (`build_run_config`
+and `build_prompt` in `src/trace_ai.rs`, `src/explore.rs`). This is the boundary for Alix's built-in grant. A user can
 deliberately widen the provider CLI's permissions through `permission_mode`,
 `allowed_tools`, or provider-specific configuration, and then owns that wider
 trust decision.
@@ -600,11 +604,15 @@ fields, which carries the flag inertly; making that explicit is an open item
 rather than a settled boundary (`src/augment_ai.rs`,
 `src/backend/health.rs`).
 
-URL sources are current external context rather than captured evidence. Alix
-supplies frozen excerpts regardless; it fetches a URL source only when the
-backend supports `WebFetch` and that tool is allowed. Without a usable source,
-the tutor continues from frozen evidence and reports that it cannot verify the
-full current source.
+A deck's `link:` references are current external context rather than captured
+evidence. The tutor's first prompt lists them for the backend to fetch
+(`question_prompt` in `src/ask.rs`); a link counts as source context only when
+`WebFetch` is an allowed tool and the backend can fetch
+(`can_fetch_url_sources` in `src/serve/jobs.rs`). Alix supplies frozen
+excerpts regardless. When a card has frozen excerpts and no local root, frozen
+deck source, or fetchable link, the answer carries the status "The tutor has
+the frozen excerpts, but not the full original source context."
+(`FROZEN_ONLY_WARNING`).
 
 Received workspace manifests are untrusted configuration. Before using AI on a
 received workspace, inspect `source_access`, `cite` roots, links, citations, and
@@ -638,8 +646,8 @@ sync alike, so cited source trees and other root files never leave the machine
 user's own files, so a public share leaves them home unless asked
 (`alix share --with-sources`, `with_sources` on `/api/share` and
 `/api/share/zip`) and reports how many files it left out, while local
-`alix deck copy|move`, paired sync, a workspace update and `alix explore`
-merging always carry them: the phone takes exams against its own copy. Every
+`alix deck copy|move`, paired sync, a workspace update and `alix workspace
+generate` merging always carry them: the phone takes exams against its own copy. Every
 landing verifies each `sources/<deck-id>/` with `sources::load_verified`
 before the deck is written and refuses a tampered or linked copy. The
 machine-local roots file `sources/<deck-id>/manifest.local.toml` never
@@ -706,8 +714,9 @@ path outside the destination: two laws in `src/share.rs`,
 `unzipping_never_writes_through_a_link_entry_to_a_path_outside_the_destination`
 and `unzipping_never_changes_the_mode_of_a_file_a_link_entry_points_outside_to`,
 each over a relative and an absolute link target; both fail against a
-link-following extractor. The `zip` crate is held at 9.0.0 or later, the
-release that fixed RUSTSEC-2026-0367, -0368 and -0369 in `ZipArchive::extract`.
+link-following extractor. `Cargo.toml` requires `zip` 9.1.2 and the
+lockfile carries it; the upgrade from 8.6.0 cleared RUSTSEC-2026-0367, -0368
+and -0369 against `ZipArchive::extract`.
 
 Received archives, decks, images, URLs, manifests, and source locators remain
 untrusted. Sanitizing personal state does not certify the remaining content as

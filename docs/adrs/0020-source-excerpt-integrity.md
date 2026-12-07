@@ -8,6 +8,9 @@
   fingerprint value is `xxh64-<hex>`; the fail-closed fingerprint model is unchanged.
 - Amended by: 0064 (the `xxh64-<hex>` fingerprint value form; the fail-closed
   model stands)
+- Details evolved 2026-12-07: the repair flag is now
+  `alix doctor --repair-cite-locators` (`src/cli/main.rs`); the narrow
+  mutation boundary is unchanged.
 - Recorded: 2026-07-26
 - Retrospective: No
 - Refines: [ADR 0015](0015-frozen-source-snapshots.md),

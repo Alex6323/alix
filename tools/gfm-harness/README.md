@@ -39,6 +39,7 @@ empty:
 - `cards`: cards parsed (absent when `err`)
 - `back`: primary answer vs the raw markdown lines: `exact`, `ws`
   (whitespace-equivalent), or `div` (diverges)
+- `notes`: one `card:badge:body` entry per note, in card and authored order
 
 ## Corpora provenance
 

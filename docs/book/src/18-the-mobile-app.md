@@ -110,8 +110,8 @@ switches are independent: a cram over a deck you already know usually wants
 both, a first pass over new material wants neither. Like Cram, it belongs to
 the launch and is off again the next time the sheet opens.
 
-The last row of the sheet, below a short centered hairline, is **Walk**: Skip
-introduction does not apply to it, and Cram changes which cards it serves
+Below a short centered hairline sits **Walk**, followed by a deck's exam rows
+when it has an exam: Skip introduction does not apply to a walk, and Cram changes which cards it serves
 (below). A walk is a review without the scheduler: you are
 quizzed card by card and grade each answer, and nothing is scheduled. It is
 the same walk the web app runs (see

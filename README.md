@@ -152,8 +152,8 @@ Each links to its chapter in the manual:
 - **A local web app** for review and the exam, LAN-shareable, no accounts or
   database. → [The web app](docs/book/src/15-the-web-app.md)
 - **Self-contained, portable decks.** Decks, frozen assets, and generated
-  augmentation travel together. Progress is colocated by default for cloud
-  drive or Syncthing use, or can stay in a private user-files root, no accounts.
+  augmentation travel together. Progress lives in `.alix/` beside the decks, so
+  a cloud drive or Syncthing folder carries it; no accounts.
   → [Configuration](docs/book/src/16-configuration.md)
 - **A personal deadline on a workspace**, with scheduling that leans toward it
   and a readiness readout. → [Workspaces](docs/book/src/08-workspaces.md)

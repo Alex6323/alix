@@ -342,8 +342,9 @@ To agree on initial sequence numbers in both directions.
 ```
 
 The five are `[!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]`, and
-`[!CAUTION]`, spelled exactly as GitHub spells them. Each renders as its own
-block under the answer: the badge word above the text and a bar down its left
+`[!CAUTION]`, spelled exactly as GitHub spells them. On the web each renders
+as its own block under the answer (the phone app opens them in a sheet from
+**Notes** in the bar under the card): the badge word above the text and a bar down its left
 edge, both in GitHub's colour for that badge (one set on light themes, one on
 dark, the same on every palette), the text itself dimmer than the answer so
 the note never competes with it. Several notes on one card stack in the order
@@ -673,7 +674,7 @@ for the cards below it.
 id: "deck-9w2c7x4k1m8q3z5t0v6b2n4d8f"
 title: French vocabulary, chapter 4
 description: The verbs from the chapter's dialogue, plus their prepositions.
-authors: [Alex, "Claude (Opus 5)"]
+authors: [Ada Learner, "Claude (Opus 5)"]
 license: CC-BY-4.0
 created-at: 2026-07-31
 reveal: line

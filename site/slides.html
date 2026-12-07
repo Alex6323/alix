@@ -318,7 +318,7 @@ Consistency, Availability, Partition tolerance.
   <div class="inner">
     <p class="eyebrow"><span class="k">II</span> · alix</p>
     <h2>Drilling proves recall.<br>The <em class="k">exam</em> checks understanding.</h2>
-    <p class="lead">A deck can name its source — a chapter, a paper, real code. Once the cards are drilled, the AI writes <em>fresh</em> open questions from that source and grades your written answers against it — never against your cards. Pass, and the topics that build on this one unlock.</p>
+    <p class="lead">A workspace deck can freeze its sources (local text files) — a chapter, a paper, real code. Once the cards are drilled, the AI writes <em>fresh</em> open questions from those sources and grades your written answers against them — never against your cards. Pass every topic, and the decks that build on this one unlock.</p>
     <figure class="shot"><img src="img/slide-exam.webp" alt="the exam grading typed answers against the deck&#8217;s source, with a remediation-cards action">
     <figcaption class="cap">mastery — not mere drilling — unlocks what depends on it</figcaption></figure>
   </div>
@@ -395,7 +395,7 @@ Consistency, Availability, Partition tolerance.
       <li>Browser-based and local. A native Android app exists (sideload-only, no store listing yet); it syncs with a paired desktop on your local network, not through a sync service.</li>
       <li>The AI features need an AI CLI installed and signed in — Claude by default; Gemini, Codex, and Copilot work too. That usually means a paid account you already have.</li>
       <li>The flashcard core runs entirely without AI — offline, standalone.</li>
-      <li>Privacy: everything stays on your machine, except the AI calls you explicitly make through your own account.</li>
+      <li>Privacy: everything stays on your machine, except the AI calls you explicitly make through your own account and the decks you choose to share.</li>
     </ul>
   </div>
   <aside class="notes">
@@ -490,12 +490,12 @@ Consistency, Availability, Partition tolerance.
   <div class="inner">
     <p class="eyebrow"><span class="k">A</span> · appendix — one checkpoint of a real trace</p>
     <pre class="deck panel"><span class="cd">---
-trace: how pressing the Good key becomes a saved grade
+trace: how picking Got it and pressing Next becomes a saved grade
 cite:
   - src: ..
 ---</span>
 
-<span class="cf">## You press Good. What does the page send the server &#8212; and what not?</span>
+<span class="cf">## You pick Got it and press Next. What does the page send the server &#8212; and what not?</span>
 grade(g) POSTs /api/grade with { grade: g } and the session revision
 echoed in a header &#8212; no card id; the server owns the seat.
 <span class="cd">&lt;!-- at: src:web/alix/review/study.js:144 fingerprint: 6sc6cnm3rff29 --&gt;</span>
@@ -525,7 +525,7 @@ echoed in a header &#8212; no card id; the server owns the seat.
   <div class="inner">
     <p class="eyebrow"><span class="k">A</span> · appendix — likely questions</p>
     <table class="tbl">
-      <tr><td>Does my data leave my machine?</td><td>No — decks and progress are local files. Only the AI calls you make go out, through your own CLI account.</td></tr>
+      <tr><td>Does my data leave my machine?</td><td>No — decks and progress are local files. Only the AI calls you make, through your own CLI account, and the decks you choose to share go out.</td></tr>
       <tr><td>Which AI do I need?</td><td>Any one of: Claude Code (default), Gemini CLI, Codex CLI, Copilot CLI — signed in. Codex can&#8217;t fetch URLs; use local sources there.</td></tr>
       <tr><td>Does it work offline?</td><td>The whole flashcard core, yes. AI features need the network.</td></tr>
       <tr><td>What does it cost?</td><td>alix is free and open source. The AI backend uses a subscription you likely already have.</td></tr>
