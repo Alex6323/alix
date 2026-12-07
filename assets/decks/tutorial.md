@@ -25,7 +25,8 @@ Missed it, Partly, Got it: how recalling went, in your own honest judgement.
 > walk, one you missed or partly knew comes back. In a review the same three
 > grades schedule the card instead, sooner after a miss, later after a hit.
 > A note like this one comes after the answer: on the phone behind Notes in
-> the bar under the card, on the web below the answer.
+> the bar under the card once you have picked a grade, on the web below the
+> answer.
 <!-- id: card-2vfndxf2jmv6y3140b90pb4tcp -->
 
 ## This deck has a topic: the text that framed it before the first card. Open it again with Context, then reveal.
@@ -34,7 +35,7 @@ Context opens the card's topic while the question is still on screen.
 > A topic is shown by itself the first time a walk reaches one of its
 > cards: on the phone as a page before the card, on the web as a sheet over
 > it. After that it waits behind Context: on the phone in the bar under the
-> card, before and after the answer; on the web the `c` key, until the
+> card, before the answer and again once you have picked a grade; on the web the `c` key, until the
 > answer shows. Authors put the background there, so the question itself
 > stays short.
 <!-- id: card-7wykwefsg1yfv7mpgeyxz1cgda -->
@@ -77,14 +78,14 @@ then grade yourself
 <!-- blank: span hidden="forget" position:111 b:prgwa3 -->
 > [!NOTE]
 > A gap-fill card: the missing word is the question. In a walk it reveals
-> like a flip; in a review you type or pick it. A card you miss comes back
+> like a flip; in a review you pick it, recall it, or type it. A card you miss comes back
 > soon instead; that spacing is what makes memory last.
 <!-- id: card-2xetxfscfhr8v9za0mwr389wx7 -->
 
 ## Reveal this answer, hide it again, then bring it back. What is hiding for?
 Producing the answer yourself after you could not, with it out of sight. The grade stays the one your first attempt earned.
 > [!NOTE]
-> On the phone, tap Hide in the bar under the card, and Close on the sheet
+> On the phone, once you have picked a grade, tap Hide in the bar under the card, and Close on the sheet
 > to bring the answer back. On the web, press `h` or click the answer; the
 > corner marker says what the next press does, and a choice pick, a typed
 > check and a sketch have nothing to hide there.
@@ -93,7 +94,7 @@ Producing the answer yourself after you could not, with it out of sight. The gra
 ## This card cites a file. Reveal, then show the source it rests on: what does `greet("Ada")` return?
 "Hello, Ada."
 > [!NOTE]
-> On the phone, tap Source in the bar under the card. On
+> On the phone, once you have picked a grade, tap Source in the bar under the card. On
 > the web, click the `</>` marker or press `s`. A cited card shows the exact
 > lines behind its answer, as long as they still match what was cited.
 <!-- at: sample:tutorial-sample.py:1-6 fingerprint: 4mq22e5ymt2n0 -->
