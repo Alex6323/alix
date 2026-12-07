@@ -34,7 +34,7 @@ engine cannot stay alive outside the foreground, sync degrades to
 sync-at-open, which a bounded pull/push over the pairing delivers without an
 engine, a second app, or public discovery.
 
-Alex ruled on 2026-09-03: phase 1 of 0.9 is that pull/push; one writer per
+The maintainer ruled on 2026-09-03: phase 1 of 0.9 is that pull/push; one writer per
 deck per sync cycle with a loud refusal; the unit is any picker entry
 (workspace or loose deck) with content flowing one way and a manifest-scoped
 mirror; Android only. The spec is
@@ -94,7 +94,7 @@ mirror; Android only. The spec is
   restore` swaps back until the next push) and the desktop's next save
   after a foreign write (`save_error`). No pre-warning on either side.
 - The phone's shared-folder root is removed in the release that ships this
-  design (Alex, 2026-09-06): the paired root replaces it,
+  design (the maintainer, 2026-09-06): the paired root replaces it,
   `MANAGE_EXTERNAL_STORAGE` leaves the manifest, and the phone's
   foreign-writer notice goes with its only user. Desktop-to-desktop folder
   sync is untouched. The bet is that pull and push cover the need; user

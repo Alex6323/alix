@@ -24,7 +24,7 @@ go the other way: they live in the progress store as
 Markdown held inside JSON, so it is neither editable as a file nor
 queryable as data.
 
-Alex stated the requirement as two goals that currently bite each other
+The maintainer stated the requirement as two goals that currently bite each other
 (2026-08-06): a `deck.md` stays clean of personal learning data, and
 personal learning data is edited the same way a typo in the deck is,
 by opening the file and changing the line. Writing into the deck breaks
@@ -93,7 +93,7 @@ status quo where alix writes the file the user considers canonical.
 
 **Virtual notes in the progress store, plus an explicit adopt action
 writing them into the deck** (`docs/specs/2026-08-05-deck-purity-spec.md`,
-superseded). Rejected by Alex on both halves: adopting reintroduces
+superseded). Rejected by the maintainer on both halves: adopting reintroduces
 exactly the deck writing that purity forbids, and JSON storage leaves
 personal data uneditable, which was the second goal all along.
 
@@ -108,7 +108,7 @@ contradicts local-first plaintext.
 ## Compatibility
 
 Pre-1.0, so no migration. Existing `VirtualCard` entries are **dropped,
-not converted** (Alex, D6): remediation cards regenerate the next time an
+not converted** (the maintainer, D6): remediation cards regenerate the next time an
 exam finds the same gap, and a tutor card can be asked again. Production
 code therefore never learns the old shape.
 

@@ -4,7 +4,7 @@
   describes the target state in completed tense. Production still shells out
   to the `wormhole` CLI, there is no `wormhole` Cargo feature, and
   `mobile/alix-sync` is empty. Corrected 2026-08-02 after the docs audit read
-  the tense as a shipped claim. **Deferred 2026-08-18 by Alex: "keep the CLI,
+  the tense as a shipped claim. **Deferred 2026-08-18 by the maintainer: "keep the CLI,
   defer embedding."** The paired-sharing ruling removed embedding's mobile
   motivation; the paired share/receive endpoints build against the existing
   subprocess worker, and the desktop onboarding friction is met by `alix

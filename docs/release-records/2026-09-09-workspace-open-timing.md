@@ -59,7 +59,7 @@ Setup:
 - Workspace: the paired desktop root holds one workspace of a few hundred
   member decks with no prerequisites between them (0 prerequisite parses, 0
   id scans on every row) and no rendered diagrams (0 geometry reads). The
-  local root holds four loose decks.
+  local root holds a few loose decks.
 - Counters that follow the workspace's size are written as multiples of
   that size, not as the counted numbers: N is the workspace's member decks,
   P the progress documents and A the augment documents it holds, and C its

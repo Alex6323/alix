@@ -77,7 +77,7 @@ Three keywords, and no fourth is implied:
   the same block and that reason does not expire when one card is answered;
   on a card whose block poses no sibling questions (neither region nor hole)
   it reveals with the answer (amended 2026-08-19, replacing the unconditional
-  never-reveals rule; ruled by Alex twice: the emblem that leaks the answer
+  never-reveals rule; ruled by the maintainer twice: the emblem that leaks the answer
   needs hiding only until the learner answers, and a cloze legend cover
   never reveals). Which behavior applies travels in the wire contract
   (`reveal_on_answer`), never inferred by a client from role or card id.
@@ -154,7 +154,7 @@ destroys the author's text.
 (Amended by ADR 0052: required on every `blank:`, geometric ones included.)
 
 **A `span` is located by its hidden text, counted in occurrences** (ruled by
-Alex, 2026-08-19; this replaced the earlier `word=`/`char=` position pair
+the maintainer, 2026-08-19; this replaced the earlier `word=`/`char=` position pair
 before any deck existed, because those names read as positions once the
 integer counted occurrences). Two optional keys refine the match:
 
@@ -172,7 +172,7 @@ the one hidden word is trivial where counting every word is not. Every span
 carries a machine-minted **`position:<n>`** (colon form, like `b:`): the
 1-based GRAPHEME index where the binding anchored, into the block's
 canonical maskable stream (amended 2026-08-20, superseding the one-day byte
-amendment; ruled by Alex: authors hand-check a position against what they
+amendment; ruled by the maintainer: authors hand-check a position against what they
 see, and a grapheme is what they see in every script, CJK and emoji
 included; readers reject an index that is out of bounds, not on a grapheme
 boundary, or not followed by the exact hidden text). Grapheme boundaries

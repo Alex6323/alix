@@ -16,10 +16,10 @@ in the same record: a `personal-for:` frontmatter key, and note blocks
 addressed as `<!-- for: card-<token> (darse cuenta) -->`, whose parenthetical
 is a human hint alix keeps refreshed.
 
-Building it put two of those choices in front of Alex, who rejected both
+Building it put two of those choices in front of the maintainer, who rejected both
 (2026-08-08).
 
-The hint copies the deck's own words into a second file. Alex: "so what
+The hint copies the deck's own words into a second file. The maintainer: "so what
 happens if the author of the deck changes the question, and the personal one
 thereby goes stale? I don't like to introduce this staleness problem."
 Refreshing the copy does not answer that. It is wrong between the deck edit
@@ -71,12 +71,12 @@ alix leaves it alone and never writes one.
 
 Deliberately unsupported: with the marker leading, a note block cut into a
 real deck attaches its `>` lines to whatever card precedes it, instead of
-failing loudly as `card front without an answer`. Alex weighed that against
+failing loudly as `card front without an answer`. The maintainer weighed that against
 the third block kind and accepted it.
 
 ## Alternatives considered
 
-**Keep the hint and refresh it.** Rejected on Alex's staleness objection; see
+**Keep the hint and refresh it.** Rejected on the maintainer's staleness objection; see
 Context.
 
 **One marker with a kind field**, `<!-- for: card-x note -->`. Rejected: a

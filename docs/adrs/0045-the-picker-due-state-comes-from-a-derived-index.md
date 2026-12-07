@@ -3,7 +3,7 @@
 - Status: Rejected
 - Recorded: 2026-09-10
 - Revised: 2026-09-11, rewritten from a count-bearing index to a boolean one
-- Rejected: 2026-09-11. Alex ruled to go without a per-deck due signal for now
+- Rejected: 2026-09-11. The maintainer ruled to go without a per-deck due signal for now
   and to keep the question as an investigate roadmap item
   (`{#picker-due-signal}`). The index existed to carry that signal, so with the
   signal gone it has nothing left to do. The measured performance win it was
@@ -32,7 +32,7 @@ a workspace of a few hundred decks lists in about 32 ms warm on the desktop and
 member loaded (`decks_loaded`) on every single listing, so the phone has no warm case at all.
 
 This record originally proposed that the index carry a due COUNT, and that the
-row show it. That is no longer the design. Alex ruled on 2026-09-11 that a
+row show it. That is no longer the design. The maintainer ruled on 2026-09-11 that a
 number on the row is the wrong thing to show, in his words because of the
 "workload shock if learners see they have 1000 due cards", and that rows carry a
 title and a description while every count and statistic moves to the deck view.
@@ -106,7 +106,7 @@ the exact-or-null aggregate problem entirely: a member without a valid index
 cannot corrupt a disjunction, it can only leave it unknown.
 
 **Precedence among the four row states**, which the table above does not carry:
-"new" wins over everything (Alex, 2026-09-11). A deck with no progress document
+"new" wins over everything (the maintainer, 2026-09-11). A deck with no progress document
 shows the badge and no dot, whatever an index would say, so the first two rows
 of that table never collide even though a never-started deck's index would
 report everything due.
@@ -161,7 +161,7 @@ It follows that a deck nobody opens or edits has no index, shows the dotted dot,
 and stays that way until someone opens it. Under the count-bearing design a
 third owner operation, a bulk "count due cards" action, existed to clear that
 state in one press. With no count to display, that action needs a new
-justification and a new name, and Alex ruled on 2026-09-11 that it is separate
+justification and a new name, and the maintainer ruled on 2026-09-11 that it is separate
 work rather than part of this record. **Until it exists, the only way to clear a
 dotted row is to open that deck.** That is a real cost of shipping this record
 alone and is stated here rather than left to be discovered.
@@ -249,7 +249,7 @@ classifier, which never parses cards (`picker::DeckEntry`, `src/picker.rs` lines
   desktop's warm case was never the motivation and is not the test.
 - `new_cards` changes meaning and stops needing a parse. Today it is
   "contains at least one unseen card", computed by iterating cards
-  (`src/listing.rs` line 594). Under Alex's ruling the row's "new" badge means
+  (`src/listing.rs` line 594). Under the maintainer's ruling the row's "new" badge means
   "this deck has no progress document", which the store answers directly. The
   field's old meaning has no remaining consumer on the row; whether the deck view
   keeps it is the deck view's question.
@@ -310,7 +310,7 @@ classifier, which never parses cards (`picker::DeckEntry`, `src/picker.rs` lines
 - **Show no due signal at all: title and description only, no dot.** NOT
   REJECTED, and until 2026-09-11 not even listed, which an adversarial pass
   called this record's central omission. It is the chosen design minus its
-  contested part, and it is the closest reading of what Alex actually asked for
+  contested part, and it is the closest reading of what the maintainer actually asked for
   ("it should show the title and the description"). It matters because D1 alone,
   rows built from frontmatter and the store with no parse, already delivers the
   ENTIRE measured performance win: `deck_status` goes (19.663 of the 32.0 ms

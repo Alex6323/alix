@@ -89,7 +89,7 @@ this record; it contradicts it and requires a superseding ADR.
 **Stderr only, with the user redirecting to a file.** The Unix answer,
 free, no rotation policy, no new persistence surface. Rejected because
 it only serves users who own a terminal, which is precisely the group
-that does not need help. (Alex, 2026-08-07: "we should own writing to a
+that does not need help. (The maintainer, 2026-08-07: "we should own writing to a
 log file because that's what users (non tech-savvy) should send us.")
 
 **Opt-in behind a flag or environment variable.** Rejected: a log

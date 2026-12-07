@@ -20,7 +20,7 @@ can live at: pass it once, move up, and let Recall maintain the card, since
 producing an answer is strictly harder than picking one.
 
 That theory holds only for cards the learner advances. A card that stays at
-Recognize is maintained by nothing at all. Alex observed exactly this in use
+Recognize is maintained by nothing at all. The maintainer observed exactly this in use
 (the "Autos" quiz, 2026-08-17): recognition has much longer durability than
 recall, but longer is not infinite, and a boolean can only express infinite.
 
