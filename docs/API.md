@@ -70,6 +70,12 @@ so is every client.
   1. `Authorization: Bearer <token>` header — preferred for native clients;
   2. `?token=<token>` query parameter — the URL-bootstrap fallback.
 - Comparison is constant-time. Failure → **401** with an empty body.
+- **Foreign origins are refused.** Before the token check, any `/api/*`
+  request that carries an `Origin` header is answered **403** with
+  `RefusalDto` (`{"error":"foreign origin"}`) unless the header is `http://`
+  or `https://` followed by exactly the request's `Host` value (ASCII
+  case-insensitive; the scheme is not compared). A request without `Origin`
+  passes. A reverse proxy must forward the browser's `Host` header (ADR 0068).
 
 ## 3. Conventions
 
@@ -87,14 +93,15 @@ so is every client.
   structured exception.** Library removal returns `RemovalFailureDto` after a
   partial destructive result. Paired sync returns `SyncRootDto` for a root
   mismatch, `SyncConflictDto` for a revision conflict, and `SyncFailureDto`
-  for every 500 (as does `GET /api/version`). These bodies let a client
+  for every 500 (as does `GET /api/version`). A foreign `Origin` returns
+  `RefusalDto` (§2). These bodies let a client
   explain the refusal without exposing a host path.
   `400` is overloaded (malformed body, unknown deck name, store failure —
   per-endpoint meaning in §5). `409` = "no active session/exam/trace/walk of
   the kind this endpoint needs", or on a walk route a stale
   `X-Alix-Study-Revision` or a hint the current item cannot open. `401` =
-  bad/missing token. `403` = an adult-only endpoint (§4.5) called while
-  `[serve] audience = "kids"`. `404` = unknown
+  bad/missing token. `403` = a request with a foreign `Origin` (§2, `RefusalDto`), or an
+  adult-only endpoint (§4.5) called while `[serve] audience = "kids"`. `404` = unknown
   route or image. `503` = a background owner thread is gone and the server is
   draining; the request was fine, so it is the one error worth retrying as-is.
   Clients should not assume other bodies stay empty forever; a JSON
@@ -710,7 +717,8 @@ platform data folder answers 503. A kids audience gets `403`.
 
 ## 5. Endpoint reference
 
-Statuses: all endpoints can additionally return 401 (token) — omitted below.
+Statuses: all endpoints can additionally return 401 (token) and 403 (foreign
+`Origin`, §2); both are omitted below.
 
 ### Meta & config
 
@@ -1364,6 +1372,14 @@ state documents (`.alix/progress/deck-<token>.json`, `augment/deck-<token>.json`
 asset directory (`assets/deck-<token>/`). It is no longer a decimal `u64`.
 Clients must treat an id as an opaque string and never parse it as a number.
 
+### RefusalDto
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| `error` | string | Why the request was refused before routing. `"foreign origin"` is the only value. |
+
+Example: `tests/contracts/RefusalDto.json`.
+
 ### VersionDto
 
 | Key | Type | Meaning |
@@ -1927,6 +1943,11 @@ they may change without notice and native clients must not depend on them:
 
 ## 8. Known quirks
 
+- **Every JSON request body is capped at 256 KiB** (the paired-sync push,
+  the zip upload, and the two remote grading calls carry their own larger
+  caps, named with each). A body past its cap is treated as unreadable: 400
+  on most routes; a route that accepts an absent body answers as if it had
+  none.
 - **Two verdict vocabularies** remain, deliberately: self-grade tokens
   (`passed`/`partly`/`failed`, lowercase — grades, trace deltas and verdicts)
   and AI-exam verdicts (`PASS`/`PARTIAL`/`FAIL`, uppercase). Distinct
