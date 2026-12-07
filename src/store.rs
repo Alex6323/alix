@@ -4496,13 +4496,13 @@ mod tests {
     }
 
     #[test]
-    fn a_progress_document_with_exam_failed_at_ms_fails_to_parse() {
+    fn a_progress_document_with_an_undefined_deck_field_fails_to_parse() {
         let parsed = serde_json::from_str::<DeckProgress>(r#"{"exam_failed_at_ms":1}"#);
         assert!(parsed.is_err(), "{parsed:?}");
     }
 
     #[test]
-    fn a_progress_document_with_a_card_exam_result_is_rejected() {
+    fn a_card_state_with_an_undefined_field_is_rejected_on_parse_and_on_open() {
         let parsed =
             serde_json::from_str::<CardState>(r#"{"exam_result":{"at_ms":1,"pass":true}}"#);
         assert!(parsed.is_err(), "{parsed:?}");

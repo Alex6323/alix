@@ -5987,9 +5987,6 @@ a
         assert_eq!(vec!["a"], deck.cards[0].back);
     }
 
-    /// Prose outside a card no longer becomes a deck description: the
-    /// description is a frontmatter key, and body prose is topic context.
-    /// These three shapes must all still parse to their cards.
     #[test]
     fn body_prose_never_becomes_deck_metadata() {
         for text in ["# T\nline one\nline two\n\n## q\na\n", "# T\n\n## q\na\n"] {

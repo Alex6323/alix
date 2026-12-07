@@ -2342,14 +2342,14 @@ mod tests {
         let geometry_path = owned.join(&stamp.geometry);
         let original = std::fs::read_to_string(&geometry_path).unwrap();
 
-        let old_shape = {
+        let geometry_without_label_sources = {
             let mut value: serde_json::Value = serde_json::from_str(&original).unwrap();
             for label in value["labels"].as_array_mut().unwrap() {
                 label.as_object_mut().unwrap().remove("source");
             }
             serde_json::to_string(&value).unwrap()
         };
-        std::fs::write(&geometry_path, old_shape).unwrap();
+        std::fs::write(&geometry_path, geometry_without_label_sources).unwrap();
         let deck = Deck::load(&path).unwrap();
         assert!(
             deck.cards[0].resolved_diagrams.is_empty(),

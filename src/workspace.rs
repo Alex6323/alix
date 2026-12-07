@@ -1372,15 +1372,14 @@ mod tests {
     }
 
     /// One fixture, both listings: pairing sees the local twin while deck
-    /// discovery excludes it and treats the retired suffix as an ordinary
-    /// candidate.
+    /// discovery excludes it.
     #[test]
     fn the_local_twin_is_the_only_sidecar_suffix_in_discovery() {
         let dir = tempfile::tempdir().unwrap();
         for name in [
             "spanish.md",
             "spanish.local.md",
-            "old.personal.md",
+            "notes.personal.md",
             "README.md",
             "LICENSE.md",
             "spanish.sync-conflict-8FA2.md",
@@ -1397,12 +1396,12 @@ mod tests {
                 .collect()
         };
         assert_eq!(
-            vec!["old.personal.md", "spanish.local.md", "spanish.md"],
+            vec!["notes.personal.md", "spanish.local.md", "spanish.md"],
             names(listing_with_sidecars(dir.path()).unwrap()),
             "pairing checks need the personal file"
         );
         assert_eq!(
-            vec!["old.personal.md", "spanish.md"],
+            vec!["notes.personal.md", "spanish.md"],
             names(members_where(dir.path(), |_| true).unwrap()),
             "only the .local.md twin is private by name"
         );

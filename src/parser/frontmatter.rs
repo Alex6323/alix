@@ -714,7 +714,7 @@ mod tests {
     }
 
     #[test]
-    fn an_exam_key_is_an_unknown_key_with_no_dedicated_message() {
+    fn an_undefined_frontmatter_key_gets_the_generic_unknown_key_lint() {
         let mut lints = Vec::new();
         let frontmatter = load_frontmatter(&["exam: notes.md"], 2, &mut lints).unwrap();
         assert_eq!(Frontmatter::default(), frontmatter);

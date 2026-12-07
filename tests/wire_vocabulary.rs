@@ -50,7 +50,7 @@ fn names_a_wire_spelling(line: &str, needle: &str) -> bool {
 }
 
 #[test]
-fn every_wire_surface_says_topic_never_the_old_heading_word() {
+fn every_wire_surface_uses_the_topic_vocabulary() {
     let needle = concat!("sec", "tion");
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let mut files: Vec<PathBuf> = WIRE_FILES.iter().map(|f| root.join(f)).collect();

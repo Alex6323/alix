@@ -4070,10 +4070,10 @@ mod tests {
                 "unknown-key",
             ),
             (
-                "retired-store",
+                "undefined-store-key",
                 "store = \"state\"\n",
                 Some("store"),
-                "retired-store",
+                "undefined-store-key",
             ),
             (
                 "known-keys",

@@ -114,7 +114,7 @@ mod tests {
     }
 
     #[test]
-    fn digest_named_file_rows_fail_to_parse() {
+    fn a_sync_file_row_with_an_undefined_field_fails_to_parse() {
         let digest_named = br#"{"path":"a.md","bytes":1,"digest":"2dhw2fp49yvd3"}"#;
         assert!(serde_json::from_slice::<SyncFileDto>(digest_named).is_err());
     }

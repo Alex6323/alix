@@ -2531,7 +2531,7 @@ mod tests {
     }
 
     #[test]
-    fn a_config_setting_num_questions_fails_to_load() {
+    fn an_undefined_exam_config_key_holding_a_positive_integer_fails_to_load() {
         let err = Config::from_toml("[exam]\nnum_questions = 3\n").unwrap_err();
         assert!(format!("{err:#}").contains("num_questions"), "{err:#}");
     }
@@ -2543,7 +2543,7 @@ mod tests {
     }
 
     #[test]
-    fn a_config_setting_retry_cooldown_secs_fails_to_load() {
+    fn an_undefined_exam_config_key_holding_zero_fails_to_load() {
         let err = Config::from_toml("[exam]\nretry_cooldown_secs = 0\n").unwrap_err();
         let message = format!("{err:#}");
         assert!(message.contains("retry_cooldown_secs"), "{message}");

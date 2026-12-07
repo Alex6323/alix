@@ -3668,9 +3668,7 @@ fn a_leftover_staging_dir_blocks_a_headless_rebuild_until_confirmed() {
 }
 
 #[test]
-fn deck_check_validates_like_the_old_check() {
-    // `alix deck check <deck>` must parse and report cards exactly as the old
-    // `alix check <deck>` did.
+fn doctor_on_a_valid_deck_reports_its_cards() {
     let dir = TempDir::new().unwrap();
     let deck = write(dir.path(), "math.md", VALID_DECK);
     let out = alix(&["doctor", &deck]);
@@ -3679,14 +3677,13 @@ fn deck_check_validates_like_the_old_check() {
 }
 
 #[test]
-fn bare_check_is_gone() {
-    // After the move, `alix check <deck>` is no longer a valid subcommand.
+fn alix_check_is_not_a_command() {
     let dir = TempDir::new().unwrap();
     let deck = write(dir.path(), "math.md", VALID_DECK);
     let out = alix(&["check", &deck]);
     assert!(
         !out.status.success(),
-        "the old `alix check` must be gone (clap should error)"
+        "`alix check` must not be a command (clap should error)"
     );
 }
 
