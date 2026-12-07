@@ -569,7 +569,7 @@ pub fn select(
     let region_sel = opts.region.as_deref();
     let depth_sel = opts.depth;
     let [deck] = deck_paths.as_slice() else {
-        bail!("review one deck at a time (merging decks was removed)");
+        bail!("review one deck at a time");
     };
     if !selectable(deck) {
         bail!(
@@ -784,7 +784,7 @@ pub fn walk(
 
 pub fn browse(paths: Vec<PathBuf>, _instance: Option<&Path>) -> Result<CardsBuild> {
     let [deck] = paths.as_slice() else {
-        bail!("browse one deck at a time (merging decks was removed)");
+        bail!("browse one deck at a time");
     };
     if !selectable(deck) {
         bail!(
@@ -3215,6 +3215,30 @@ it reads line two\n\
             panic!("a fact deck must review");
         };
         assert_eq!(Depth::Recall, build.session.depth());
+    }
+
+    #[test]
+    fn a_selection_of_two_decks_is_refused_with_the_one_deck_rule() {
+        let dir = tempfile::tempdir().unwrap();
+        let first = dir.path().join("a.md");
+        let second = dir.path().join("b.md");
+        write_initialized(&first, "## q\na\n");
+        write_initialized(&second, "## q\na\n");
+        let mut store = state::open_store(&first, dir.path()).unwrap();
+        let paths = vec![first, second];
+
+        let reviewed = select(
+            paths.clone(),
+            &mut store,
+            &test_config(),
+            &SelectOptions::default(),
+        )
+        .err()
+        .map(|error| error.to_string());
+        assert_eq!(Some("review one deck at a time".to_string()), reviewed);
+
+        let browsed = browse(paths, None).err().map(|error| error.to_string());
+        assert_eq!(Some("browse one deck at a time".to_string()), browsed);
     }
 
     #[test]

@@ -3,9 +3,7 @@ use yaml_rust2::{Yaml, YamlLoader};
 use super::{LineSpan, Lint, LintKind, ParseError, WHITESPACE, trim_ws};
 use crate::{answer::Input, card::Direction, depth::Reveal, session::Order, token};
 
-/// Pinned at 1 pre-1.0: a break rewrites old decks outside the repository
-/// rather than bumping. Read to refuse a foreign document, never to adapt
-/// to one.
+/// Read to refuse a document of another version.
 pub const DECK_FORMAT_VERSION: u32 = 1;
 /// One spelling for the personal file's link to its deck, shared by the
 /// parser, the header writer, and every message that names it.

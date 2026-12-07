@@ -57,7 +57,7 @@ function topLevelNames(code) {
 }
 
 // Every page and fragment under web/, one directory level per client plus
-// shared/ (the old flat root was a single readdir).
+// shared/.
 const htmlFiles = readdirSync(webDir)
   .sort()
   .flatMap((dir) =>

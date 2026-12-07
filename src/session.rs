@@ -100,8 +100,7 @@ pub struct SessionStats {
     pub reviews: usize,
     pub passed: usize,
     pub failed: usize,
-    // Partial passes at any depth; the retired per-depth Recognize tallies
-    // collapsed into this one generic counter (ADR 0033).
+    // Partial passes at any depth.
     pub partial: usize,
     pub introduced: usize,
 }

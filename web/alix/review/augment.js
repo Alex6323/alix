@@ -362,7 +362,7 @@ export function createAugment({
       list.appendChild(pill);
     }
     const right = el("div", "aug-actions");
-    // The topology card is batchable now that pedagogical order is the default: tick it and
+    // The topology card is batchable: tick it and
     // "Generate selected" produces the default path (same-name paths replace, so
     // it never piles up duplicates). Always selectable, since there is no gap.
     const cb = el("input", "aug-check");

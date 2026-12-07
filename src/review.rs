@@ -276,9 +276,7 @@ impl CardView {
     }
 
     /// One card, served in ONE answer space. Every answer-bearing field moves
-    /// together: a typed check grades what it serves, so serving a reshape it
-    /// does not grade is what let an unvalidated model relabel become the
-    /// exact target (Codex, 2026-08-25).
+    /// together: a typed check grades what it serves.
     pub fn project_in(card: &Card, projector: &mut DisplayProjector, space: AnswerSpace) -> Self {
         projector.set_definitions(card.definitions.clone());
         projector.set_holes(card.is_blank_card());

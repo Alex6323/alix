@@ -604,7 +604,7 @@ fn a_deck_file_argument_errors_with_a_picker_pointer() {
     let out = alix(&[&deck]);
     assert!(!out.status.success(), "a deck-file argument should error");
     assert!(
-        stderr(&out).contains("was removed"),
+        stderr(&out).contains("is a deck file; `alix` serves a decks folder or a workspace"),
         "stderr: {}",
         stderr(&out)
     );

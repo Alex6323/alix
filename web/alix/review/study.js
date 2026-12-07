@@ -1990,7 +1990,7 @@ export function createStudy({
     // every card was introduced. Say what actually happened — and when nothing
     // happened (an instant-empty select), don't call it a session at all, and
     // never print a zero-valued row (a done screen must not read as "you did
-    // nothing"; user rule).
+    // nothing").
     const introduced = state.introduced || 0;
     const partial = state.partial || 0;
     const didSomething = state.reviews > 0 || introduced > 0;
@@ -2097,7 +2097,7 @@ export function createStudy({
     revealed = state.mode === "line" ? Math.min(revealed + 1, stepCount()) : stepCount();
     // Seeing a new card's answer IS the encounter: record it server-side so
     // abandoning the session here does not re-introduce the card as new.
-    // Fire-and-forget: a lost mark degrades to the old behavior, nothing worse.
+    // Fire-and-forget: a lost mark re-introduces the card as new, nothing worse.
     fillBottom();
     renderLegend();
   }

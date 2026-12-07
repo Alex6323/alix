@@ -77,8 +77,9 @@ pub(crate) fn launch(args: LaunchArgs, instance: &str) -> Result<()> {
             (dir, user_root)
         }
         Some(path) if path.is_file() => bail!(
-            "`alix <deck>` was removed. Run `alix` and pick the deck there, \
-             or serve its folder: `alix {}`",
+            "`{}` is a deck file; `alix` serves a decks folder or a workspace: \
+             run `alix` and pick the deck there, or serve its folder with `alix {}`",
+            path.display(),
             path.parent().unwrap_or_else(|| Path::new(".")).display()
         ),
         Some(path) if !path.is_dir() => bail!("`{}` is not a folder", path.display()),

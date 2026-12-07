@@ -189,8 +189,7 @@
             border-radius: 9px; background: rgba(255,255,255,0.025); }
   .drawer-head { display: flex; align-items: center; gap: 8px; }
   .drawer-label { font-size: 0.7rem; letter-spacing: 0.04em; text-transform: uppercase; color: var(--dim); }
-  /* The deck's static size, top-right of the drawer (the slot the old "X due"
-     readout used to hold, now size-only so it informs without backlog shock). */
+  /* The deck's static size, top-right of the drawer. */
   .drawer-top { display: flex; align-items: center; justify-content: flex-end; }
   .drawer-size { font-family: var(--mono); font-size: 0.68rem; color: var(--dim); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .drawer-topo { font-family: var(--sans); font-size: 0.82rem; color: var(--ink);

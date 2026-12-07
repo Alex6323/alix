@@ -1893,7 +1893,7 @@ fn scan(lines: &[&str], start: usize, lints: &mut Vec<Lint>) -> Result<ScannedBo
                         }
                         // A region outside any card has nothing to bind to and
                         // would otherwise vanish silently; other directives
-                        // keep their historical tolerance here.
+                        // are tolerated here.
                         // An id names a card; with none open it would be
                         // swallowed, and the card it names would silently
                         // lose its history on the next stamping pass.

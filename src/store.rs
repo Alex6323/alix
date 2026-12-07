@@ -134,8 +134,7 @@ pub struct ExamStamp {
 
 impl CardState {
     // Materializing an entry INTRODUCES nothing: only the Seen press writes
-    // the timestamp (ADR 0035); two constructors that disagreed once made
-    // any future get-or-insert path mark a card introduced on the spot.
+    // the timestamp (ADR 0035).
     pub fn new() -> Self {
         Self {
             introduced_ms: None,

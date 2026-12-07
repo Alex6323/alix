@@ -424,9 +424,6 @@ pub(crate) fn repair_diagrams_with(
     path: &Path,
     diagram_command: Option<&str>,
 ) -> Result<(usize, FreezeReport), AssetError> {
-    // The boundary FIRST, before anything is classified or written: the
-    // freeze call used to be the membership check, and gating it made a
-    // standalone deck silently repairable, which is data loss.
     crate::workspace::root_for_deck(path)
         .ok_or_else(|| AssetError::NotWorkspaceMember(path.to_path_buf()))?;
     // One snapshot: a single read and a single parse feed both the stamp

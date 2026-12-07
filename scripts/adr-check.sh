@@ -1,8 +1,7 @@
 #!/bin/sh
 # An Accepted ADR asserts a constraint that is IN FORCE. This proves that every
 # marker such a record names is actually present in the tree, so a status cannot
-# drift ahead of the code. ADR 0028 read as shipped for months while none of it
-# existed; a costed docs audit caught it, not the inner loop.
+# drift ahead of the code.
 #
 # A record names its marker with one or more lines:
 #     - Evidence: <literal string> in <path>
