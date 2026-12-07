@@ -19,7 +19,12 @@ offline; you work through several **degrees of depth**, from recognizing an
 answer to reconstructing it from memory, and only passing that exam marks a deck
 as understood.
 
-![A review card in the alix web app: a multiple-choice question over a Markdown deck](https://alix.study/img/shot-3-modes.webp)
+![A revealed card in the alix web app: a formula, its explanation and a note, with the three grades below](https://alix.study/img/readme-web-card.webp)
+
+<p align="center">
+  <img src="https://alix.study/img/readme-phone-question.webp" alt="A card with a picture in the Alix phone app, before the answer is revealed" width="300">
+  <img src="https://alix.study/img/readme-phone-launch.webp" alt="A deck's launch sheet in the Alix phone app: Recognize, Recall, Reconstruct and Walk" width="300">
+</p>
 
 **Manual → [alix.study/book](https://alix.study/book/)  ·  Slides → [alix.study/slides.html](https://alix.study/slides.html)  ·  Site → [alix.study](https://alix.study)**
 
