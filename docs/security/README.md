@@ -243,15 +243,31 @@ Until the restart, anyone holding the old token keeps access.
 The server uses plain HTTP. The HTML/application shell and `/img/<key>` are
 intentionally unauthenticated so a browser can bootstrap; the token protects
 only `/api/*`. A token placed in a URL can appear in browser history, logs,
-screenshots, or copied links. Ordinary JSON request bodies read through one
-central 256 KiB cap (`json_body`), remote AI request bodies use their own
-256 KiB cap (4 MiB for the two exam grading calls), paired progress pushes use
-a 64 MiB cap, and ZIP uploads use a 50 MiB cap (`src/serve/mod.rs`). These cap
-directions are pinned by `tests/api.rs`: oversized bodies are refused, and a
+screenshots, or copied links.
+
+Every request body is read through a capped reader (`read_capped`,
+`src/serve/respond.rs`), which stops one byte past its cap whatever length the
+client declares. Every JSON body, the import text included, passes one central
+256 KiB cap (`json_body`). The exceptions each name their own cap: remote AI
+request bodies 256 KiB (4 MiB for the two exam grading calls), a paired
+progress push 64 MiB, and a ZIP upload 50 MiB (`src/serve/mod.rs`). A body
+past its cap is not parsed: the route answers as it does for a body it cannot
+read, which is a 400 on most routes; `POST /api/share` and
+`POST /api/deck-drawer` treat an unreadable body as an absent one and answer
+200. Two laws in `tests/api.rs` pin this.
+`law_every_request_body_read_in_the_server_goes_through_the_capped_reader`
+scans `src/serve/` and fails on any body read outside `read_capped`.
+`law_every_post_route_answers_a_body_past_its_cap_without_reading_on` takes
+the POST routes from the dispatch source, fails on a route missing from its
+table of limits, and sends each one a body one byte past its cap while
+declaring more: the server must answer without waiting for the rest. A
 kilobytes-scale body must reach its handler rather than die at the cap
-(2026-08-02: `/api/choose` briefly read its body uncapped straight off the
-socket; fixed by routing it through `json_body`, regression in the same
-test).
+(`the_body_caps_admit_a_kilobytes_scale_body_on_both_route_families`). Two
+earlier readers bypassed the cap: `/api/choose` (2026-08-02) and, until
+2026-12-07, the selection, grade, and trace-grade readers behind
+`/api/select`, `/api/browse`, `/api/deck-drawer`, `/api/grade`,
+`/api/walk/grade`, and `/api/trace/grade`, which parsed straight off the
+socket and kept reading for as long as a client kept sending.
 
 The pairing token also authorizes paired sync. A holder can export one complete
 picker entry, including that person's progress documents, `*.local.*`
@@ -686,7 +702,7 @@ safe or accurate.
 | Ordinary Markdown resembles a deck | Discovery requires a valid opening-frontmatter `id` (`deck-<token>`); the retired `alix-id` is an ordinary unknown key that lints and grants nothing, and automatic stamping refuses an uninitialized file without writing. | Run `alix deck init <file>` only for an intended deck. Doctor reports deck-like files that remain ignored. |
 | A numeric source range slides onto unrelated text | Every complete citation fingerprints the normalized excerpt and source consumers fail closed on a mismatch. | Review doctor findings before using explicit locator repair; fingerprints detect drift but do not prove semantic support. |
 | A received ZIP attempts path traversal | The `zip` crate's extraction rejects unsafe enclosed paths and link targets that leave the destination; alix itself refuses a received archive carrying any link entry before extracting it, and again before the sanitizer walks and before anything is moved; receive then strips personal-state files. | Treat the archive and external transfer tool as untrusted; inspect received content before opening or enabling AI. |
-| Malformed or hostile input exhausts resources | JSON bodies share one central cap, and excerpts, remote AI bodies, and ZIP uploads have targeted caps; authored text is rendered as data and generated math SVG passes an allowlist. | Not every API route, local file, or operation has a global resource quota; avoid untrusted oversized collections. |
+| Malformed or hostile input exhausts resources | Every request body is read through a capped reader: JSON bodies share one central cap, and remote AI bodies, progress pushes, and ZIP uploads have their own; excerpts are capped; authored text is rendered as data and generated math SVG passes an allowlist. | Not every API route, local file, or operation has a global resource quota; avoid untrusted oversized collections. |
 | A release or dependency is compromised | CI tests source changes; production toolchains are exact and direct Action references use immutable SHAs. Desktop and Android release assets upload with per-asset SHA-256 checksums, and RustSec advisories are scanned nightly (advisory-drift) plus as a blocking `make audit` step at tag time, over both lockfiles. | Hosted runner images, operating-system packages, transitive Action behavior, signed artifacts, SBOMs, and full provenance are not yet a complete release guarantee. |
 
 ## Known security gaps

@@ -830,7 +830,7 @@ pub(super) fn parse_selection(request: &mut Request) -> Option<(String, SelectOp
         #[serde(default)]
         track_confidence: Option<bool>,
     }
-    let body: Body = serde_json::from_reader(request.as_reader()).ok()?;
+    let body: Body = super::json_body(request)?;
     if body.deck.is_empty() {
         return None;
     }

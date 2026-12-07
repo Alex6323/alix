@@ -13,7 +13,7 @@ pub(super) fn read_delta(request: &mut Request) -> Option<Delta> {
     struct Body {
         delta: String,
     }
-    let body: Body = serde_json::from_reader(request.as_reader()).ok()?;
+    let body: Body = super::json_body(request)?;
     Delta::from_key(body.delta.chars().next()?)
 }
 
@@ -105,7 +105,7 @@ pub(super) fn read_grade(request: &mut Request) -> Option<Grade> {
         covered: Option<usize>,
         total: Option<usize>,
     }
-    let body: Body = serde_json::from_reader(request.as_reader()).ok()?;
+    let body: Body = super::json_body(request)?;
     if let Some(g) = body.grade.as_deref() {
         return match g {
             "failed" => Some(Grade::Fail),

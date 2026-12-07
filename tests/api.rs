@@ -7534,6 +7534,274 @@ fn an_oversized_json_body_is_refused_instead_of_being_buffered() {
     );
 }
 
+/// Sends the head and `sent`, declares `declared` bytes, and returns the
+/// status without ever sending the rest. `None` means the server was still
+/// waiting for more body when the timeout passed.
+fn post_stalled(
+    base: &str,
+    path: &str,
+    headers: &[(&str, &str)],
+    declared: usize,
+    sent: &[u8],
+) -> Option<u16> {
+    let host = base.strip_prefix("http://").unwrap();
+    let mut stream = TcpStream::connect(host).unwrap();
+    let mut head = format!("POST {path} HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n");
+    for (name, value) in headers {
+        head.push_str(&format!("{name}: {value}\r\n"));
+    }
+    head.push_str(&format!("Content-Length: {declared}\r\n\r\n"));
+    stream.write_all(head.as_bytes()).unwrap();
+    stream.write_all(sent).unwrap();
+    stream
+        .set_read_timeout(Some(Duration::from_secs(3)))
+        .unwrap();
+    let mut raw = Vec::new();
+    let mut chunk = [0u8; 1024];
+    while !raw.windows(4).any(|w| w == b"\r\n\r\n") {
+        match stream.read(&mut chunk) {
+            Ok(0) | Err(_) => return None,
+            Ok(read) => raw.extend_from_slice(&chunk[..read]),
+        }
+    }
+    String::from_utf8_lossy(&raw)
+        .split_whitespace()
+        .nth(1)
+        .and_then(|code| code.parse().ok())
+}
+
+#[derive(Clone, Copy)]
+enum BodyLimit {
+    /// Read through a capped reader. `unread` is the status of a body the
+    /// handler could not read, on a server with no session open.
+    Read { cap: usize, unread: u16 },
+    /// Refused by its declared length before any read.
+    Declared { cap: usize, refusal: u16 },
+    /// The handler takes no body.
+    None,
+}
+
+const fn json(unread: u16) -> BodyLimit {
+    BodyLimit::Read {
+        cap: 256 * 1024,
+        unread,
+    }
+}
+
+const JSON_BODY: BodyLimit = json(400);
+const GRADING_BODY: BodyLimit = BodyLimit::Read {
+    cap: 4 * 1024 * 1024,
+    unread: 400,
+};
+
+const POST_ROUTE_BODY_LIMITS: &[(&str, BodyLimit)] = &[
+    (
+        "/api/sync/push",
+        BodyLimit::Declared {
+            cap: serve::SYNC_PUSH_BODY_CAP,
+            refusal: 413,
+        },
+    ),
+    ("/api/select", JSON_BODY),
+    ("/api/browse", JSON_BODY),
+    ("/api/deck-drawer", json(200)),
+    ("/api/reset", JSON_BODY),
+    ("/api/library/remove/preview", JSON_BODY),
+    ("/api/library/remove", JSON_BODY),
+    ("/api/workspace/deadline", JSON_BODY),
+    ("/api/import", JSON_BODY),
+    ("/api/generate", JSON_BODY),
+    ("/api/generate/close", BodyLimit::None),
+    ("/api/share", json(200)),
+    ("/api/share/close", BodyLimit::None),
+    ("/api/receive", JSON_BODY),
+    ("/api/receive/close", BodyLimit::None),
+    (
+        "/api/receive/zip",
+        BodyLimit::Declared {
+            cap: 50 * 1024 * 1024,
+            refusal: 400,
+        },
+    ),
+    ("/api/deselect", BodyLimit::None),
+    ("/api/grade", JSON_BODY),
+    ("/api/skip", BodyLimit::None),
+    ("/api/introduce", BodyLimit::None),
+    ("/api/check", JSON_BODY),
+    ("/api/choose", JSON_BODY),
+    ("/api/hint", JSON_BODY),
+    ("/api/confidence", JSON_BODY),
+    ("/api/remove", BodyLimit::None),
+    ("/api/restart", BodyLimit::None),
+    ("/api/ask", json(409)),
+    ("/api/ask/note", BodyLimit::None),
+    ("/api/ask/card/draft", BodyLimit::None),
+    ("/api/ask/card/create", JSON_BODY),
+    ("/api/exam/start", JSON_BODY),
+    ("/api/exam/generate", JSON_BODY),
+    ("/api/exam/generate/cancel", JSON_BODY),
+    ("/api/exam/answer", json(409)),
+    ("/api/exam/grade", json(409)),
+    ("/api/exam/remediate", BodyLimit::None),
+    ("/api/exam/close", BodyLimit::None),
+    ("/api/augment/open", JSON_BODY),
+    ("/api/augment/generate", json(409)),
+    ("/api/augment/remove", json(409)),
+    ("/api/augment/close", BodyLimit::None),
+    ("/api/trace/predict", json(409)),
+    ("/api/trace/grade", json(409)),
+    ("/api/trace/restart", BodyLimit::None),
+    ("/api/trace/ask", json(409)),
+    ("/api/trace/ask/note", BodyLimit::None),
+    ("/api/trace/leave", BodyLimit::None),
+    ("/api/walk", JSON_BODY),
+    ("/api/tutorial", BodyLimit::None),
+    ("/api/walk/choose", JSON_BODY),
+    ("/api/walk/reveal", BodyLimit::None),
+    ("/api/walk/grade", JSON_BODY),
+    ("/api/walk/hint", JSON_BODY),
+    ("/api/walk/restart", BodyLimit::None),
+    ("/api/walk/leave", BodyLimit::None),
+    ("/api/walk/ask", json(409)),
+    ("/api/walk/ask/note", BodyLimit::None),
+    ("/api/walk/ask/card/draft", BodyLimit::None),
+    ("/api/walk/ask/card/create", JSON_BODY),
+    ("/api/remote/ask", JSON_BODY),
+    ("/api/remote/ask/draft", JSON_BODY),
+    ("/api/remote/ask/note", JSON_BODY),
+    ("/api/remote/ask/card", JSON_BODY),
+    ("/api/remote/exam/start", JSON_BODY),
+    ("/api/remote/exam/close", JSON_BODY),
+    ("/api/remote/exam/grading", GRADING_BODY),
+    ("/api/remote/exam/grading/remediate", GRADING_BODY),
+    ("/api/remote/exam/grading/close", JSON_BODY),
+    ("/api/remote/generate", JSON_BODY),
+    ("/api/remote/generate/close", BodyLimit::None),
+];
+
+fn serve_source(file: &str) -> String {
+    std::fs::read_to_string(
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("src/serve")
+            .join(file),
+    )
+    .unwrap()
+}
+
+fn post_routes_in_the_dispatch_source() -> Vec<String> {
+    let source = serve_source("mod.rs");
+    for other in ["Method::Put", "Method::Patch", "Method::Delete"] {
+        assert!(
+            !source.contains(other),
+            "{other} is dispatched: give its routes rows in the body-limit table"
+        );
+    }
+    let mut routes = Vec::new();
+    for line in source.lines().filter(|l| l.contains("(Method::Post,")) {
+        let paths: Vec<&str> = line
+            .split('"')
+            .filter(|part| part.starts_with("/api/"))
+            .collect();
+        assert!(
+            !paths.is_empty(),
+            "a POST arm without a literal path cannot be tabled: {line}"
+        );
+        routes.extend(paths.into_iter().map(str::to_string));
+    }
+    routes
+}
+
+#[test]
+fn law_every_request_body_read_in_the_server_goes_through_the_capped_reader() {
+    let mut sites = 0;
+    for file in std::fs::read_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("src/serve")).unwrap()
+    {
+        let path = file.unwrap().path();
+        let source = std::fs::read_to_string(&path).unwrap();
+        for (number, line) in source.lines().enumerate() {
+            if !line.contains("as_reader") {
+                continue;
+            }
+            sites += 1;
+            assert!(
+                line.contains("read_capped(request.as_reader(), "),
+                "{}:{} reads a request body outside read_capped: {}",
+                path.display(),
+                number + 1,
+                line.trim()
+            );
+        }
+    }
+    assert!(sites > 0, "the scan found no body read at all");
+}
+
+#[test]
+fn law_every_post_route_answers_a_body_past_its_cap_without_reading_on() {
+    let (base, _guard) = spawn_test_server();
+    let root_id = sync_root_id(&base);
+
+    let in_source = post_routes_in_the_dispatch_source();
+    let tabled: Vec<&str> = POST_ROUTE_BODY_LIMITS.iter().map(|(p, _)| *p).collect();
+    let untabled: Vec<&String> = in_source
+        .iter()
+        .filter(|p| !tabled.contains(&p.as_str()))
+        .collect();
+    let stale: Vec<&&str> = tabled
+        .iter()
+        .filter(|p| !in_source.iter().any(|s| s == **p))
+        .collect();
+    assert!(
+        untabled.is_empty() && stale.is_empty(),
+        "the body-limit table must name exactly the dispatched POST routes: \
+         untabled {untabled:?}, stale {stale:?}"
+    );
+
+    let headers = [
+        ("Content-Type", "application/json"),
+        ("X-Alix-Study-Revision", "0"),
+        ("X-Alix-Root", root_id.as_str()),
+        ("X-Alix-Pulled-Revision", "none"),
+    ];
+    let no_tools = TempDir::new().unwrap();
+    let mut failures = Vec::new();
+    for (path, limit) in POST_ROUTE_BODY_LIMITS {
+        let (cap, sent, want) = match *limit {
+            BodyLimit::Read { cap, unread } => (cap, cap + 1, Some(unread)),
+            BodyLimit::Declared { cap, refusal } => (cap, 16, Some(refusal)),
+            BodyLimit::None => (256 * 1024, 256 * 1024 + 1, None),
+        };
+        let mut body = br#"{"deck":"sample.md","pad":""#.to_vec();
+        body.resize(sent, b'x');
+        let declared = cap + 1 + if sent > cap { 4096 } else { 0 };
+        let send = || post_stalled(&base, path, &headers, declared, &body);
+        // An unread share body means "share everything": no real transfer tool may start.
+        let got = if *path == "/api/share" {
+            with_empty_path(no_tools.path(), send)
+        } else {
+            send()
+        };
+        let ok = match (got, want) {
+            (None, _) => false,
+            (Some(status), Some(want)) => status == want,
+            (Some(_), None) => true,
+        };
+        if !ok {
+            failures.push(format!(
+                "{path}: cap {cap}, sent {sent} of {declared} declared bytes, wanted {}, got {}",
+                want.map_or("any answer".to_string(), |s| s.to_string()),
+                got.map_or("no answer (the server kept reading)".to_string(), |s| s
+                    .to_string()),
+            ));
+        }
+    }
+    assert!(
+        failures.is_empty(),
+        "{} route(s) broke the body-cap law:\n{}",
+        failures.len(),
+        failures.join("\n")
+    );
+}
+
 #[test]
 fn a_card_relative_mutation_without_the_revision_header_is_a_400() {
     let (base, _guard) = spawn_test_server();
