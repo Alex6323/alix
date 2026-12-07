@@ -1961,7 +1961,7 @@ pub(crate) fn doctor_cmd(args: DoctorArgs) -> Result<()> {
             }
         }
     }
-    findings.push(doctor::check_store(Some(store_path)));
+    findings.push(doctor::check_store(store_path));
     findings.push(doctor::check_decks(&decks_dir));
     if let Some(finding) = doctor::check_backups(&decks_dir) {
         findings.push(finding);

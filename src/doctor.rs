@@ -66,18 +66,7 @@ pub fn check_config(path: Option<&Path>) -> (Finding, Config) {
     }
 }
 
-pub fn check_store(path: Option<PathBuf>) -> Finding {
-    let path = match path {
-        Some(p) => p,
-        None => {
-            return Finding::bad(
-                "store",
-                Status::Fail,
-                "cannot determine the data directory",
-                "set HOME/XDG_DATA_HOME so alix has somewhere to keep progress",
-            );
-        }
-    };
+pub fn check_store(path: PathBuf) -> Finding {
     let progress = crate::state::UserFiles::new(&path).progress();
     match crate::store::Store::open(progress) {
         Ok(store) => Finding::ok(
@@ -512,7 +501,7 @@ mod tests {
         std::fs::create_dir_all(dir.path().join(".alix/progress")).unwrap();
         let path = dir.path().join(".alix/progress/deck1.json");
         std::fs::write(&path, "not json at all").unwrap();
-        let finding = check_store(Some(dir.path().to_path_buf()));
+        let finding = check_store(dir.path().to_path_buf());
         assert_eq!(Status::Fail, finding.status);
         assert!(finding.remedy.is_some());
     }
@@ -520,7 +509,7 @@ mod tests {
     #[test]
     fn a_readable_store_reports_its_entry_count() {
         let dir = tempfile::tempdir().unwrap();
-        let finding = check_store(Some(dir.path().to_path_buf()));
+        let finding = check_store(dir.path().to_path_buf());
         assert_eq!(Status::Ok, finding.status);
         assert!(finding.detail.contains("0 card entries"));
     }

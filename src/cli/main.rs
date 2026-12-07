@@ -41,7 +41,7 @@ struct Cli {
 struct LaunchArgs {
     /// A decks folder or a workspace to serve as this instance's own root:
     /// scoped to that folder, with its own progress and recent state inside it.
-    /// Default: the configured decks directory with the global state.
+    /// Default: the configured decks directory.
     dir: Option<PathBuf>,
 
     /// Port to listen on (default: the `[serve]` config port, 7777).

@@ -583,7 +583,7 @@ pub fn run_review(
                         let rows = vec![
                             cfg,
                             doctor::check_log(log_path.clone()),
-                            doctor::check_store(Some(store_path)),
+                            doctor::check_store(store_path),
                             doctor::check_decks(&decks_root),
                             doctor::check_binary(
                                 "backend",
