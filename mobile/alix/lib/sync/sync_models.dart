@@ -197,9 +197,8 @@ class SyncRenamedEntry {
 
 typedef SyncConflictRow = ({String label, String deckId});
 
-/// What one full `SyncController.cycle` produced. Every list holds plain,
-/// already-human-readable lines; `lib/sync/sync_sheet.dart` shows only the
-/// non-empty ones.
+/// What one full `SyncController.cycle` produced; `lib/sync/sync_sheet.dart`
+/// shows only the non-empty lists.
 class SyncReport {
   const SyncReport({
     this.landed = const [],
