@@ -50,6 +50,11 @@ code never recognizes an old format. Concretely, a violation is ANY of:
   from `workspace::misplaced_deck_files`): it states the current layout
   rule for a file a user can place there today, and stays by the
   maintainer's explicit ruling (2026-12-07).
+- The `-bak` suffix in `share::stays_home`: one entry of the
+  backup-shaped names (beside `.bak`, `.orig`, a trailing `~`, and
+  sync-conflict names) that a share or receive leaves at home. It keeps
+  a backup a user made by hand out of a share, and stays by the
+  maintainer's explicit ruling (2026-12-07).
 - Version pins and format-version checks of the current design
   (`format-version: 1` is current, not compat).
 - Prose history in ADRs and the changelog. The book and other user docs
