@@ -75,7 +75,7 @@ so is every client.
   `RefusalDto` (`{"error":"foreign origin"}`) unless the header is `http://`
   or `https://` followed by exactly the request's `Host` value (ASCII
   case-insensitive; the scheme is not compared). A request without `Origin`
-  passes. A reverse proxy must forward the browser's `Host` header (ADR 0068).
+  passes. A reverse proxy must forward the browser's `Host` header.
 
 ## 3. Conventions
 

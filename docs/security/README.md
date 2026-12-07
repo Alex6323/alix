@@ -271,7 +271,7 @@ earlier readers bypassed the cap: `/api/choose` (2026-08-02) and, until
 socket and kept reading for as long as a client kept sending.
 
 Every `/api/*` request that carries an `Origin` header is refused with 403
-unless that header names the request's own `Host` (ADR 0068). The check runs
+unless that header names the request's own `Host`. The check runs
 before authorization and routing, with or without a token. It exists because
 a tokenless loopback server authorizes every request and reads a JSON body
 under any content type: a page on another site, open in the same browser,
@@ -727,7 +727,7 @@ safe or accurate.
 | Scenario | Existing mitigation | Residual risk / operator action |
 | --- | --- | --- |
 | Another LAN device discovers Alix | Loopback default; LAN is explicit; `/api/*` needs a random token. | Use only a trusted LAN or put Alix behind a VPN/TLS reverse proxy. Replace a disclosed configured token and restart. |
-| A page on another site sends requests to the local server from the learner's browser | Every `/api/*` request with an `Origin` that is not the request's own `Host` is refused with 403 before routing (ADR 0068); no CORS headers are sent, so a preflight fails. | DNS rebinding is not refused on a tokenless server: the rebound page's `Origin` and `Host` agree. Launch with `--token` to require a token on loopback as well. The page shell and `/img/<key>` are not checked. |
+| A page on another site sends requests to the local server from the learner's browser | Every `/api/*` request with an `Origin` that is not the request's own `Host` is refused with 403 before routing; no CORS headers are sent, so a preflight fails. | DNS rebinding is not refused on a tokenless server: the rebound page's `Origin` and `Host` agree. Launch with `--token` to require a token on loopback as well. The page shell and `/img/<key>` are not checked. |
 | Pairing token leaks through a URL | API accepts a bearer header after bootstrap. | Treat the URL as a credential; do not publish screenshots, history, logs, or bookmarks containing it. |
 | A paired sync client targets the wrong library or stale progress | The root header is checked before body and document reads; the per-deck revision is compared on the Study owner thread; conflicts write nothing and return the current revision. | A valid token still authorizes bulk entry export and progress replacement for its root. Review the explicit conflict choice and keep independent backups. |
 | A paired client removes the wrong library row | Removal resolves only catalog-owned names, refuses active sessions, previews the exact Alix-owned set, and reports partial failures without disclosing host paths. | The token authorizes irreversible deletion. Verify the typed name and preview, keep independent backups, and run `alix doctor` after a partial failure. |

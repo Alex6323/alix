@@ -284,7 +284,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   apps and clients that send no `Origin` (the phone app, curl) are
   unaffected. A reverse proxy must forward the `Host` header, or the web
   app's requests are refused. DNS rebinding against a server without a token
-  is not covered; launch with `--token` to require one (ADR 0068).
+  is not covered; launch with `--token` to require one.
 
 - `alix workspace generate` plans carry no `@source:` line per item. The
   planning prompt asks only for each item's kind, title, and `requires:`.
