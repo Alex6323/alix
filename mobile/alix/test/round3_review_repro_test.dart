@@ -130,12 +130,12 @@ void main() {
       final controller = SyncController(port: port);
 
       await controller.cycle();
-      expect(controller.lastReport?.conflicts, ['Greek', 'Greek']);
+      expect(controller.lastReport?.conflicts.map((row) => row.label), ['Greek', 'Greek']);
 
       await controller.resolve('deck-a', keepPhone: true);
 
       expect(controller.pendingConflicts.map((c) => c.deckId), ['deck-b']);
-      expect(controller.lastReport?.conflicts, ['Greek']);
+      expect(controller.lastReport?.conflicts.map((row) => row.label), ['Greek']);
       expect(controller.statusLine, 'Synced: 1 conflict');
     },
   );
@@ -170,12 +170,12 @@ void main() {
       final controller = SyncController(port: port);
 
       await controller.cycle();
-      expect(controller.lastReport?.conflicts, ['Biology/a.md']);
+      expect(controller.lastReport?.conflicts.map((row) => row.label), ['Biology/a.md']);
 
       await controller.resolve('deck-a', keepPhone: true);
 
       expect(controller.pendingConflicts, hasLength(1));
-      expect(controller.lastReport?.conflicts, ['Biology/a.md']);
+      expect(controller.lastReport?.conflicts.map((row) => row.label), ['Biology/a.md']);
       expect(controller.statusLine, 'Synced: 1 conflict');
     },
   );

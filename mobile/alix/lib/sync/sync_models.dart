@@ -195,6 +195,8 @@ class SyncRenamedEntry {
   final String new_;
 }
 
+typedef SyncConflictRow = ({String label, String deckId});
+
 /// What one full `SyncController.cycle` produced. Every list holds plain,
 /// already-human-readable lines; `lib/sync/sync_sheet.dart` shows only the
 /// non-empty ones.
@@ -203,7 +205,6 @@ class SyncReport {
     this.landed = const [],
     this.kept = const [],
     this.conflicts = const [],
-    this.conflictDeckIds = const [],
     this.phoneOnly = const [],
     this.removed = const [],
     this.replaced = const [],
@@ -218,14 +219,12 @@ class SyncReport {
 
   final List<String> landed;
   final List<String> kept;
-  final List<String> conflicts;
 
-  /// Parallel to [conflicts]: the deck id behind each row, index-aligned.
   /// A label is neither unique (two loose decks can share a `title:`) nor
   /// proof a resolve cleared that deck (a keep-phone retry can land a
-  /// fresh conflict), so [SyncController.resolve] filters rows by this,
+  /// fresh conflict), so [SyncController.resolve] filters rows by deck id,
   /// never by matching the label string.
-  final List<String> conflictDeckIds;
+  final List<SyncConflictRow> conflicts;
   final List<String> phoneOnly;
   final List<String> removed;
 
@@ -277,7 +276,6 @@ class SyncReport {
       landed: landed,
       kept: kept,
       conflicts: conflicts,
-      conflictDeckIds: conflictDeckIds,
       phoneOnly: phoneOnly,
       removed: removed,
       replaced: replaced,
@@ -297,25 +295,17 @@ class SyncReport {
   /// `pendingConflicts`' deck ids after a resolve, so a duplicate title
   /// (two rows, same label, different deck) or a fresh conflict on a
   /// keep-phone retry survives, instead of vanishing because its label
-  /// happened to match the one just resolved. A row with no recorded deck
-  /// id (an older report shape) is dropped, since its identity cannot be
-  /// checked.
+  /// happened to match the one just resolved.
   SyncReport keepingConflictsIn(Set<String> deckIds) {
-    final keptLabels = <String>[];
-    final keptIds = <String>[];
-    for (var i = 0; i < conflicts.length; i++) {
-      final id = i < conflictDeckIds.length ? conflictDeckIds[i] : null;
-      if (id != null && deckIds.contains(id)) {
-        keptLabels.add(conflicts[i]);
-        keptIds.add(id);
-      }
-    }
-    if (keptLabels.length == conflicts.length) return this;
+    final keptRows = [
+      for (final row in conflicts)
+        if (deckIds.contains(row.deckId)) row,
+    ];
+    if (keptRows.length == conflicts.length) return this;
     return SyncReport(
       landed: landed,
       kept: kept,
-      conflicts: keptLabels,
-      conflictDeckIds: keptIds,
+      conflicts: keptRows,
       phoneOnly: phoneOnly,
       removed: removed,
       replaced: replaced,

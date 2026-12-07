@@ -233,8 +233,7 @@ class SyncController extends ChangeNotifier {
   }) async {
     final landed = <String>[];
     final kept = <String>[];
-    final conflicts = <String>[];
-    final conflictDeckIds = <String>[];
+    final conflicts = <SyncConflictRow>[];
     final phoneOnly = <String>[];
     final removed = <String>[];
     final replaced = <String>[];
@@ -247,7 +246,6 @@ class SyncController extends ChangeNotifier {
       landed: landed,
       kept: kept,
       conflicts: conflicts,
-      conflictDeckIds: conflictDeckIds,
       phoneOnly: phoneOnly,
       removed: removed,
       replaced: replaced,
@@ -289,8 +287,7 @@ class SyncController extends ChangeNotifier {
           pushed.add(label);
           pushedEntries.add(item.entry);
         case SyncPushConflict():
-          conflicts.add(label);
-          conflictDeckIds.add(item.deckId);
+          conflicts.add((label: label, deckId: item.deckId));
         case SyncPushRootMismatch(:final rootId):
           return aborted(syncRootMismatchMessage(rootId, _port.rootId));
         case SyncPushNotServed():
@@ -362,9 +359,8 @@ class SyncController extends ChangeNotifier {
       );
       kept.addAll(pullReport.kept.map((id) => entryLabels[id] ?? '$name/$id'));
       for (final id in pullReport.conflicts) {
-        if (conflictDeckIds.contains(id)) continue;
-        conflicts.add(entryLabels[id] ?? '$name/$id');
-        conflictDeckIds.add(id);
+        if (conflicts.any((row) => row.deckId == id)) continue;
+        conflicts.add((label: entryLabels[id] ?? '$name/$id', deckId: id));
       }
       phoneOnly.addAll(pullReport.phoneOnly.map((rel) => '$name/$rel'));
       removed.addAll(pullReport.removed.map((rel) => '$name/$rel'));
@@ -398,7 +394,6 @@ class SyncController extends ChangeNotifier {
       landed: landed,
       kept: kept,
       conflicts: conflicts,
-      conflictDeckIds: conflictDeckIds,
       phoneOnly: phoneOnly,
       removed: removed,
       replaced: replaced,
@@ -615,9 +610,8 @@ class SyncController extends ChangeNotifier {
         ],
         conflicts: [
           for (final id in pullReport.conflicts)
-            entryLabels[id] ?? '$entry/$id',
+            (label: entryLabels[id] ?? '$entry/$id', deckId: id),
         ],
-        conflictDeckIds: pullReport.conflicts,
         phoneOnly: [for (final rel in pullReport.phoneOnly) '$entry/$rel'],
         removed: [for (final rel in pullReport.removed) '$entry/$rel'],
         replaced: [

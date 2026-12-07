@@ -257,7 +257,7 @@ void main() {
       expect(port.recordPushCalls[0].$2, isA<SyncPushAcceptedOutcome>());
       expect(port.recordPushCalls[1].$2, isA<SyncPushConflictOutcome>());
       expect(port.recordPushCalls[2].$2, isA<SyncPushNotServedOutcome>());
-      expect(controller.lastReport?.conflicts, ['Biology/deck-b']);
+      expect(controller.lastReport?.conflicts, [(label: 'Biology/deck-b', deckId: 'deck-b')]);
       expect(controller.lastReport?.error, isNull);
     });
 
@@ -658,8 +658,7 @@ void main() {
       await controller.cycle(entry: 'Biology');
 
       final report = controller.lastReport!;
-      expect(report.conflicts, hasLength(1), reason: 'conflicts: ${report.conflicts}');
-      expect(report.conflictDeckIds, ['deck-a'], reason: 'conflict ids');
+      expect(report.conflicts.map((row) => row.deckId), ['deck-a'], reason: 'conflicts: ${report.conflicts}');
       expect(report.summary(), contains('1 conflict'), reason: 'status line');
     });
 

@@ -90,7 +90,10 @@ void main() {
     test('names non-empty categories with their counts', () {
       final report = SyncReport(
         landed: const ['Biology/cells.md'],
-        conflicts: const ['Biology/organs.md', 'Chemistry/atoms.md'],
+        conflicts: const [
+          (label: 'Biology/organs.md', deckId: 'deck-organs'),
+          (label: 'Chemistry/atoms.md', deckId: 'deck-atoms'),
+        ],
         orphaned: const ['Old Deck'],
       );
       expect(report.summary(), 'Synced: 1 received, 2 conflicts, 1 orphaned');
