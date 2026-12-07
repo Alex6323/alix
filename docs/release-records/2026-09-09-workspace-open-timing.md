@@ -56,10 +56,14 @@ Setup:
   line to the listing code as it stood, built with `make apk PROFILE=1`.
 - After build: commit e78cf0d4, the parse-once listing, same build
   command.
-- Workspace: the paired desktop root holds one workspace of 218 member
-  decks with no prerequisites between them (0 prerequisite parses, 0 id
-  scans on every row) and no rendered diagrams (0 geometry reads). The
+- Workspace: the paired desktop root holds one workspace of a few hundred
+  member decks with no prerequisites between them (0 prerequisite parses, 0
+  id scans on every row) and no rendered diagrams (0 geometry reads). The
   local root holds four loose decks.
+- Counters that follow the workspace's size are written as multiples of
+  that size, not as the counted numbers: N is the workspace's member decks,
+  P the progress documents and A the augment documents it holds, and C its
+  cards. Times are as measured.
 - Every row below had the files warm: the app had listed the same files
   seconds earlier. See "Not measured".
 
@@ -69,14 +73,14 @@ Setup:
 
 | Build | bridge_ms | lib_ms | candidates | manifest reads | deck parses | prerequisite parses | id scans | geometry reads | progress docs | augment docs | canonicalize | sidecar reads |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| before | 2078 | 2077 | 436 | 6 | 654 | 0 | 0 | 0 | 36 | 62 | 654 | not counted |
-| before | 2106 | 2105 | 436 | 6 | 654 | 0 | 0 | 0 | 36 | 62 | 654 | not counted |
-| before | 2078 | 2077 | 436 | 6 | 654 | 0 | 0 | 0 | 36 | 62 | 654 | not counted |
-| before | 2091 | 2090 | 436 | 6 | 654 | 0 | 0 | 0 | 36 | 62 | 654 | not counted |
-| before | 2096 | 2095 | 436 | 6 | 654 | 0 | 0 | 0 | 36 | 62 | 654 | not counted |
-| after | 745 | 744 | 218 | 1 | 218 | 0 | 0 | 0 | 18 | 31 | 654 | 0 |
-| after | 744 | 743 | 218 | 1 | 218 | 0 | 0 | 0 | 18 | 31 | 654 | 0 |
-| after | 757 | 756 | 218 | 1 | 218 | 0 | 0 | 0 | 18 | 31 | 654 | 0 |
+| before | 2078 | 2077 | 2N | 6 | 3N | 0 | 0 | 0 | 2P | 2A | 3N | not counted |
+| before | 2106 | 2105 | 2N | 6 | 3N | 0 | 0 | 0 | 2P | 2A | 3N | not counted |
+| before | 2078 | 2077 | 2N | 6 | 3N | 0 | 0 | 0 | 2P | 2A | 3N | not counted |
+| before | 2091 | 2090 | 2N | 6 | 3N | 0 | 0 | 0 | 2P | 2A | 3N | not counted |
+| before | 2096 | 2095 | 2N | 6 | 3N | 0 | 0 | 0 | 2P | 2A | 3N | not counted |
+| after | 745 | 744 | N | 1 | N | 0 | 0 | 0 | P | A | 3N | 0 |
+| after | 744 | 743 | N | 1 | N | 0 | 0 | 0 | P | A | 3N | 0 |
+| after | 757 | 756 | N | 1 | N | 0 | 0 | 0 | P | A | 3N | 0 |
 
 Launch rows: every listing line printed in the ten seconds after the app
 was started fresh (the install had stopped it), in order, with the
@@ -86,23 +90,23 @@ timestamp's seconds.
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | before | 14.421 | root | 5 | 5 | 4 | 8 | 4 | 0 | 0 | 0 | 0 | 0 | 7 | not counted |
 | before | 14.426 | root | 3 | 3 | 4 | 8 | 4 | 0 | 0 | 0 | 0 | 0 | 7 | not counted |
-| before | 15.297 | paired-root | 870 | 870 | 430 | 5 | 215 | 0 | 0 | 0 | 18 | 31 | 431 | not counted |
+| before | 15.297 | paired-root | 870 | 870 | 2(N-3) | 5 | N-3 | 0 | 0 | 0 | P | A | 2(N-3)+1 | not counted |
 | before | 15.314 | root | 3 | 3 | 4 | 8 | 4 | 0 | 0 | 0 | 0 | 0 | 7 | not counted |
-| before | 16.093 | paired-root | 779 | 779 | 430 | 5 | 215 | 0 | 0 | 0 | 18 | 31 | 431 | not counted |
+| before | 16.093 | paired-root | 779 | 779 | 2(N-3) | 5 | N-3 | 0 | 0 | 0 | P | A | 2(N-3)+1 | not counted |
 | after | 19.871 | root | 4 | 4 | 2 | 3 | 4 | 0 | 0 | 0 | 0 | 0 | 7 | 0 |
 | after | 19.877 | root | 3 | 3 | 2 | 3 | 4 | 0 | 0 | 0 | 0 | 0 | 7 | 0 |
-| after | 20.700 | paired-root | 823 | 823 | 218 | 1 | 218 | 0 | 0 | 0 | 18 | 31 | 437 | 0 |
+| after | 20.700 | paired-root | 823 | 823 | N | 1 | N | 0 | 0 | 0 | P | A | 2N+1 | 0 |
 | after | 20.713 | root | 3 | 3 | 2 | 3 | 4 | 0 | 0 | 0 | 0 | 0 | 7 | 0 |
-| after | 21.578 | paired-root | 864 | 864 | 218 | 1 | 218 | 0 | 0 | 0 | 18 | 31 | 437 | 0 |
+| after | 21.578 | paired-root | 864 | 864 | N | 1 | N | 0 | 0 | 0 | P | A | 2N+1 | 0 |
 | after | 21.676 | root | 6 | 6 | 2 | 3 | 4 | 0 | 0 | 0 | 0 | 0 | 7 | 0 |
-| after | 22.493 | paired-root | 817 | 817 | 218 | 1 | 218 | 0 | 0 | 0 | 18 | 31 | 437 | 0 |
+| after | 22.493 | paired-root | 817 | 817 | N | 1 | N | 0 | 0 | 0 | P | A | 2N+1 | 0 |
 
 ## Reading
 
 - The drill-in, the operation reported as slow, dropped from about
   2.1 s to about 0.75 s per open. The before build parsed every member
-  three times (654 = 3 x 218) and classified every candidate twice
-  (436 = 2 x 218); the after build parses and classifies each member
+  three times (3N) and classified every candidate twice
+  (2N); the after build parses and classifies each member
   once. Which passes made the three parses is read from the code, not
   from these rows: one to build the member rows, one to find each
   member's parent for the dependency tree, and a second member pass that
@@ -112,7 +116,7 @@ timestamp's seconds.
   user still waits for beyond `lib_ms` happens after the bridge call
   returns; this instrument does not see it and this note does not
   measure it.
-- The remaining 0.75 s is 218 parses plus 18 progress and 31 augment
+- The remaining 0.75 s is N parses plus P progress and A augment
   documents. The phone rows do not split it; the host split below does,
   and there the parse is 84 percent. These rows are one workload size and say nothing
   about scaling; the tests added with e78cf0d4 (`law_a_member_listing_`
@@ -122,10 +126,10 @@ timestamp's seconds.
 - The `paired-root` listing did not get faster. On both builds the
   workspace's row on that screen parses every member once to compute
   whether the workspace has cards due and its deadline setting, about
-  0.8 s per listing. The before build's `paired-root` rows report 215
-  parses and 430 candidates, which is 215 members classified twice,
-  where its `members` rows report 218 members (436 candidates, 654
-  parses); the after build reports 218 members on both. The three-member
+  0.8 s per listing. The before build's `paired-root` rows report N-3
+  parses and 2(N-3) candidates, which is N-3 members classified twice,
+  where its `members` rows report N members (2N candidates, 3N
+  parses); the after build reports N members on both. The three-member
   difference in the before build's root pass is not explained by this
   note.
 - The launch rows show the before build listing `root` three times and
@@ -134,7 +138,7 @@ timestamp's seconds.
   (first row 19.871, last row 22.493). The after build's listings sum to
   about 2.5 s of bridge time, of which the repeats are work just done.
   That is a picker-side behaviour, separate from the parse-once change.
-- `canonicalize` calls did not drop on the drill-in (654 on both
+- `canonicalize` calls did not drop on the drill-in (3N on both
   builds). The reason is read from the code, not from the rows: the
   dependency-tree pass canonicalizes each member and each requirement
   target on its own, separately from the map of canonical paths the
@@ -142,15 +146,15 @@ timestamp's seconds.
 
 ## Host split, same workspace
 
-Run on a desktop against the same 218-member workspace
+Run on a desktop against the same workspace
 (the counters of one `list_members` call there equal the phone's after
-rows exactly: 218 candidates, 218 parses, 18 progress documents, 31
-augment documents, 654 canonicalize calls). A scratch program linked
-against the library timed each phase over all 218 members, best of seven
+rows exactly: N candidates, N parses, P progress documents, A
+augment documents, 3N canonicalize calls). A scratch program linked
+against the library timed each phase over all N members, best of seven
 warm runs; it is not in the repository, and the phases are named by the
 library calls so the run can be repeated.
 
-| Phase over all 218 decks | Total | Per deck |
+| Phase over all N decks | Total | Per deck |
 | --- | --- | --- |
 | `std::fs::read_to_string` of every deck | 0.8 ms | 0.004 ms |
 | read plus a string search for the frontmatter's end | 0.8 ms | 0.004 ms |
@@ -167,23 +171,23 @@ share is not measured separately.
 A second run later the same day split the parse itself (same workspace,
 same method; the full parse measured 217 ms in that run):
 
-| Phase over all 218 decks | Total | Per deck |
+| Phase over all N decks | Total | Per deck |
 | --- | --- | --- |
 | read plus the parser's block stage alone (line preparation, frontmatter, headings, directives, notes; the private `parse_document`, exported for the run and not kept) | 31 ms | 0.14 ms |
 | `parser::parse` (the block stage plus card building) | 217 ms | 1.0 ms |
-| `parser::content_fingerprint` once over the 2216 cards those decks hold | 62 ms | 0.28 ms |
+| `parser::content_fingerprint` once over the C cards those decks hold | 62 ms | 0.28 ms |
 
 So card building is about 86 percent of the parse. Inside it, the content
 fingerprint (the hash the tutor and the augment cache key on, computed by
 stripping inline markup from every card's text) is computed twice per
-authored block at parse time: a scratch call counter saw 4432 calls in
-one full parse that returned 2216 cards. Codex's independent cross-check
+authored block at parse time: a scratch call counter saw 2C calls in
+one full parse that returned C cards. Codex's independent cross-check
 (direct in-function timing in an isolated clone, 21 warm release runs,
-same workspace) confirmed the count and split it: 2210 calls in
-`Card::plain` over the built card's front and back (65 ms), 2210 calls
+same workspace) confirmed the count and split it: C-6 calls in
+`Card::plain` over the built card's front and back (65 ms), C-6 calls
 for the parser's block-level key over the front plus the cover-masked
 raw answer lines (84 ms), and 12 recomputations for region cards
-(0.2 ms); the 4432 equals two per returned card only in aggregate, since
+(0.2 ms); the 2C equals two per returned card only in aggregate, since
 six blank-bearing templates are replaced by the twelve region cards. The
 hash is 149 ms of the 221 ms `Deck::load` there, 67.5 percent, and the
 block-key pass costs more than the constructor's pass because it hashes

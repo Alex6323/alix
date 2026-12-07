@@ -27,9 +27,9 @@ parse cache, so a warm re-list of unchanged decks parses nothing. The softening
 is partial by construction: the cache dies with the process, only the server
 builds one, and any deck whose file changed falls out of it. The phone holds no
 cache at all. Measured on 2026-09-11 (a local measurement note, not tracked):
-a 220-member workspace lists in about 32 ms warm on the desktop and 525 ms on a
-2019 Android phone, and the phone's profile counters report `decks_loaded=220`
-on every single listing, so the phone has no warm case at all.
+a workspace of a few hundred decks lists in about 32 ms warm on the desktop and
+525 ms on a 2019 Android phone, and the phone's profile counters report every
+member loaded (`decks_loaded`) on every single listing, so the phone has no warm case at all.
 
 This record originally proposed that the index carry a due COUNT, and that the
 row show it. That is no longer the design. Alex ruled on 2026-09-11 that a
@@ -81,7 +81,7 @@ many verdicts the rule computes per row and how many fields the row DTO
 carries; the spec tracked it as D16 and as its open question 1. This record
 was written on the branch where they stay. That branch also decides
 whether `can_recognize` stays in the listing at all, and with it whether the
-listing keeps `depth::deck_recognizable`, measured at 4.082 ms of the study
+listing keeps `depth::deck_recognizable`, measured at 4.082 ms of that
 workspace's 19.663 ms `deck_status`.
 
 **What the index stores is inputs, not verdicts, and the distinction is
@@ -141,7 +141,8 @@ that coverage grows.
 
 Validating the deck pin means reading every deck's bytes on every listing. The
 index removes parses, not file reads, and that is priced rather than assumed:
-reading and hashing all 221 deck files of the study workspace costs 0.987 ms
+reading and hashing every deck file of a workspace of a few hundred decks
+costs 0.987 ms
 warm against the 20.4 ms of parse-dependent work it lets the listing skip.
 
 **One derivation, and a named set of writers.** The two writers are the private
@@ -238,7 +239,7 @@ classifier, which never parses cards (`picker::DeckEntry`, `src/picker.rs` lines
 
 - A listing applies the admission rule per row without parsing, so the picker
   can show the four-state vocabulary above on a phone that would otherwise parse
-  the whole collection. Measured projection for the study workspace, every term
+  the whole collection. Measured projection for that workspace, every term
   from the phase 0 baselines rather than estimated: about 14.5 ms warm against
   32 ms today at that workspace's card density (10 review units per deck), and
   about 24.3 ms at 100 per deck. The index read is the one term that scales with
@@ -313,11 +314,11 @@ classifier, which never parses cards (`picker::DeckEntry`, `src/picker.rs` lines
   ("it should show the title and the description"). It matters because D1 alone,
   rows built from frontmatter and the store with no parse, already delivers the
   ENTIRE measured performance win: `deck_status` goes (19.663 of the 32.0 ms
-  warm desktop listing), the parse goes, the phone's `decks_loaded=220` becomes
+  warm desktop listing), the parse goes, the phone's `decks_loaded` becomes
   zero. Everything in this record exists to put the dot back.
 
   The runtime price of the dot is now measured rather than argued. On the phone
-  the same 220-member workspace lists in about 525 ms today, about 23 ms with no
+  the same workspace lists in about 525 ms today, about 23 ms with no
   due signal, and about 60 ms with the index, so the dot costs roughly 37 ms on
   a listing that would otherwise be about 23 ms. That is cheap in absolute terms
   and it is not the argument against it.
@@ -353,9 +354,9 @@ classifier, which never parses cards (`picker::DeckEntry`, `src/picker.rs` lines
   units per deck and 0.38 ms at 100, while its whole-file rewrite for one deck's
   change costs 0.656 ms and 5.967 ms against 0.031 ms and 0.047 ms for one
   per-deck file. The read advantage is paid once per listing; the write penalty
-  is paid on every review. The concern that 220 file opens would
+  is paid on every review. The concern that one file open per deck would
   punish the phone was tested and did not survive: on the partition holding app
-  data, 220 opens cost under about 11 ms.
+  data, a few hundred opens cost under about 11 ms.
 - **An in-memory parse cache only.** This is what the served desktop already
   has, and it is not enough as the primary mechanism: it dies with the process,
   which is the phone's first screen, and only the server builds one. Its warm
@@ -464,7 +465,7 @@ examples, each able to fail:
   other two pins require: one sidecar read or `stat` per member, and one
   defaults resolution per content root rather than per member. The earlier
   version of this law named only the deck pin's cost, which would have let an
-  implementation satisfy it while re-resolving defaults 220 times.
+  implementation satisfy it while re-resolving defaults once per member.
 - The dot on a row agrees with what the deck screen computes for the same deck
   against the same store snapshot.
 - A collection row is due when any member is due, unknown when no non-trace
@@ -505,7 +506,8 @@ likely to arrive:
 - Measurement showing the read-and-hash pass plus the index reads cost as much
   as the parse they replace. This was the first-listed risk before 2026-09-11
   and it was tested: 0.987 ms plus 1.843 ms against 20.4 ms, on warm page cache,
-  on a 221-member workspace with one sidecar averaging 10 review units per deck.
+  on a workspace of a few hundred members with one sidecar, averaging 10 review
+  units per deck.
   The margin narrows with card density (the index read reaches 11.583 ms at 100
   units per deck) and the risk would return on a dense collection, on one whose
   members mostly carry sidecars, which is unmeasured, or on cold storage, which

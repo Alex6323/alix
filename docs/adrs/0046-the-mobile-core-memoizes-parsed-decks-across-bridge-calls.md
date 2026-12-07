@@ -15,8 +15,8 @@ core had no such thing. Its bridge was stateless by construction, every call a
 fresh function over the filesystem, and the cache module itself sat behind the
 crate's `full` feature, which the mobile build does not enable.
 
-The consequence was measured on a 2019 Android phone over a 222-deck
-workspace: every listing parsed every deck, about 490 ms rested and about
+The consequence was measured on a 2019 Android phone over a workspace of a
+few hundred decks: every listing parsed every deck, about 490 ms rested and about
 2650 ms under ordinary memory pressure, on app open and on every return from
 a review to the picker. On the same corpus the parser is 98 percent of a
 listing's cost and file I/O under one percent, so nothing short of not parsing

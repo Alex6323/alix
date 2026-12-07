@@ -38,8 +38,8 @@ did not follow one rule:
 - An image blank bound to the nearest image above it on the same side of
   `---`. Its card's answer lines were also shown before Reveal, but an image
   blank masks no text, so an answer written below `---` appeared before
-  Reveal. Measured 2026-10-11 on real decks: 9 of 12 image-blank cards
-  showed their answer this way.
+  Reveal. Measured 2026-10-11 on a real collection: three quarters of its
+  image-blank cards showed their answer this way.
 
 On reveal, a cloze card kept the blanked sentence (`... the ⍰.`) and showed
 the hidden words in a separate answer area below it.
@@ -199,7 +199,7 @@ Harder, and accepted:
 - Decks must be rewritten with disposable tooling outside the repository,
   since the format keeps no backwards compatibility before 1.0: directives below a note, after a blank line, above
   their text, or separated from their image by prose; text after `---` on a
-  blank card. Measured 2026-10-11: about 250 directive lines in real decks,
+  blank card. Measured 2026-10-11: a few hundred directive lines in a real collection,
   counting only the first two shapes. The tooling deletes minted
   `position:` values and lets the stamper mint them again; it never writes
   a position itself.
