@@ -12,6 +12,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- An exam question no longer numbers its own code. The examiner wrote line
+  numbers into the code as comments ("Lines are numbered in comments for
+  reference") although the web app and the phone already number every line
+  of an exam's code, so each number appeared twice and the comments wrapped
+  on a narrow screen. Its instructions now say that the lines are numbered
+  by the display and that a question refers to "line 4" without numbering
+  anything itself. An instruction steers a model and does not bind it, so a
+  question may still do it now and then.
+
 ## [0.9.0] - 2026-12-07
 
 ### Added

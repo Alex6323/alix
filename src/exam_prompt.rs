@@ -274,9 +274,12 @@ what the student cannot see (\"the book's shadowing example\", \"the \
 Reference shows\", \"the idiom's form\"); naming the source is fine only \
 beside the reproduced content, never instead of it.
 - Code goes in a fenced block (```rust and so on) after the prose, one \
-statement per line, so the student can refer to its lines; a quoted claim \
-goes in a `>` quote. Inline backticks only for a short name or expression \
-inside a sentence.
+statement per line; a quoted claim goes in a `>` quote. Inline backticks \
+only for a short name or expression inside a sentence.
+- The student sees each line of a block numbered from 1 beside the code. \
+Refer to a line as \"line 4\"; never write line numbers into the code \
+yourself, in comments or otherwise, and never announce that lines are \
+numbered.
 - Write only the finished question: no thinking aloud and no self-correction \
 (\"wait\", \"actually\") in the question or in a claim it quotes.
 - Never give the answer away. A fix question names neither the mistake, nor \

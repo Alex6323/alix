@@ -2163,6 +2163,8 @@ mod tests {
             "It stands alone.",
             "Code goes in a fenced block",
             "one statement per line",
+            "The student sees each line of a block numbered from 1",
+            "never write line numbers into the code yourself",
             "no thinking aloud and no self-correction",
             "Never give the answer away.",
             "a fence inside a `prompt` string is fine",
