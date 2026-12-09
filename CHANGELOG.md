@@ -21,6 +21,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   anything itself. An instruction steers a model and does not bind it, so a
   question may still do it now and then.
 
+- A workspace or folder holding one deck reads "1 deck" in the web list,
+  and `alix doctor` reports "1 deck across 1 folder/workspace"; both said
+  "1 decks".
+
 ## [0.9.0] - 2026-12-07
 
 ### Added

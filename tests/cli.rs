@@ -4303,7 +4303,7 @@ fn doctor_on_a_folder_target_scopes_to_its_own_store() {
     write(dir.path(), "a.md", VALID_DECK);
     let out = alix(&["doctor", dir.path().to_str().unwrap()]);
     assert!(out.status.success(), "stderr: {}", stderr(&out));
-    assert!(stdout(&out).contains("1 decks"), "{}", stdout(&out));
+    assert!(stdout(&out).contains("1 deck across"), "{}", stdout(&out));
 }
 
 #[test]

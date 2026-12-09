@@ -188,9 +188,14 @@ pub fn check_decks(decks_dir: &Path) -> Finding {
         }
     }
     let counts = format!(
-        "{} decks across {} folders/workspaces — {}",
-        deck_files.len(),
+        "{} across {} {} — {}",
+        crate::picker::deck_count(deck_files.len()),
         dirs,
+        if dirs == 1 {
+            "folder/workspace"
+        } else {
+            "folders/workspaces"
+        },
         decks_dir.display()
     );
     if broken.is_empty()
@@ -615,7 +620,9 @@ mod tests {
 
         assert_eq!(Status::Ok, finding.status);
         assert!(
-            finding.detail.starts_with("1 decks across 1"),
+            finding
+                .detail
+                .starts_with("1 deck across 1 folder/workspace —"),
             "{}",
             finding.detail
         );

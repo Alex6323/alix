@@ -3378,3 +3378,41 @@ fn a_review_tutor_reports_source_damage_that_appears_after_its_first_answer() {
         "the backend answer follows the visible damage line"
     );
 }
+
+#[test]
+fn a_group_row_counts_one_deck_in_the_singular() {
+    let dir = tempfile::tempdir().unwrap();
+    for (name, decks) in [("solo", 1), ("pair", 2)] {
+        let ws = dir.path().join(name);
+        std::fs::create_dir_all(ws.join("decks")).unwrap();
+        std::fs::write(ws.join("alix.toml"), "").unwrap();
+        for n in 0..decks {
+            write_initialized(
+                &ws.join(format!("decks/d{n}.md")),
+                &format!("## q\na\n<!-- id: card-{name}{n} -->\n"),
+            );
+        }
+    }
+    let global_store = Store::open(dir.path().join("global.json")).unwrap();
+    let recent = RecentDecks::load(dir.path().join("recent.json"));
+    let dto = deck_catalog(
+        dir.path(),
+        &recent,
+        &global_store,
+        &HashMap::new(),
+        true,
+        &mut HashMap::new(),
+        ReviewConfig::default(),
+        &mut DeckCache::default(),
+    )
+    .unwrap();
+
+    for (name, expected) in [("solo", "1 deck"), ("pair", "2 decks")] {
+        let row = dto
+            .workspaces
+            .iter()
+            .find(|w| w.name == name)
+            .unwrap_or_else(|| panic!("{name} workspace row: {:?}", dto.workspaces));
+        assert_eq!(Some(expected), row.meta.as_deref(), "{name}: {row:?}");
+    }
+}

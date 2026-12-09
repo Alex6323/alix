@@ -722,14 +722,14 @@ pub(super) fn deck_catalog(
             } else if is_ws {
                 match last_activity_ms {
                     Some(at) => format!(
-                        "{} decks · {}",
-                        members.len(),
+                        "{} · {}",
+                        picker::deck_count(members.len()),
                         picker::progress_age(at, crate::time::now_ms())
                     ),
-                    None => format!("{} decks", members.len()),
+                    None => picker::deck_count(members.len()),
                 }
             } else {
-                format!("{} decks", members.len())
+                picker::deck_count(members.len())
             };
             let (icon, icon_svg) = icon_field(e.icon.as_deref(), icons);
             // A group row's `reviewable` is the aggregate of its members (it

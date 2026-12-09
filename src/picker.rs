@@ -92,6 +92,13 @@ fn file_name(path: &Path) -> String {
         .unwrap_or_default()
 }
 
+pub fn deck_count(decks: usize) -> String {
+    match decks {
+        1 => "1 deck".to_string(),
+        n => format!("{n} decks"),
+    }
+}
+
 pub fn progress_age(ts: u64, now: u64) -> String {
     if now > ts {
         format!("{} ago", crate::time::humanize_ms(now - ts))
