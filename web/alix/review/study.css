@@ -36,18 +36,18 @@
   .region::-webkit-scrollbar { width: 0; height: 0; }   /* WebKit: no scrollbar */
   /* instead of a scrollbar, fade the edge that has hidden content */
   .region.fade-top {
-    mask-image: linear-gradient(to bottom, transparent, #000 34px);
-    -webkit-mask-image: linear-gradient(to bottom, transparent, #000 34px);
+    mask-image: linear-gradient(to bottom, transparent 32px, #000 54px);
+    -webkit-mask-image: linear-gradient(to bottom, transparent 32px, #000 54px);
   }
   .region.fade-bottom {
-    mask-image: linear-gradient(to top, transparent, #000 34px);
-    -webkit-mask-image: linear-gradient(to top, transparent, #000 34px);
+    mask-image: linear-gradient(to top, transparent 32px, #000 54px);
+    -webkit-mask-image: linear-gradient(to top, transparent 32px, #000 54px);
   }
   .region.fade-top.fade-bottom {
-    mask-image: linear-gradient(to bottom, transparent, #000 34px, #000 calc(100% - 34px), transparent);
-    -webkit-mask-image: linear-gradient(to bottom, transparent, #000 34px, #000 calc(100% - 34px), transparent);
+    mask-image: linear-gradient(to bottom, transparent 32px, #000 54px, #000 calc(100% - 54px), transparent calc(100% - 32px));
+    -webkit-mask-image: linear-gradient(to bottom, transparent 32px, #000 54px, #000 calc(100% - 54px), transparent calc(100% - 32px));
   }
-  .region.a .option { scroll-margin-block: 34px; }
+  .region.a .option { scroll-margin-block: 54px; }
   /* clear edge markers when an answer, excerpt, or note overflows its region */
   .more-hint { appearance: none; position: absolute; left: 50%; transform: translateX(-50%); font-family: var(--mono); font-size: 0.64rem; letter-spacing: 0.05em; color: var(--bolt); background: var(--panel-bot, rgba(6,18,26,0.95)); border: 1px solid var(--line); border-radius: 999px; padding: 3px 11px; pointer-events: none; opacity: 0; transition: opacity 0.15s; box-shadow: 0 5px 16px -7px rgba(0,0,0,0.8); }
   .more-hint.show { opacity: 0.94; pointer-events: auto; cursor: pointer; }
