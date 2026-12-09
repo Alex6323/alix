@@ -881,6 +881,125 @@ test("keyboard-focused choices stay clear of both overflow hints", async ({ page
   ).toBeLessThanOrEqual(lowerEdge.safeBottom);
 });
 
+test("wrapping keyboard choice focus returns the first option above the top fade", async ({ page }) => {
+  await page.setViewportSize({ width: 700, height: 430 });
+  const choices = Array.from(
+    { length: 18 },
+    (_, index) => `Choice ${index + 1} is a deliberately substantial authored option.`,
+  );
+  await page.unroute("**/api/state");
+  await page.route("**/api/state", (route) => route.fulfill({
+    json: longContentState({
+      answerLines: ["The first choice is correct."],
+      choices,
+    }),
+  }));
+  await openApp(page);
+
+  const focused = page.locator(".option.focused");
+  const above = page.locator(".answer-hint.top");
+  await expect(focused.locator(".num")).toHaveText("1");
+  await page.keyboard.press("ArrowUp");
+  await expect(focused.locator(".num")).toHaveText("18");
+  await page.waitForTimeout(300);
+  await page.keyboard.press("ArrowDown");
+  await expect(focused.locator(".num")).toHaveText("1");
+  await page.waitForTimeout(300);
+  const png = (await page.screenshot()).toString("base64");
+  const firstLine = await focused.locator(".opt").evaluate((element) => {
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    const line = range.getClientRects()[0];
+    return { top: line.top, bottom: line.bottom, left: line.left, right: line.right };
+  });
+  const pillBox = (await above.boundingBox())!;
+  const contrast = await page.evaluate(async ({ png, firstLine, pillBox }) => {
+    const image = new Image();
+    image.src = `data:image/png;base64,${png}`;
+    await image.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = image.width;
+    canvas.height = image.height;
+    const context = canvas.getContext("2d")!;
+    context.drawImage(image, 0, 0);
+    const scale = image.width / window.innerWidth;
+    let bright = 0;
+    let sampled = 0;
+    for (let y = Math.ceil(firstLine.top); y < Math.floor(firstLine.bottom); y++) {
+      for (let x = Math.ceil(firstLine.left); x < Math.floor(firstLine.right); x++) {
+        if (x >= pillBox.x - 4 && x <= pillBox.x + pillBox.width + 4) continue;
+        const [r, g, b] = context.getImageData(Math.round(x * scale), Math.round(y * scale), 1, 1).data;
+        const luma = Math.round(0.299 * r + 0.587 * g + 0.114 * b);
+        if (luma >= 80) bright += 1;
+        sampled += 1;
+      }
+    }
+    return { bright, sampled, ratio: bright / sampled };
+  }, { png, firstLine, pillBox });
+  expect(
+    contrast.ratio,
+    `first choice's first line must remain readable after wrap: ${JSON.stringify(contrast)}`,
+  ).toBeGreaterThan(0.02);
+});
+
+test("a short overflowing note keeps readable text between both fade bands", async ({ page }) => {
+  await page.setViewportSize({ width: 700, height: 430 });
+  const note = Array.from({ length: 12 }, (_, index) => ({
+    kind: "sentence",
+    text: `Note paragraph ${index + 1} remains authored guidance for the learner.`,
+  }));
+  await page.unroute("**/api/state");
+  await page.route("**/api/state", (route) => route.fulfill({
+    json: longContentState({
+      answerLines: ["The answer stays readable."],
+      note,
+    }),
+  }));
+  await openApp(page);
+  await page.getByRole("button", { name: "Reveal" }).click();
+
+  const region = page.locator("#noteRegion");
+  expect(await region.evaluate((element) => element.scrollHeight > element.clientHeight + 2)).toBe(true);
+  await region.evaluate((element) => {
+    element.scrollTop = 30;
+    element.dispatchEvent(new Event("scroll"));
+  });
+  await page.waitForTimeout(300);
+  const png = (await page.screenshot()).toString("base64");
+  const regionBox = (await region.boundingBox())!;
+  const pillBoxes = await page.locator(".note-hint.show").evaluateAll((pills) => pills.map((pill) => {
+    const box = pill.getBoundingClientRect();
+    return { x: box.x, width: box.width };
+  }));
+  const contrast = await page.evaluate(async ({ png, regionBox, pillBoxes }) => {
+    const image = new Image();
+    image.src = `data:image/png;base64,${png}`;
+    await image.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = image.width;
+    canvas.height = image.height;
+    const context = canvas.getContext("2d")!;
+    context.drawImage(image, 0, 0);
+    const scale = image.width / window.innerWidth;
+    let bright = 0;
+    let sampled = 0;
+    for (let y = Math.ceil(regionBox.y); y < Math.floor(regionBox.y + regionBox.height); y++) {
+      for (let x = Math.ceil(regionBox.x + 42); x < Math.floor(regionBox.x + regionBox.width - 42); x++) {
+        if (pillBoxes.some((pill) => x >= pill.x - 4 && x <= pill.x + pill.width + 4)) continue;
+        const [r, g, b] = context.getImageData(Math.round(x * scale), Math.round(y * scale), 1, 1).data;
+        const luma = Math.round(0.299 * r + 0.587 * g + 0.114 * b);
+        if (luma >= 80) bright += 1;
+        sampled += 1;
+      }
+    }
+    return { bright, sampled, ratio: bright / sampled };
+  }, { png, regionBox, pillBoxes });
+  expect(
+    contrast.ratio,
+    `the short note needs a readable line between fades: ${JSON.stringify(contrast)}`,
+  ).toBeGreaterThan(0.02);
+});
+
 test("a source answer and its note read as separate blocks", async ({ page }, testInfo) => {
   const sourceLines = Array.from(
     { length: 24 },

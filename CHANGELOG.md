@@ -37,10 +37,6 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   question, exam answer, deadline, augment guidance) were drawn with the
   dark themes' dark wash. They now take a light wash there.
 
-- In the web app, the "more above", "N more lines" and "more below" pills
-  of a scrolling answer or note no longer sit on top of text: each
-  region's faded edge is now fully clear where its pill sits.
-
 ## [0.9.0] - 2026-12-07
 
 ### Added
