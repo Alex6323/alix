@@ -12,6 +12,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `alix stats`, `alix list`, and `alix reset` on a plain folder now include
+  decks in workspaces directly inside it, using each workspace's own progress
+  store. They previously reached only the loose decks in the folder.
+
 - An exam question no longer numbers its own code. The examiner wrote line
   numbers into the code as comments ("Lines are numbered in comments for
   reference") although the web app and the phone already number every line

@@ -1,4 +1,5 @@
 use std::{
+    collections::BTreeMap,
     io::{IsTerminal, Write},
     path::{Path, PathBuf},
 };
@@ -14,6 +15,20 @@ impl Target {
     pub(crate) fn store_for_deck(&self, deck: &Path) -> Result<Store> {
         state::open_store(deck, &workspace::content_root(deck)).map_err(Into::into)
     }
+
+    pub(crate) fn stores(&self) -> Result<Vec<Store>> {
+        let mut decks_by_root: BTreeMap<PathBuf, Vec<PathBuf>> = BTreeMap::new();
+        for deck in &self.decks {
+            decks_by_root
+                .entry(workspace::content_root(deck))
+                .or_default()
+                .push(deck.clone());
+        }
+        decks_by_root
+            .into_iter()
+            .map(|(root, decks)| state::open_stores(&decks, &root).map_err(Into::into))
+            .collect()
+    }
 }
 
 pub(crate) fn expand_target(path: &Path) -> Result<Target> {
@@ -25,7 +40,10 @@ pub(crate) fn expand_target(path: &Path) -> Result<Target> {
     if !path.is_dir() {
         bail!("`{}` is neither a deck file nor a folder", path.display());
     }
-    let decks = workspace::deck_files(path);
+    let decks = workspace::roots_under(path)
+        .into_iter()
+        .flat_map(|root| workspace::deck_files(&root))
+        .collect::<Vec<_>>();
     if decks.is_empty() {
         bail!("no decks in `{}`", path.display());
     }

@@ -1513,6 +1513,63 @@ fn stats_on_a_folder_reports_every_deck_inside() {
 }
 
 #[test]
+fn folder_progress_commands_reach_decks_inside_nested_workspaces() {
+    let dir = TempDir::new().unwrap();
+    let loose = write(
+        dir.path(),
+        "loose.md",
+        "---\nformat-version: 1\nid: deck-loose\ntitle: Loose\n---\n## loose question\nloose answer\n<!-- id: card-loose -->\n",
+    );
+    let workspace = dir.path().join("course");
+    let members = workspace.join("decks");
+    std::fs::create_dir_all(&members).unwrap();
+    std::fs::write(workspace.join("alix.toml"), "title = \"Course\"\n").unwrap();
+    let nested = write(
+        &members,
+        "nested.md",
+        "---\nformat-version: 1\nid: deck-nested\ntitle: Nested\n---\n## nested question\nnested answer\n<!-- id: card-nested -->\n",
+    );
+    for (deck, card) in [(&loose, "card-loose"), (&nested, "card-nested")] {
+        let mut store = deck_store(deck);
+        store.get_or_insert(card);
+        store.save().unwrap();
+    }
+
+    let stats = alix(&["stats", dir.path().to_str().unwrap()]);
+    let list = alix(&["list", dir.path().to_str().unwrap()]);
+    let reset = alix(&["reset", dir.path().to_str().unwrap(), "--yes"]);
+    let loose_progress = deck_store(&loose).len();
+    let nested_progress = deck_store(&nested).len();
+    let mut failures = Vec::new();
+    if !stats.status.success() || !stdout(&stats).contains("Nested") {
+        failures.push(format!(
+            "stats omitted nested deck: stdout={} stderr={}",
+            stdout(&stats),
+            stderr(&stats)
+        ));
+    }
+    if !list.status.success() || !stdout(&list).contains("Nested") {
+        failures.push(format!(
+            "list omitted nested deck: stdout={} stderr={}",
+            stdout(&list),
+            stderr(&list)
+        ));
+    }
+    if !reset.status.success()
+        || !stdout(&reset).contains("Reset 2 card(s).")
+        || loose_progress != 0
+        || nested_progress != 0
+    {
+        failures.push(format!(
+            "reset left loose={loose_progress}, nested={nested_progress} progress rows: stdout={} stderr={}",
+            stdout(&reset),
+            stderr(&reset)
+        ));
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+#[test]
 fn reset_on_a_workspace_clears_every_member_in_its_own_store() {
     // A workspace target expands to its member decks and hits the workspace's
     // own per-deck progress documents, including the mastered flag.

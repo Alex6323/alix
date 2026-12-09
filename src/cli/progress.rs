@@ -246,9 +246,9 @@ pub(crate) fn reset(args: ResetArgs) -> Result<()> {
         .filter(|c| alix::token::parse_prefixed_card_id(c).is_some());
     if let Some(id) = exact_id.filter(|_| args.target.is_none()) {
         let id = id.to_string();
-        let mut store = default_store()?;
+        let store = default_store()?;
         return reset_ids(
-            &mut store,
+            vec![store],
             vec![(id.clone(), String::new())],
             format!("card {id}"),
             args.card.as_deref(),
@@ -263,9 +263,6 @@ pub(crate) fn reset(args: ResetArgs) -> Result<()> {
     let target = expand_target(target_path)?;
     let deck_paths = target.decks.clone();
 
-    // Mirrors the launcher's store precedence, so reset hits the same
-    // progress that serving uses.
-    let store_path = store_path_for(&deck_paths).context("decks do not share a store")?;
     let (cards, label, _, _) = load_decks(&deck_paths, &HashMap::new())?;
 
     // A full-deck reset (no `--card` subset) resets authored-card progress,
@@ -289,7 +286,7 @@ pub(crate) fn reset(args: ResetArgs) -> Result<()> {
         let mut readable: Vec<(Store, &Deck)> = Vec::new();
         let mut unreadable: Vec<PathBuf> = Vec::new();
         for (deck_path, deck) in deck_paths.iter().zip(&decks_full) {
-            match state::open_store(deck_path, &store_path) {
+            match state::open_store(deck_path, &workspace::content_root(deck_path)) {
                 Ok(store) => readable.push((store, deck)),
                 Err(state::StateError::Store(alix::store::StoreError::Format { path, .. })) => {
                     unreadable.push(path)
@@ -360,10 +357,9 @@ pub(crate) fn reset(args: ResetArgs) -> Result<()> {
         return Ok(());
     }
 
-    let mut store = state::open_stores(&deck_paths, &store_path)?;
     let targets = select_reset_ids(&cards, args.card.as_deref());
     reset_ids(
-        &mut store,
+        target.stores()?,
         targets,
         label,
         args.card.as_deref(),
@@ -511,16 +507,22 @@ fn reset_orphans(args: &ResetArgs, config: &Config) -> Result<()> {
 }
 
 fn reset_ids(
-    store: &mut Store,
+    mut stores: Vec<Store>,
     targets: Vec<(String, String)>,
     scope: String,
     card_query: Option<&str>,
     from_picker: bool,
     yes: bool,
 ) -> Result<()> {
-    let present: Vec<(String, String)> = targets
-        .into_iter()
-        .filter(|(id, _)| store.get(id).is_some())
+    let present: Vec<(usize, String, String)> = stores
+        .iter()
+        .enumerate()
+        .flat_map(|(store_index, store)| {
+            targets
+                .iter()
+                .filter(|(id, _)| store.get(id).is_some())
+                .map(move |(id, front)| (store_index, id.clone(), front.clone()))
+        })
         .collect();
     if present.is_empty() {
         match card_query {
@@ -535,7 +537,7 @@ fn reset_ids(
         let what = if card_query.is_some() {
             let fronts: Vec<String> = present
                 .iter()
-                .map(|(_, f)| f.chars().take(60).collect())
+                .map(|(_, _, front)| front.chars().take(60).collect())
                 .filter(|f: &String| !f.is_empty())
                 .collect();
             if fronts.is_empty() {
@@ -552,10 +554,16 @@ fn reset_ids(
         }
     }
 
-    for (id, _) in &present {
-        store.remove(id);
+    let mut changed = vec![false; stores.len()];
+    for (store_index, id, _) in &present {
+        stores[*store_index].remove(id);
+        changed[*store_index] = true;
     }
-    store.save()?;
+    for (store, changed) in stores.iter_mut().zip(changed) {
+        if changed {
+            store.save()?;
+        }
+    }
     println!("Reset {n} card(s).");
     Ok(())
 }
