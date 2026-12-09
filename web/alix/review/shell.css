@@ -36,8 +36,8 @@
     padding: 0 24px; font-family: var(--mono); font-size: 0.78rem;
     color: var(--dim);
   }
-  .bar-inner { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 14px; width: 100%; }
-  .bar-center { justify-self: center; min-width: 0; display: flex; align-items: center; }
+  .bar-inner { display: grid; grid-template-columns: minmax(max-content, 1fr) minmax(0, 420px) minmax(max-content, 1fr); align-items: center; gap: 14px; width: 100%; }
+  .bar-center { min-width: 0; display: flex; align-items: center; justify-content: center; }
   .bar-right { justify-self: end; display: flex; align-items: center; gap: 14px; }
   .bar-chip { display: inline-flex; align-items: center; gap: 6px; background: none; color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 4px 11px; font-family: var(--sans); font-size: 0.8rem; white-space: nowrap; cursor: pointer; transition: border-color 0.12s, color 0.12s; }
   .bar-chip:hover { border-color: var(--bolt); color: var(--bolt-hi); }
@@ -56,7 +56,7 @@
      while augmenting, the dim "N left" token while reviewing. */
   .bar .hist { color: var(--ink); font-variant-numeric: tabular-nums; }
   .bar .hist .left-token { color: var(--dim); font-size: 0.82rem; white-space: nowrap; }
-  .bar-filter { width: min(300px, 56vw); background: rgba(0,0,0,0.25); border: 1px solid var(--line); border-radius: 8px; color: var(--ink); font: inherit; font-size: 0.82rem; padding: 5px 12px; }
+  .bar-filter { flex: 0 1 300px; min-width: 0; box-sizing: border-box; background: rgba(0,0,0,0.25); border: 1px solid var(--line); border-radius: 8px; color: var(--ink); font: inherit; font-size: 0.82rem; padding: 5px 12px; }
   .bar-filter::placeholder { color: var(--dim); }
   .bar-filter:focus { outline: none; border-color: var(--bolt); }
   .muted { color: var(--dim); }

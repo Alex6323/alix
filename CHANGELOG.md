@@ -25,6 +25,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   and `alix doctor` reports "1 deck across 1 folder/workspace"; both said
   "1 decks".
 
+- On a narrow window the web list's reload button no longer sits on top
+  of the search field: the field now shrinks to the space the bar has
+  left.
+
 ## [0.9.0] - 2026-12-07
 
 ### Added
