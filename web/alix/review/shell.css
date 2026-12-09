@@ -56,7 +56,7 @@
      while augmenting, the dim "N left" token while reviewing. */
   .bar .hist { color: var(--ink); font-variant-numeric: tabular-nums; }
   .bar .hist .left-token { color: var(--dim); font-size: 0.82rem; white-space: nowrap; }
-  .bar-filter { flex: 0 1 300px; min-width: 0; box-sizing: border-box; background: rgba(0,0,0,0.25); border: 1px solid var(--line); border-radius: 8px; color: var(--ink); font: inherit; font-size: 0.82rem; padding: 5px 12px; }
+  .bar-filter { flex: 0 1 300px; min-width: 0; box-sizing: border-box; background: light-dark(rgba(0,0,0,0.06), rgba(0,0,0,0.25)); border: 1px solid var(--line); border-radius: 8px; color: var(--ink); font: inherit; font-size: 0.82rem; padding: 5px 12px; }
   .bar-filter::placeholder { color: var(--dim); }
   .bar-filter:focus { outline: none; border-color: var(--bolt); }
   .muted { color: var(--dim); }

@@ -193,7 +193,7 @@
   .summary .remark { margin-top: 18px; color: var(--dim); }
 
   /* ── explain (understanding) cards ── */
-  .explain-input { width: 100%; box-sizing: border-box; resize: vertical; min-height: 64px; padding: 11px 13px; border-radius: 12px; border: 1px solid var(--line); background: rgba(0,0,0,0.25); color: var(--ink); font: inherit; }
+  .explain-input { width: 100%; box-sizing: border-box; resize: vertical; min-height: 64px; padding: 11px 13px; border-radius: 12px; border: 1px solid var(--line); background: light-dark(rgba(0,0,0,0.06), rgba(0,0,0,0.25)); color: var(--ink); font: inherit; }
   .explain-input:focus { outline: none; border-color: var(--bolt); }
   .explain-label { font-family: var(--mono); font-size: 0.68rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--dim); margin: 6px 0 4px; }
   .explain-answer { white-space: pre-wrap; color: var(--ink); opacity: 0.85; margin-bottom: 6px; }

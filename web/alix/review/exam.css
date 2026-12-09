@@ -10,7 +10,7 @@
   /* the "QUESTION n / N" progress line reads as a cyan mono eyebrow (matches the trace's checkpoint eyebrow). */
   .exam-progress { font-family: var(--mono); font-size: 0.72rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--bolt); }
   .exam-q { font-size: clamp(1.1rem, 3.4vw, 1.4rem); line-height: 1.4; color: var(--ink); }
-  .exam-input { width: 100%; box-sizing: border-box; resize: vertical; min-height: 120px; padding: 11px 13px; border-radius: 12px; border: 1px solid var(--line); background: rgba(0,0,0,0.25); color: var(--ink); font: inherit; }
+  .exam-input { width: 100%; box-sizing: border-box; resize: vertical; min-height: 120px; padding: 11px 13px; border-radius: 12px; border: 1px solid var(--line); background: light-dark(rgba(0,0,0,0.06), rgba(0,0,0,0.25)); color: var(--ink); font: inherit; }
   .exam-input:focus { outline: none; border-color: var(--bolt); }
   .exam-summary { display: flex; align-items: baseline; gap: 10px; }
   .exam-score { color: var(--ink); font-family: var(--mono); font-size: 1.3rem; font-weight: 700; font-variant-numeric: tabular-nums; }

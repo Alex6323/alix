@@ -24,7 +24,7 @@
   .ask-card { flex: none; position: sticky; top: 0; z-index: 2; border: 1px solid var(--line); border-radius: 12px; padding: 9px 13px; background: var(--panel-bot); max-height: 30vh; overflow-y: auto; box-shadow: 0 10px 18px -14px var(--void); }
   .ask-card-q { color: var(--dim); margin-bottom: 5px; }
   .ask-card-a { color: var(--ink); line-height: 1.45; white-space: pre-wrap; }
-  .ask-input { width: 100%; box-sizing: border-box; resize: vertical; min-height: 52px; padding: 11px 13px; border-radius: 12px; border: 1px solid var(--line); background: rgba(0,0,0,0.25); color: var(--ink); font: inherit; }
+  .ask-input { width: 100%; box-sizing: border-box; resize: vertical; min-height: 52px; padding: 11px 13px; border-radius: 12px; border: 1px solid var(--line); background: light-dark(rgba(0,0,0,0.06), rgba(0,0,0,0.25)); color: var(--ink); font: inherit; }
   .ask-input:focus { outline: none; border-color: var(--bolt); }
   .ask-input:disabled { opacity: 0.6; }
   /* the tutor's "make this a card" draft: an editable front/back pair above the
@@ -32,7 +32,7 @@
      glow, no persistent chrome) until a draft actually lands. */
   .draft-box { display: flex; flex-direction: column; gap: 8px; border: 1px solid var(--line); border-radius: 12px; padding: 11px 13px; background: var(--panel-bot); }
   .draft-label { font-family: var(--mono); font-size: 0.68rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--dim); }
-  .draft-front, .draft-back { width: 100%; box-sizing: border-box; padding: 9px 11px; border-radius: 10px; border: 1px solid var(--line); background: rgba(0,0,0,0.25); color: var(--ink); font: inherit; }
+  .draft-front, .draft-back { width: 100%; box-sizing: border-box; padding: 9px 11px; border-radius: 10px; border: 1px solid var(--line); background: light-dark(rgba(0,0,0,0.06), rgba(0,0,0,0.25)); color: var(--ink); font: inherit; }
   /* a long front never wraps or grows the box: it truncates, like every other
      hand-crafted label in the app. */
   .draft-front { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

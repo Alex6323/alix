@@ -37,7 +37,7 @@
   .wpoints li.wpt::before { content: "▸"; position: absolute; left: 0; color: var(--good); }
   /* the predict text box fills the answer region */
   .wcompose { height: 100%; display: flex; flex-direction: column; gap: 10px; }
-  .wfield { flex: 1 1 auto; width: 100%; resize: none; min-height: 120px; padding: 14px 16px; border-radius: 13px; border: 1px solid var(--line); background: rgba(0,0,0,0.25); color: var(--ink); font: 1.02rem/1.5 var(--sans); outline: none; }
+  .wfield { flex: 1 1 auto; width: 100%; resize: none; min-height: 120px; padding: 14px 16px; border-radius: 13px; border: 1px solid var(--line); background: light-dark(rgba(0,0,0,0.06), rgba(0,0,0,0.25)); color: var(--ink); font: 1.02rem/1.5 var(--sans); outline: none; }
   .wfield:focus { border-color: var(--bolt); }
   .wlede { flex: none; color: var(--dim); font-size: 0.9rem; line-height: 1.5; }
   /* leave-confirmation message, colored for the trace context */

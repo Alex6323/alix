@@ -53,7 +53,7 @@
   .aug-ba-meta { color: var(--dim); font-size: 0.7rem; font-style: italic; margin-top: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .aug-tools { display: flex; justify-content: flex-end; margin-bottom: 10px; }
   .aug-foot { display: flex; flex-direction: column; gap: 8px; padding: 16px 4px 2px; }
-  .aug-guide-input { width: 100%; box-sizing: border-box; background: rgba(0,0,0,0.25); border: 1px solid var(--line); border-radius: 10px; color: var(--ink); font: inherit; font-size: 0.8rem; padding: 6px 12px; margin: 10px 0 12px; }
+  .aug-guide-input { width: 100%; box-sizing: border-box; background: light-dark(rgba(0,0,0,0.06), rgba(0,0,0,0.25)); border: 1px solid var(--line); border-radius: 10px; color: var(--ink); font: inherit; font-size: 0.8rem; padding: 6px 12px; margin: 10px 0 12px; }
   .aug-guide-input::placeholder { color: var(--dim); }
   .aug-guide-input:focus { outline: none; border-color: var(--bolt); }
   .aug-cost { color: var(--dim); font-size: 0.74rem; }

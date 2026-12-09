@@ -21,3 +21,18 @@ test("the bar's controls do not overlap on a narrow screen", async ({ page, requ
     ).toBeGreaterThanOrEqual(boxes[i - 1].right);
   }
 });
+
+test("the search field is drawn light in a light theme", async ({ page, request }) => {
+  await request.post("/api/deselect", { data: {} });
+  await openApp(page);
+  const filter = page.locator("#barFilter");
+  await expect(filter).toBeVisible();
+  await page.evaluate(() => document.documentElement.setAttribute("data-theme", "light"));
+
+  const alpha = await filter.evaluate((element) => {
+    const match = getComputedStyle(element).backgroundColor.match(/rgba?\(([^)]+)\)/);
+    const parts = (match?.[1] ?? "").split(",").map((part) => Number(part));
+    return parts.length === 4 ? parts[3] : 1;
+  });
+  expect(alpha, "the black wash over the light page").toBeLessThanOrEqual(0.1);
+});

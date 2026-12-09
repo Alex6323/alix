@@ -29,6 +29,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   of the search field: the field now shrinks to the space the bar has
   left.
 
+- In a light theme the web app's input fields (search, answer, tutor
+  question, exam answer, deadline, augment guidance) were drawn with the
+  dark themes' dark wash. They now take a light wash there.
+
 ## [0.9.0] - 2026-12-07
 
 ### Added
