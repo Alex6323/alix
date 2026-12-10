@@ -2051,14 +2051,13 @@ fn personal_cards_with_content(deck_path: &Path, deck_id: &str, fingerprint: u64
 
 fn stamp_generated_regions(block: &str) -> AnyResult<String> {
     let deck_id = crate::token::mint().map_err(|e| anyhow::anyhow!("cannot mint a token: {e}"))?;
-    // A scratch header so the non-initializing stamper accepts the file;
+    // A scratch header so the non-initializing stamper accepts the text;
     // stripped after, so only the block's own bytes are appended.
     let head = format!("---\nid: \"deck-{deck_id}\"\n---\n\n");
-    let dir = tempfile::tempdir()?;
-    let path = dir.path().join("remediation.md");
-    std::fs::write(&path, format!("{head}{block}"))?;
-    crate::stamp::stamp_initialized_deck(&path)?;
-    let stamped = std::fs::read_to_string(&path)?;
+    let stamped = crate::stamp::stamp_initialized_text(
+        Path::new("remediation.md"),
+        &format!("{head}{block}"),
+    )?;
     stamped
         .strip_prefix(&head)
         .map(str::to_string)
@@ -4050,6 +4049,43 @@ mod tests {
             "fresh stamps do not defeat dedup: the block key masks the spans"
         );
         assert_eq!(2, sidecar_ids(&deck, "d.md").len(), "no duplicate append");
+    }
+
+    #[test]
+    fn span_remediation_child() {
+        let Some(root) = std::env::var_os("ALIX_REMEDIATION_CHILD") else {
+            return;
+        };
+        let root = PathBuf::from(root);
+        let mut store = Store::open(root.join("p.json")).unwrap();
+        let deck = root.join("d.md");
+        std::fs::write(&deck, "").unwrap();
+        let text = "## Recall how a String is laid out in memory.\nA String stores a pointer, length and capacity on the stack.\n<!-- blank: span hidden=\"pointer\" -->\n";
+
+        let created = store_remediation(&mut store, &deck, "d.md", text, None).unwrap();
+
+        assert_eq!(1, created, "the generated span is stored as a card");
+    }
+
+    #[test]
+    fn a_span_remediation_is_stored_without_a_system_temp_folder() {
+        #[cfg(all(unix, feature = "full"))]
+        let _lock = crate::testutil::exec_lock();
+        let dir = tempfile::tempdir().unwrap();
+        let no_temp = dir.path().join("absent");
+        let output = std::process::Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "store::tests::span_remediation_child",
+                "--nocapture",
+            ])
+            .env("ALIX_REMEDIATION_CHILD", dir.path())
+            .env("TMPDIR", &no_temp)
+            .env("TMP", &no_temp)
+            .env("TEMP", &no_temp)
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{output:?}");
     }
 
     #[test]

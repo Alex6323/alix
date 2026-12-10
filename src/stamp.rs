@@ -98,15 +98,31 @@ pub fn stamp_initialized_deck(path: &Path) -> Result<StampOutcome, StampError> {
     stamp_deck_with_mode(path, false)
 }
 
+/// `path` names the text in errors and gives the parser its subject; it is
+/// never opened.
+pub(crate) fn stamp_initialized_text(path: &Path, text: &str) -> Result<String, StampError> {
+    let (stamped, _) = stamped_text(path, text, false)?;
+    Ok(stamped.unwrap_or_else(|| text.to_string()))
+}
+
 fn stamp_deck_with_mode(path: &Path, initialize: bool) -> Result<StampOutcome, StampError> {
-    let original =
-        parser::normalize(
-            &fs::read_to_string(path).map_err(|source| StampError::Read {
-                path: path.to_path_buf(),
-                source,
-            })?,
-        )
-        .into_owned();
+    let text = fs::read_to_string(path).map_err(|source| StampError::Read {
+        path: path.to_path_buf(),
+        source,
+    })?;
+    let (stamped, outcome) = stamped_text(path, &text, initialize)?;
+    if let Some(stamped) = stamped {
+        write_atomic(path, &stamped)?;
+    }
+    Ok(outcome)
+}
+
+fn stamped_text(
+    path: &Path,
+    text: &str,
+    initialize: bool,
+) -> Result<(Option<String>, StampOutcome), StampError> {
+    let original = parser::normalize(text).into_owned();
     let subject = path
         .file_name()
         .and_then(|name| name.to_str())
@@ -282,7 +298,7 @@ fn stamp_deck_with_mode(path: &Path, initialize: bool) -> Result<StampOutcome, S
         && topic_mints.is_empty()
         && matches!(deck_action, DeckAction::None)
     {
-        return Ok(StampOutcome::default());
+        return Ok((None, StampOutcome::default()));
     }
 
     // Mint every id before writing a single byte (no partial writes).
@@ -409,9 +425,7 @@ fn stamp_deck_with_mode(path: &Path, initialize: bool) -> Result<StampOutcome, S
         source,
     })?;
 
-    write_atomic(path, &new_text)?;
-
-    Ok(StampOutcome {
+    let outcome = StampOutcome {
         minted_cards,
         minted_rows: row_mints.into_iter().map(|(_, stamp)| stamp).collect(),
         minted_regions: region_mints
@@ -421,7 +435,8 @@ fn stamp_deck_with_mode(path: &Path, initialize: bool) -> Result<StampOutcome, S
             .collect(),
         minted_deck: deck_token,
         minted_topics: topic_mints.into_iter().map(|(_, id)| id).collect(),
-    })
+    };
+    Ok((Some(new_text), outcome))
 }
 
 /// One duplicate resolution the caller's scan authorized.

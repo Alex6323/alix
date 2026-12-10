@@ -7,6 +7,14 @@ Release notes, so a release without its section fails loud.
 
 ## [Unreleased]
 
+### Fixed
+
+- "Turn the gaps into cards" failed after an exam taken on the phone
+  whenever a returned card hid part of its answer: the app showed
+  "Permission denied (os error 13)" and stored no card. Stamping such a
+  card went through a scratch file in the system's temporary folder,
+  which an Android app may not write. The card is now stamped in memory.
+
 ## [0.4.0] - 2026-12-07
 
 ### Added
