@@ -79,6 +79,12 @@ desktop and mobile gates before releasing.
     flags when a release looks due (≥ 28 days with unreleased work). There's no CI
     cron — this session-start check is the reminder, chosen because the work flows
     through Claude sessions, so it nudges exactly when you're in context to act.
+- **At once, for a serious fix.** Cut a release as soon as the fix is on `main`,
+  desktop or mobile, when waiting would do damage a later release cannot undo or
+  would lock the learner out: a security hole; loss or silent corruption of the
+  learner's data on an ordinary path; alix unusable for reviewing with no
+  workaround. Every other fix, including a feature that fails visibly while the
+  rest works, waits for the next regular release.
 - Internal-only changes (refactors, tests, tooling) don't justify a release on
   their own; they ride along with the next user-facing one.
 
