@@ -257,17 +257,67 @@ fn version_prints_the_version_and_the_build_commit() {
 fn make_web_launches_the_selected_or_default_profile() {
     let makefile = include_str!("../Makefile");
     assert!(
-        makefile.contains("cargo run -- --port 7780 --local profile $(PROFILE)"),
-        "the web target must launch PROFILE, or the default when it is empty"
+        makefile.contains("WEB_PROFILE_ARGS = $(if $(WEB_PROFILE),profile $(WEB_PROFILE),)"),
+        "the web target must omit the named-profile arguments when WEB_PROFILE is empty"
     );
     assert!(
-        makefile.contains("cargo run -- --port 7780 --local --log http profile $(PROFILE)"),
-        "the web-debug target must launch PROFILE, or the default when it is empty"
+        makefile.contains("cargo run -- --port 7780 --local $(WEB_PROFILE_ARGS)"),
+        "the web target must use WEB_PROFILE_ARGS"
     );
     assert!(
-        makefile.contains("PROFILE=study make web") && !makefile.contains("make web ARGS="),
-        "the web target's example must document PROFILE rather than duplicate launch flags"
+        makefile.contains("cargo run -- --port 7780 --local --log http $(WEB_PROFILE_ARGS)"),
+        "the web-debug target must use WEB_PROFILE_ARGS"
     );
+    assert!(
+        makefile.contains("WEB_PROFILE=study make web")
+            && !makefile.contains("make web ARGS=")
+            && makefile.contains("FLUTTER_DEFINES = $(if $(PROFILE)"),
+        "the web target must not reuse Flutter's PROFILE switch"
+    );
+
+    let home = TempDir::new().unwrap();
+    let main_root = home.path().join("main-decks");
+    let study_root = home.path().join("study-decks");
+    std::fs::create_dir_all(&main_root).unwrap();
+    std::fs::create_dir_all(&study_root).unwrap();
+    install_profile_fixture(home.path(), "main", &main_root, "");
+    install_profile_fixture(home.path(), "study", &study_root, "");
+
+    for (profile, expected) in [
+        ("", vec!["--port", "7780", "--local"]),
+        (
+            "study",
+            vec!["--port", "7780", "--local", "profile", "study"],
+        ),
+    ] {
+        let dry_run = Command::new("make")
+            .args(["--no-print-directory", "-n", "web"])
+            .env("WEB_PROFILE", profile)
+            .current_dir(env!("CARGO_MANIFEST_DIR"))
+            .output()
+            .unwrap();
+        assert!(dry_run.status.success(), "{}", stderr(&dry_run));
+        let command = stdout(&dry_run);
+        let (_, arguments) = command
+            .trim()
+            .split_once(" -- ")
+            .expect("the dry-run command must contain cargo's argument separator");
+        let arguments = arguments.split_whitespace().collect::<Vec<_>>();
+        assert_eq!(expected, arguments, "WEB_PROFILE={profile:?}");
+
+        let child = Command::new(env!("CARGO_BIN_EXE_alix"))
+            .args(&arguments)
+            .env("HOME", home.path())
+            .env("XDG_CONFIG_HOME", home.path())
+            .env("XDG_DATA_HOME", home.path())
+            .env("XDG_STATE_HOME", home.path())
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::piped())
+            .spawn()
+            .unwrap();
+        let mut server = RunningServer(child);
+        assert_eq!(7780, take_server_port(&mut server));
+    }
 }
 
 #[test]
@@ -6666,7 +6716,10 @@ fn generate_trace_output_cannot_escape_the_owned_folder() {
         ],
     );
     assert!(!out.status.success(), "plain escape unexpectedly succeeded");
-    assert!(!plain_escape.exists(), "plain escape wrote outside the root");
+    assert!(
+        !plain_escape.exists(),
+        "plain escape wrote outside the root"
+    );
 
     let workspace = decks.join("ws");
     std::fs::create_dir_all(workspace.join("decks")).unwrap();
@@ -6686,7 +6739,10 @@ fn generate_trace_output_cannot_escape_the_owned_folder() {
             "../../../into-escaped.md",
         ],
     );
-    assert!(!out.status.success(), "--into escape unexpectedly succeeded");
+    assert!(
+        !out.status.success(),
+        "--into escape unexpectedly succeeded"
+    );
     assert!(
         !into_escape.exists(),
         "--into escape wrote outside the root"
