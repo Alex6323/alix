@@ -75,6 +75,7 @@ fn profile_add_identity(
         Some(name) => name,
         None => ask_profile_name(input, output)?,
     };
+    validate_profile_name(&name)?;
     let decks_root = match decks_root {
         Some(root) => root,
         None => ask_decks_root(input, output, None)?,
@@ -124,6 +125,9 @@ fn create_profile_at_profiles_dir(
         None => free_port_in(config_folder)?,
     };
     let decks_root = absolute_decks_root(decks_root)?;
+    let decks = decks_root
+        .to_str()
+        .context("the decks path is not valid UTF-8")?;
     let mut folders = profile_folders_in(dir)?;
     folders.push(ProfileFolder {
         name: name.to_string(),
@@ -141,9 +145,6 @@ fn create_profile_at_profiles_dir(
     }
     fs::create_dir_all(&decks_root)
         .with_context(|| format!("cannot create {}", decks_root.display()))?;
-    let decks = decks_root
-        .to_str()
-        .context("the decks path is not valid UTF-8")?;
     let audience = if kids { "kids" } else { "adult" };
     let token = crate::launch::generate_token()?;
     let toml = format!(
@@ -619,6 +620,52 @@ mod tests {
     }
 
     #[test]
+    fn a_reserved_interactive_name_is_refused_before_the_root_question() {
+        let mut output = Vec::new();
+        let error = profile_add_identity(
+            Some("rename".to_string()),
+            None,
+            true,
+            &mut "".as_bytes(),
+            &mut output,
+        )
+        .unwrap_err()
+        .to_string();
+
+        assert!(error.contains("reserved"), "{error}");
+        assert!(output.is_empty(), "{}", String::from_utf8_lossy(&output));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_non_utf8_root_is_refused_before_the_folder_is_created() {
+        use std::{
+            ffi::OsString,
+            os::unix::ffi::{OsStrExt, OsStringExt},
+        };
+
+        let temp = TempDir::new().unwrap();
+        let profiles = temp.path().join("profiles");
+        let mut bytes = temp.path().as_os_str().as_bytes().to_vec();
+        bytes.extend_from_slice(b"/decks-\xff");
+        let root = PathBuf::from(OsString::from_vec(bytes));
+        let args = ProfileAddArgs {
+            name: Some("main".to_string()),
+            decks_root: Some(root.clone()),
+            port: None,
+            kids: false,
+        };
+
+        let error = add_in(&profiles, &args, &Config::default())
+            .unwrap_err()
+            .to_string();
+
+        assert!(error.contains("not valid UTF-8"), "{error}");
+        assert!(!root.exists(), "{} was created", root.display());
+        assert!(!config_path_in(&profiles, "main").exists());
+    }
+
+    #[test]
     fn config_path_is_name_dot_toml_under_the_dir() {
         let dir = Path::new("/cfg/profiles");
         assert_eq!(dir.join("timmy.toml"), config_path_in(dir, "timmy"));
@@ -818,11 +865,19 @@ mod tests {
             let added = add_in(&profiles, &args, &Config::default());
             if case.overlaps {
                 let error = added.unwrap_err().to_string();
-                assert_eq!(
+                let expected = if candidate
+                    .components()
+                    .any(|component| component == std::path::Component::ParentDir)
+                {
+                    "a decks root cannot contain `..`".to_string()
+                } else {
                     format!(
                         "profile `anna` already serves `{}`, which overlaps this decks folder",
                         existing.display()
-                    ),
+                    )
+                };
+                assert_eq!(
+                    expected,
                     error,
                     "{} must reject profile pair anna={} bob={}",
                     case.name,
@@ -852,6 +907,18 @@ mod tests {
                 );
             }
 
+            if candidate
+                .components()
+                .any(|component| component == std::path::Component::ParentDir)
+            {
+                assert_eq!(
+                    "a decks root cannot contain `..`",
+                    crate::doctor::profile_folder_errors(&profiles)
+                        .unwrap_err()
+                        .to_string()
+                );
+                continue;
+            }
             let errors = crate::doctor::profile_folder_errors(&profiles).unwrap();
             let expected = case.overlaps.then(|| {
                 format!(
