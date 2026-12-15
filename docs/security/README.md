@@ -584,6 +584,9 @@ and `build_prompt` in `src/trace_ai.rs`, `src/explore.rs`). This is the boundary
 deliberately widen the provider CLI's permissions through `permission_mode`,
 `allowed_tools`, or provider-specific configuration, and then owns that wider
 trust decision.
+Those keys are layered like every other setting: a profile that does not set
+them inherits the shared file's values, so a widened shared setting also
+applies to a children's profile unless that profile sets its own.
 
 A feature that runs its own AI subprocess derives that subprocess's
 configuration instead of reusing the tutor's. The grounding call that turns a
