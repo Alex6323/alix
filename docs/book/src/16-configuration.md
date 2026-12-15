@@ -1,11 +1,173 @@
 # 16 · Configuration
 
-`alix` works out of the box; the config file is for when you want to change key
-bindings, point at a different decks directory, or tune the AI features. It
-lives in the platform's config directory (on Linux
-`~/.config/alix/config.toml`); create it with `alix config --init`, and
-print the default config file's review and browse key bindings and its
-`[ask]` and `[generate]` settings with `alix config`.
+`alix` keeps its settings in plain TOML files in the platform's config
+directory (on Linux `~/.config/alix/`): one file per **profile**, and one
+optional file for the settings every profile shares. This chapter explains
+profiles first, since every other setting belongs to one, then each group of
+settings: key bindings, review pacing, the AI features, and storage.
+
+## Profiles and the decks root
+
+A **profile** is a named alix setup: one folder of decks, the port its server
+listens on, and whether that server shows the adult or the kids frontend.
+Every server alix starts is a profile, and every command that works on a deck
+runs with the settings of the profile the deck belongs to. One profile is
+enough for one person. Further profiles give, say, each member of a household
+their own decks, port, and progress.
+
+The folder a profile owns is its **decks root**. The profile's workspaces and
+loose decks sit below it, and the picker lists what it finds there. A deck has
+to live inside some profile's decks root to be reviewed, generated into,
+shared, or reported on. The decks roots of two profiles must be separate: one
+may not equal, contain, or sit inside another.
+
+A profile is the file `profiles/<name>.toml` in the config directory:
+
+```toml
+# ~/.config/alix/profiles/main.toml
+decks_root = "~/decks"
+
+[serve]
+port = 7777
+audience = "adult"   # or "kids": which frontend `/` serves, and the tutor's voice (see 15 · The web app)
+token = "..."        # pairing token required on /api/*; 16+ characters
+```
+
+`decks_root` is required and must be an absolute path. A leading `~` or `~/`
+stands for your home folder; `~name/` for another user's home is not
+supported, and a path containing `..` is refused. `[serve]` is optional: without `port` the server listens on 7777,
+without `audience` it serves the adult frontend, and without `token` a launch
+that is reachable from the network mints a fresh token at every start (see
+[Pairing a device](19-pairing.md)). You rarely write this file by hand:
+[`alix profile add`](17-command-reference.md#profiles) creates it, token
+included. A profile name cannot be empty, contain `/`, `\`, `.`, or `:`, or be
+one of `add`, `list`, `remove`, and `default`.
+
+One profile is the **default**: the one bare `alix` serves and the one a
+command falls back to when nothing else selects a profile. The first profile
+created becomes the default; `alix profile default <name>` changes it.
+
+## The two settings files
+
+Settings come from two files, layered:
+
+- The **shared file**, `config.toml` in the config directory, holds what every
+  profile has in common: the key bindings and the `[review]`, `[ask]`,
+  `[generate]`, `[exam]`, `[trace]`, `[ai]`, and `[log]` sections described
+  below. It is optional. `alix config --init` writes one with every option
+  commented out at its default. It may not hold `decks_root` or `[serve]`:
+  those belong to one profile, and a shared file that sets either fails to
+  load.
+- A **profile file** holds `decks_root`, optionally `[serve]`, and any of the
+  shared file's sections, with only the settings that differ for this
+  profile.
+
+Where both files set the same key, the profile file wins, key by key. A list
+in the profile file replaces the whole list from the shared file; the two are
+not joined. With this shared file:
+
+```toml
+# ~/.config/alix/config.toml
+[ask]
+backend = "claude"
+allowed_tools = ["Read", "Grep"]
+```
+
+and this profile file:
+
+```toml
+# ~/.config/alix/profiles/rust.toml
+decks_root = "~/decks-rust"
+
+[ask]
+allowed_tools = ["Read"]
+```
+
+the profile `rust` runs with the backend `claude` (from the shared file),
+`allowed_tools = ["Read"]` (the profile's list, replacing the shared one), and
+the port 7777 (the built-in default, since neither file sets one).
+
+The full order, strongest first: a workspace's `alix.local.toml` (for
+`[review]` and `[exam] effort`, see [Workspaces](08-workspaces.md)), the
+profile file, the shared file, the built-in defaults.
+
+Each file is checked on its own first, so an error names the file that holds
+the bad value. An error that only the two files together produce (two actions
+bound to one key across them) names both. An unknown key in either file is an
+error, never ignored.
+
+`alix config` prints the selected profile's name, the files it read, its decks
+root, and the effective review and browse key bindings and `[ask]` and
+`[generate]` settings. It does not say which file set a value. It shows the
+default profile unless `--profile <name>` names another.
+
+## How a command finds its profile
+
+Starting a server names its profile directly: bare `alix` is the default
+profile, `alix profile <name>` is that one. Every other command picks its
+profile like this:
+
+The rule turns on **the path a command works on**: the deck, folder, or
+workspace it changes or reports on. That is different from a file a command
+only reads: the source `deck generate` or `workspace generate` reads, a TSV
+file to import, a `.zip` to receive, a deck attached with
+`bug-report --include-deck`. Files that are only read may lie anywhere and
+select no profile.
+
+1. **A command run with a path to work on** uses the profile whose decks
+   root contains that path. Symbolic links are resolved on both sides before
+   comparing. A path inside no decks root is refused, with a message saying
+   it is not inside any profile's decks root; the default profile is not
+   used in its place, and `--profile` does not change that.
+2. **A command run without one** uses `--profile <name>` when given, else
+   the default profile.
+3. With profiles but no default set, a command at step 2 without
+   `--profile` fails and names `alix profile default <name>`.
+
+`--profile` exists on the commands that can run without a path to work on:
+`reset` (with `--all`, or `--orphans` alone), `doctor` (with no argument),
+`deck generate` and `workspace generate` (without `--into`; the result then
+lands in the profile's decks root), `deck import` and `receive` (without
+`--workspace`, likewise), `deck source` (see below), `bug-report`, and
+`config`. When such a command is given a path to work on as well, the path
+decides, and naming a profile other than its owner is refused.
+
+Two commands take the current folder as the path they work on:
+
+- `alix deck generate --trace` without `--into` writes into the current
+  folder, so that folder must lie inside a decks root.
+- `alix deck source` given a deck id in place of a deck file uses the profile
+  that owns the current folder. When no profile owns it, step 2 applies.
+  Given a deck file, the file is the path, as in step 1.
+
+One command is exempt: `alix doctor <deck file>` lints a deck file wherever
+it lies, with every flag. For a file no profile owns it uses the built-in
+default settings, or those of `--profile <name>`. So a deck kept outside
+every decks root (in a code repository, in a download folder) can be linted
+and can serve as an input, and nothing else, until it is moved into a decks
+root or a profile is added over its folder.
+
+`alix deck guide`, `alix deck import --print`, and `alix config --init` use no
+profile at all.
+
+## The first run
+
+alix creates no profile on its own and assumes no folder. While no profile
+exists, bare `alix` and every command that needs a profile ask one question
+in the terminal: the decks root, offering `decks` in your home folder
+(`~/decks`) as the answer on Enter. alix then creates the profile `main` over
+that folder, exactly as `alix profile add main --decks-root <answer>` would
+(the folder is created if missing, and `main` becomes the default), prints
+a line naming the new profile and its folder, and carries on with the
+command.
+
+Without a terminal on both standard input and standard error (a script, a
+pipe) nothing is asked: the command fails and names `alix profile add`.
+`alix profile <name>` asks nothing either, and fails because no such profile
+exists. `alix doctor <deck file>` needs no profile and creates none.
+
+A first command that names a path outside the folder just answered still
+creates the profile, then is refused because that path lies in no decks root.
 
 ## Key bindings
 
@@ -37,8 +199,7 @@ actions `make_note` (default `ctrl-s`) and `make_card` (default `ctrl-d`). Each
 button shows the first key bound to its action, and no key hint when the action
 has none. While you're typing an answer
 (a reconstruct check), plain-character bindings are ignored so they can't
-shadow your input: use `ctrl-`/special keys for `skip` and `quit` there. Pass a
-different file with `--config <path>`.
+shadow your input: use `ctrl-`/special keys for `skip` and `quit` there.
 
 Two bindings fail at load with an error naming the key. `submit` may not be a
 plain character (a letter, digit, symbol, or `space`), since an answer field
@@ -57,19 +218,14 @@ The picker's navigation is `[keys.picker]` (`up`, `down`, `open`, `back`,
 `filter`, plus `depth` to open the depth menu,
 `recognize`/`recall`/`reconstruct` to pick within it, and `cram`,
 `confidence` and `skip_introduction` to toggle its tick-boxes, defaults `v`,
-`1`/`2`/`3`, `c`, `f`, and `s`), the browse overlay has its own `[keys.browse]` bindings, and
-the web server reads its default port from `[serve]`:
+`1`/`2`/`3`, `c`, `f`, and `s`), and the browse overlay has its own
+`[keys.browse]` bindings. The server log is tuned in `[log]`:
 
 ```toml
 [keys.browse]
 next = ["l", "n", "space"]
 prev = ["h", "p"]
 quit = ["q", "esc"]   # Backspace always leaves too
-
-[serve]
-port = 7777
-# token = "..."   # pairing token required on /api/*; --lan auto-generates one (printed, with a QR); a pinned one needs 16+ characters
-audience = "adult"   # or "kids", which frontend `/` serves, and the tutor's voice (see 15 · The web app)
 
 [log]
 max_bytes = 5242880   # cap for each of the current and rolled files
@@ -81,9 +237,11 @@ verbose = false       # also record verbose targets such as HTTP timings
 The server log is always on. `[log] max_bytes` bounds each of its two files and
 must be positive. Card selection and content-free panic, AI, parser, and HTTP
 failure records are written by default. `[log] verbose = true` adds HTTP
-timings. For live debugging, `--log http,select,error` also
+timings. For live debugging, the launch flag `--log http,select`
+([command reference](17-command-reference.md#reviewing)) also
 mirrors the named targets to stderr and enables verbose file records for that
-run. It does not add card content, deck names, or request paths.
+run. It does not add card content, deck names, or request paths. Each profile's
+server writes its own log file.
 
 ## Review pacing
 
@@ -125,7 +283,7 @@ built-in 10; `new_cards_percent` has no launch flag.
 ### Ready by a deadline
 
 Two more `[review]` keys exist only in a workspace's `alix.local.toml`, never
-in the global config (which rejects both outright):
+in the shared file or a profile file (which reject both outright):
 
 ```toml
 [review]
@@ -223,14 +381,19 @@ settings:
   `variant_count` (4), `keypoint_count` (5), and `timeout_secs` (300, sized
   for a whole-deck batch).
 
-## Decks directory and storage
+## The decks root and storage
 
-By default `alix` looks for decks in `~/decks`; set `decks_dir` to change it.
-Shareable material and private user files default to that folder, one document
-per initialized deck:
+A profile's `decks_root` names the folder its decks live below. alix keeps
+no state elsewhere for a deck: shareable material and private user files sit
+at the deck's **content root**, one document per initialized deck. For a deck
+in a workspace the content root is the workspace root (see
+[Workspaces](08-workspaces.md#its-own-files)); for a loose deck it is the
+folder that holds the deck file. For a loose deck directly in the decks
+root:
 
 ```text
-<decks_dir>/
+<decks root>/
+├── <deck>.md
 ├── augment/deck-<token>.json
 └── .alix/
     ├── progress/deck-<token>.json
@@ -246,19 +409,22 @@ carry its generated study material without carrying personal history. The
 stable deck id (`deck-<token>`), not the Markdown filename, selects both
 documents, so renaming a deck keeps their ownership stable.
 
-`.alix/sync.toml` holds the served folder's paired-sync identity. Alix mints
+`.alix/sync.toml` holds the decks root's paired-sync identity. Alix mints
 its `root_id` the first time that folder is served and preserves it on later
-starts and moves. Copying the whole folder deliberately copies that identity.
+starts and moves. The folder must be writable for that, or the launch fails. Copying the whole folder deliberately copies that identity.
 If the copy is meant to become an independent library, delete only the copy's
 `.alix/sync.toml` before serving it; the first serve then mints a new identity.
 Do not delete the file from an existing paired library merely to fix a phone:
 the root check exists to stop progress from landing in a different library.
 
-`decks_dir` chooses what bare `alix` serves; it does not relocate state for a
-deck named elsewhere. Every deck uses its content root: the workspace root for
-a workspace member, or the containing folder for a loose deck. Bare `alix`,
-`alix <dir>`, `stats`, `list`, and `reset` therefore resolve the same colocated
+`decks_root` chooses what a profile's server lists; it does not gather
+progress at the root. Progress sits in `.alix/` at the workspace root for a
+deck in a workspace, else beside the deck. The server,
+`stats`, `list`, and `reset` therefore resolve the same colocated
 `.alix/` documents. Shareable `augment/` and `assets/` stay beside the decks.
+
+A running server keeps the decks root it started with. After editing a
+profile's `decks_root`, restart that profile's server.
 
 Each document carries its owner ID, format version, and revision. Saves write a
 sibling `.json.tmp` and atomically rename it into place. A process that can see
@@ -301,8 +467,8 @@ accidental deletion.
 
 ### Multi-device via your cloud drive
 
-With the defaults, your decks, augmentation, assets, and progress live in one
-folder. Put that folder in a cloud drive you already use (Dropbox, iCloud,
+A profile's decks, augmentation, assets, and progress all live below one
+folder, its decks root. Put that folder in a cloud drive you already use (Dropbox, iCloud,
 OneDrive, Syncthing) and it follows you across devices. Alix stays unaware that
 the folder is synced and uploads nothing itself.
 

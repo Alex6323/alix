@@ -8,7 +8,7 @@ own progress.
 ## Do you need one?
 
 **For a single deck you only want to drill, no.** A plain `.md` file in your
-decks folder is complete for review and scheduling. The [AI
+decks root is complete for review and scheduling. The [AI
 exam](12-the-ai-exam.md) is the exception: a loose deck cannot own frozen exam
 sources and therefore has no exam, so put the deck in a workspace when you
 want one. A workspace otherwise adds settings and files *around* a group of
@@ -91,7 +91,7 @@ error row with the parse message and no members, and `alix doctor` names the
 problem.
 
 Starting from nothing instead? `alix workspace init <dir>` (`--title` to name
-it) scaffolds an empty workspace: an `alix.toml`, an `alix.local.toml`, and an
+it) scaffolds an empty workspace at a path inside your decks root: an `alix.toml`, an `alix.local.toml`, and an
 empty `decks/` plus `assets/`. Both TOML files come with their common keys
 commented out and explained inline. The fixed layout is:
 
@@ -237,10 +237,11 @@ written as `code = "crates"` in both manifests names two different folders,
 and the transfer refuses. The refusal names each key and both roots. Keys that
 no locator uses are not checked.
 
-Now open the cluster and drill its members one at a time:
+Now start the server and open the cluster in the picker to drill its members
+one at a time:
 
 ```sh
-alix ~/decks/spanish/
+alix
 ```
 
 ## Shared directives
@@ -373,13 +374,14 @@ is tinted to the active theme, a raster shows as-is. When you build a workspace
 with `alix workspace generate <dir>`, the model draws an abstract SVG emblem from
 the topic automatically, unless you pass `--icon <file>`.
 
-`alix <dir>` serves a workspace directly: the picker opens drilled into that
-view, scoped to the folder and its own store, routing each
+A workspace is served by the profile whose decks root holds it: start that
+profile (`alix`, or `alix profile <name>`) and open the workspace in the
+picker. The picker routes each
 member to the right experience (a facts deck to a review, a trace deck to a trace) and
-returning you to the picker when you finish one. (A session is one deck file, so
+returns you to it when you finish one. (A session is one deck file, so
 a whole workspace is never reviewed at once; open it and pick a member.)
 
-A folder without a manifest serves the same way with `alix <folder>`; it
+A folder without a manifest opens the same way; it
 just applies no shared directives.
 
 ## Sharing a workspace
@@ -400,8 +402,8 @@ have sources and whether their results are current, while the desktop
 writes the phone's exam from its own copy.
 `alix share <dir>` does that over magic-wormhole with the personal files
 (`.alix/`, `*.local.*`, backups, and conflict copies) left home; the
-other side runs `alix receive <code>` and gets it beside their own decks, ready
-to serve with `alix <dir>`. Precomputed augmentation documents matching the
+other side runs `alix receive <code>` and gets it in their own decks root,
+listed in their picker. Precomputed augmentation documents matching the
 shared decks travel: the AI content comes along, unrelated augmentation and
 progress do not. A single-deck share carries the `.md` member, its complete
 `assets/deck-<token>/` directory, and its matching augmentation, plus its

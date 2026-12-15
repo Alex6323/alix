@@ -1,17 +1,28 @@
 # 15 · The web app
 
-alix is a web app: review, browse, and the exam all run here. `alix` opens a
-small local web server and shows you its URL, writing to the **same progress
+alix is a web app: review, browse, and the exam all run here. `alix` starts a
+small web server for one [profile](16-configuration.md#profiles-and-the-decks-root)
+(a named setup with its own folder of decks, the **decks root**, and its own
+port) and shows you its URL. It writes to the **same progress
 store** that `alix stats`/`alix list` read: what you grade here is exactly
-what they show. It's especially handy on a tablet or
-phone, where touch (and images) work naturally.
+what they show. The server is reachable from other devices on your network
+unless you pass `--local`, which is handy on a tablet or
+phone, where touch (and images) work naturally. The server runs in the
+terminal until you press Ctrl-C; other `alix` commands go in a second
+terminal.
 
 ```sh
-alix                                   # the deck picker, at http://127.0.0.1:7777
-alix --port 8080                       # a different port
-alix --lan                             # reachable from other devices on your network
-alix ~/decks-maria --lan --port 7781   # serve one folder as its own scoped root
+alix                             # the default profile's picker, on that profile's port
+alix --port 8080                 # a different port for this launch
+alix --local                     # this machine only; prints its address
+
+alix profile add maria --decks-root ~/decks-maria   # a second profile
+alix profile maria               # serve it: its decks root, its port
+alix --port 7781 profile maria   # launch flags go before `profile`
 ```
+
+Whichever form you use, open the address alix prints: it carries the token
+the server requires.
 
 ## Choosing decks in the browser
 
@@ -117,12 +128,11 @@ where you stopped, as any walk does.
 
 The tutorial ships with alix and is kept apart from your library: it is
 never listed in the picker or the recent list, and neither it nor its
-progress is written into your decks folder. Each open writes the tutorial
+progress is written into your decks root. Each open writes the tutorial
 and the small sample file its cited card points into a folder of its own,
-under the same platform directory as the server log: `tutorial/default/`,
-or `tutorial/profiles/<name>/` for a launch of profile `<name>`. A scoped
-`alix <dir>` launch and a `--config` launch that names no profile share
-`tutorial/default/`. A file there that differs from the shipped one is
+under the same platform directory as the server log:
+`tutorial/profiles/<name>/` for profile `<name>`, so each profile keeps its
+own tutorial progress. A file there that differs from the shipped one is
 rewritten on the next open, so an update brings the updated tutorial and an
 edit you make there does not last. In the tutorial the tutor offers **Ask**
 but not **Make this a note** or **Make this a card**, so nothing of yours is
@@ -170,7 +180,7 @@ clients (see `docs/API.md`):
   backend, share) as ✓/!/✗ rows, screenshot-able for handing to whoever set up the
   instance. The costed `--backends` probe stays CLI-only.
 - **Pair a device**: a QR of the pairing URL plus the URL itself, to scan
-  from a phone or tablet. Needs `--lan`; a localhost-only instance shows a
+  from a phone or tablet. A server started with `--local` shows a
   hint instead (nothing reachable to scan).
 
 ## Augmenting a deck from the picker
@@ -300,10 +310,10 @@ holds; it can tick up when a card you missed cools back in for its retry. The
 picker, the library actions above plus **keyboard
 shortcuts**, **Tutorial** and **about**, with **Theme…** and **Draw
 answers** (a per-device toggle, see below) in both. The ⟳ button (also key
-`r`) re-reads your config, so a changed `decks_dir` takes effect without
-restarting (scoped `alix <dir>` instances stay pinned to their folder), and
+`r`) re-scans the decks and
 re-fetches workspace icon images, so a regenerated emblem shows without a
-reload.
+reload. The decks root itself is fixed while the server runs: restart it
+after editing the profile's `decks_root`.
 
 Grading takes two steps. Once the answer shows, **Missed it**, **Partly**
 and **Got it** are offered (`1`/`2`/`3`). A click or key on one picks that
@@ -362,12 +372,13 @@ server hosts, so every screen (review, browse, and traces) themes together.
 ## Kids mode
 
 alix can also serve a second, touch-first frontend aimed at kids (roughly
-age 10). Set `audience = "kids"` in `[serve]` (see
-[Configuration](16-configuration.md)) and point it at a folder an adult has
-already set up:
+age 10). It is a profile whose `[serve]` section says `audience = "kids"`
+(see [Configuration](16-configuration.md)). Create one over a folder an adult
+has already set up, or will fill, and launch it:
 
 ```sh
-alix --config kids.toml ~/decks-family --lan --port 7781
+alix profile add kid --decks-root ~/decks-kids --kids
+alix profile kid
 ```
 
 A **box** is a workspace: the home screen shows the boxes as a grid, tap one
@@ -382,8 +393,11 @@ that opens a kid-safe tutor overlay scoped to the current card.
 
 v1 is consumption only: it covers reviewing pre-made boxes at Recognize and
 Recall depth, plus the tutor. Augmenting a deck, the AI exam, and traces stay
-adult-only for now. An adult prepares a box in the regular web app, then
-hands the kid a `kids.toml` and the box to open. It's the same engine and the
+adult-only for now. A profile serves one frontend, so an adult prepares the
+boxes inside the kids profile's decks root from the command line (for
+example `alix workspace generate … --into ~/decks-kids/<box>`, or
+`alix deck copy` from a workspace of another profile), then the kid opens
+the kids profile's URL. It's the same engine and the
 same `/api/*` contract underneath, just a different page: self-hosted Baloo 2
 type, warmer colours, and no keyboard required.
 
@@ -394,50 +408,59 @@ contract: `docs/API.md` in the repository (endpoints, DTO field tables, the
 flows, and the stability rules) with every response shape pinned by snapshot
 tests. Native or alternative clients build against that file.
 
-## Local by design
+## Who can reach the server
 
-The server is deliberately local-only: no accounts, no database. By default it
-binds to `127.0.0.1` (this machine only). `--lan` binds all interfaces so another
-device on your network can reach it: at startup it prints the pairing URL with
-the machine's real IP, plus a scannable QR code, right in the terminal. Serving
-with `--lan` auto-generates a **pairing token** and requires it on
-`/api/*`, so the network endpoint isn't wide open; pin your own with `--token` or
-`[serve] token`. Open the printed `…/?token=…` URL (or scan the QR) and the page
-attaches the token for you. AI requests still run the model CLI on the host, so
-only use `--lan` on a network you trust. The default port lives in the `[serve]`
-config section; `--port` overrides it.
+alix has no accounts and no database, and speaks plain HTTP. A
+launch binds all interfaces, so every device on your network can reach it:
+at startup it prints the pairing URL with the machine's real IP, plus a
+scannable QR code, right in the terminal. Such a launch requires a **pairing
+token** on `/api/*`, so the network endpoint isn't wide open: the profile's
+`[serve] token` (every profile made by `alix profile add` or by the first-run
+question has one), a `--token` value, or, with neither, one minted for that
+run. Open the printed `…/?token=…` URL (or scan the QR) and the page
+attaches the token for you. `--local` binds `127.0.0.1` (this machine only)
+for that launch and mints no token; a token the profile or `--token` supplies
+is still required, and the printed address then carries it
+(`http://127.0.0.1:<port>/?token=…`).
+
+That holds from the first run on: the server is reachable by every device on
+the network it starts on, guarded by the token alone. AI requests run the
+model CLI on the host, so on a network you do not trust, launch with
+`--local`. Nothing stores that choice, so it has to be given each time. The
+port lives in the profile's `[serve]` section; `--port` overrides it.
 
 An `/api/*` request whose `Origin` header does not name the request's own
 `Host` is refused with 403, which keeps other websites open in your browser
 from calling the server; a reverse proxy must therefore forward the browser's
-`Host` header. A server started without a token, the default on `127.0.0.1`,
+`Host` header. A server started without a token, which takes `--local` and a
+profile file that holds none,
 is not protected against DNS rebinding; start it with `--token` to close that
 (see [Security posture](19-pairing.md#security-posture)).
 
-`alix <dir>` serves that folder as a **self-contained scoped root**: its own
-catalog, shareable augmentation and assets, plus private per-deck progress and
-recent history under its colocated `.alix/` directory. Several instances run
-happily side by side, one per family
-member, say:
-`alix ~/decks-maria --lan --port 7781`.
+Each profile is self-contained: its own decks root with its catalog,
+shareable augmentation and assets, plus private per-deck progress and
+recent history under the colocated `.alix/` directory, on its own port.
+Several run side by side, one per family member: with profiles named `maria`
+and `timmy`, say, `alix profile maria` in one terminal and
+`alix profile timmy` in another, or `alix --launch-all` for every profile at
+once.
 
 If a launch misbehaves, `alix doctor` checks the setup (config, progress
-store, decks directory, backend CLI) and prints a one-line remedy per problem.
-The Doctor sheet also names this instance's local log file.
+store, decks root, backend CLI) and prints a one-line remedy per problem.
+The Doctor sheet also names the local log file of this profile's server.
 
 ## Preparing a bug report
 
-Every running server keeps a small local diagnostic history without requiring
-a flag. From the adult web app, open **About** and choose **Prepare a bug
+Every running server keeps a small local diagnostic history. From the adult web app, open **About** and choose **Prepare a bug
 report**. From a terminal, run `alix bug-report`; `--out <dir>` chooses where
 the archive lands. Both paths use the same local ZIP format. Nothing is
 uploaded or sent, so open it and review its plain-text files before attaching
 it yourself.
 
-The web archive contains the current instance log and its one rollover; the
-CLI collects every instance log so it does not have to guess which server had
-the bug. The archive also contains version and platform details, a copy of the
-active config with every token and AI prompt override removed, and per-deck
+The web archive contains the log of the profile's server and its one rollover; the
+CLI collects every profile's server log so it does not have to guess which server had
+the bug. The archive also contains version and platform details, copies of the
+profile's settings files with every token and AI prompt override removed, and per-deck
 counts keyed only by a SHA-256 hash of the stable deck ID. Home-directory and
 user names are redacted. By default, no deck text is included. The CLI's explicit
 `--include-deck <path>` option adds that one deck verbatim, including card text

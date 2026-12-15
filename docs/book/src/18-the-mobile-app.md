@@ -346,8 +346,9 @@ Choosing another desktop also runs the background cycle against it, as
 opening the app does.
 
 The heading over a desktop's entries and the rows of that sheet name each
-desktop the way it last named itself: its launch profile and machine, as in
-`rust@anna-laptop`, or the machine alone when it runs without a profile. The
+desktop the way it last named itself: its profile and machine, as in
+`rust@anna-laptop`, or the profile alone when the server reports no machine
+name. The
 phone keeps the name, so it also shows while the desktop does not answer. A
 pairing whose desktop has not yet reported a name shows its address. The
 heading, with the sync status line under it, stays below the top bar while

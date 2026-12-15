@@ -7,23 +7,30 @@ phone keeps its own decks and progress. The desktop mostly computes answers;
 what a paired phone can make it write is listed under
 [What the remote surface does](#what-the-remote-surface-does).
 
-## The pairing token changes on every restart
+## The pairing token
 
-`alix --lan` prints a fresh, random pairing token each time the server
-starts. This is the single biggest papercut in pairing a device: if an app
-that paired fine yesterday suddenly can't reach the server, the token most
-likely changed on the last restart. Re-pair with the freshly printed URL, or
-pin one that never changes (a launch profile made with `alix profile add`
-already has one in its config):
+A server reachable from the network (every launch without `--local`) requires
+a pairing token and prints it at startup, inside the pairing URL. Where the
+token comes from decides whether a saved pairing survives a restart:
+
+- A profile made by `alix profile add`, or by the question alix asks on a
+  first run, has a random token in its profile file. Every launch of that
+  profile reuses it, so a pairing made once keeps working.
+- A profile file written by hand without a token gets a fresh, random one
+  each time its server starts. If an app that paired fine yesterday suddenly
+  can't reach such a server, the token changed on the last restart. Re-pair
+  with the freshly printed URL, or pin one in the profile file:
 
 ```toml
+# profiles/<name>.toml in the platform's config directory (on Linux ~/.config/alix/)
 [serve]
 token = "pick-your-own-fixed-token"
 ```
 
-With `token` set, `--lan` reuses it instead of generating a new one, so a
-saved pairing survives restarts. A pinned token (or a `--token` value) must
-be at least 16 characters; `--lan` refuses a shorter one before it binds.
+`--token <value>` on a launch overrides the profile's token for that run. A
+pinned token or a `--token` value must be at least 16 characters; a launch on
+the network refuses a shorter one before it binds. The token belongs in a
+profile file only: the shared `config.toml` cannot hold a `[serve]` section.
 
 ## What the remote surface does
 
@@ -56,8 +63,8 @@ building against it.
 
 ## Pairing the mobile app
 
-On your computer, run `alix --lan` and note the URL it prints (the same one
-`[serve] token` can pin, above). On the [mobile app](18-the-mobile-app.md):
+On your computer, run `alix` (or `alix profile <name>`) without `--local` and
+note the pairing URL it prints. On the [mobile app](18-the-mobile-app.md):
 
 1. Open the deck list's menu (the ⋮ button), then **Settings**, and tap
    **Connected devices**.
@@ -172,7 +179,7 @@ carries a **Re-pair** action that reopens the pairing sheet directly; the
 exam screen and the tutor sheet show the same line inside the screen instead,
 so there you follow the message's own instruction. An exam already fetched and
 your answers stay on the phone and you can keep answering; grading it needs the
-new pairing. Pinning `[serve] token` is what stops
+new pairing. A token stored in the profile file is what stops
 this from happening in the first place.
 
 ## Security posture
@@ -189,5 +196,6 @@ alix itself will not grow TLS or accounts.
 An `/api/*` request whose `Origin` header does not name the request's own
 `Host` is refused with 403, so a reverse proxy must forward the browser's
 `Host` header unchanged. This check does not stop DNS rebinding: a server
-started without a token is not protected against it, so start it with
+started without a token (possible only with `--local`, on a profile whose
+file holds none) is not protected against it, so start it with
 `--token`.

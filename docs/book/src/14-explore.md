@@ -59,7 +59,9 @@ as its `link` key, a tutor reference every member reads after its own
 assets.
 
 The destination is `--into <dir>`, defaulting to a folder named after the
-source under your decks directory.
+source under the decks root of the profile in use (`--profile <name>`, else
+the default profile). An `--into` folder must lie inside a profile's decks
+root.
 
 ### Populated destinations
 

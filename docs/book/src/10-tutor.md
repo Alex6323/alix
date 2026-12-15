@@ -45,9 +45,10 @@ transcript of the current card into each prompt, at the cost of a growing
 prompt; that transcript starts empty on each new card, so they do not remember
 earlier cards.
 
-Ask is available wherever you serve, including over `--lan`, but the request
-runs the model CLI on the host machine, so, like `--lan` in general, only
-enable it on a network you trust.
+Ask is available wherever the server is reachable, including from other
+devices on your network, but the request
+runs the model CLI on the host machine, so only serve on a network you
+trust, and pass `--local` on any other.
 
 ## Saving what you learn: Make this a note
 

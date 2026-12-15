@@ -56,12 +56,23 @@ read-only tools only, and `alix` stores no API keys. See
 
 ```sh
 # make decks and workspaces from your own material
-alix deck generate <url-or-file>       # -> one deck
-alix workspace generate <repo> --goal "how X works"   # -> a workspace
+alix deck generate <url-or-file>       # -> one deck, in your decks root
+alix workspace generate <repo> --goal "how X works"   # -> a workspace, in your decks root
 
 # then study, always in the web app (pick a deck or workspace, then a depth)
 alix
 ```
+
+alix keeps your decks in one folder, the decks root, owned by a named
+profile. The first command that needs a profile asks in the terminal where
+that folder should be (Enter accepts `~/decks`) and creates the profile
+`main` for it; without a terminal it asks nothing and fails, naming
+`alix profile add`. The source you generate from can be anywhere. `alix`
+then serves that profile and prints an address to open in a browser, on this
+computer or on another device on your network; `alix --local` keeps it to
+this machine. It keeps running in that terminal until Ctrl-C, so run further
+commands in a second terminal. More:
+[configuration](docs/book/src/16-configuration.md).
 
 ## A deck is a text file
 
@@ -81,7 +92,8 @@ line opens a note shown after you answer (a blockquote without one of GitHub's
 five alert badges is a quotation, and belongs to the answer), and a `<!-- -->`
 directive on a card tunes it
 (here the `blank:` directive hides `mut` in the line directly above it, making
-the card a fill-in-the-blank with no answer lines). Run `alix deck init <file>` once on a hand-written deck: it mints the
+the card a fill-in-the-blank with no answer lines). Save a hand-written deck inside your decks root (a file elsewhere can
+only be linted, with `alix doctor <file>`) and run `alix deck init <file>` once on it: it mints the
 stable deck and card ids that make the file appear in the picker and carry
 review history. Full format and every directive:
 [the deck format](docs/book/src/03-the-deck-format.md),
@@ -96,8 +108,8 @@ grading and card identity keep using the source text.
 
 | Command | What it does |
 |---|---|
-| `alix` | Serve the web app (open the printed URL) to pick a deck or workspace |
-| `alix profile` | Define and launch a named instance per person (decks, port, kids/adult) |
+| `alix` | Serve the default profile's web app (open the printed URL) to pick a deck or workspace |
+| `alix profile add\|list\|default\|remove` · `alix profile <name>` | Manage profiles (a decks root, port, and kids/adult frontend each) · serve one |
 | `alix deck generate <source>` | Draft one deck from a page, a file, or a folder (`--trace` for a trace) |
 | `alix workspace generate <dir>` | Explore a folder for a learning plan and build a workspace |
 | `alix deck init <deck>` | Initialize a hand-written deck once (mints its stable ids) |
@@ -111,13 +123,12 @@ grading and card identity keep using the source text.
 | `alix workspace augment <dir> --target …` | Warm every deck in a workspace at once (plus the workspace `icon`) |
 | `alix workspace update <dir>` | Stage a source-aware card update; inspect it, then `--apply` |
 | `alix workspace deadline <dir> [<date>\|clear]` | Show, set, or clear a workspace's "ready by" date |
-| `alix <dir>` | Serve a folder or workspace as its own scoped instance |
 | `alix deck import <file.tsv>` | Import an Anki TSV export (`--workspace` places it) |
 | `alix stats <path>` · `alix list <path>` | Progress · schedules (deck, folder, or workspace) |
 | `alix reset <path>` | Clear stored progress (deck, folder, or workspace) |
 | `alix share <path>` · `alix receive <code>` | Send/get decks over [magic-wormhole](https://magic-wormhole.readthedocs.io) |
 | `alix bug-report [--out <dir>] [--include-deck <path>]` | Write a private diagnostics archive for you to review and attach |
-| `alix config` | Show the config (`--init` writes a starter file) |
+| `alix config` | Show a profile's settings (`--init` writes a starter shared settings file) |
 | `alix doctor [path]` | Check the setup, or lint a deck; `--backends` probes the AI |
 
 Every flag and option: [command reference](docs/book/src/17-command-reference.md).
