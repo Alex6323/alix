@@ -1953,6 +1953,133 @@ fn a_profile_file_that_does_not_load_fails_a_path_command() {
 }
 
 #[test]
+fn bare_doctor_with_an_invalid_default_root_names_no_placeholder() {
+    let home = TempDir::new().unwrap();
+    let root = home.path().join("root");
+    add_profile(home.path(), "main", &root);
+    let main_file = test_config_dir(home.path()).join("profiles/main.toml");
+    std::fs::write(
+        &main_file,
+        format!("decks_root = {:?}\n", root.join("link/../decks")),
+    )
+    .unwrap();
+
+    let doctor = raw_alix_env(&["doctor"], home.path(), &[]);
+    let text = format!("{}{}", stdout(&doctor), stderr(&doctor));
+
+    assert!(!doctor.status.success(), "{text}");
+    assert!(
+        text.contains(main_file.to_str().unwrap())
+            && text.contains("a decks root cannot contain `..`"),
+        "{text}"
+    );
+    assert!(!text.contains(".invalid-root"), "{text}");
+}
+
+#[test]
+fn a_relative_or_missing_decks_root_fails_naming_the_file() {
+    let home = TempDir::new().unwrap();
+    let root = home.path().join("root");
+    add_profile(home.path(), "main", &root);
+    let deck = write(&root, "d.md", VALID_DECK);
+    let main_file = test_config_dir(home.path()).join("profiles/main.toml");
+
+    for (content, message) in [
+        (
+            "decks_root = \"decks\"\n",
+            "`decks_root` must be an absolute path",
+        ),
+        ("", "has no `decks_root`"),
+    ] {
+        std::fs::write(&main_file, content).unwrap();
+        let out = raw_alix_env(&["stats", &deck], home.path(), &[]);
+        assert!(!out.status.success(), "{content:?}");
+        assert!(
+            stderr(&out).contains(main_file.to_str().unwrap()) && stderr(&out).contains(message),
+            "{content:?}: {}",
+            stderr(&out)
+        );
+    }
+}
+
+#[test]
+fn deck_source_id_from_an_unowned_folder_prefers_the_flag_over_the_default() {
+    let home = TempDir::new().unwrap();
+    let default_root = home.path().join("default-root");
+    let flagged_root = home.path().join("flagged-root");
+    let outside = home.path().join("outside");
+    std::fs::create_dir_all(flagged_root.join("workspace/decks")).unwrap();
+    std::fs::create_dir_all(&outside).unwrap();
+    std::fs::write(flagged_root.join("workspace/alix.toml"), "").unwrap();
+    std::fs::write(
+        flagged_root.join("workspace/decks/d.md"),
+        "---\nid: deck-flaggedsource\n---\n## q\na\n",
+    )
+    .unwrap();
+    add_profile(home.path(), "main", &default_root);
+    add_profile(home.path(), "flagged", &flagged_root);
+
+    let by_default = alix_in(
+        &outside,
+        home.path(),
+        &["deck", "source", "list", "deck-flaggedsource"],
+    );
+    let by_flag = alix_in(
+        &outside,
+        home.path(),
+        &[
+            "deck",
+            "source",
+            "list",
+            "deck-flaggedsource",
+            "--profile",
+            "flagged",
+        ],
+    );
+
+    assert!(
+        !by_default.status.success(),
+        "the default profile does not hold the deck: {}",
+        stdout(&by_default)
+    );
+    assert!(by_flag.status.success(), "{}", stderr(&by_flag));
+}
+
+#[test]
+fn trace_generation_in_a_folder_owned_by_another_profile_refuses_the_flag() {
+    let home = TempDir::new().unwrap();
+    let owner_root = home.path().join("owner-root");
+    let other_root = home.path().join("other-root");
+    add_profile(home.path(), "owner", &owner_root);
+    add_profile(home.path(), "other", &other_root);
+    let source = owner_root.join("src");
+    std::fs::create_dir_all(&source).unwrap();
+
+    let out = alix_in(
+        &owner_root,
+        home.path(),
+        &[
+            "deck",
+            "generate",
+            "src",
+            "--trace",
+            "--yes",
+            "--profile",
+            "other",
+        ],
+    );
+
+    assert!(!out.status.success(), "{}", stdout(&out));
+    assert!(
+        stderr(&out).contains("belongs to profile `owner`"),
+        "{}",
+        stderr(&out)
+    );
+    assert!(!owner_root.join("explore.md").exists());
+    assert!(!other_root.join("explore.md").exists());
+}
+
+#[test]
 fn two_overlapping_roots_fail_naming_both() {
     let home = TempDir::new().unwrap();
     let root = home.path().join("root");
