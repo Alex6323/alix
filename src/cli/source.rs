@@ -193,9 +193,10 @@ pub(crate) fn run(action: SourceAction, profile: Option<&str>) -> Result<()> {
     let direct = cwd.join(deck_arg);
     let path = if direct.is_file() {
         Some(direct)
+    } else if profile.is_none() {
+        Some(cwd)
     } else {
-        let folder = crate::config_folder()?;
-        alix::config::owning_profile_in(&folder, &cwd)?.map(|_| cwd)
+        None
     };
     let selection = crate::select_or_create_profile(profile, path.as_deref())?;
     let config = &selection.config;

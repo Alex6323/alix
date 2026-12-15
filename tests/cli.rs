@@ -242,6 +242,34 @@ fn server_request(port: u16, method: &str, path: &str, body: &str) -> Vec<u8> {
     response
 }
 
+fn free_local_port() -> u16 {
+    std::net::TcpListener::bind(("127.0.0.1", 0))
+        .unwrap()
+        .local_addr()
+        .unwrap()
+        .port()
+}
+
+#[cfg(target_os = "linux")]
+fn bound_ipv4_address(child: &std::process::Child, port: u16) -> String {
+    let sockets = std::fs::read_to_string(format!("/proc/{}/net/tcp", child.id())).unwrap();
+    let port = format!(":{port:04X}");
+    sockets
+        .lines()
+        .skip(1)
+        .filter_map(|line| {
+            let mut fields = line.split_whitespace();
+            let _slot = fields.next()?;
+            let address = fields.next()?;
+            let _remote = fields.next()?;
+            let state = fields.next()?;
+            (state == "0A" && address.ends_with(&port))
+                .then(|| address.split(':').next().unwrap().to_string())
+        })
+        .next()
+        .unwrap_or_else(|| panic!("process {} has no listening socket on {port}", child.id()))
+}
+
 /// Writes `contents` to `dir/name` and returns its path as a string.
 #[test]
 fn version_prints_the_version_and_the_build_commit() {
@@ -579,6 +607,17 @@ fn the_renamed_profile_serves_and_the_old_name_is_unknown() {
     let body = &response[start..end];
     let json: serde_json::Value = serde_json::from_slice(body).unwrap();
     assert_eq!("study", json["profile"], "{json}");
+
+    let selected = server_request(
+        port,
+        "POST",
+        &format!("/api/select?token={token}"),
+        r#"{"deck":"d.md"}"#,
+    );
+    assert!(
+        selected.starts_with(b"HTTP/1.1 200"),
+        "the restarted renamed profile must serve its stored decks root: {selected:?}"
+    );
 }
 
 #[test]
@@ -799,6 +838,7 @@ fn law_a_path_no_profile_owns_is_refused_and_nothing_is_written() {
     let archive = write(outside.path(), "received.zip", "not a zip\n");
     let source = write(outside.path(), "source.txt", "source\n");
     let fresh = outside.path().join("fresh-workspace");
+    let owned_movable = write(&owned_workspace.join("decks"), "owned.md", VALID_DECK);
 
     let rows = vec![
         ("stats", vec!["stats".into(), deck.clone()]),
@@ -807,6 +847,14 @@ fn law_a_path_no_profile_owns_is_refused_and_nothing_is_written() {
         (
             "doctor folder",
             vec!["doctor".into(), workspace.display().to_string()],
+        ),
+        (
+            "doctor folder repair",
+            vec![
+                "doctor".into(),
+                workspace.display().to_string(),
+                "--repair-cite-locators".into(),
+            ],
         ),
         (
             "deck init",
@@ -842,6 +890,16 @@ fn law_a_path_no_profile_owns_is_refused_and_nothing_is_written() {
             ],
         ),
         (
+            "deck move destination",
+            vec![
+                "deck".into(),
+                "move".into(),
+                owned_movable.clone(),
+                workspace.display().to_string(),
+                "--yes".into(),
+            ],
+        ),
+        (
             "deck remove",
             vec!["deck".into(), "remove".into(), deck.clone(), "--yes".into()],
         ),
@@ -872,7 +930,7 @@ fn law_a_path_no_profile_owns_is_refused_and_nothing_is_written() {
             vec![
                 "deck".into(),
                 "import".into(),
-                tsv,
+                tsv.clone(),
                 "--workspace".into(),
                 workspace.display().to_string(),
             ],
@@ -904,6 +962,24 @@ fn law_a_path_no_profile_owns_is_refused_and_nothing_is_written() {
             ],
         ),
         (
+            "workspace update apply",
+            vec![
+                "workspace".into(),
+                "update".into(),
+                workspace.display().to_string(),
+                "--apply".into(),
+            ],
+        ),
+        (
+            "workspace update discard",
+            vec![
+                "workspace".into(),
+                "update".into(),
+                workspace.display().to_string(),
+                "--discard".into(),
+            ],
+        ),
+        (
             "workspace augment",
             vec![
                 "workspace".into(),
@@ -922,7 +998,7 @@ fn law_a_path_no_profile_owns_is_refused_and_nothing_is_written() {
                 "2030-01-01".into(),
             ],
         ),
-        ("share", vec!["share".into(), deck, "--zip".into()]),
+        ("share", vec!["share".into(), deck.clone(), "--zip".into()]),
         (
             "receive workspace",
             vec![
@@ -930,6 +1006,15 @@ fn law_a_path_no_profile_owns_is_refused_and_nothing_is_written() {
                 archive,
                 "--workspace".into(),
                 workspace.display().to_string(),
+            ],
+        ),
+        (
+            "reset orphans",
+            vec![
+                "reset".into(),
+                "--orphans".into(),
+                workspace.display().to_string(),
+                "--yes".into(),
             ],
         ),
     ];
@@ -950,6 +1035,92 @@ fn law_a_path_no_profile_owns_is_refused_and_nothing_is_written() {
             "{name} wrote outside its profile"
         );
     }
+    assert!(Path::new(&owned_movable).is_file());
+
+    let source_rows = [
+        vec!["deck", "source", "add", "deck-mathdeck", "source.txt"],
+        vec!["deck", "source", "remove", "deck-mathdeck", "source-dead"],
+        vec![
+            "deck",
+            "source",
+            "update",
+            "deck-mathdeck",
+            "source-dead",
+            "source.txt",
+        ],
+        vec![
+            "deck",
+            "source",
+            "bind",
+            "deck-mathdeck",
+            "source-dead",
+            "topic-dead",
+        ],
+        vec![
+            "deck",
+            "source",
+            "unbind",
+            "deck-mathdeck",
+            "source-dead",
+            "topic-dead",
+        ],
+        vec!["deck", "source", "root", "set", "deck-mathdeck", "src", "."],
+        vec!["deck", "source", "root", "unset", "deck-mathdeck", "src"],
+    ];
+    for args in source_rows {
+        let out = alix_in(outside.path(), home.path(), &args);
+        assert!(!out.status.success(), "{args:?} accepted an unowned cwd");
+        assert!(
+            stderr(&out).contains("is not inside any profile's decks root"),
+            "{args:?}: {}",
+            stderr(&out)
+        );
+    }
+
+    let trace_out = alix_in(
+        outside.path(),
+        home.path(),
+        &["deck", "generate", &source, "--trace"],
+    );
+    assert!(!trace_out.status.success());
+    assert!(
+        stderr(&trace_out).contains("is not inside any profile's decks root"),
+        "{}",
+        stderr(&trace_out)
+    );
+
+    let imported = raw_alix_env(
+        &["deck", "import", &tsv, "--output", "outside-cards"],
+        home.path(),
+        &[],
+    );
+    assert!(imported.status.success(), "{}", stderr(&imported));
+    assert!(owned.join("outside-cards.md").is_file());
+
+    let archive_deck = write(outside.path(), "archive-deck.md", VALID_DECK);
+    let accepted_archive = outside.path().join("archive-deck.zip");
+    alix::share::zip_to(Path::new(&archive_deck), &accepted_archive).unwrap();
+    let received = raw_alix_env(
+        &["receive", accepted_archive.to_str().unwrap()],
+        home.path(),
+        &[],
+    );
+    assert!(received.status.success(), "{}", stderr(&received));
+    assert!(owned.join("archive-deck.md").is_file());
+
+    let reports = home.path().join("reports");
+    let report = raw_alix_env(
+        &[
+            "bug-report",
+            "--out",
+            reports.to_str().unwrap(),
+            "--include-deck",
+            &deck,
+        ],
+        home.path(),
+        &[],
+    );
+    assert!(report.status.success(), "{}", stderr(&report));
 }
 
 #[test]
@@ -1054,11 +1225,14 @@ fn law_every_profile_flag_command_selects_the_requested_or_default_profile() {
         "y\n",
     )
     .unwrap();
-    for args in [
-        vec!["deck", "source", "list", "deck-profilex", "--profile", "x"],
-        vec!["deck", "source", "list", "deck-profiley"],
+    for (cwd, args) in [
+        (
+            &x_root,
+            vec!["deck", "source", "list", "deck-profilex", "--profile", "x"],
+        ),
+        (&y_root, vec!["deck", "source", "list", "deck-profiley"]),
     ] {
-        let out = raw_alix_env(&args, source_home.path(), &[]);
+        let out = alix_in(cwd, source_home.path(), &args);
         assert!(out.status.success(), "{args:?}: {}", stderr(&out));
     }
 
@@ -1094,6 +1268,245 @@ fn law_every_profile_flag_command_selects_the_requested_or_default_profile() {
         "Error: no default profile; set one with `alix profile default <name>`\n",
         stderr(&no_default)
     );
+}
+
+#[test]
+fn law_every_profile_flag_command_changes_only_requested_or_default_profile() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let home = TempDir::new().unwrap();
+    let x_root = home.path().join("x-root");
+    let y_root = home.path().join("y-root");
+    let source_x = home.path().join("outside-source-x");
+    let source_y = home.path().join("outside-source-y");
+    for source in [&source_x, &source_y] {
+        std::fs::create_dir_all(source).unwrap();
+        write(source, "notes.md", "source material\n");
+    }
+
+    let request = home.path().join("request.txt");
+    let plan = write(
+        home.path(),
+        "plan.txt",
+        "1. [deck] The facts\n   requires: none\n",
+    );
+    let generated = write(
+        home.path(),
+        "generated.txt",
+        "## Generated Q\nGenerated A\n",
+    );
+    let backend = home.path().join("fake-claude");
+    std::fs::write(
+        &backend,
+        format!(
+            "#!/bin/sh\ncat > {request}\nif grep -q 'Output a PLAN' {request}; then cat {plan}; else cat {generated}; fi\n",
+            request = request.display(),
+            plan = plan,
+            generated = generated,
+        ),
+    )
+    .unwrap();
+    std::fs::set_permissions(&backend, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let settings = format!(
+        "[ask]\ncommand = \"{}\"\ntimeout_secs = 10\n",
+        backend.display()
+    );
+    install_profile_fixture(home.path(), "x", &x_root, &settings);
+    install_profile_fixture(home.path(), "y", &y_root, &settings);
+    std::fs::write(test_config_dir(home.path()).join("profiles/default"), "y\n").unwrap();
+
+    for (args, name, root) in [
+        (vec!["config", "--profile", "x"], "x", &x_root),
+        (vec!["config"], "y", &y_root),
+    ] {
+        let out = raw_alix_env(&args, home.path(), &[]);
+        assert!(out.status.success(), "{args:?}: {}", stderr(&out));
+        assert!(
+            stdout(&out).contains(&format!("profile: {name}"))
+                && stdout(&out).contains(root.to_str().unwrap()),
+            "{args:?}: {}",
+            stdout(&out)
+        );
+    }
+
+    for (args, root) in [
+        (vec!["doctor", "--profile", "x"], &x_root),
+        (vec!["doctor"], &y_root),
+    ] {
+        let out = raw_alix_env(&args, home.path(), &[]);
+        assert!(out.status.success(), "{args:?}: {}", stderr(&out));
+        let text = format!("{}{}", stdout(&out), stderr(&out));
+        assert!(text.contains(root.to_str().unwrap()), "{args:?}: {text}");
+    }
+
+    let tsv = write(home.path(), "outside.tsv", "front\tback\n");
+    for (args, target, other) in [
+        (
+            vec![
+                "deck",
+                "import",
+                &tsv,
+                "--output",
+                "flagged",
+                "--profile",
+                "x",
+            ],
+            x_root.join("flagged.md"),
+            y_root.join("flagged.md"),
+        ),
+        (
+            vec!["deck", "import", &tsv, "--output", "defaulted"],
+            y_root.join("defaulted.md"),
+            x_root.join("defaulted.md"),
+        ),
+    ] {
+        let out = raw_alix_env(&args, home.path(), &[]);
+        assert!(out.status.success(), "{args:?}: {}", stderr(&out));
+        assert!(target.is_file() && !other.exists(), "{args:?}");
+    }
+
+    for (args, target, other) in [
+        (
+            vec![
+                "deck",
+                "generate",
+                "https://example.test/x",
+                "--output",
+                "flagged-generated",
+                "--profile",
+                "x",
+            ],
+            x_root.join("flagged-generated.md"),
+            y_root.join("flagged-generated.md"),
+        ),
+        (
+            vec![
+                "deck",
+                "generate",
+                "https://example.test/y",
+                "--output",
+                "default-generated",
+            ],
+            y_root.join("default-generated.md"),
+            x_root.join("default-generated.md"),
+        ),
+    ] {
+        let out = raw_alix_env(&args, home.path(), &[]);
+        assert!(out.status.success(), "{args:?}: {}", stderr(&out));
+        assert!(target.is_file() && !other.exists(), "{args:?}");
+    }
+
+    for (args, target, other) in [
+        (
+            vec![
+                "workspace",
+                "generate",
+                source_x.to_str().unwrap(),
+                "--profile",
+                "x",
+                "--yes",
+            ],
+            x_root.join("outside-source-x/alix.toml"),
+            y_root.join("outside-source-x/alix.toml"),
+        ),
+        (
+            vec!["workspace", "generate", source_y.to_str().unwrap(), "--yes"],
+            y_root.join("outside-source-y/alix.toml"),
+            x_root.join("outside-source-y/alix.toml"),
+        ),
+    ] {
+        let out = raw_alix_env(&args, home.path(), &[]);
+        assert!(out.status.success(), "{args:?}: {}", stderr(&out));
+        assert!(target.is_file(), "{args:?}: no {}", target.display());
+        assert!(!other.exists(), "{args:?}: wrote {}", other.display());
+    }
+
+    let archive_source_x = write(home.path(), "received-x.md", VALID_DECK);
+    let archive_source_y = write(
+        home.path(),
+        "received-y.md",
+        &VALID_DECK.replace("deck-mathdeck", "deck-received-y"),
+    );
+    let archive_x = home.path().join("received-x.zip");
+    let archive_y = home.path().join("received-y.zip");
+    alix::share::zip_to(Path::new(&archive_source_x), &archive_x).unwrap();
+    alix::share::zip_to(Path::new(&archive_source_y), &archive_y).unwrap();
+    for (args, target, other) in [
+        (
+            vec!["receive", archive_x.to_str().unwrap(), "--profile", "x"],
+            x_root.join("received-x.md"),
+            y_root.join("received-x.md"),
+        ),
+        (
+            vec!["receive", archive_y.to_str().unwrap()],
+            y_root.join("received-y.md"),
+            x_root.join("received-y.md"),
+        ),
+    ] {
+        let out = raw_alix_env(&args, home.path(), &[]);
+        assert!(out.status.success(), "{args:?}: {}", stderr(&out));
+        assert!(target.is_file() && !other.exists(), "{args:?}");
+    }
+
+    for (args, report_dir, selected, rejected) in [
+        (
+            vec!["bug-report", "--profile", "x"],
+            home.path().join("reports-x"),
+            "profiles/x.toml",
+            "profiles/y.toml",
+        ),
+        (
+            vec!["bug-report"],
+            home.path().join("reports-y"),
+            "profiles/y.toml",
+            "profiles/x.toml",
+        ),
+    ] {
+        let mut args = args;
+        args.extend(["--out", report_dir.to_str().unwrap()]);
+        let out = raw_alix_env(&args, home.path(), &[]);
+        assert!(out.status.success(), "{args:?}: {}", stderr(&out));
+        let archive = std::fs::read_dir(&report_dir)
+            .unwrap()
+            .next()
+            .unwrap()
+            .unwrap()
+            .path();
+        let mut zip = zip::ZipArchive::new(std::fs::File::open(archive).unwrap()).unwrap();
+        assert!(
+            zip.by_name(selected).is_ok(),
+            "{args:?}: missing {selected}"
+        );
+        assert!(
+            zip.by_name(rejected).is_err(),
+            "{args:?}: included {rejected}"
+        );
+    }
+
+    let x_deck = write(&x_root, "reset-x.md", VALID_DECK);
+    let y_deck = write(
+        &y_root,
+        "reset-y.md",
+        &VALID_DECK.replace("deck-mathdeck", "deck-profiley"),
+    );
+    for deck in [&x_deck, &y_deck] {
+        let parsed =
+            alix::parser::parse_str(deck, &std::fs::read_to_string(deck).unwrap()).unwrap();
+        let mut store = decks_store(&[deck]);
+        store.get_or_insert(&parsed[0].id().unwrap());
+        store.save().unwrap();
+    }
+    let flagged = raw_alix_env(
+        &["reset", "--all", "--yes", "--profile", "x"],
+        home.path(),
+        &[],
+    );
+    assert!(flagged.status.success(), "{}", stderr(&flagged));
+    assert_eq!(0, decks_store(&[&x_deck]).len());
+    assert_eq!(1, decks_store(&[&y_deck]).len());
+    let defaulted = raw_alix_env(&["reset", "--all", "--yes"], home.path(), &[]);
+    assert!(defaulted.status.success(), "{}", stderr(&defaulted));
+    assert_eq!(0, decks_store(&[&y_deck]).len());
 }
 
 #[test]
@@ -1273,13 +1686,50 @@ fn no_question_writes_to_stdout() {
     let captured = std::fs::read_to_string(capture).unwrap();
     assert!(captured.contains("profile: main"), "{captured}");
     assert!(
-        !captured.contains("wrote profile"),
+        !captured.contains("wrote profile")
+            && !captured.contains("Decks root")
+            && !captured.contains("created profile"),
         "the first-run question polluted command stdout: {captured}"
     );
     assert!(
         stdout(&out).contains("created profile `main`"),
         "the terminal should receive the first-run result: {}",
         stdout(&out)
+    );
+
+    let added_home = TempDir::new().unwrap();
+    let added = raw_alix_env(
+        &[
+            "profile",
+            "add",
+            "main",
+            "--decks-root",
+            decks_root.to_str().unwrap(),
+        ],
+        added_home.path(),
+        &[],
+    );
+    assert!(added.status.success(), "{}", stderr(&added));
+    let first_profile =
+        std::fs::read_to_string(test_config_dir(home.path()).join("profiles/main.toml")).unwrap();
+    let added_profile =
+        std::fs::read_to_string(test_config_dir(added_home.path()).join("profiles/main.toml"))
+            .unwrap();
+    let stable_lines = |text: &str| {
+        text.lines()
+            .filter(|line| !line.starts_with("token = "))
+            .collect::<Vec<_>>()
+            .join("\n")
+    };
+    assert_eq!(stable_lines(&added_profile), stable_lines(&first_profile));
+    assert_eq!(
+        "main\n",
+        std::fs::read_to_string(test_config_dir(home.path()).join("profiles/default")).unwrap()
+    );
+    assert_eq!(
+        "main\n",
+        std::fs::read_to_string(test_config_dir(added_home.path()).join("profiles/default"))
+            .unwrap()
     );
 }
 
@@ -1332,6 +1782,9 @@ fn a_launch_flag_on_another_command_is_refused_after_parsing() {
     for args in [
         &["--port", "9", "profile", "list"][..],
         &["--port", "9", "profile", "add", "x", "--decks-root", "."][..],
+        &["--port", "9", "profile", "rename", "x", "y"][..],
+        &["--port", "9", "profile", "remove", "x", "--yes"][..],
+        &["--port", "9", "profile", "default", "x"][..],
         &["--launch-all", "profile", "x"][..],
     ] {
         let out = raw_alix_env(args, home.path(), &[]);
@@ -1363,11 +1816,30 @@ fn launch_flags_take_effect_on_both_launch_forms() {
             "d.md",
             "---\nformat-version: 1\nid: deck-launchflags\n---\n## one\n1\n<!-- id: card-launchone -->\n\n## two\n2\n<!-- id: card-launchtwo -->\n",
         );
-        install_profile_fixture(home.path(), "main", &decks, "");
+        let configured_port = free_local_port();
+        let mut override_port = free_local_port();
+        while override_port == configured_port {
+            override_port = free_local_port();
+        }
+        install_profile_fixture(
+            home.path(),
+            "main",
+            &decks,
+            &format!("[serve]\nport = {configured_port}\n"),
+        );
 
         let mut command = Command::new(env!("CARGO_BIN_EXE_alix"));
+        let override_port_arg = override_port.to_string();
         command
-            .args(["--port", "0", "--local", "--session", "1", "--log", "http"])
+            .args([
+                "--port",
+                &override_port_arg,
+                "--local",
+                "--session",
+                "1",
+                "--log",
+                "http",
+            ])
             .env("HOME", home.path())
             .env("XDG_CONFIG_HOME", home.path())
             .env("XDG_DATA_HOME", home.path())
@@ -1378,8 +1850,23 @@ fn launch_flags_take_effect_on_both_launch_forms() {
             command.args(["profile", "main"]);
         }
         let mut child = RunningServer(command.spawn().expect("failed to spawn the alix server"));
-        let port = take_server_port(&mut child);
-        assert_ne!(0, port, "{form}");
+        let url = take_server_url(&mut child);
+        assert!(
+            url.starts_with("http://127.0.0.1:"),
+            "{form}: --local did not print a loopback address: {url}"
+        );
+        let port = url
+            .strip_prefix("http://127.0.0.1:")
+            .and_then(|rest| rest.split('/').next())
+            .and_then(|port| port.parse().ok())
+            .expect("the printed loopback URL carries a port");
+        assert_eq!(override_port, port, "{form}: --port was ignored");
+        #[cfg(target_os = "linux")]
+        assert_eq!(
+            "0100007F",
+            bound_ipv4_address(&child, port),
+            "{form}: --local did not bind the IPv4 loopback interface"
+        );
 
         let stderr = child.stderr.take().expect("stderr was piped");
         let (log_tx, log_rx) = std::sync::mpsc::channel();

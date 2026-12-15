@@ -1,7 +1,7 @@
 use std::{
     collections::BTreeSet,
     env, fs,
-    io::IsTerminal,
+    io::{BufRead, IsTerminal, Write},
     path::{Path, PathBuf},
     process::Command,
 };
@@ -39,19 +39,15 @@ pub(crate) fn run(cmd: ProfileCommand, launch: LaunchArgs) -> Result<()> {
 
 fn add(args: ProfileAddArgs) -> Result<()> {
     let interactive = std::io::stdin().is_terminal() && std::io::stderr().is_terminal();
-    if !interactive && (args.name.is_none() || args.decks_root.is_none()) {
-        bail!("a name and `--decks-root` are required when no terminal is attached");
-    }
     let mut input = std::io::BufReader::new(std::io::stdin().lock());
     let mut output = std::io::stderr().lock();
-    let name = match args.name {
-        Some(name) => name,
-        None => ask_profile_name(&mut input, &mut output)?,
-    };
-    let decks_root = match args.decks_root {
-        Some(root) => root,
-        None => ask_decks_root(&mut input, &mut output, None)?,
-    };
+    let (name, decks_root) = profile_add_identity(
+        args.name,
+        args.decks_root,
+        interactive,
+        &mut input,
+        &mut output,
+    )?;
     let config_folder = profiles_dir()?
         .parent()
         .context("cannot determine the alix config directory")?
@@ -63,6 +59,27 @@ fn add(args: ProfileAddArgs) -> Result<()> {
         println!("this profile launches on your LAN with a stable token; bookmark its printed URL");
     }
     Ok(())
+}
+
+fn profile_add_identity(
+    name: Option<String>,
+    decks_root: Option<PathBuf>,
+    interactive: bool,
+    input: &mut dyn BufRead,
+    output: &mut dyn Write,
+) -> Result<(String, PathBuf)> {
+    if !interactive && (name.is_none() || decks_root.is_none()) {
+        bail!("a name and `--decks-root` are required when no terminal is attached");
+    }
+    let name = match name {
+        Some(name) => name,
+        None => ask_profile_name(input, output)?,
+    };
+    let decks_root = match decks_root {
+        Some(root) => root,
+        None => ask_decks_root(input, output, None)?,
+    };
+    Ok((name, decks_root))
 }
 
 pub(crate) fn create_profile_in(
@@ -559,6 +576,47 @@ mod tests {
     use tempfile::TempDir;
 
     use super::*;
+
+    #[test]
+    fn profile_add_asks_exactly_for_the_missing_answers() {
+        let temp = TempDir::new().unwrap();
+        let root = temp.path().join("decks");
+
+        let mut output = Vec::new();
+        let answers = format!("study\n{}\n", root.display());
+        let result =
+            profile_add_identity(None, None, true, &mut answers.as_bytes(), &mut output).unwrap();
+        assert_eq!(("study".to_string(), root.clone()), result);
+        assert_eq!(
+            "Profile name: Decks root: ",
+            String::from_utf8(output).unwrap()
+        );
+
+        let mut output = Vec::new();
+        let answer = format!("{}\n", root.display());
+        let result = profile_add_identity(
+            Some("study".to_string()),
+            None,
+            true,
+            &mut answer.as_bytes(),
+            &mut output,
+        )
+        .unwrap();
+        assert_eq!(("study".to_string(), root.clone()), result);
+        assert_eq!("Decks root: ", String::from_utf8(output).unwrap());
+
+        let mut output = Vec::new();
+        let result = profile_add_identity(
+            None,
+            Some(root.clone()),
+            true,
+            &mut "study\n".as_bytes(),
+            &mut output,
+        )
+        .unwrap();
+        assert_eq!(("study".to_string(), root), result);
+        assert_eq!("Profile name: ", String::from_utf8(output).unwrap());
+    }
 
     #[test]
     fn config_path_is_name_dot_toml_under_the_dir() {
