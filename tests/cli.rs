@@ -444,6 +444,46 @@ fn profile_launch_reports_the_exact_missing_named_profile() {
 }
 
 #[test]
+fn config_lists_each_active_file_once_without_claiming_the_profile_uses_defaults() {
+    let home = TempDir::new().unwrap();
+    let decks = home.path().join("decks");
+    add_profile(home.path(), "main", &decks);
+    let config_dir = test_config_dir(home.path());
+    let shared = config_dir.join("config.toml");
+    let profile = config_dir.join("profiles/main.toml");
+    std::fs::write(&shared, "[review]\nretention = 0.8\n").unwrap();
+
+    let with_shared = raw_alix_env(&["config"], home.path(), &[]);
+    assert!(with_shared.status.success(), "stderr: {}", stderr(&with_shared));
+    let text = stdout(&with_shared);
+    assert_eq!(1, text.matches(shared.to_str().unwrap()).count(), "{text}");
+    assert_eq!(1, text.matches(profile.to_str().unwrap()).count(), "{text}");
+
+    std::fs::remove_file(&shared).unwrap();
+    let profile_only = raw_alix_env(&["config"], home.path(), &[]);
+    assert!(profile_only.status.success(), "stderr: {}", stderr(&profile_only));
+    let text = stdout(&profile_only);
+    assert!(!text.contains("no config file"), "{text}");
+    assert_eq!(1, text.matches(profile.to_str().unwrap()).count(), "{text}");
+}
+
+#[test]
+fn profile_list_marks_the_default() {
+    let home = TempDir::new().unwrap();
+    add_profile(home.path(), "main", &home.path().join("main-decks"));
+    add_profile(home.path(), "other", &home.path().join("other-decks"));
+
+    let out = raw_alix_env(&["profile", "list"], home.path(), &[]);
+
+    assert!(out.status.success(), "stderr: {}", stderr(&out));
+    let text = stdout(&out);
+    let main = text.lines().find(|line| line.contains("main")).unwrap();
+    let other = text.lines().find(|line| line.contains("other")).unwrap();
+    assert!(main.starts_with("* "), "default row is not marked: {text}");
+    assert!(other.starts_with("  "), "non-default row is marked: {text}");
+}
+
+#[test]
 fn removed_forms_fail_in_the_parser_without_a_hint() {
     let home = TempDir::new().unwrap();
     let folder = home.path().join("folder");

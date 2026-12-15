@@ -1927,7 +1927,9 @@ pub(crate) fn doctor_cmd(
         }
     }
     let mut findings = vec![config_finding];
-    let instance = selection.map_or("default", |selection| selection.name.as_str());
+    let instance = selection
+        .map(|selection| selection.name.as_str())
+        .context("cannot determine the profile name")?;
     findings.push(doctor::check_log(alix::log::log_path(instance)));
     let (decks_root, store_path) = match &args.dir {
         Some(path) => (path.clone(), workspace::root_store_path(path)),

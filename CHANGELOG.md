@@ -13,7 +13,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Alix now launches only named profiles. `alix profile add` records an
   absolute decks root, port, audience, and token; bare `alix` launches the
   default profile, and `alix profile <name>` launches a named one. The old
-  positional decks root, `--config`, and `--lan` launch forms were removed.
+  positional decks root, `--config`, `--lan`, `--decks`, and `--adult` forms
+  were removed; `--decks-root` names the replacement add option and
+  `--profile` selects a profile on commands that support explicit selection.
+  The profile key is now `decks_root` rather than `decks_dir`, and path
+  commands refuse a target that no profile's decks root owns.
   Servers bind to the LAN by default; `--local` opts into loopback-only use.
 
 - Configuration is split between shared `config.toml` settings and each

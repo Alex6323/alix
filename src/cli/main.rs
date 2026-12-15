@@ -113,7 +113,7 @@ enum Command {
     Share(ShareArgs),
     /// Receive a shared deck, folder, or workspace: by wormhole code, or from a .zip.
     ///
-    /// A received deck lands in the decks directory (or `--workspace <dir>`);
+    /// A received deck lands in the decks root (or `--workspace <dir>`);
     /// a received folder lands beside your other decks under its own name.
     /// Leaked personal files are stripped either way.
     Receive(ReceiveArgs),
@@ -411,7 +411,7 @@ struct ReceiveArgs {
     #[arg(value_name = "CODE|ZIP")]
     code: String,
 
-    /// Put a received DECK into this workspace instead of the decks directory.
+    /// Put a received DECK into this workspace instead of the decks root.
     #[arg(long)]
     workspace: Option<PathBuf>,
 
@@ -513,7 +513,7 @@ struct GenerateWorkspaceArgs {
     source: String,
 
     /// Where to build the workspace (default: a folder named after the
-    /// source, under the decks dir). It is created if it does not exist.
+    /// source, under the decks root). It is created if it does not exist.
     #[arg(long, value_name = "DIR")]
     into: Option<PathBuf>,
 
@@ -674,11 +674,11 @@ struct ImportArgs {
     file: PathBuf,
 
     /// Output deck name (default: a slug from the file name). Written into the
-    /// decks directory; a `.md` extension is added if missing.
+    /// decks root; a `.md` extension is added if missing.
     #[arg(short, long)]
     output: Option<String>,
 
-    /// The workspace folder to import the deck into (default: the decks dir).
+    /// The workspace folder to import the deck into (default: the decks root).
     #[arg(long)]
     workspace: Option<PathBuf>,
 
@@ -723,7 +723,7 @@ struct ResetArgs {
     /// scanned decks (a stripped `<!-- id: -->` comment, a hand-deleted deck, a
     /// double-mint). Orphans are never auto-pruned (they are evidence), so this
     /// is the explicit opt-in. Scopes to a named folder/workspace, else the
-    /// decks-dir root store.
+    /// decks root's store.
     #[arg(long, conflicts_with_all = ["card", "all"])]
     orphans: bool,
 
@@ -941,14 +941,13 @@ fn deck_generate_path(args: &GenerateDeckArgs) -> Result<Option<PathBuf>> {
 }
 
 fn doctor_command(args: DoctorArgs) -> Result<()> {
-    let deck_file = args.dir.as_deref().is_some_and(Path::is_file);
-    if deck_file {
+    if let Some(path) = args.dir.as_deref().filter(|path| path.is_file()) {
         let folder = config_folder()?;
-        let selection = match config::owning_profile_in(&folder, args.dir.as_deref().unwrap())? {
+        let selection = match config::owning_profile_in(&folder, path)? {
             Some(_) => Some(config::select_profile_in(
                 &folder,
                 args.profile.as_deref(),
-                Some(args.dir.as_deref().unwrap()),
+                Some(path),
             )?),
             None if args.profile.is_some() => Some(config::select_profile_in(
                 &folder,
@@ -987,15 +986,6 @@ fn config_cmd(args: ConfigArgs, selection: Option<&config::ProfileSelection>) ->
         return Ok(());
     }
 
-    if path.exists() {
-        println!("config file: {}", path.display());
-    } else {
-        println!(
-            "no config file at {}, using defaults; create one with \
-             `alix config --init`",
-            path.display()
-        );
-    }
     let selection = selection.context("a profile is required")?;
     println!("profile: {}", selection.name);
     for path in &selection.config_files {

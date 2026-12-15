@@ -86,7 +86,7 @@ pub(crate) fn receive_cmd(args: ReceiveArgs, selection: &ProfileSelection) -> Re
     if got.is_dir() && !alix::share::is_deck_bundle(&got) {
         if args.workspace.is_some() {
             bail!(
-                "--workspace places a received deck; a folder lands under the decks dir as `{name}`"
+                "--workspace places a received deck; a folder lands under the decks root as `{name}`"
             );
         }
         let removed = alix::share::sanitize_received(&got)?;

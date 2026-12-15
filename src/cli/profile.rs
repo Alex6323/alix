@@ -170,6 +170,17 @@ fn list() -> Result<()> {
         println!("no profiles yet; create one with `alix profile add <name>`");
         return Ok(());
     }
+    let marker = default_marker_in(&dir);
+    let default = if marker.exists() {
+        Some(
+            fs::read_to_string(&marker)
+                .with_context(|| format!("cannot read {}", marker.display()))?
+                .trim()
+                .to_string(),
+        )
+    } else {
+        None
+    };
 
     let name_width = rows
         .iter()
@@ -184,7 +195,7 @@ fn list() -> Result<()> {
         .unwrap_or_default()
         .max("decks".len());
     println!(
-        "{:<name_width$}  {:<6}  {:>5}  {:<decks_width$}  config",
+        "  {:<name_width$}  {:<6}  {:>5}  {:<decks_width$}  config",
         "name", "flavor", "port", "decks"
     );
     for row in rows {
@@ -192,8 +203,13 @@ fn list() -> Result<()> {
             Audience::Adult => "adult",
             Audience::Kids => "kids",
         };
+        let mark = if default.as_deref() == Some(row.name.as_str()) {
+            '*'
+        } else {
+            ' '
+        };
         println!(
-            "{:<name_width$}  {audience:<6}  {:>5}  {:<decks_width$}  {}",
+            "{mark} {:<name_width$}  {audience:<6}  {:>5}  {:<decks_width$}  {}",
             row.name,
             row.port,
             row.decks.display().to_string(),

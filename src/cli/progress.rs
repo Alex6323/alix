@@ -198,11 +198,9 @@ fn select_reset_ids(cards: &[Card], card: Option<&str>) -> Vec<(String, String)>
 }
 
 pub(crate) fn reset(args: ResetArgs, selection: &ProfileSelection) -> Result<()> {
-    let config = &selection.config;
-
     // `--orphans` is explicit opt-in only, never folded into a plain reset.
     if args.orphans {
-        return reset_orphans(&args, config, &selection.decks_root);
+        return reset_orphans(&args, &selection.decks_root);
     }
     if args.exam {
         return reset_exam(&args, &selection.decks_root);
@@ -423,7 +421,7 @@ fn reset_exam(args: &ResetArgs, decks_root: &Path) -> Result<()> {
     Ok(())
 }
 
-fn reset_orphans(args: &ResetArgs, _config: &Config, decks_root: &Path) -> Result<()> {
+fn reset_orphans(args: &ResetArgs, decks_root: &Path) -> Result<()> {
     let folder_scope = |dir: &Path| -> Result<(Vec<PathBuf>, PathBuf)> {
         let store = workspace::root_store_path(dir);
         let found = workspace::classify_deck_files(dir)
