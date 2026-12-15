@@ -377,6 +377,31 @@ fn stderr(out: &Output) -> String {
     String::from_utf8_lossy(&out.stderr).into_owned()
 }
 
+fn tree_bytes(root: &Path) -> std::collections::BTreeMap<PathBuf, Vec<u8>> {
+    fn walk(root: &Path, dir: &Path, files: &mut std::collections::BTreeMap<PathBuf, Vec<u8>>) {
+        let Ok(entries) = std::fs::read_dir(dir) else {
+            return;
+        };
+        let mut entries = entries.flatten().collect::<Vec<_>>();
+        entries.sort_by_key(std::fs::DirEntry::file_name);
+        for entry in entries {
+            let path = entry.path();
+            if path.is_dir() {
+                walk(root, &path, files);
+            } else if path.is_file() {
+                files.insert(
+                    path.strip_prefix(root).unwrap().to_path_buf(),
+                    std::fs::read(path).unwrap(),
+                );
+            }
+        }
+    }
+
+    let mut files = std::collections::BTreeMap::new();
+    walk(root, root, &mut files);
+    files
+}
+
 const VALID_DECK: &str = "---\nformat-version: 1\nid: \"deck-mathdeck\"\n---\n## What is 2 + 2?\n4\n<!-- id: card-math1 -->\n";
 
 #[test]
@@ -582,6 +607,14 @@ fn removed_forms_fail_in_the_parser_without_a_hint() {
         let args = row.iter().map(String::as_str).collect::<Vec<_>>();
         let out = raw_alix_env(&args, home.path(), &[]);
         assert!(!out.status.success(), "accepted removed form {row:?}");
+        assert_eq!(Some(2), out.status.code(), "{row:?}: {}", stderr(&out));
+        assert!(
+            stderr(&out).contains("Usage:")
+                || stderr(&out).contains("unexpected argument")
+                || stderr(&out).contains("unrecognized subcommand"),
+            "removed form {row:?} did not get clap's own error: {}",
+            stderr(&out)
+        );
         assert!(
             !stderr(&out).contains("did you mean"),
             "removed form {row:?} got a hint: {}",
@@ -624,6 +657,473 @@ fn no_profile_and_no_terminal_names_profile_add_and_creates_nothing() {
         );
     }
     assert!(!test_config_dir(home.path()).join("profiles").exists());
+
+    let outside = TempDir::new().unwrap();
+    let deck = write(outside.path(), "outside.md", VALID_DECK);
+    let doctor = raw_alix_env(&["doctor", &deck], home.path(), &[]);
+    assert!(doctor.status.success(), "stderr: {}", stderr(&doctor));
+    assert!(!test_config_dir(home.path()).join("profiles").exists());
+}
+
+#[test]
+fn law_a_path_no_profile_owns_is_refused_and_nothing_is_written() {
+    let home = TempDir::new().unwrap();
+    let owned = home.path().join("owned");
+    let owned_workspace = owned.join("workspace");
+    std::fs::create_dir_all(owned_workspace.join("decks")).unwrap();
+    std::fs::write(owned_workspace.join("alix.toml"), "").unwrap();
+    add_profile(home.path(), "main", &owned);
+
+    let outside = TempDir::new().unwrap();
+    let workspace = outside.path().join("workspace");
+    std::fs::create_dir_all(workspace.join("decks")).unwrap();
+    std::fs::write(workspace.join("alix.toml"), "").unwrap();
+    let deck = write(&workspace.join("decks"), "d.md", VALID_DECK);
+    let trace = write(
+        outside.path(),
+        "trace.md",
+        "---\ntrace: source.txt\n---\n## q\na\n",
+    );
+    let tsv = write(outside.path(), "cards.tsv", "front\tback\n");
+    let archive = write(outside.path(), "received.zip", "not a zip\n");
+    let source = write(outside.path(), "source.txt", "source\n");
+    let fresh = outside.path().join("fresh-workspace");
+
+    let rows = vec![
+        ("stats", vec!["stats".into(), deck.clone()]),
+        ("list", vec!["list".into(), deck.clone()]),
+        ("reset", vec!["reset".into(), deck.clone(), "--yes".into()]),
+        (
+            "doctor folder",
+            vec!["doctor".into(), workspace.display().to_string()],
+        ),
+        (
+            "deck init",
+            vec!["deck".into(), "init".into(), deck.clone()],
+        ),
+        (
+            "deck augment",
+            vec![
+                "deck".into(),
+                "augment".into(),
+                deck.clone(),
+                "--target".into(),
+                "choices".into(),
+            ],
+        ),
+        (
+            "deck copy source",
+            vec![
+                "deck".into(),
+                "copy".into(),
+                deck.clone(),
+                owned_workspace.display().to_string(),
+            ],
+        ),
+        (
+            "deck move source",
+            vec![
+                "deck".into(),
+                "move".into(),
+                deck.clone(),
+                owned_workspace.display().to_string(),
+                "--yes".into(),
+            ],
+        ),
+        (
+            "deck remove",
+            vec!["deck".into(), "remove".into(), deck.clone(), "--yes".into()],
+        ),
+        (
+            "deck restore",
+            vec!["deck".into(), "restore".into(), deck.clone()],
+        ),
+        (
+            "deck source",
+            vec!["deck".into(), "source".into(), "list".into(), deck.clone()],
+        ),
+        (
+            "trace rebuild",
+            vec!["deck".into(), "generate".into(), trace],
+        ),
+        (
+            "deck generate into",
+            vec![
+                "deck".into(),
+                "generate".into(),
+                source.clone(),
+                "--into".into(),
+                workspace.display().to_string(),
+            ],
+        ),
+        (
+            "deck import workspace",
+            vec![
+                "deck".into(),
+                "import".into(),
+                tsv,
+                "--workspace".into(),
+                workspace.display().to_string(),
+            ],
+        ),
+        (
+            "workspace generate into",
+            vec![
+                "workspace".into(),
+                "generate".into(),
+                outside.path().display().to_string(),
+                "--into".into(),
+                workspace.display().to_string(),
+            ],
+        ),
+        (
+            "workspace init",
+            vec![
+                "workspace".into(),
+                "init".into(),
+                fresh.display().to_string(),
+            ],
+        ),
+        (
+            "workspace update",
+            vec![
+                "workspace".into(),
+                "update".into(),
+                workspace.display().to_string(),
+            ],
+        ),
+        (
+            "workspace augment",
+            vec![
+                "workspace".into(),
+                "augment".into(),
+                workspace.display().to_string(),
+                "--target".into(),
+                "choices".into(),
+            ],
+        ),
+        (
+            "workspace deadline",
+            vec![
+                "workspace".into(),
+                "deadline".into(),
+                workspace.display().to_string(),
+                "2030-01-01".into(),
+            ],
+        ),
+        ("share", vec!["share".into(), deck, "--zip".into()]),
+        (
+            "receive workspace",
+            vec![
+                "receive".into(),
+                archive,
+                "--workspace".into(),
+                workspace.display().to_string(),
+            ],
+        ),
+    ];
+
+    let before = tree_bytes(outside.path());
+    for (name, args) in rows {
+        let args = args.iter().map(String::as_str).collect::<Vec<_>>();
+        let out = raw_alix_env(&args, home.path(), &[]);
+        assert!(!out.status.success(), "{name} accepted an unowned path");
+        assert!(
+            stderr(&out).contains("is not inside any profile's decks root"),
+            "{name}: {}",
+            stderr(&out)
+        );
+        assert_eq!(
+            before,
+            tree_bytes(outside.path()),
+            "{name} wrote outside its profile"
+        );
+    }
+}
+
+#[test]
+fn law_every_profile_flag_command_selects_the_requested_or_default_profile() {
+    let home = TempDir::new().unwrap();
+    let x_root = home.path().join("x-root");
+    let y_root = home.path().join("y-root");
+    add_profile(home.path(), "x", &x_root);
+    add_profile(home.path(), "y", &y_root);
+    let profiles = test_config_dir(home.path()).join("profiles");
+    std::fs::write(profiles.join("default"), "y\n").unwrap();
+    std::fs::write(
+        profiles.join("x.toml"),
+        format!("decks_root = {:?}\nprofile_marker_x = true\n", x_root),
+    )
+    .unwrap();
+    std::fs::write(
+        profiles.join("y.toml"),
+        format!("decks_root = {:?}\nprofile_marker_y = true\n", y_root),
+    )
+    .unwrap();
+    let source = home.path().join("source");
+    std::fs::create_dir_all(&source).unwrap();
+    let tsv = write(home.path(), "cards.tsv", "front\tback\n");
+
+    let rows = vec![
+        (
+            vec!["reset", "--all", "--profile", "x"],
+            vec!["reset", "--all"],
+        ),
+        (
+            vec!["deck", "generate", "input", "--profile", "x"],
+            vec!["deck", "generate", "input"],
+        ),
+        (
+            vec!["deck", "import", &tsv, "--profile", "x"],
+            vec!["deck", "import", &tsv],
+        ),
+        (
+            vec![
+                "workspace",
+                "generate",
+                source.to_str().unwrap(),
+                "--profile",
+                "x",
+            ],
+            vec!["workspace", "generate", source.to_str().unwrap()],
+        ),
+        (
+            vec!["receive", "missing.zip", "--profile", "x"],
+            vec!["receive", "missing.zip"],
+        ),
+        (vec!["bug-report", "--profile", "x"], vec!["bug-report"]),
+        (vec!["config", "--profile", "x"], vec!["config"]),
+    ];
+
+    for (flagged, defaulted) in rows {
+        for (args, expected) in [(flagged, "x.toml"), (defaulted, "y.toml")] {
+            let out = raw_alix_env(&args, home.path(), &[]);
+            assert!(
+                !out.status.success(),
+                "{args:?} ignored its invalid profile"
+            );
+            assert!(
+                stderr(&out).contains(expected),
+                "{args:?} did not select {expected}: {}",
+                stderr(&out)
+            );
+        }
+    }
+
+    for (args, expected) in [
+        (vec!["doctor", "--profile", "x"], "x.toml"),
+        (vec!["doctor"], "y.toml"),
+    ] {
+        let out = raw_alix_env(&args, home.path(), &[]);
+        let text = format!("{}{}", stdout(&out), stderr(&out));
+        assert!(
+            text.contains(expected),
+            "{args:?} did not diagnose {expected}: {text}"
+        );
+    }
+
+    let source_home = TempDir::new().unwrap();
+    let x_root = source_home.path().join("x-root");
+    let y_root = source_home.path().join("y-root");
+    for (name, root, id) in [
+        ("x", &x_root, "deck-profilex"),
+        ("y", &y_root, "deck-profiley"),
+    ] {
+        std::fs::create_dir_all(root.join("workspace/decks")).unwrap();
+        std::fs::write(root.join("workspace/alix.toml"), "").unwrap();
+        std::fs::write(
+            root.join("workspace/decks/d.md"),
+            format!("---\nid: {id}\n---\n## q\na\n"),
+        )
+        .unwrap();
+        add_profile(source_home.path(), name, root);
+    }
+    std::fs::write(
+        test_config_dir(source_home.path()).join("profiles/default"),
+        "y\n",
+    )
+    .unwrap();
+    for args in [
+        vec!["deck", "source", "list", "deck-profilex", "--profile", "x"],
+        vec!["deck", "source", "list", "deck-profiley"],
+    ] {
+        let out = raw_alix_env(&args, source_home.path(), &[]);
+        assert!(out.status.success(), "{args:?}: {}", stderr(&out));
+    }
+
+    let x_deck = x_root.join("workspace/decks/d.md");
+    let wrong_owner = raw_alix_env(
+        &[
+            "deck",
+            "source",
+            "list",
+            x_deck.to_str().unwrap(),
+            "--profile",
+            "y",
+        ],
+        source_home.path(),
+        &[],
+    );
+    assert!(!wrong_owner.status.success());
+    assert!(
+        stderr(&wrong_owner).contains("belongs to profile `x`"),
+        "{}",
+        stderr(&wrong_owner)
+    );
+
+    std::fs::remove_file(
+        test_config_dir(source_home.path())
+            .join("profiles")
+            .join("default"),
+    )
+    .unwrap();
+    let no_default = raw_alix_env(&["config"], source_home.path(), &[]);
+    assert!(!no_default.status.success());
+    assert_eq!(
+        "Error: no default profile; set one with `alix profile default <name>`\n",
+        stderr(&no_default)
+    );
+}
+
+#[test]
+fn a_profile_file_that_does_not_load_fails_a_path_command() {
+    let home = TempDir::new().unwrap();
+    let main_root = home.path().join("main-root");
+    let other_root = home.path().join("other-root");
+    add_profile(home.path(), "main", &main_root);
+    add_profile(home.path(), "other", &other_root);
+    let deck = write(&main_root, "d.md", VALID_DECK);
+    let other_file = test_config_dir(home.path()).join("profiles/other.toml");
+    std::fs::write(
+        &other_file,
+        format!("decks_root = {:?}\n[log]\nmax_bytes = 0\n", other_root),
+    )
+    .unwrap();
+
+    let out = raw_alix_env(&["stats", &deck], home.path(), &[]);
+
+    assert!(!out.status.success());
+    assert!(
+        stderr(&out).contains(other_file.to_str().unwrap()),
+        "{}",
+        stderr(&out)
+    );
+}
+
+#[test]
+fn two_overlapping_roots_fail_naming_both() {
+    let home = TempDir::new().unwrap();
+    let root = home.path().join("root");
+    add_profile(home.path(), "main", &root);
+    add_profile(home.path(), "other", &home.path().join("other-root"));
+    let deck = write(&root, "d.md", VALID_DECK);
+    std::fs::write(
+        test_config_dir(home.path()).join("profiles/other.toml"),
+        format!("decks_root = {:?}\n", root),
+    )
+    .unwrap();
+
+    let out = raw_alix_env(&["stats", &deck], home.path(), &[]);
+
+    assert!(!out.status.success());
+    let error = stderr(&out);
+    assert!(
+        error.contains("overlapping profiles")
+            && error.contains("`main`")
+            && error.contains("`other`"),
+        "{error}"
+    );
+}
+
+#[test]
+fn deck_copy_and_move_cross_two_profiles_but_not_the_outside() {
+    let home = TempDir::new().unwrap();
+    let a_root = home.path().join("a-root");
+    let b_root = home.path().join("b-root");
+    add_profile(home.path(), "a", &a_root);
+    add_profile(home.path(), "b", &b_root);
+
+    let a_workspace = a_root.join("workspace");
+    let b_workspace = b_root.join("workspace");
+    for workspace in [&a_workspace, &b_workspace] {
+        std::fs::create_dir_all(workspace.join("decks")).unwrap();
+        std::fs::write(workspace.join("alix.toml"), "").unwrap();
+    }
+    let copied = write(
+        &a_workspace.join("decks"),
+        "copied.md",
+        "---\nformat-version: 1\nid: deck-crosscopy\n---\n## q\na\n<!-- id: card-crosscopy -->\n",
+    );
+    let moved = write(
+        &a_workspace.join("decks"),
+        "moved.md",
+        "---\nformat-version: 1\nid: deck-crossmove\n---\n## q\na\n<!-- id: card-crossmove -->\n",
+    );
+
+    let copy = raw_alix_env(
+        &["deck", "copy", &copied, b_workspace.to_str().unwrap()],
+        home.path(),
+        &[],
+    );
+    assert!(copy.status.success(), "{}", stderr(&copy));
+    assert!(Path::new(&copied).is_file());
+    assert!(b_workspace.join("decks/copied.md").is_file());
+
+    let move_out = raw_alix_env(
+        &[
+            "deck",
+            "move",
+            &moved,
+            b_workspace.to_str().unwrap(),
+            "--yes",
+        ],
+        home.path(),
+        &[],
+    );
+    assert!(move_out.status.success(), "{}", stderr(&move_out));
+    assert!(!Path::new(&moved).exists());
+    assert!(b_workspace.join("decks/moved.md").is_file());
+
+    let outside = TempDir::new().unwrap();
+    let outside_workspace = outside.path().join("workspace");
+    std::fs::create_dir_all(outside_workspace.join("decks")).unwrap();
+    std::fs::write(outside_workspace.join("alix.toml"), "").unwrap();
+    let outside_deck = write(&outside_workspace.join("decks"), "outside.md", VALID_DECK);
+    let outside_source = raw_alix_env(
+        &["deck", "copy", &outside_deck, b_workspace.to_str().unwrap()],
+        home.path(),
+        &[],
+    );
+    assert!(!outside_source.status.success());
+    assert!(
+        stderr(&outside_source).contains("is not inside any profile's decks root"),
+        "{}",
+        stderr(&outside_source)
+    );
+    assert!(!b_workspace.join("decks/outside.md").exists());
+
+    let owned_deck = write(
+        &a_workspace.join("decks"),
+        "owned.md",
+        "---\nformat-version: 1\nid: deck-ownedcopy\n---\n## q\na\n<!-- id: card-ownedcopy -->\n",
+    );
+    let outside_destination = raw_alix_env(
+        &[
+            "deck",
+            "copy",
+            &owned_deck,
+            outside_workspace.to_str().unwrap(),
+        ],
+        home.path(),
+        &[],
+    );
+    assert!(!outside_destination.status.success());
+    assert!(
+        stderr(&outside_destination).contains("is not inside any profile's decks root"),
+        "{}",
+        stderr(&outside_destination)
+    );
+    assert!(!outside_workspace.join("decks/owned.md").exists());
 }
 
 #[cfg(target_os = "linux")]
@@ -735,6 +1235,62 @@ fn a_launch_flag_on_another_command_is_refused_after_parsing() {
             "{args:?}: {}",
             stderr(&out)
         );
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn launch_flags_take_effect_on_both_launch_forms() {
+    use std::io::Read;
+
+    for form in ["bare", "named"] {
+        let home = TempDir::new().unwrap();
+        let decks = home.path().join("decks");
+        std::fs::create_dir_all(&decks).unwrap();
+        write(
+            &decks,
+            "d.md",
+            "---\nformat-version: 1\nid: deck-launchflags\n---\n## one\n1\n<!-- id: card-launchone -->\n\n## two\n2\n<!-- id: card-launchtwo -->\n",
+        );
+        install_profile_fixture(home.path(), "main", &decks, "");
+
+        let mut command = Command::new(env!("CARGO_BIN_EXE_alix"));
+        command
+            .args(["--port", "0", "--local", "--session", "1", "--log", "http"])
+            .env("HOME", home.path())
+            .env("XDG_CONFIG_HOME", home.path())
+            .env("XDG_DATA_HOME", home.path())
+            .env("XDG_STATE_HOME", home.path())
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::piped());
+        if form == "named" {
+            command.args(["profile", "main"]);
+        }
+        let mut child = RunningServer(command.spawn().expect("failed to spawn the alix server"));
+        let port = take_server_port(&mut child);
+        assert_ne!(0, port, "{form}");
+
+        let response = server_request(port, "POST", "/api/select", r#"{"deck":"d.md"}"#);
+        let body = response
+            .split(|byte| *byte == b'\n')
+            .skip_while(|line| *line != b"\r")
+            .nth(1)
+            .expect("HTTP response has a body");
+        let json: serde_json::Value = serde_json::from_slice(body).unwrap_or_else(|error| {
+            panic!("{form}: cannot parse response body: {error}: {response:?}")
+        });
+        assert_eq!(1, json["initial"], "{form}: {json}");
+
+        child.kill().expect("failed to stop the server");
+        let _ = child.wait();
+        let mut log = String::new();
+        child
+            .stderr
+            .take()
+            .unwrap()
+            .read_to_string(&mut log)
+            .unwrap();
+        assert!(log.contains("target=http"), "{form}: {log}");
     }
 }
 
@@ -4481,9 +5037,10 @@ fn bug_report_include_deck_adds_exactly_the_requested_deck_verbatim() {
     let home = TempDir::new().unwrap();
     let decks = home.path().join("decks");
     let reports = home.path().join("reports");
+    let outside = TempDir::new().unwrap();
     std::fs::create_dir_all(&decks).unwrap();
     add_profile(home.path(), "main", &decks);
-    let requested = decks.join("requested-private-name.md");
+    let requested = outside.path().join("requested-private-name.md");
     let requested_bytes = b"---\nformat-version: 1\nid: deck-requested123\n---\n## requested-front\nrequested-back\n> [!NOTE]\n> requested-authored-note\n<!-- id: card-requested123 -->\n";
     std::fs::write(&requested, requested_bytes).unwrap();
     std::fs::write(
@@ -4492,7 +5049,7 @@ fn bug_report_include_deck_adds_exactly_the_requested_deck_verbatim() {
     )
     .unwrap();
     std::fs::write(
-        decks.join("requested-private-name.local.md"),
+        outside.path().join("requested-private-name.local.md"),
         "personal-sidecar-sentinel",
     )
     .unwrap();
@@ -4584,7 +5141,7 @@ fn bug_report_include_deck_can_never_attach_a_personal_sidecar() {
 }
 
 #[test]
-fn bug_report_writes_a_local_archive_from_the_configured_decks() {
+fn a_bug_report_holds_both_config_files() {
     let home = TempDir::new().unwrap();
     let decks = home.path().join("decks");
     let reports = home.path().join("reports");
@@ -8056,12 +8613,14 @@ fn doctor_shows_what_a_member_deck_inherits_from_its_workspace() {
 #[test]
 fn deck_import_writes_a_deck_from_tsv() {
     let dir = TempDir::new().unwrap();
+    let decks = dir.path().join("decks");
+    std::fs::create_dir(&decks).unwrap();
     let tsv = write(
         dir.path(),
         "cards.tsv",
         "Capital of Japan?\tTokyo\nCapital of Italy?\tRome\n",
     );
-    let out = alix_for(dir.path(), &["deck", "import", &tsv, "--output", "geo"]);
+    let out = alix_for(&decks, &["deck", "import", &tsv, "--output", "geo"]);
     assert!(out.status.success(), "stderr: {}", stderr(&out));
     assert!(
         stdout(&out).contains("Imported 2 cards into"),

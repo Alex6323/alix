@@ -2332,26 +2332,61 @@ mod tests {
     #[test]
     fn ownership_holds_through_symbolic_links_and_missing_descendants() {
         let dir = tempfile::tempdir().unwrap();
-        let real = dir.path().join("real");
-        let alias = dir.path().join("alias");
-        std::fs::create_dir_all(&real).unwrap();
-        #[cfg(unix)]
-        std::os::unix::fs::symlink(&real, &alias).unwrap();
-        #[cfg(windows)]
-        if let Err(error) = std::os::windows::fs::symlink_dir(&real, &alias) {
-            if error.kind() == std::io::ErrorKind::PermissionDenied {
-                // Windows runners without Developer Mode or elevation cannot
-                // create the directory link this ownership law exercises.
-                return;
+        fn link_dir(target: &Path, link: &Path) -> bool {
+            #[cfg(unix)]
+            {
+                std::os::unix::fs::symlink(target, link).unwrap();
+                true
             }
-            panic!("cannot create test directory symlink: {error}");
+            #[cfg(windows)]
+            {
+                if let Err(error) = std::os::windows::fs::symlink_dir(target, link) {
+                    if error.kind() == std::io::ErrorKind::PermissionDenied {
+                        // Windows runners without Developer Mode or elevation
+                        // cannot create the links this ownership law exercises.
+                        return false;
+                    }
+                    panic!("cannot create test directory symlink: {error}");
+                }
+                true
+            }
         }
-        write_profile_fixture(dir.path(), None, "main", &profile_text(&alias, None));
 
-        assert_eq!(
-            Some("main".to_string()),
-            owning_profile_in(dir.path(), &real.join("new/child/deck.md")).unwrap()
+        let real_parent = dir.path().join("real-parent");
+        let linked_parent = dir.path().join("linked-parent");
+        std::fs::create_dir_all(real_parent.join("decks/workspace")).unwrap();
+        if !link_dir(&real_parent, &linked_parent) {
+            return;
+        }
+        write_profile_fixture(
+            dir.path(),
+            None,
+            "parent",
+            &profile_text(&linked_parent.join("decks"), None),
         );
+
+        let root = dir.path().join("root");
+        let workspace = root.join("workspace");
+        let linked_workspace = dir.path().join("linked-workspace");
+        std::fs::create_dir_all(&workspace).unwrap();
+        if !link_dir(&workspace, &linked_workspace) {
+            return;
+        }
+        write_profile_fixture(dir.path(), None, "workspace", &profile_text(&root, None));
+
+        for (expected, path) in [
+            ("parent", linked_parent.join("decks/workspace/new/deck.md")),
+            ("parent", real_parent.join("decks/workspace/new/deck.md")),
+            ("workspace", workspace.join("new/deck.md")),
+            ("workspace", linked_workspace.join("new/deck.md")),
+        ] {
+            assert_eq!(
+                Some(expected.to_string()),
+                owning_profile_in(dir.path(), &path).unwrap(),
+                "{}",
+                path.display()
+            );
+        }
     }
 
     #[test]

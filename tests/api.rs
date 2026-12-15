@@ -891,25 +891,35 @@ fn with_empty_path<R>(dir: &Path, f: impl FnOnce() -> R) -> R {
 }
 
 #[test]
-fn get_api_version_returns_200_json_with_a_version_field() {
-    let (base, _guard) = spawn_test_server();
+fn version_reports_the_profile_for_every_server() {
+    for profile in ["main", "study"] {
+        let (base, _guard) = spawn_test_server_impl_with(
+            None,
+            |_dir| {},
+            open_instance_store,
+            |_dir, options| {
+                options.profile = profile.to_string();
+                options.cfg.profile = Some(profile.to_string());
+            },
+        );
 
-    let resp = http(&base, "GET", "/api/version", &[], &[]);
+        let resp = http(&base, "GET", "/api/version", &[], &[]);
 
-    assert_eq!(200, resp.status);
-    assert_eq!(
-        Some("application/json; charset=utf-8"),
-        resp.header("Content-Type")
-    );
-    let body: serde_json::Value = serde_json::from_slice(&resp.body).unwrap();
-    assert!(body.get("version").is_some(), "body: {body}");
-    assert_eq!("test", body["profile"], "body: {body}");
-    assert!(
-        body["root_id"]
-            .as_str()
-            .is_some_and(|id| id.starts_with("root-") && id.len() == 31),
-        "body: {body}"
-    );
+        assert_eq!(200, resp.status, "{profile}");
+        assert_eq!(
+            Some("application/json; charset=utf-8"),
+            resp.header("Content-Type")
+        );
+        let body: serde_json::Value = serde_json::from_slice(&resp.body).unwrap();
+        assert!(body.get("version").is_some(), "body: {body}");
+        assert_eq!(profile, body["profile"], "body: {body}");
+        assert!(
+            body["root_id"]
+                .as_str()
+                .is_some_and(|id| id.starts_with("root-") && id.len() == 31),
+            "body: {body}"
+        );
+    }
 }
 
 fn sync_root_id(base: &str) -> String {

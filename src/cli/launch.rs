@@ -259,6 +259,16 @@ mod tests {
     }
 
     #[test]
+    fn a_launch_binds_every_interface_unless_local() {
+        let config = Config::default();
+        assert_eq!(
+            Ipv4Addr::UNSPECIFIED,
+            serve_addr(Some(0), false, &config).ip()
+        );
+        assert_eq!(Ipv4Addr::LOCALHOST, serve_addr(Some(0), true, &config).ip());
+    }
+
+    #[test]
     fn an_explicit_token_shorter_than_sixteen_characters_is_refused_only_on_the_lan() {
         let long = "sixteen-chars-ok";
         let sixteen_multibyte = "äöüäöüäöüäöüäöüä";
