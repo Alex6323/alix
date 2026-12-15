@@ -75,7 +75,7 @@ enum Command {
     Profile(ProfileCommand),
     /// Check this setup's health, with a one-line fix per problem.
     ///
-    /// Covers the config, the progress store, the decks folder, and the
+    /// Covers the config, the progress store, the decks root, and the
     /// optional external CLIs. Add `--backends` to also probe the configured
     /// AI backend end to end (one real, tiny request).
     Doctor(DoctorArgs),

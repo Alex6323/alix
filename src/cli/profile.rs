@@ -132,7 +132,7 @@ fn create_profile_at_profiles_dir(
     let decks_root = absolute_decks_root(decks_root)?;
     let decks = decks_root
         .to_str()
-        .context("the decks path is not valid UTF-8")?;
+        .context("the decks root is not valid UTF-8")?;
     let mut folders = profile_folders_in(dir)?;
     folders.push(ProfileFolder {
         name: name.to_string(),
