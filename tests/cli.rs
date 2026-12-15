@@ -1983,15 +1983,16 @@ fn doctor_touches_no_folder_for_a_profile_whose_root_does_not_load() {
     add_profile(home.path(), "main", &root);
     let main_file = test_config_dir(home.path()).join("profiles/main.toml");
     let cwd = home.path().join("elsewhere");
+    std::fs::create_dir_all(cwd.join("sub")).unwrap();
     let crlf_deck = "---\r\ntitle: T\r\n---\r\n## q\r\na\r\n";
+    let through_parent = format!("{}/sub/../through-parent", cwd.display());
 
-    for written_root in ["decks", "~bob/decks", ""] {
+    for (written_root, local) in [
+        ("decks", cwd.join("decks")),
+        ("~bob/decks", cwd.join("~bob/decks")),
+        (through_parent.as_str(), cwd.join("through-parent")),
+    ] {
         std::fs::write(&main_file, format!("decks_root = {written_root:?}\n")).unwrap();
-        let local = cwd.join(if written_root.is_empty() {
-            "."
-        } else {
-            written_root
-        });
         std::fs::create_dir_all(&local).unwrap();
         let deck = local.join("d.md");
         std::fs::write(&deck, crlf_deck).unwrap();
@@ -2016,12 +2017,21 @@ fn doctor_touches_no_folder_for_a_profile_whose_root_does_not_load() {
             "{written_root:?}: {text}"
         );
         assert!(backup.exists(), "{written_root:?}: {text}");
+        assert!(!local.join(".alix").exists(), "{written_root:?}: {text}");
         assert!(
-            !text.contains("store ")
-                && !text.contains("decks ")
-                && !text.contains("does not exist"),
+            text.contains("! decks    skipped: the decks root does not load"),
             "{written_root:?}: {text}"
         );
+        for line in [
+            "✓ store",
+            "! store",
+            "✗ store",
+            "✓ decks",
+            "✗ decks",
+            "d.md",
+        ] {
+            assert!(!text.contains(line), "{written_root:?} {line:?}: {text}");
+        }
     }
 }
 

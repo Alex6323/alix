@@ -1979,6 +1979,9 @@ pub(crate) fn doctor_cmd(
             }
         }
     }
+    if !root_loads {
+        println!("! decks    skipped: the decks root does not load");
+    }
     if root_loads {
         findings.push(doctor::check_store(store_path));
         findings.push(doctor::check_decks(&decks_root));
