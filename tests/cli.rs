@@ -7309,9 +7309,19 @@ fn generate_trace_output_cannot_escape_the_owned_folder() {
     let settings = format!("[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n");
     install_profile_fixture(home.path(), "main", &decks, &settings);
 
-    let plain_escape = dir.path().join("plain-escaped.md");
+    let sub = decks.join("sub");
+    std::fs::create_dir(&sub).unwrap();
     let out = alix_in(
-        &decks,
+        &sub,
+        home.path(),
+        &["deck", "generate", decks.to_str().unwrap(), "--trace"],
+    );
+    assert!(out.status.success(), "{}", stderr(&out));
+    assert!(sub.join("explore.md").is_file());
+    assert!(!decks.join("explore.md").is_file());
+
+    let out = alix_in(
+        &sub,
         home.path(),
         &[
             "deck",
@@ -7319,7 +7329,23 @@ fn generate_trace_output_cannot_escape_the_owned_folder() {
             decks.to_str().unwrap(),
             "--trace",
             "-o",
-            "../plain-escaped.md",
+            "../root-trace.md",
+        ],
+    );
+    assert!(out.status.success(), "{}", stderr(&out));
+    assert!(decks.join("root-trace.md").is_file());
+
+    let plain_escape = dir.path().join("plain-escaped.md");
+    let out = alix_in(
+        &sub,
+        home.path(),
+        &[
+            "deck",
+            "generate",
+            decks.to_str().unwrap(),
+            "--trace",
+            "-o",
+            "../../plain-escaped.md",
         ],
     );
     assert!(!out.status.success(), "plain escape unexpectedly succeeded");

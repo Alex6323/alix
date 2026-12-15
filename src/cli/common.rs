@@ -269,14 +269,22 @@ fn canonical_missing_path(path: &Path) -> Result<PathBuf> {
 }
 
 pub(crate) fn deck_output_target(dir: &Path, name: &str) -> Result<PathBuf> {
+    deck_output_target_in_root(dir, name, dir)
+}
+
+pub(crate) fn deck_output_target_in_root(
+    dir: &Path,
+    name: &str,
+    decks_root: &Path,
+) -> Result<PathBuf> {
     let target = dir.join(name);
-    let root = std::fs::canonicalize(dir)
-        .with_context(|| format!("cannot resolve output folder {}", dir.display()))?;
+    let root = std::fs::canonicalize(decks_root)
+        .with_context(|| format!("cannot resolve output folder {}", decks_root.display()))?;
     let resolved = canonical_missing_path(&target)?;
     if !resolved.starts_with(&root) {
         bail!(
             "output `{name}` escapes the selected decks root `{}`",
-            dir.display()
+            decks_root.display()
         );
     }
     Ok(target)

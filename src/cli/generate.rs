@@ -9,7 +9,10 @@ use anyhow::{Context, Result, bail};
 
 use crate::{
     GenerateCommonArgs, GenerateDeckArgs, GenerateWorkspaceArgs,
-    common::{confirm, deck_out_dir, deck_output_target, preflight_source, store_for},
+    common::{
+        confirm, deck_out_dir, deck_output_target, deck_output_target_in_root, preflight_source,
+        store_for,
+    },
 };
 
 fn prepare(
@@ -647,9 +650,14 @@ fn generate_trace(
     profile: &str,
 ) -> Result<()> {
     let source = canonical_source(&args.source);
-    let dir = deck_out_dir(args.into.as_deref(), decks_root)?;
+    let (dir, output_root) = if args.into.is_some() {
+        let dir = deck_out_dir(args.into.as_deref(), decks_root)?;
+        (dir.clone(), dir)
+    } else {
+        (std::env::current_dir()?, decks_root.to_path_buf())
+    };
     let name = args.output.as_deref().unwrap_or("explore.md");
-    let out = deck_output_target(&dir, name)?;
+    let out = deck_output_target_in_root(&dir, name, &output_root)?;
     if out.exists() && !args.common.force {
         bail!(
             "{} already exists; pass --force to overwrite",
