@@ -608,11 +608,17 @@ fn a_launch_flag_on_another_command_is_refused_after_parsing() {
     for args in [
         &["--port", "9", "profile", "list"][..],
         &["--port", "9", "profile", "add", "x", "--decks-root", "."][..],
+        &["--launch-all", "profile", "x"][..],
     ] {
         let out = raw_alix_env(args, home.path(), &[]);
         assert!(!out.status.success(), "{args:?}");
+        let flag = if args[0] == "--launch-all" {
+            "--launch-all"
+        } else {
+            "--port"
+        };
         assert!(
-            stderr(&out).contains("`--port` applies only when starting a server"),
+            stderr(&out).contains(&format!("`{flag}` applies only when starting a server")),
             "{args:?}: {}",
             stderr(&out)
         );

@@ -748,7 +748,7 @@ fn main() -> Result<()> {
         launch: launch_args,
     } = Cli::parse();
     let named_launch = matches!(&command, Some(Command::Profile(ProfileCommand::Launch(_))));
-    if command.is_some() && !named_launch {
+    if command.is_some() && (!named_launch || launch_args.launch_all) {
         reject_launch_flags(&launch_args)?;
     }
     match command {
