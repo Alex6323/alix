@@ -1302,7 +1302,7 @@ fn a_launch_flag_on_another_command_is_refused_after_parsing() {
 #[cfg(unix)]
 #[test]
 fn launch_flags_take_effect_on_both_launch_forms() {
-    use std::io::Read;
+    use std::io::BufRead;
 
     for form in ["bare", "named"] {
         let home = TempDir::new().unwrap();
@@ -1331,6 +1331,18 @@ fn launch_flags_take_effect_on_both_launch_forms() {
         let port = take_server_port(&mut child);
         assert_ne!(0, port, "{form}");
 
+        let stderr = child.stderr.take().expect("stderr was piped");
+        let (log_tx, log_rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            for line in std::io::BufReader::new(stderr).lines() {
+                let Ok(line) = line else { break };
+                if line.contains("target=http") {
+                    let _ = log_tx.send(line);
+                    break;
+                }
+            }
+        });
+
         let response = server_request(port, "POST", "/api/select", r#"{"deck":"d.md"}"#);
         let body = response
             .split(|byte| *byte == b'\n')
@@ -1342,16 +1354,13 @@ fn launch_flags_take_effect_on_both_launch_forms() {
         });
         assert_eq!(1, json["initial"], "{form}: {json}");
 
+        let log = log_rx
+            .recv_timeout(std::time::Duration::from_secs(10))
+            .unwrap_or_else(|_| panic!("{form}: no HTTP timing line reached stderr"));
+        assert!(log.contains("target=http"), "{form}: {log}");
+
         child.kill().expect("failed to stop the server");
         let _ = child.wait();
-        let mut log = String::new();
-        child
-            .stderr
-            .take()
-            .unwrap()
-            .read_to_string(&mut log)
-            .unwrap();
-        assert!(log.contains("target=http"), "{form}: {log}");
     }
 }
 
