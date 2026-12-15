@@ -173,7 +173,11 @@ fn announce_with(
             url: format!("http://{ip}:{port}/?token={t}"),
             lan: true,
         },
-        _ => serve::PairInfo {
+        (Some(t), None) => serve::PairInfo {
+            url: format!("http://127.0.0.1:{port}/?token={t}"),
+            lan: false,
+        },
+        (None, _) => serve::PairInfo {
             url: format!("http://127.0.0.1:{port}/"),
             lan: false,
         },
@@ -200,7 +204,7 @@ fn announce_with(
             say!("warning: no authentication — anyone on your network can reach this.");
         }
         (false, _) => {
-            say!("Serving {root} at http://127.0.0.1:{port}. Open it in your browser.")
+            say!("Serving {root} at {} Open it in your browser.", pair.url)
         }
     }
     say!("Press Ctrl-C to stop.");
@@ -330,7 +334,7 @@ mod tests {
     }
 
     #[test]
-    fn announce_local_only_returns_a_loopback_pair_regardless_of_token() {
+    fn announce_local_only_returns_a_loopback_pair_that_preserves_its_token() {
         // lan=false never touches local_lan_ip/print_qr, so this is
         // deterministic regardless of token.
         let addr = SocketAddr::from((Ipv4Addr::LOCALHOST, 4321));
@@ -341,7 +345,7 @@ mod tests {
         assert!(!no_token.lan);
 
         let with_token = announce(addr, false, Some("abc"), root);
-        assert_eq!(with_token.url, "http://127.0.0.1:4321/");
+        assert_eq!(with_token.url, "http://127.0.0.1:4321/?token=abc");
         assert!(!with_token.lan);
     }
 
@@ -383,7 +387,7 @@ mod tests {
 
         // No address resolved: fall back to loopback rather than inventing one.
         let unresolved = announce_with(addr, true, None, Some("tok"), root);
-        assert_eq!("http://127.0.0.1:7780/", unresolved.url);
+        assert_eq!("http://127.0.0.1:7780/?token=tok", unresolved.url);
         assert!(!unresolved.lan);
 
         // An address without a token is not a pairing URL either.

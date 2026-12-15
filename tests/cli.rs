@@ -213,6 +213,19 @@ fn take_server_port(child: &mut std::process::Child) -> u16 {
         .expect("the URL line carries no port")
 }
 
+fn take_server_url(child: &mut std::process::Child) -> String {
+    use std::io::BufRead;
+
+    let stdout = child.stdout.take().expect("stdout was piped");
+    let line = std::io::BufReader::new(stdout)
+        .lines()
+        .map_while(Result::ok)
+        .find(|line| line.contains("http://127.0.0.1:"))
+        .expect("the server never printed its URL");
+    let start = line.find("http://127.0.0.1:").unwrap();
+    line[start..].split_whitespace().next().unwrap().to_string()
+}
+
 fn server_request(port: u16, method: &str, path: &str, body: &str) -> Vec<u8> {
     use std::io::{Read, Write};
 
@@ -10099,6 +10112,48 @@ fn a_short_pairing_token_is_refused_before_the_lan_server_binds() {
         stderr(&out).contains("needs at least 16"),
         "stderr: {}",
         stderr(&out)
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn a_local_profile_launch_prints_a_url_that_authorizes_its_api() {
+    let home = TempDir::new().unwrap();
+    let decks = home.path().join("decks");
+    std::fs::create_dir(&decks).unwrap();
+    write(&decks, "d.md", VALID_DECK);
+    add_profile(home.path(), "main", &decks);
+
+    let mut command = Command::new(env!("CARGO_BIN_EXE_alix"));
+    command
+        .args(["--port", "0", "--local", "profile", "main"])
+        .env("HOME", home.path())
+        .env("XDG_CONFIG_HOME", home.path())
+        .env("XDG_DATA_HOME", home.path())
+        .env("XDG_STATE_HOME", home.path())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped());
+    let mut child = RunningServer(command.spawn().expect("failed to spawn the alix server"));
+    let url = take_server_url(&mut child);
+    let (base, token) = url
+        .split_once("?token=")
+        .expect("the printed local URL carries the profile token");
+    let port = base
+        .strip_prefix("http://127.0.0.1:")
+        .and_then(|value| value.trim_end_matches('/').parse::<u16>().ok())
+        .expect("the printed local URL carries a port");
+
+    let authorized = server_request(port, "GET", &format!("/api/version?token={token}"), "");
+    let unauthenticated = server_request(port, "GET", "/api/version", "");
+    assert!(
+        authorized.starts_with(b"HTTP/1.1 200"),
+        "printed URL did not authorize the API: {}",
+        String::from_utf8_lossy(&authorized)
+    );
+    assert!(
+        unauthenticated.starts_with(b"HTTP/1.1 401"),
+        "profile token did not guard the API: {}",
+        String::from_utf8_lossy(&unauthenticated)
     );
 }
 
