@@ -5128,6 +5128,16 @@ fn receive_a_zip_folder_strips_leaked_personal_files() {
         "{}",
         stdout(&out)
     );
+    assert!(
+        stdout(&out).contains("alix profile main"),
+        "a received folder names its owning profile: {}",
+        stdout(&out)
+    );
+    assert!(
+        !stdout(&out).contains("alix /"),
+        "a received folder must not print the removed path launch form: {}",
+        stdout(&out)
+    );
     assert!(decks_root.join("eng/a.md").is_file());
     assert!(!decks_root.join("eng/.alix").exists());
 }
@@ -6954,6 +6964,16 @@ fn generate_workspace_with_a_one_item_plan_still_builds_a_workspace() {
         ],
     );
     assert!(out.status.success(), "stderr: {}", stderr(&out));
+    assert!(
+        stdout(&out).contains("Open it:  alix profile main"),
+        "a generated workspace names its owning profile: {}",
+        stdout(&out)
+    );
+    assert!(
+        !stdout(&out).contains("Open it:  alix /"),
+        "a generated workspace must not print the removed path launch form: {}",
+        stdout(&out)
+    );
     assert!(
         stderr(&out).contains("Exploring"),
         "stderr: {}",

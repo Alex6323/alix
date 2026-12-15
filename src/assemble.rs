@@ -71,6 +71,7 @@ pub struct AssembleConfig {
     pub ask: AskConfig,
     pub pacing: Pacing,
     pub instance_store: Option<PathBuf>,
+    pub profile: Option<String>,
 }
 
 #[derive(Default)]
@@ -573,9 +574,9 @@ pub fn select(
     };
     if !selectable(deck) {
         bail!(
-            "`{}` is a folder; serve it (`alix {}`) and pick a deck inside it",
+            "`{}` is a folder; serve its owning profile (`alix profile {}`) and pick a deck inside it",
             deck.display(),
-            deck.display()
+            cfg.profile.as_deref().unwrap_or("<name>"),
         );
     }
     let TutorDeck {
@@ -755,9 +756,9 @@ pub fn walk(
 ) -> Result<WalkBuild> {
     if !selectable(path) {
         bail!(
-            "`{}` is a folder; serve it (`alix {}`) and pick a deck inside it",
+            "`{}` is a folder; serve its owning profile (`alix profile {}`) and pick a deck inside it",
             path.display(),
-            path.display()
+            cfg.profile.as_deref().unwrap_or("<name>"),
         );
     }
     if lone_trace_deck(&[path.to_path_buf()]).is_some() {
@@ -1651,6 +1652,7 @@ it reads line two\n\
                 new_cards_percent: 30,
             },
             instance_store: None,
+            profile: None,
         }
     }
 

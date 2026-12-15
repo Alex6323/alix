@@ -166,6 +166,7 @@ fn sync_push_handler_commits_once_on_the_study_owner_thread() {
                 new_cards_percent: 30,
             },
             instance_store: Some(dir.path().to_path_buf()),
+            profile: Some("test".to_string()),
         },
     };
     let stop = Arc::clone(&server);
@@ -274,6 +275,7 @@ fn law_review_server_lives_until_it_is_unblocked() {
                 new_cards_percent: 30,
             },
             instance_store: Some(store_path),
+            profile: Some("test".to_string()),
         },
     };
 

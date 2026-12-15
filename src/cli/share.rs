@@ -102,9 +102,9 @@ pub(crate) fn receive_cmd(args: ReceiveArgs, selection: &ProfileSelection) -> Re
         }
         alix::share::land_into(&got, &dest)?;
         println!(
-            "Received {} — open it:  alix {}",
+            "Received {} — open it:  alix profile {}",
             dest.display(),
-            dest.display()
+            selection.name,
         );
     } else {
         let dest_dir = deck_out_dir(args.workspace.as_deref(), &selection.decks_root)?;

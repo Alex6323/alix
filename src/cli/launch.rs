@@ -127,7 +127,7 @@ pub(crate) fn launch(args: LaunchArgs, selection: ProfileSelection) -> Result<()
         generate: config.generate.clone(),
         audience: config.serve.audience,
         auth: token,
-        profile: name,
+        profile: name.clone(),
         config_files,
         log_path,
         pair,
@@ -137,6 +137,7 @@ pub(crate) fn launch(args: LaunchArgs, selection: ProfileSelection) -> Result<()
             ask: config.ask.clone(),
             pacing,
             instance_store: instance_store.clone(),
+            profile: Some(name),
         },
     };
     serve::run_review(store, recent, decks_root, server, opts)

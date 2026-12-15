@@ -2439,6 +2439,7 @@ mod tests {
                 new_cards_percent: 30,
             },
             instance_store: None,
+            profile: None,
         };
         let mut history: Vec<RemoteTurn> = Vec::new();
         let mut answers: Vec<String> = Vec::new();
@@ -2510,6 +2511,7 @@ mod tests {
                 new_cards_percent: 30,
             },
             instance_store: None,
+            profile: None,
         };
 
         let RemoteCardResolution::CardOnly(card) = resolve_remote_target(&path, &cfg, &requested)
@@ -2538,6 +2540,7 @@ mod tests {
                 new_cards_percent: 30,
             },
             instance_store: None,
+            profile: None,
         };
         let deck = tutor_deck(&path, &cfg).unwrap();
 

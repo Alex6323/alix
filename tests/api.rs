@@ -297,6 +297,7 @@ fn review_options(base: &str, auth: Option<String>) -> ReviewOptions {
                 new_cards_percent: 30,
             },
             instance_store: None,
+            profile: Some("test".to_string()),
         },
     }
 }

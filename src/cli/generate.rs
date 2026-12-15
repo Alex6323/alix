@@ -109,7 +109,15 @@ pub(crate) fn workspace_cmd(
     if args.plan {
         return Ok(());
     }
-    build_workspace(&args, &config, &selection.decks_root, &source, &spec, items)
+    build_workspace(
+        &args,
+        &config,
+        &selection.name,
+        &selection.decks_root,
+        &source,
+        &spec,
+        items,
+    )
 }
 
 // Resolved before any backend call so a missing workspace or an existing deck
@@ -188,6 +196,7 @@ fn confirm_stale_staging(staging: &Path, yes: bool) -> Result<bool> {
 fn build_workspace(
     args: &GenerateWorkspaceArgs,
     config: &Config,
+    profile: &str,
     decks_root: &Path,
     source: &str,
     spec: &generate::GenerationSpec,
@@ -294,7 +303,7 @@ fn build_workspace(
             Err(e) => eprintln!("warning: could not draw a workspace icon: {e:#}"),
         },
     }
-    println!("{DIM}Open it:  alix {}{RESET}", dir.display());
+    println!("{DIM}Open it:  alix profile {profile}{RESET}");
     Ok(())
 }
 

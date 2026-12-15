@@ -70,6 +70,7 @@ mod tests {
                 new_cards_percent: 30,
             },
             instance_store: None,
+            profile: None,
         }
     }
 

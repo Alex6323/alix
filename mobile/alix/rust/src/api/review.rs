@@ -457,6 +457,7 @@ impl ReviewSession {
                 new_cards_percent: 30,
             },
             instance_store: None,
+            profile: None,
         };
         let opts = alix::assemble::SelectOptions {
             depth,
@@ -874,6 +875,7 @@ impl TraceSession {
                 new_cards_percent: 30,
             },
             instance_store: None,
+            profile: None,
         };
         let opts = alix::assemble::SelectOptions {
             now_ms,
@@ -1000,6 +1002,7 @@ impl WalkSession {
                 new_cards_percent: 30,
             },
             instance_store: None,
+            profile: None,
         };
         let now = now_ms.unwrap_or_else(alix::time::now_ms);
         let build = alix::assemble::walk(&deck, &mut store, &cfg, now, cram)?;
