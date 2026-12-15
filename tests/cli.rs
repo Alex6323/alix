@@ -1807,6 +1807,50 @@ fn tilde_expansion_is_shared_by_flags_and_profile_files() {
 }
 
 #[test]
+fn parent_components_are_refused_in_flags_and_profile_files() {
+    let flag_home = TempDir::new().unwrap();
+    let root = flag_home.path().join("link/../decks");
+    let rejected = raw_alix_env(
+        &[
+            "profile",
+            "add",
+            "main",
+            "--decks-root",
+            root.to_str().unwrap(),
+        ],
+        flag_home.path(),
+        &[],
+    );
+    assert!(!rejected.status.success());
+    assert_eq!(
+        "Error: a decks root cannot contain `..`\n",
+        stderr(&rejected)
+    );
+    assert!(!flag_home.path().join("decks").exists());
+
+    let profile_home = TempDir::new().unwrap();
+    let profiles = test_config_dir(profile_home.path()).join("profiles");
+    std::fs::create_dir_all(&profiles).unwrap();
+    std::fs::write(
+        profiles.join("main.toml"),
+        format!(
+            "decks_root = {:?}\n",
+            profile_home.path().join("link/../decks")
+        ),
+    )
+    .unwrap();
+    std::fs::write(profiles.join("default"), "main\n").unwrap();
+
+    let invalid = raw_alix_env(&["config"], profile_home.path(), &[]);
+    assert!(!invalid.status.success());
+    assert_eq!(
+        "Error: a decks root cannot contain `..`\n",
+        stderr(&invalid)
+    );
+    assert!(!profile_home.path().join("decks").exists());
+}
+
+#[test]
 fn a_launch_flag_on_another_command_is_refused_after_parsing() {
     let home = TempDir::new().unwrap();
     let rows = [

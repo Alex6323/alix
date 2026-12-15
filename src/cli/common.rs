@@ -352,6 +352,21 @@ mod tests {
     }
 
     #[test]
+    fn a_decks_root_answer_with_a_parent_component_is_refused() {
+        let mut output = Vec::new();
+        let error = ask_decks_root(
+            &mut "/home/alex/link/../decks\n".as_bytes(),
+            &mut output,
+            None,
+        )
+        .unwrap_err()
+        .to_string();
+
+        assert_eq!("a decks root cannot contain `..`", error);
+        assert_eq!("Decks root: ", String::from_utf8(output).unwrap());
+    }
+
+    #[test]
     fn a_question_without_a_usable_answer_fails() {
         let mut output = Vec::new();
         assert!(ask_profile_name(&mut "\n".as_bytes(), &mut output).is_err());

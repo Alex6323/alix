@@ -1637,11 +1637,11 @@ fn canonical_profile_folder(path: &Path) -> Result<PathBuf> {
     while !ancestor.exists() {
         let name = ancestor
             .file_name()
-            .with_context(|| format!("cannot resolve decks folder `{}`", path.display()))?;
+            .with_context(|| format!("cannot resolve path `{}`", path.display()))?;
         missing.push(name.to_os_string());
         ancestor = ancestor
             .parent()
-            .with_context(|| format!("cannot resolve decks folder `{}`", path.display()))?;
+            .with_context(|| format!("cannot resolve path `{}`", path.display()))?;
     }
 
     let mut canonical = ancestor.canonicalize()?;
@@ -1683,23 +1683,25 @@ pub fn default_decks_root() -> Option<PathBuf> {
 }
 
 pub fn expand_decks_root_tilde(path: &Path, home: Option<&Path>) -> Result<PathBuf> {
-    let Some(text) = path.to_str() else {
-        return Ok(path.to_path_buf());
-    };
-    if text == "~" {
-        return home
+    let expanded = match path.to_str() {
+        Some("~") => home
             .map(Path::to_path_buf)
-            .context("cannot expand `~`: the home folder is unavailable");
+            .context("cannot expand `~`: the home folder is unavailable")?,
+        Some(text) if text.starts_with("~/") => home
+            .map(|home| home.join(&text[2..]))
+            .context("cannot expand `~`: the home folder is unavailable")?,
+        Some(text) if text.starts_with('~') => {
+            bail!("`~<user>` is not supported; give the full path");
+        }
+        _ => path.to_path_buf(),
+    };
+    if expanded
+        .components()
+        .any(|component| component == Component::ParentDir)
+    {
+        bail!("a decks root cannot contain `..`");
     }
-    if let Some(rest) = text.strip_prefix("~/") {
-        return home
-            .map(|home| home.join(rest))
-            .context("cannot expand `~`: the home folder is unavailable");
-    }
-    if text.starts_with('~') {
-        bail!("`~<user>` is not supported; give the full path");
-    }
-    Ok(path.to_path_buf())
+    Ok(expanded)
 }
 
 fn expand_profile_decks_root(path: &str) -> Result<PathBuf> {
@@ -2423,6 +2425,19 @@ mod tests {
             None,
             owning_profile_in(dir.path(), &first.join("../outside/d.md")).unwrap()
         );
+    }
+
+    #[test]
+    fn an_unresolved_target_path_does_not_call_itself_a_decks_folder() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("root");
+        std::fs::create_dir_all(&root).unwrap();
+        let target = root.join("missing/new/../x");
+
+        let error = format!("{:#}", path_is_in_decks_root(&root, &target).unwrap_err());
+
+        assert!(error.contains("cannot resolve path"), "{error}");
+        assert!(!error.contains("decks folder"), "{error}");
     }
 
     #[test]
