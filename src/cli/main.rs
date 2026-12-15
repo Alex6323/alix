@@ -168,7 +168,7 @@ struct ProfileAddArgs {
     /// The decks root this profile owns.
     #[arg(long)]
     decks_root: Option<PathBuf>,
-    /// The port this profile's server listens on. Default: the `[serve]` default (7777).
+    /// The port this profile's server listens on. Default: the lowest port no other profile holds, starting at 7777.
     #[arg(long)]
     port: Option<u16>,
     /// Serve the kids frontend for this profile (default: the adult frontend).

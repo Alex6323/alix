@@ -270,6 +270,21 @@ fn make_web_launches_the_selected_or_default_profile() {
     );
 }
 
+#[test]
+fn profile_add_help_describes_the_lowest_unused_port() {
+    let out = alix(&["profile", "add", "--help"]);
+    let text = stdout(&out);
+    assert!(out.status.success(), "stderr: {}", stderr(&out));
+    assert!(
+        text.contains("lowest port no other profile holds, starting at 7777"),
+        "help did not describe automatic port allocation: {text}"
+    );
+    assert!(
+        !text.contains("[serve]") && !text.contains("default (7777)"),
+        "help still described the removed shared port default: {text}"
+    );
+}
+
 fn write(dir: &Path, name: &str, contents: &str) -> String {
     let path = dir.join(name);
     std::fs::write(&path, contents).unwrap();
