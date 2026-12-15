@@ -9,7 +9,7 @@ use anyhow::{Context, Result, bail};
 
 use crate::{
     GenerateCommonArgs, GenerateDeckArgs, GenerateWorkspaceArgs,
-    common::{confirm, deck_out_dir, preflight_source, store_for},
+    common::{confirm, deck_out_dir, deck_output_target, preflight_source, store_for},
 };
 
 fn prepare(
@@ -132,7 +132,7 @@ fn resolve_destination(
     name: &str,
 ) -> Result<(PathBuf, PathBuf)> {
     let dir = deck_out_dir(into, decks_root)?;
-    let target = dir.join(name);
+    let target = deck_output_target(&dir, name)?;
     if target.exists() && !force {
         bail!(
             "{} already exists; pass --force to overwrite",
@@ -737,6 +737,12 @@ mod tests {
         assert!(
             resolve_destination(None, true, dir.path(), "d.md").is_ok(),
             "--force must allow overwriting the existing target"
+        );
+
+        let error = resolve_destination(None, false, dir.path(), "../outside.md").unwrap_err();
+        assert!(
+            error.to_string().contains("escapes"),
+            "a relative output must not escape the selected decks root: {error:#}"
         );
     }
 }

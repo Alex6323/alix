@@ -13,7 +13,7 @@ use crate::{
     AugmentArgs, AugmentTarget, DeckInitArgs, DeckMoveArgs, DeckRemoveArgs, DeckRestoreArgs,
     DeckTransferArgs, ImportArgs, WorkspaceAugmentArgs, WorkspaceAugmentTarget,
     WorkspaceDeadlineArgs, WorkspaceInitArgs, WorkspaceUpdateArgs,
-    common::{confirm, deck_out_dir, one_line, store_for, truncate},
+    common::{confirm, deck_out_dir, deck_output_target, one_line, store_for, truncate},
 };
 
 pub(crate) fn remove_cmd(args: DeckRemoveArgs) -> Result<()> {
@@ -667,7 +667,7 @@ pub(crate) fn import_cmd(
 
     let selection = selection.context("a profile is required unless `--print` is used")?;
     let dir = deck_out_dir(args.workspace.as_deref(), &selection.decks_root)?;
-    let target = dir.join(&name);
+    let target = deck_output_target(&dir, &name)?;
     if target.exists() {
         if !args.force {
             bail!(

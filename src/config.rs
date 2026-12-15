@@ -1196,16 +1196,27 @@ impl Config {
         validate_profile_name(name)?;
         let shared_path = shared_file_in(config_folder);
         let profile_path = profile_file_in(config_folder, name);
-        let shared_exists = shared_path.exists();
-        let shared = if shared_exists {
-            read_config_table(&shared_path)?
+        let shared = if shared_path.exists() {
+            Some(read_config_table(&shared_path)?)
         } else {
-            toml::Table::new()
+            None
         };
+        let profile = read_config_table(&profile_path)?;
+        Self::from_profile_tables(&shared_path, shared, &profile_path, name, profile)
+            .map(|(config, _)| config)
+    }
+
+    fn from_profile_tables(
+        shared_path: &Path,
+        shared: Option<toml::Table>,
+        profile_path: &Path,
+        name: &str,
+        profile: toml::Table,
+    ) -> Result<(Self, PathBuf)> {
+        let shared_exists = shared.is_some();
+        let shared = shared.unwrap_or_default();
         Self::from_shared_table(shared.clone())
             .with_context(|| format!("in {}", shared_path.display()))?;
-
-        let profile = read_config_table(&profile_path)?;
         let raw_profile: RawProfileConfig = toml::Value::Table(profile.clone())
             .try_into()
             .with_context(|| format!("in {}", profile_path.display()))?;
@@ -1229,7 +1240,8 @@ impl Config {
         } else {
             format!("in {}", profile_path.display())
         };
-        Self::from_table(merged).with_context(|| context)
+        let config = Self::from_table(merged).with_context(|| context)?;
+        Ok((config, decks_root))
     }
 
     pub fn load_profile(name: &str) -> Result<Self> {
@@ -1259,9 +1271,24 @@ pub fn profile_decks_root_in(config_folder: &Path, name: &str) -> Result<PathBuf
 }
 
 fn read_config_table(path: &Path) -> Result<toml::Table> {
+    #[cfg(test)]
+    CONFIG_READ_COUNTS.with(|counts| {
+        *counts.borrow_mut().entry(path.to_path_buf()).or_default() += 1;
+    });
     let text = std::fs::read_to_string(path)
         .with_context(|| format!("cannot read config file {}", path.display()))?;
     toml::from_str(&text).with_context(|| format!("in {}", path.display()))
+}
+
+#[cfg(test)]
+thread_local! {
+    static CONFIG_READ_COUNTS: std::cell::RefCell<std::collections::BTreeMap<PathBuf, usize>> =
+        std::cell::RefCell::new(std::collections::BTreeMap::new());
+}
+
+#[cfg(test)]
+fn take_config_read_counts() -> std::collections::BTreeMap<PathBuf, usize> {
+    CONFIG_READ_COUNTS.with(|counts| std::mem::take(&mut *counts.borrow_mut()))
 }
 
 fn merge_tables(mut shared: toml::Table, profile: toml::Table) -> toml::Table {
@@ -1362,20 +1389,68 @@ fn selection_in(config_folder: &Path, name: &str) -> Result<ProfileSelection> {
     if !profile_file.exists() {
         bail!("no profile `{name}` (looked in {})", profile_file.display());
     }
-    let config = Config::load_profile_in(config_folder, name)?;
-    let decks_root = profile_decks_root_in(config_folder, name)?;
     let shared_file = shared_file_in(config_folder);
+    let shared = if shared_file.exists() {
+        Some(read_config_table(&shared_file)?)
+    } else {
+        None
+    };
+    let profile = read_config_table(&profile_file)?;
+    selection_from_tables(
+        config_folder,
+        name.to_string(),
+        profile_file,
+        shared,
+        profile,
+    )
+}
+
+fn selection_from_tables(
+    config_folder: &Path,
+    name: String,
+    profile_file: PathBuf,
+    shared: Option<toml::Table>,
+    profile: toml::Table,
+) -> Result<ProfileSelection> {
+    let shared_file = shared_file_in(config_folder);
+    let (config, decks_root) =
+        Config::from_profile_tables(&shared_file, shared, &profile_file, &name, profile)?;
     let mut config_files = Vec::new();
     if shared_file.exists() {
         config_files.push(shared_file);
     }
     config_files.push(profile_file);
     Ok(ProfileSelection {
-        name: name.to_string(),
+        name,
         decks_root,
         config,
         config_files,
     })
+}
+
+fn profile_selections_in(config_folder: &Path) -> Result<Vec<ProfileSelection>> {
+    let profile_paths = profile_paths_in(config_folder)?;
+    if profile_paths.is_empty() {
+        return Ok(Vec::new());
+    }
+    let shared_file = shared_file_in(config_folder);
+    let shared = if shared_file.exists() {
+        Some(read_config_table(&shared_file)?)
+    } else {
+        None
+    };
+    profile_paths
+        .into_iter()
+        .map(|profile_file| {
+            let name = profile_file
+                .file_stem()
+                .and_then(|name| name.to_str())
+                .context("a profile filename is not valid UTF-8")?
+                .to_string();
+            let profile = read_config_table(&profile_file)?;
+            selection_from_tables(config_folder, name, profile_file, shared.clone(), profile)
+        })
+        .collect()
 }
 
 fn absolute_path(path: &Path) -> Result<PathBuf> {
@@ -1402,37 +1477,46 @@ fn normalize_written_path(path: &Path) -> PathBuf {
     normalized
 }
 
-pub fn owning_profile_in(config_folder: &Path, path: &Path) -> Result<Option<String>> {
+pub fn path_is_in_decks_root(decks_root: &Path, path: &Path) -> Result<bool> {
     let written = normalize_written_path(&absolute_path(path)?);
     let canonical = canonical_profile_folder(path)
         .with_context(|| format!("cannot resolve `{}`", path.display()))?;
+    let root_written = normalize_written_path(&absolute_path(decks_root)?);
+    let root_canonical = canonical_profile_folder(decks_root)
+        .with_context(|| format!("cannot resolve decks folder `{}`", decks_root.display()))?;
+    Ok(written.starts_with(root_written) || canonical.starts_with(root_canonical))
+}
+
+fn owning_profile_index(selections: &[ProfileSelection], path: &Path) -> Result<Option<usize>> {
     let mut owners = Vec::new();
-    for profile_path in profile_paths_in(config_folder)? {
-        let name = profile_path
-            .file_stem()
-            .and_then(|name| name.to_str())
-            .context("a profile filename is not valid UTF-8")?;
-        let selection = selection_in(config_folder, name)?;
-        let root_written = normalize_written_path(&absolute_path(&selection.decks_root)?);
-        let root_canonical =
-            canonical_profile_folder(&selection.decks_root).with_context(|| {
-                format!(
-                    "cannot resolve decks folder `{}` for profile `{name}`",
-                    selection.decks_root.display()
-                )
-            })?;
-        if written.starts_with(&root_written) || canonical.starts_with(&root_canonical) {
-            owners.push(name.to_string());
+    for (index, selection) in selections.iter().enumerate() {
+        let name = &selection.name;
+        if path_is_in_decks_root(&selection.decks_root, path).with_context(|| {
+            format!(
+                "cannot compare decks folder for profile `{name}` with `{}`",
+                path.display()
+            )
+        })? {
+            owners.push(index);
         }
     }
     match owners.as_slice() {
         [] => Ok(None),
-        [owner] => Ok(Some(owner.clone())),
-        [first, second, ..] => bail!(
-            "`{}` belongs to overlapping profiles `{first}` and `{second}`",
-            path.display()
-        ),
+        [owner] => Ok(Some(*owner)),
+        [first, second, ..] => {
+            let first = &selections[*first].name;
+            let second = &selections[*second].name;
+            bail!(
+                "`{}` belongs to overlapping profiles `{first}` and `{second}`",
+                path.display()
+            )
+        }
     }
+}
+
+pub fn owning_profile_in(config_folder: &Path, path: &Path) -> Result<Option<String>> {
+    let selections = profile_selections_in(config_folder)?;
+    Ok(owning_profile_index(&selections, path)?.map(|index| selections[index].name.clone()))
 }
 
 pub fn select_profile_in(
@@ -1447,18 +1531,23 @@ pub fn select_profile_in(
         }
     }
     if let Some(path) = path {
-        let Some(owner) = owning_profile_in(config_folder, path)? else {
+        let selections = profile_selections_in(config_folder)?;
+        let Some(owner) = owning_profile_index(&selections, path)? else {
             bail!(
                 "`{}` is not inside any profile's decks root",
                 path.display()
             );
         };
+        let owner_name = &selections[owner].name;
         if let Some(flag) = flag
-            && flag != owner
+            && flag != owner_name
         {
-            bail!("`{}` belongs to profile `{owner}`", path.display());
+            bail!("`{}` belongs to profile `{owner_name}`", path.display());
         }
-        return selection_in(config_folder, &owner);
+        return selections
+            .into_iter()
+            .nth(owner)
+            .context("the owning profile vanished during selection");
     }
     if let Some(name) = flag {
         return selection_in(config_folder, name);
@@ -2172,6 +2261,34 @@ mod tests {
     }
 
     #[test]
+    fn path_selection_reads_each_config_file_once() {
+        let dir = tempfile::tempdir().unwrap();
+        let first = dir.path().join("first");
+        let second = dir.path().join("second");
+        std::fs::create_dir_all(&first).unwrap();
+        std::fs::create_dir_all(&second).unwrap();
+        write_profile_fixture(
+            dir.path(),
+            Some("[review]\nmax_session = 17\n"),
+            "first",
+            &profile_text(&first, None),
+        );
+        write_profile_fixture(dir.path(), None, "second", &profile_text(&second, None));
+
+        take_config_read_counts();
+        let selection = select_profile_in(dir.path(), None, Some(&first.join("deck.md"))).unwrap();
+        assert_eq!("first", selection.name);
+        assert_eq!(
+            std::collections::BTreeMap::from([
+                (shared_file_in(dir.path()), 1),
+                (profile_file_in(dir.path(), "first"), 1),
+                (profile_file_in(dir.path(), "second"), 1),
+            ]),
+            take_config_read_counts()
+        );
+    }
+
+    #[test]
     fn an_unowned_path_and_a_missing_default_are_refused() {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path().join("root");
@@ -2221,7 +2338,14 @@ mod tests {
         #[cfg(unix)]
         std::os::unix::fs::symlink(&real, &alias).unwrap();
         #[cfg(windows)]
-        std::os::windows::fs::symlink_dir(&real, &alias).unwrap();
+        if let Err(error) = std::os::windows::fs::symlink_dir(&real, &alias) {
+            if error.kind() == std::io::ErrorKind::PermissionDenied {
+                // Windows runners without Developer Mode or elevation cannot
+                // create the directory link this ownership law exercises.
+                return;
+            }
+            panic!("cannot create test directory symlink: {error}");
+        }
         write_profile_fixture(dir.path(), None, "main", &profile_text(&alias, None));
 
         assert_eq!(

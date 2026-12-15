@@ -109,7 +109,9 @@ pub(crate) fn ask_decks_root(
 fn resolve_decks_root(path: &Path, current: &Path, home: Option<&Path>) -> PathBuf {
     let text = path.to_string_lossy();
     if text == "~" {
-        return home.map(Path::to_path_buf).unwrap_or_else(|| path.to_path_buf());
+        return home
+            .map(Path::to_path_buf)
+            .unwrap_or_else(|| path.to_path_buf());
     }
     if let Some(rest) = text.strip_prefix("~/")
         && let Some(home) = home
@@ -247,6 +249,47 @@ pub(crate) fn deck_out_dir(workspace: Option<&Path>, decks_root: &Path) -> Resul
         }
         None => Ok(decks_root.to_path_buf()),
     }
+}
+
+fn canonical_missing_path(path: &Path) -> Result<PathBuf> {
+    let absolute = if path.is_absolute() {
+        path.to_path_buf()
+    } else {
+        std::env::current_dir()
+            .context("cannot determine the current directory")?
+            .join(path)
+    };
+    let mut existing = absolute.as_path();
+    let mut missing = Vec::new();
+    while !existing.exists() {
+        let name = existing
+            .file_name()
+            .context("an output path has no existing ancestor")?;
+        missing.push(name.to_os_string());
+        existing = existing
+            .parent()
+            .context("an output path has no existing ancestor")?;
+    }
+    let mut resolved = std::fs::canonicalize(existing)
+        .with_context(|| format!("cannot resolve {}", existing.display()))?;
+    for name in missing.into_iter().rev() {
+        resolved.push(name);
+    }
+    Ok(resolved)
+}
+
+pub(crate) fn deck_output_target(dir: &Path, name: &str) -> Result<PathBuf> {
+    let target = dir.join(name);
+    let root = std::fs::canonicalize(dir)
+        .with_context(|| format!("cannot resolve output folder {}", dir.display()))?;
+    let resolved = canonical_missing_path(&target)?;
+    if !resolved.starts_with(&root) {
+        bail!(
+            "output `{name}` escapes the selected decks root `{}`",
+            dir.display()
+        );
+    }
+    Ok(target)
 }
 
 pub(crate) fn one_line(s: &str) -> String {

@@ -61,7 +61,10 @@ pub fn capture(deck: &Path, store_root: &Path) -> Effects {
     Effects {
         deck: std::fs::read_to_string(deck).expect("the deck survives every action"),
         sidecar: sidecar.as_deref().map(normalize),
-        scheduled: progress(store_root, &minted).into_iter().map(|p| p.0).collect(),
+        scheduled: progress(store_root, &minted)
+            .into_iter()
+            .map(|p| p.0)
+            .collect(),
         reviews: progress(store_root, &minted),
         introduced: introduced(store_root, &minted),
     }
@@ -116,7 +119,10 @@ fn progress(store_root: &Path, minted: &[String]) -> Vec<(String, u64, u64)> {
         return Vec::new();
     };
     let count = |state: &serde_json::Value, key: &str| {
-        state.get(key).and_then(serde_json::Value::as_u64).unwrap_or(0)
+        state
+            .get(key)
+            .and_then(serde_json::Value::as_u64)
+            .unwrap_or(0)
     };
     let mut rows: Vec<(String, u64, u64)> = cards
         .iter()
@@ -218,10 +224,8 @@ mod tests {
         const SIDECAR_ID: &str = "card-aaaaaaaaaaaaaaaaaaaaaaaaaa";
         const PROGRESS_ID: &str = "card-bbbbbbbbbbbbbbbbbbbbbbbbbb";
 
-        let root = std::env::temp_dir().join(format!(
-            "alix-parity-id-repro-{}",
-            std::process::id()
-        ));
+        let root =
+            std::env::temp_dir().join(format!("alix-parity-id-repro-{}", std::process::id()));
         std::fs::create_dir_all(root.join(".alix/progress")).unwrap();
         let deck = seed(&root);
         std::fs::write(
@@ -233,8 +237,7 @@ mod tests {
         )
         .unwrap();
         std::fs::write(
-            root.join(".alix/progress")
-                .join(format!("{DECK_ID}.json")),
+            root.join(".alix/progress").join(format!("{DECK_ID}.json")),
             serde_json::json!({
                 "cards": {
                     PROGRESS_ID: {

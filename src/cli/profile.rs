@@ -123,8 +123,6 @@ fn create_profile_at_profiles_dir(
     }
     fs::create_dir_all(&decks_root)
         .with_context(|| format!("cannot create {}", decks_root.display()))?;
-    let decks_root = fs::canonicalize(&decks_root)
-        .with_context(|| format!("cannot resolve {}", decks_root.display()))?;
     let decks = decks_root
         .to_str()
         .context("the decks path is not valid UTF-8")?;
@@ -568,6 +566,30 @@ mod tests {
             "(profile config, own tutorial, other tutorial) after remove"
         );
         assert!(profile_rows_in(&dir).unwrap().is_empty());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn profile_add_preserves_the_absolute_decks_root_spelling() {
+        let temp = TempDir::new().unwrap();
+        let profiles = temp.path().join("profiles");
+        let real = temp.path().join("real-decks");
+        let alias = temp.path().join("decks-alias");
+        fs::create_dir_all(&real).unwrap();
+        std::os::unix::fs::symlink(&real, &alias).unwrap();
+        let args = ProfileAddArgs {
+            name: Some("main".to_string()),
+            decks_root: Some(alias.clone()),
+            port: Some(7002),
+            kids: false,
+        };
+
+        add_in(&profiles, &args, &Config::default()).unwrap();
+
+        assert_eq!(
+            alias,
+            alix::config::profile_decks_root_in(temp.path(), "main").unwrap()
+        );
     }
 
     #[test]

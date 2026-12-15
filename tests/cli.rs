@@ -454,14 +454,22 @@ fn config_lists_each_active_file_once_without_claiming_the_profile_uses_defaults
     std::fs::write(&shared, "[review]\nretention = 0.8\n").unwrap();
 
     let with_shared = raw_alix_env(&["config"], home.path(), &[]);
-    assert!(with_shared.status.success(), "stderr: {}", stderr(&with_shared));
+    assert!(
+        with_shared.status.success(),
+        "stderr: {}",
+        stderr(&with_shared)
+    );
     let text = stdout(&with_shared);
     assert_eq!(1, text.matches(shared.to_str().unwrap()).count(), "{text}");
     assert_eq!(1, text.matches(profile.to_str().unwrap()).count(), "{text}");
 
     std::fs::remove_file(&shared).unwrap();
     let profile_only = raw_alix_env(&["config"], home.path(), &[]);
-    assert!(profile_only.status.success(), "stderr: {}", stderr(&profile_only));
+    assert!(
+        profile_only.status.success(),
+        "stderr: {}",
+        stderr(&profile_only)
+    );
     let text = stdout(&profile_only);
     assert!(!text.contains("no config file"), "{text}");
     assert_eq!(1, text.matches(profile.to_str().unwrap()).count(), "{text}");
@@ -5376,12 +5384,7 @@ fn generate_trace_accepts_an_outside_input_from_an_owned_current_folder() {
         &owned,
         home.path(),
         &[
-            "deck",
-            "generate",
-            &source,
-            "--trace",
-            "--output",
-            "trace.md",
+            "deck", "generate", &source, "--trace", "--output", "trace.md",
         ],
     );
 
@@ -8003,6 +8006,19 @@ fn deck_import_writes_a_deck_from_tsv() {
 }
 
 #[test]
+fn deck_import_output_cannot_escape_the_selected_decks_root() {
+    let dir = TempDir::new().unwrap();
+    let decks = dir.path().join("decks");
+    std::fs::create_dir_all(&decks).unwrap();
+    let tsv = write(dir.path(), "cards.tsv", "front\tback\n");
+    let out = alix_for(&decks, &["deck", "import", &tsv, "--output", "../escaped"]);
+
+    assert!(!out.status.success(), "an escaping output was accepted");
+    assert!(stderr(&out).contains("escapes"), "{}", stderr(&out));
+    assert!(!dir.path().join("escaped.md").exists());
+}
+
+#[test]
 fn deck_import_print_flag_prints_without_writing() {
     let dir = TempDir::new().unwrap();
     let tsv = write(dir.path(), "cards.tsv", "Q1\tA1\n");
@@ -10604,6 +10620,31 @@ fn deck_source_commands_resolve_the_deck_by_unique_id_prefix_and_refuse_an_ambig
     );
     assert!(
         stderr(&out).contains("no deck matches `deck-zzz`"),
+        "{}",
+        stderr(&out)
+    );
+}
+
+#[test]
+fn a_deck_source_id_cannot_resolve_outside_every_profile_root() {
+    let unowned = source_workspace();
+    let home = TempDir::new().unwrap();
+    let owned = home.path().join("owned");
+    std::fs::create_dir_all(&owned).unwrap();
+    add_profile(home.path(), "main", &owned);
+
+    let out = alix_in(
+        unowned.path(),
+        home.path(),
+        &["deck", "source", "list", "deck-sourced"],
+    );
+
+    assert!(
+        !out.status.success(),
+        "an unowned id-resolved deck was accepted"
+    );
+    assert!(
+        stderr(&out).contains("is not inside any profile's decks root"),
         "{}",
         stderr(&out)
     );

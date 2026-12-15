@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use alix::{
-    config::{Config, ExamConfig},
+    config::{Config, ExamConfig, ProfileSelection},
     exam_prompt::PreflightError,
     sources::commands::{self, AddRequest},
 };
@@ -144,6 +144,17 @@ fn resolve(deck: &str, decks_root: &Path) -> Result<PathBuf> {
     commands::resolve_deck(deck, &cwd, decks_root)
 }
 
+fn resolve_owned(deck: &str, selection: &ProfileSelection) -> Result<PathBuf> {
+    let path = resolve(deck, &selection.decks_root)?;
+    if !alix::config::path_is_in_decks_root(&selection.decks_root, &path)? {
+        bail!(
+            "`{}` is not inside any profile's decks root",
+            path.display()
+        );
+    }
+    Ok(path)
+}
+
 fn exam_for(deck: &Path, config: &Config) -> ExamConfig {
     config
         .exam
@@ -190,7 +201,7 @@ pub(crate) fn run(action: SourceAction, profile: Option<&str>) -> Result<()> {
     let config = &selection.config;
     match action {
         SourceAction::Add(args) => {
-            let deck = resolve(&args.deck, &selection.decks_root)?;
+            let deck = resolve_owned(&args.deck, &selection)?;
             let report = commands::add(
                 AddRequest {
                     deck: &deck,
@@ -208,7 +219,7 @@ pub(crate) fn run(action: SourceAction, profile: Option<&str>) -> Result<()> {
             warn_over_limit(&report.over_limit);
         }
         SourceAction::Remove(args) => {
-            let deck = resolve(&args.deck, &selection.decks_root)?;
+            let deck = resolve_owned(&args.deck, &selection)?;
             let report = commands::remove(&deck, &args.sources)?;
             for (id, path) in &report.removed {
                 println!("removed {id} {path}");
@@ -216,7 +227,7 @@ pub(crate) fn run(action: SourceAction, profile: Option<&str>) -> Result<()> {
             print_collected(&report.collected);
         }
         SourceAction::Update(args) => {
-            let deck = resolve(&args.deck, &selection.decks_root)?;
+            let deck = resolve_owned(&args.deck, &selection)?;
             let report = commands::update(
                 &deck,
                 &args.source,
@@ -236,17 +247,17 @@ pub(crate) fn run(action: SourceAction, profile: Option<&str>) -> Result<()> {
             warn_over_limit(&report.over_limit);
         }
         SourceAction::Bind(args) => {
-            let deck = resolve(&args.deck, &selection.decks_root)?;
+            let deck = resolve_owned(&args.deck, &selection)?;
             let report =
                 commands::bind(&deck, &args.source, &args.topics, &exam_for(&deck, config))?;
             warn_over_limit(&report.over_limit);
         }
         SourceAction::Unbind(args) => {
-            let deck = resolve(&args.deck, &selection.decks_root)?;
+            let deck = resolve_owned(&args.deck, &selection)?;
             commands::unbind(&deck, &args.source, &args.topics)?;
         }
         SourceAction::Root(RootAction::Set(args)) => {
-            let deck = resolve(&args.deck, &selection.decks_root)?;
+            let deck = resolve_owned(&args.deck, &selection)?;
             let change = commands::root_set(&deck, &args.key, &args.dir)?;
             println!(
                 "root {}: {} -> {}",
@@ -256,7 +267,7 @@ pub(crate) fn run(action: SourceAction, profile: Option<&str>) -> Result<()> {
             );
         }
         SourceAction::Root(RootAction::Unset(args)) => {
-            let deck = resolve(&args.deck, &selection.decks_root)?;
+            let deck = resolve_owned(&args.deck, &selection)?;
             let old = commands::root_unset(&deck, &args.key)?;
             if old.is_none() {
                 bail!("no root `{}` is saved", args.key);
@@ -264,7 +275,7 @@ pub(crate) fn run(action: SourceAction, profile: Option<&str>) -> Result<()> {
             println!("root {}: {} -> (none)", args.key, shown(old.as_deref()));
         }
         SourceAction::List(args) => {
-            let deck = resolve(&args.deck, &selection.decks_root)?;
+            let deck = resolve_owned(&args.deck, &selection)?;
             let listing = commands::list(&deck, &exam_for(&deck, config))?;
             println!("topics:");
             for topic in &listing.topics {
