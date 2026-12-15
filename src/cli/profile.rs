@@ -79,6 +79,10 @@ fn add_in(dir: &Path, args: &ProfileAddArgs, config: &Config) -> Result<()> {
 
     fs::create_dir_all(dir).with_context(|| format!("cannot create {}", dir.display()))?;
     write_atomic(&path, &toml)?;
+    let marker = default_marker_in(dir);
+    if !marker.exists() {
+        write_atomic(&marker, &format!("{}\n", args.name))?;
+    }
     println!("wrote profile `{}` to {}", args.name, path.display());
     if args.kids {
         println!("this profile launches on your LAN with a stable token; bookmark its printed URL");
@@ -213,12 +217,17 @@ fn remove_in(dir: &Path, data_root: &Path, name: &str, yes: bool) -> Result<()> 
     )? {
         return Ok(());
     }
+    let removes_default = read_default_in(dir)?.as_deref() == Some(name);
     let tutorial = alix::tutorial::base_dir(data_root, Some(name));
     if tutorial.exists() {
         fs::remove_dir_all(&tutorial)
             .with_context(|| format!("cannot remove {}", tutorial.display()))?;
     }
     fs::remove_file(&path).with_context(|| format!("cannot remove {}", path.display()))?;
+    if removes_default {
+        let marker = default_marker_in(dir);
+        fs::remove_file(&marker).with_context(|| format!("cannot remove {}", marker.display()))?;
+    }
     println!("removed profile `{name}`");
     Ok(())
 }
@@ -950,6 +959,86 @@ mod tests {
 
         fs::remove_file(config_path_in(&dir, "timmy")).unwrap();
         assert!(resolve_default_in(&dir).is_err());
+    }
+
+    #[test]
+    fn removing_the_default_profile_deletes_the_marker() {
+        let temp = TempDir::new().unwrap();
+        let dir = temp.path().join("profiles");
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(config_path_in(&dir, "timmy"), "").unwrap();
+        fs::write(default_marker_in(&dir), "timmy\n").unwrap();
+
+        remove_in(&dir, &temp.path().join("state"), "timmy", true).unwrap();
+
+        assert_eq!(None, read_default_in(&dir).unwrap());
+    }
+
+    #[test]
+    fn removing_another_profile_keeps_the_marker() {
+        let temp = TempDir::new().unwrap();
+        let dir = temp.path().join("profiles");
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(config_path_in(&dir, "timmy"), "").unwrap();
+        fs::write(config_path_in(&dir, "anna"), "").unwrap();
+        fs::write(default_marker_in(&dir), "timmy\n").unwrap();
+
+        remove_in(&dir, &temp.path().join("state"), "anna", true).unwrap();
+
+        assert_eq!(Some("timmy".to_string()), read_default_in(&dir).unwrap());
+    }
+
+    #[test]
+    fn the_first_profile_added_becomes_the_default() {
+        let temp = TempDir::new().unwrap();
+        let dir = temp.path().join("profiles");
+        let decks = temp.path().join("timmy-decks");
+        fs::create_dir_all(&decks).unwrap();
+        let config = Config {
+            decks_dir: Some(decks),
+            ..Config::default()
+        };
+        let args = ProfileAddArgs {
+            name: "timmy".to_string(),
+            decks: None,
+            port: None,
+            kids: false,
+            adult: false,
+        };
+
+        add_in(&dir, &args, &config).unwrap();
+
+        assert_eq!(Some("timmy".to_string()), read_default_in(&dir).unwrap());
+    }
+
+    #[test]
+    fn a_second_profile_added_does_not_change_the_default() {
+        let temp = TempDir::new().unwrap();
+        let dir = temp.path().join("profiles");
+        let first_decks = temp.path().join("timmy-decks");
+        let second_decks = temp.path().join("anna-decks");
+        fs::create_dir_all(&first_decks).unwrap();
+        fs::create_dir_all(&second_decks).unwrap();
+        let config = Config::default();
+        let first = ProfileAddArgs {
+            name: "timmy".to_string(),
+            decks: Some(first_decks),
+            port: None,
+            kids: false,
+            adult: false,
+        };
+        let second = ProfileAddArgs {
+            name: "anna".to_string(),
+            decks: Some(second_decks),
+            port: None,
+            kids: false,
+            adult: false,
+        };
+
+        add_in(&dir, &first, &config).unwrap();
+        add_in(&dir, &second, &config).unwrap();
+
+        assert_eq!(Some("timmy".to_string()), read_default_in(&dir).unwrap());
     }
 
     #[test]

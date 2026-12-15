@@ -309,13 +309,13 @@ fn profile_default_cli_sets_shows_and_clears_the_marker() {
     let added = alix_env(&["profile", "add", "x", "--decks", decks], home.path(), &[]);
     assert!(added.status.success(), "stderr: {}", stderr(&added));
 
-    let show_empty = alix_env(&["profile", "default"], home.path(), &[]);
+    let show_automatic = alix_env(&["profile", "default"], home.path(), &[]);
     assert!(
-        show_empty.status.success(),
+        show_automatic.status.success(),
         "stderr: {}",
-        stderr(&show_empty)
+        stderr(&show_automatic)
     );
-    assert_eq!("none\n", stdout(&show_empty));
+    assert_eq!("x\n", stdout(&show_automatic));
 
     let set = alix_env(&["profile", "default", "x"], home.path(), &[]);
     assert!(set.status.success(), "stderr: {}", stderr(&set));
