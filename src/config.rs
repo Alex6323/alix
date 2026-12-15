@@ -1763,9 +1763,11 @@ pub fn expand_decks_root_tilde(path: &Path, home: Option<&Path>) -> Result<PathB
         Some("~") => home
             .map(Path::to_path_buf)
             .context("cannot expand `~`: the home folder is unavailable")?,
-        Some(text) if text.starts_with("~/") => home
-            .map(|home| home.join(&text[2..]))
-            .context("cannot expand `~`: the home folder is unavailable")?,
+        Some(text) if text.starts_with("~/") => {
+            let rest = text[2..].trim_start_matches(['/', '\\']);
+            home.map(|home| home.join(rest))
+                .context("cannot expand `~`: the home folder is unavailable")?
+        }
         Some(text) if text.starts_with('~') => {
             bail!("`~<user>` is not supported; give the full path");
         }
@@ -2325,6 +2327,14 @@ mod tests {
         assert!(
             format!("{error:#}").contains("profile `main`: `decks_root` must be an absolute path"),
             "{error:#}"
+        );
+    }
+
+    #[test]
+    fn extra_separators_after_tilde_stay_under_home() {
+        assert_eq!(
+            PathBuf::from("/home/a/x"),
+            expand_decks_root_tilde(Path::new("~//x"), Some(Path::new("/home/a"))).unwrap()
         );
     }
 
