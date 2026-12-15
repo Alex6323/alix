@@ -41,17 +41,18 @@ fn add(args: ProfileAddArgs) -> Result<()> {
     let interactive = std::io::stdin().is_terminal() && std::io::stderr().is_terminal();
     let mut input = std::io::BufReader::new(std::io::stdin().lock());
     let mut output = std::io::stderr().lock();
+    let config_folder = profiles_dir()?
+        .parent()
+        .context("cannot determine the alix config directory")?
+        .to_path_buf();
     let (name, decks_root) = profile_add_identity(
         args.name,
         args.decks_root,
         interactive,
         &mut input,
         &mut output,
+        |name| validate_profile_before_root(&config_folder, name, args.port),
     )?;
-    let config_folder = profiles_dir()?
-        .parent()
-        .context("cannot determine the alix config directory")?
-        .to_path_buf();
     create_profile_in(&config_folder, &name, &decks_root, args.kids, args.port)?;
     let path = config_path_in(&config_folder.join("profiles"), &name);
     println!("wrote profile `{name}` to {}", path.display());
@@ -64,6 +65,7 @@ fn profile_add_identity(
     interactive: bool,
     input: &mut dyn BufRead,
     output: &mut dyn Write,
+    before_root: impl FnOnce(&str) -> Result<()>,
 ) -> Result<(String, PathBuf)> {
     if !interactive && (name.is_none() || decks_root.is_none()) {
         bail!("a name and `--decks-root` are required when no terminal is attached");
@@ -73,11 +75,28 @@ fn profile_add_identity(
         None => ask_profile_name(input, output)?,
     };
     validate_profile_name(&name)?;
+    before_root(&name)?;
     let decks_root = match decks_root {
         Some(root) => root,
         None => ask_decks_root(input, output, None)?,
     };
     Ok((name, decks_root))
+}
+
+fn validate_profile_before_root(config_folder: &Path, name: &str, port: Option<u16>) -> Result<()> {
+    validate_profile_name(name)?;
+    let path = config_path_in(&config_folder.join("profiles"), name);
+    if path.exists() {
+        bail!("profile `{name}` already exists; remove it first");
+    }
+    if let Some(port) = port
+        && let Some((profile, _)) = profile_ports_in(config_folder)?
+            .into_iter()
+            .find(|(_, held)| *held == port)
+    {
+        bail!("port {port} is already used by profile `{profile}`");
+    }
+    Ok(())
 }
 
 pub(crate) fn create_profile_in(
@@ -103,22 +122,11 @@ fn create_profile_at_profiles_dir(
     kids: bool,
     port: Option<u16>,
 ) -> Result<()> {
-    validate_profile_name(name)?;
-    let path = config_path_in(dir, name);
-    if path.exists() {
-        bail!("profile `{name}` already exists; remove it first");
-    }
     let config_folder = dir.parent().unwrap_or(dir);
+    validate_profile_before_root(config_folder, name, port)?;
+    let path = config_path_in(dir, name);
     let port = match port {
-        Some(port) => {
-            if let Some((profile, _)) = profile_ports_in(config_folder)?
-                .into_iter()
-                .find(|(_, held)| *held == port)
-            {
-                bail!("port {port} is already used by profile `{profile}`");
-            }
-            port
-        }
+        Some(port) => port,
         None => free_port_in(config_folder)?,
     };
     let decks_root = absolute_decks_root(decks_root)?;
@@ -140,10 +148,10 @@ fn create_profile_at_profiles_dir(
             conflict.first.folder.display()
         );
     }
+    let token = crate::launch::generate_token()?;
     fs::create_dir_all(&decks_root)
         .with_context(|| format!("cannot create {}", decks_root.display()))?;
     let audience = if kids { "kids" } else { "adult" };
-    let token = crate::launch::generate_token()?;
     let toml = format!(
         "decks_root = {decks:?}\n\n[serve]\nport = {port}\naudience = \"{audience}\"\ntoken = \"{token}\"\n"
     );
@@ -605,8 +613,15 @@ mod tests {
 
         let mut output = Vec::new();
         let answers = format!("study\n{}\n", root.display());
-        let result =
-            profile_add_identity(None, None, true, &mut answers.as_bytes(), &mut output).unwrap();
+        let result = profile_add_identity(
+            None,
+            None,
+            true,
+            &mut answers.as_bytes(),
+            &mut output,
+            |_| Ok(()),
+        )
+        .unwrap();
         assert_eq!(("study".to_string(), root.clone()), result);
         assert_eq!(
             "Profile name: Decks root: ",
@@ -621,6 +636,7 @@ mod tests {
             true,
             &mut answer.as_bytes(),
             &mut output,
+            |_| Ok(()),
         )
         .unwrap();
         assert_eq!(("study".to_string(), root.clone()), result);
@@ -633,6 +649,7 @@ mod tests {
             true,
             &mut "study\n".as_bytes(),
             &mut output,
+            |_| Ok(()),
         )
         .unwrap();
         assert_eq!(("study".to_string(), root), result);
@@ -648,6 +665,7 @@ mod tests {
             true,
             &mut "".as_bytes(),
             &mut output,
+            |_| Ok(()),
         )
         .unwrap_err()
         .to_string();

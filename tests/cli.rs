@@ -398,6 +398,43 @@ fn profile_add_help_describes_the_lowest_unused_port() {
     );
 }
 
+#[cfg(target_os = "linux")]
+#[test]
+fn profile_add_rejects_existing_name_and_used_port_before_asking_for_a_root() {
+    let home = TempDir::new().unwrap();
+    let main_root = home.path().join("main-root");
+    add_profile(home.path(), "main", &main_root);
+
+    for (command, expected) in [
+        ("profile add main", "profile `main` already exists"),
+        (
+            "profile add study --port 7777",
+            "port 7777 is already used by profile `main`",
+        ),
+    ] {
+        let out = Command::new("script")
+            .args([
+                "-q",
+                "-e",
+                "-c",
+                &format!("$ALIX_BIN {command}"),
+                "/dev/null",
+            ])
+            .env("ALIX_BIN", env!("CARGO_BIN_EXE_alix"))
+            .env("HOME", home.path())
+            .env("XDG_CONFIG_HOME", home.path())
+            .env("XDG_DATA_HOME", home.path())
+            .env("XDG_STATE_HOME", home.path())
+            .stdin(std::process::Stdio::null())
+            .output()
+            .unwrap();
+        let text = format!("{}{}", stdout(&out), stderr(&out));
+        assert!(!out.status.success(), "{command}: {text}");
+        assert!(text.contains(expected), "{command}: {text}");
+        assert!(!text.contains("Decks root"), "{command}: {text}");
+    }
+}
+
 #[test]
 fn profile_network_and_tutorial_docs_match_runtime() {
     let security = include_str!("../docs/security/README.md");
