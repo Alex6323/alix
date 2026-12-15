@@ -1977,6 +1977,55 @@ fn bare_doctor_with_an_invalid_default_root_names_no_placeholder() {
 }
 
 #[test]
+fn doctor_touches_no_folder_for_a_profile_whose_root_does_not_load() {
+    let home = TempDir::new().unwrap();
+    let root = home.path().join("root");
+    add_profile(home.path(), "main", &root);
+    let main_file = test_config_dir(home.path()).join("profiles/main.toml");
+    let cwd = home.path().join("elsewhere");
+    let crlf_deck = "---\r\ntitle: T\r\n---\r\n## q\r\na\r\n";
+
+    for written_root in ["decks", "~bob/decks", ""] {
+        std::fs::write(&main_file, format!("decks_root = {written_root:?}\n")).unwrap();
+        let local = cwd.join(if written_root.is_empty() {
+            "."
+        } else {
+            written_root
+        });
+        std::fs::create_dir_all(&local).unwrap();
+        let deck = local.join("d.md");
+        std::fs::write(&deck, crlf_deck).unwrap();
+        let backup = local.join("d.md.bak");
+        std::fs::write(&backup, "kept").unwrap();
+
+        let out = alix_in(
+            &cwd,
+            home.path(),
+            &["doctor", "--normalize", "--remove-backup-files", "--yes"],
+        );
+        let text = format!("{}{}", stdout(&out), stderr(&out));
+
+        assert!(!out.status.success(), "{written_root:?}: {text}");
+        assert!(
+            text.contains(main_file.to_str().unwrap()),
+            "{written_root:?}: {text}"
+        );
+        assert_eq!(
+            crlf_deck,
+            std::fs::read_to_string(&deck).unwrap(),
+            "{written_root:?}: {text}"
+        );
+        assert!(backup.exists(), "{written_root:?}: {text}");
+        assert!(
+            !text.contains("store ")
+                && !text.contains("decks ")
+                && !text.contains("does not exist"),
+            "{written_root:?}: {text}"
+        );
+    }
+}
+
+#[test]
 fn a_relative_or_missing_decks_root_fails_naming_the_file() {
     let home = TempDir::new().unwrap();
     let root = home.path().join("root");
@@ -1995,7 +2044,8 @@ fn a_relative_or_missing_decks_root_fails_naming_the_file() {
         let out = raw_alix_env(&["stats", &deck], home.path(), &[]);
         assert!(!out.status.success(), "{content:?}");
         assert!(
-            stderr(&out).contains(main_file.to_str().unwrap()) && stderr(&out).contains(message),
+            stderr(&out).contains(&format!("profile `main` in {}", main_file.display()))
+                && stderr(&out).contains(message),
             "{content:?}: {}",
             stderr(&out)
         );

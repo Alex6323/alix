@@ -1900,6 +1900,13 @@ fn nested_sync_root_files(root: &Path) -> Result<Vec<PathBuf>> {
 
 // Exits non-zero only on a hard fail; a missing optional binary (a warn)
 // never breaks a script.
+fn is_loadable_decks_root(root: &Path) -> bool {
+    root.is_absolute()
+        && !root
+            .components()
+            .any(|component| component == std::path::Component::ParentDir)
+}
+
 pub(crate) fn doctor_cmd(
     args: DoctorArgs,
     selection: Option<&alix::config::ProfileSelection>,
@@ -1942,13 +1949,14 @@ pub(crate) fn doctor_cmd(
             (dir, store)
         }
     };
-    if repairs.any() && repair_after_explicit_path {
+    let root_loads = args.dir.is_some() || is_loadable_decks_root(&decks_root);
+    if root_loads && repairs.any() && repair_after_explicit_path {
         repairs.run(
             &alix::workspace::diagnosable_deck_files(&decks_root),
             &config.exam,
         )?;
     }
-    if args.remove_backup_files {
+    if root_loads && args.remove_backup_files {
         let baks = doctor::backup_files(&decks_root);
         if baks.is_empty() {
             println!("No backup files under {}.", decks_root.display());
@@ -1971,10 +1979,12 @@ pub(crate) fn doctor_cmd(
             }
         }
     }
-    findings.push(doctor::check_store(store_path));
-    findings.push(doctor::check_decks(&decks_root));
-    if let Some(finding) = doctor::check_backups(&decks_root) {
-        findings.push(finding);
+    if root_loads {
+        findings.push(doctor::check_store(store_path));
+        findings.push(doctor::check_decks(&decks_root));
+        if let Some(finding) = doctor::check_backups(&decks_root) {
+            findings.push(finding);
+        }
     }
     findings.push(doctor::check_binary(
         "backend",
@@ -2020,7 +2030,7 @@ pub(crate) fn doctor_cmd(
     }
     // A standalone deck-file target returned above and skips this: it stays
     // dedup-blind by design.
-    if workspace_findings(&decks_root, drift, &config.exam).render() {
+    if root_loads && workspace_findings(&decks_root, drift, &config.exam).render() {
         failed = true;
     }
     if args.backends || args.all_backends {
