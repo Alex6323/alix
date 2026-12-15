@@ -513,6 +513,52 @@ fn no_profile_and_no_terminal_names_profile_add_and_creates_nothing() {
     assert!(!test_config_dir(home.path()).join("profiles").exists());
 }
 
+#[cfg(target_os = "linux")]
+#[test]
+fn no_question_writes_to_stdout() {
+    use std::{io::Write, os::unix::fs::PermissionsExt, process::Stdio};
+
+    let home = TempDir::new().unwrap();
+    let decks_root = home.path().join("decks");
+    let capture = home.path().join("config-output.txt");
+    let runner = home.path().join("first-run.sh");
+    std::fs::write(
+        &runner,
+        "#!/bin/sh\nexec \"$ALIX_BIN\" config > \"$CAPTURE\"\n",
+    )
+    .unwrap();
+    std::fs::set_permissions(&runner, std::fs::Permissions::from_mode(0o755)).unwrap();
+
+    let mut child = Command::new("script")
+        .args(["-q", "-e", "-c", runner.to_str().unwrap(), "/dev/null"])
+        .env("ALIX_BIN", env!("CARGO_BIN_EXE_alix"))
+        .env("CAPTURE", &capture)
+        .env("HOME", home.path())
+        .env("XDG_CONFIG_HOME", home.path())
+        .env("XDG_DATA_HOME", home.path())
+        .env("XDG_STATE_HOME", home.path())
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    writeln!(child.stdin.take().unwrap(), "{}", decks_root.display()).unwrap();
+    let out = child.wait_with_output().unwrap();
+
+    assert!(out.status.success(), "terminal output: {}", stdout(&out));
+    let captured = std::fs::read_to_string(capture).unwrap();
+    assert!(captured.contains("profile: main"), "{captured}");
+    assert!(
+        !captured.contains("wrote profile"),
+        "the first-run question polluted command stdout: {captured}"
+    );
+    assert!(
+        stdout(&out).contains("created profile `main`"),
+        "the terminal should receive the first-run result: {}",
+        stdout(&out)
+    );
+}
+
 #[test]
 fn a_launch_flag_on_another_command_is_refused_after_parsing() {
     let home = TempDir::new().unwrap();

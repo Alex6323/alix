@@ -55,7 +55,13 @@ fn add(args: ProfileAddArgs) -> Result<()> {
         .parent()
         .context("cannot determine the alix config directory")?
         .to_path_buf();
-    create_profile_in(&config_folder, &name, &decks_root, args.kids, args.port)
+    create_profile_in(&config_folder, &name, &decks_root, args.kids, args.port)?;
+    let path = config_path_in(&config_folder.join("profiles"), &name);
+    println!("wrote profile `{name}` to {}", path.display());
+    if args.kids {
+        println!("this profile launches on your LAN with a stable token; bookmark its printed URL");
+    }
+    Ok(())
 }
 
 pub(crate) fn create_profile_in(
@@ -139,10 +145,6 @@ fn create_profile_at_profiles_dir(
     let marker = default_marker_in(dir);
     if !marker.exists() {
         write_atomic(&marker, &format!("{name}\n"))?;
-    }
-    println!("wrote profile `{name}` to {}", path.display());
-    if kids {
-        println!("this profile launches on your LAN with a stable token; bookmark its printed URL");
     }
     Ok(())
 }
