@@ -645,12 +645,60 @@ pub struct Config {
     pub log: LogConfig,
     pub review: ReviewConfig,
     pub decks_dir: Option<PathBuf>,
+    pub decks_root: Option<PathBuf>,
 }
 
 impl Config {
     pub fn decks_dir(&self) -> Option<PathBuf> {
         self.decks_dir.clone().or_else(default_decks_dir)
     }
+}
+
+#[allow(dead_code)]
+#[derive(Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+struct RawSharedConfig {
+    #[serde(default)]
+    keys: RawKeys,
+    #[serde(default)]
+    ask: RawAsk,
+    #[serde(default)]
+    generate: RawGenerate,
+    #[serde(default)]
+    exam: RawExam,
+    #[serde(default)]
+    trace: RawTrace,
+    #[serde(default)]
+    ai: RawAi,
+    #[serde(default)]
+    log: RawLog,
+    #[serde(default)]
+    review: RawReviewConfig,
+}
+
+#[allow(dead_code)]
+#[derive(Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+struct RawProfileConfig {
+    #[serde(default)]
+    keys: RawKeys,
+    #[serde(default)]
+    ask: RawAsk,
+    #[serde(default)]
+    generate: RawGenerate,
+    #[serde(default)]
+    exam: RawExam,
+    #[serde(default)]
+    trace: RawTrace,
+    #[serde(default)]
+    ai: RawAi,
+    #[serde(default)]
+    serve: RawServe,
+    #[serde(default)]
+    log: RawLog,
+    #[serde(default)]
+    review: RawReviewConfig,
+    decks_root: Option<String>,
 }
 
 #[derive(Deserialize, Default)]
@@ -675,6 +723,7 @@ struct RawConfig {
     #[serde(default)]
     review: RawReviewConfig,
     decks_dir: Option<String>,
+    decks_root: Option<String>,
 }
 
 #[derive(Deserialize, Default)]
@@ -872,7 +921,14 @@ struct RawReview {
 
 impl Config {
     pub fn from_toml(text: &str) -> Result<Self> {
-        let raw: RawConfig = toml::from_str(text).context("invalid config file")?;
+        let table: toml::Table = toml::from_str(text).context("invalid config file")?;
+        Self::from_table(table)
+    }
+
+    pub fn from_table(table: toml::Table) -> Result<Self> {
+        let raw: RawConfig = toml::Value::Table(table)
+            .try_into()
+            .context("invalid config file")?;
         let mut keys = Bindings::default();
 
         let assign = |target: &mut Vec<KeyPattern>,
@@ -1102,6 +1158,7 @@ impl Config {
         review.new_cards_percent = raw.review.new_cards_percent.map(|n| n.min(100));
 
         let decks_dir = raw.decks_dir.map(|s| expand_tilde(&s));
+        let decks_root = raw.decks_root.map(|s| expand_tilde(&s));
 
         Ok(Self {
             keys,
@@ -1116,6 +1173,7 @@ impl Config {
             log,
             review,
             decks_dir,
+            decks_root,
         })
     }
 
@@ -1127,6 +1185,77 @@ impl Config {
             .with_context(|| format!("cannot read config file {}", path.display()))?;
         Self::from_toml(&text).with_context(|| format!("in config file {}", path.display()))
     }
+
+    pub fn load_profile_in(config_folder: &Path, name: &str) -> Result<Self> {
+        validate_profile_name(name)?;
+        let shared_path = shared_file_in(config_folder);
+        let profile_path = profile_file_in(config_folder, name);
+        let shared_exists = shared_path.exists();
+        let shared = if shared_exists {
+            read_config_table(&shared_path)?
+        } else {
+            toml::Table::new()
+        };
+        let _: RawSharedConfig = toml::Value::Table(shared.clone())
+            .try_into()
+            .with_context(|| format!("in {}", shared_path.display()))?;
+        Self::from_table(shared.clone())
+            .with_context(|| format!("in {}", shared_path.display()))?;
+
+        let profile = read_config_table(&profile_path)?;
+        let raw_profile: RawProfileConfig = toml::Value::Table(profile.clone())
+            .try_into()
+            .with_context(|| format!("in {}", profile_path.display()))?;
+        let decks_root = raw_profile
+            .decks_root
+            .with_context(|| format!("profile `{name}` has no `decks_root`"))?;
+        let decks_root = expand_tilde(&decks_root);
+        if !decks_root.is_absolute() {
+            bail!("profile `{name}`: `decks_root` must be an absolute path");
+        }
+        Self::from_table(profile.clone())
+            .with_context(|| format!("in {}", profile_path.display()))?;
+
+        let merged = merge_tables(shared, profile);
+        let context = if shared_exists {
+            format!(
+                "in {} and {}",
+                shared_path.display(),
+                profile_path.display()
+            )
+        } else {
+            format!("in {}", profile_path.display())
+        };
+        Self::from_table(merged).with_context(|| context)
+    }
+
+    pub fn load_profile(name: &str) -> Result<Self> {
+        let config_folder = directories::ProjectDirs::from("", "", "alix")
+            .context("cannot determine the alix config folder")?
+            .config_dir()
+            .to_path_buf();
+        Self::load_profile_in(&config_folder, name)
+    }
+}
+
+fn read_config_table(path: &Path) -> Result<toml::Table> {
+    let text = std::fs::read_to_string(path)
+        .with_context(|| format!("cannot read config file {}", path.display()))?;
+    toml::from_str(&text).with_context(|| format!("in {}", path.display()))
+}
+
+fn merge_tables(mut shared: toml::Table, profile: toml::Table) -> toml::Table {
+    for (key, profile_value) in profile {
+        match (shared.get_mut(&key), profile_value) {
+            (Some(toml::Value::Table(shared_table)), toml::Value::Table(profile_table)) => {
+                *shared_table = merge_tables(std::mem::take(shared_table), profile_table);
+            }
+            (_, profile_value) => {
+                shared.insert(key, profile_value);
+            }
+        }
+    }
+    shared
 }
 
 fn selected_config_path(explicit: Option<&Path>, default: Option<PathBuf>) -> Option<PathBuf> {
@@ -1137,6 +1266,14 @@ fn selected_config_path(explicit: Option<&Path>, default: Option<PathBuf>) -> Op
 
 pub fn default_config_path() -> Option<PathBuf> {
     directories::ProjectDirs::from("", "", "alix").map(|dirs| dirs.config_dir().join("config.toml"))
+}
+
+pub fn shared_file_in(config_folder: &Path) -> PathBuf {
+    config_folder.join("config.toml")
+}
+
+pub fn profile_file_in(config_folder: &Path, name: &str) -> PathBuf {
+    config_folder.join("profiles").join(format!("{name}.toml"))
 }
 
 /// The directory holding launch-profile configs: `<config-dir>/profiles`.
@@ -1359,7 +1496,7 @@ pub fn default_config_toml() -> &'static str {
 # leave commented keep the built-in default, so improvements to the defaults
 # in newer versions still reach you. Keep the section headers ([keys.review],
 # [keys.picker], [keys.browse], [ask], [generate], [exam], [trace], [ai],
-# [serve], [log]) so an uncommented line lands in the right section.
+# [log]) so an uncommented line lands in the right section.
 #
 # Keys are written as a single character ("j"), a special key name
 # ("space", "enter", "tab", "esc", "backspace"), or either with a "ctrl-"
@@ -1369,10 +1506,6 @@ pub fn default_config_toml() -> &'static str {
 # Note: while you are typing an answer (typing and typeline mode), plain
 # character bindings are ignored so they cannot shadow text input; use
 # ctrl-/special keys for skip and quit.
-
-# Directory the startup picker lists decks from (when `alix` is launched
-# without deck arguments). A leading ~ is expanded. Defaults to ~/decks.
-# decks_dir = "~/decks"
 
 # Review key bindings (flip / typing / typeline / choice modes).
 [keys.review]
@@ -1489,12 +1622,6 @@ pub fn default_config_toml() -> &'static str {
 # keypoint_count = 5            # max key points per card (explain-mode checklist)
 # timeout_secs = 300            # a whole-deck batch is a big call; wait this long
 
-# The web server bare `alix` starts. Binds to localhost by default; `--lan`
-# exposes it to the network and `--port` overrides the port set here.
-[serve]
-# port = 7777                   # default port (--port overrides per instance)
-# audience = "adult"            # or "kids": which frontend `/` serves, and the tutor's voice
-
 # The always-on local server log. `--log` adds verbose records and mirrors the
 # selected targets to stderr for a developer watching the terminal.
 [log]
@@ -1516,6 +1643,293 @@ pub fn default_config_toml() -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn write_profile_fixture(
+        config_folder: &Path,
+        shared: Option<&str>,
+        name: &str,
+        profile: &str,
+    ) {
+        std::fs::create_dir_all(config_folder.join("profiles")).unwrap();
+        if let Some(shared) = shared {
+            std::fs::write(config_folder.join("config.toml"), shared).unwrap();
+        }
+        std::fs::write(
+            config_folder.join("profiles").join(format!("{name}.toml")),
+            profile,
+        )
+        .unwrap();
+    }
+
+    fn profile_text(root: &Path, setting: Option<(&str, &str)>) -> String {
+        let mut text = format!("decks_root = {:?}\n", root);
+        if let Some((key, value)) = setting {
+            text.push_str(&format!("{key} = {value}\n"));
+        }
+        text
+    }
+
+    fn shared_config_rows() -> Vec<(&'static str, &'static str, &'static str)> {
+        vec![
+            ("keys.review.failed", "[\"ctrl-z\"]", "[\"ctrl-y\"]"),
+            ("keys.review.partly", "[\"ctrl-z\"]", "[\"ctrl-y\"]"),
+            ("keys.review.passed", "[\"ctrl-z\"]", "[\"ctrl-y\"]"),
+            ("keys.review.up", "[\"ctrl-z\"]", "[\"ctrl-y\"]"),
+            ("keys.review.down", "[\"ctrl-z\"]", "[\"ctrl-y\"]"),
+            ("keys.review.reveal", "[\"ctrl-z\"]", "[\"ctrl-y\"]"),
+            ("keys.review.submit", "[\"ctrl-z\"]", "[\"ctrl-y\"]"),
+            ("keys.review.skip", "[\"ctrl-z\"]", "[\"ctrl-y\"]"),
+            ("keys.review.remove", "[\"ctrl-z\"]", "[\"ctrl-y\"]"),
+            ("keys.review.continue", "[\"ctrl-z\"]", "[\"ctrl-y\"]"),
+            ("keys.review.restart", "[\"ctrl-z\"]", "[\"ctrl-y\"]"),
+            ("keys.review.ask", "[\"ctrl-z\"]", "[\"ctrl-y\"]"),
+            ("keys.review.context", "[\"ctrl-z\"]", "[\"ctrl-y\"]"),
+            ("keys.review.hint", "[\"ctrl-z\"]", "[\"ctrl-y\"]"),
+            ("keys.review.make_note", "[\"ctrl-z\"]", "[\"ctrl-y\"]"),
+            ("keys.review.make_card", "[\"ctrl-z\"]", "[\"ctrl-y\"]"),
+            ("keys.review.quit", "[\"ctrl-z\"]", "[\"ctrl-y\"]"),
+            ("keys.picker.up", "[\"u\"]", "[\"k\"]"),
+            ("keys.picker.down", "[\"d\"]", "[\"j\"]"),
+            ("keys.picker.open", "[\"o\"]", "[\"l\"]"),
+            ("keys.picker.back", "[\"b\"]", "[\"h\"]"),
+            ("keys.picker.filter", "[\"f\"]", "[\"/\"]"),
+            ("keys.picker.depth", "[\"d\"]", "[\"v\"]"),
+            ("keys.picker.recognize", "[\"r\"]", "[\"1\"]"),
+            ("keys.picker.recall", "[\"a\"]", "[\"2\"]"),
+            ("keys.picker.reconstruct", "[\"e\"]", "[\"3\"]"),
+            ("keys.picker.cram", "[\"m\"]", "[\"c\"]"),
+            ("keys.picker.confidence", "[\"n\"]", "[\"f\"]"),
+            ("keys.picker.skip_introduction", "[\"i\"]", "[\"s\"]"),
+            ("keys.browse.next", "[\"n\"]", "[\"l\"]"),
+            ("keys.browse.prev", "[\"p\"]", "[\"h\"]"),
+            ("keys.browse.quit", "[\"q\"]", "[\"esc\"]"),
+            ("ask.backend", "\"claude\"", "\"codex\""),
+            ("ask.command", "\"first\"", "\"second\""),
+            ("ask.model", "\"one\"", "\"two\""),
+            ("ask.effort", "\"low\"", "\"high\""),
+            ("ask.timeout_secs", "10", "20"),
+            ("ask.permission_mode", "\"default\"", "\"dontAsk\""),
+            ("ask.allowed_tools", "[\"Read\"]", "[\"WebFetch\"]"),
+            ("ask.source_access", "false", "true"),
+            ("ask.preflight_threshold", "10", "20"),
+            ("generate.model", "\"one\"", "\"two\""),
+            ("generate.timeout_secs", "10", "20"),
+            ("generate.idle_timeout_secs", "30", "40"),
+            ("generate.max_cards", "5", "6"),
+            ("generate.language", "\"en\"", "\"de\""),
+            ("generate.audience", "\"one\"", "\"two\""),
+            ("generate.card_style", "\"plain\"", "\"cloze\""),
+            ("generate.extra", "\"one\"", "\"two\""),
+            ("generate.prompt", "\"one\"", "\"two\""),
+            ("generate.review", "false", "true"),
+            ("exam.model", "\"one\"", "\"two\""),
+            ("exam.effort", "\"low\"", "\"high\""),
+            ("exam.timeout_secs", "10", "20"),
+            ("exam.pass_threshold", "0.8", "0.9"),
+            ("exam.strictness", "\"strict\"", "\"lenient\""),
+            ("exam.extra", "\"one\"", "\"two\""),
+            ("trace.model", "\"one\"", "\"two\""),
+            ("trace.effort", "\"low\"", "\"high\""),
+            ("trace.timeout_secs", "10", "20"),
+            ("trace.extra", "\"one\"", "\"two\""),
+            ("ai.model", "\"one\"", "\"two\""),
+            ("ai.distractor_count", "2", "3"),
+            ("ai.variant_count", "3", "4"),
+            ("ai.keypoint_count", "4", "5"),
+            ("ai.timeout_secs", "10", "20"),
+            ("log.max_bytes", "1024", "2048"),
+            ("log.verbose", "false", "true"),
+            ("review.retention", "0.8", "0.9"),
+            ("review.recognize_retention", "0.81", "0.91"),
+            ("review.retire_after", "\"1w\"", "\"2w\""),
+            ("review.introduction_cooldown", "\"1m\"", "\"2m\""),
+            ("review.short_term", "false", "true"),
+            ("review.max_session", "5", "6"),
+            ("review.new_cards_percent", "20", "30"),
+        ]
+    }
+
+    #[test]
+    fn a_shared_file_with_a_decks_root_or_a_serve_section_is_an_unknown_key() {
+        for text in ["decks_root = \"/decks\"\n", "[serve]\nport = 7780\n"] {
+            let dir = tempfile::tempdir().unwrap();
+            let root = dir.path().join("decks");
+            write_profile_fixture(dir.path(), Some(text), "main", &profile_text(&root, None));
+            let error = Config::load_profile_in(dir.path(), "main").unwrap_err();
+            assert!(format!("{error:#}").contains("unknown field"), "{error:#}");
+        }
+    }
+
+    #[test]
+    fn a_profile_file_without_a_decks_root_is_refused() {
+        let dir = tempfile::tempdir().unwrap();
+        write_profile_fixture(dir.path(), None, "main", "[log]\nverbose = true\n");
+        let error = Config::load_profile_in(dir.path(), "main").unwrap_err();
+        assert!(
+            format!("{error:#}").contains("profile `main` has no `decks_root`"),
+            "{error:#}"
+        );
+    }
+
+    #[test]
+    fn a_profile_file_with_the_key_decks_dir_is_an_unknown_key() {
+        let dir = tempfile::tempdir().unwrap();
+        write_profile_fixture(dir.path(), None, "main", "decks_dir = \"/decks\"\n");
+        let error = Config::load_profile_in(dir.path(), "main").unwrap_err();
+        assert!(format!("{error:#}").contains("unknown field"), "{error:#}");
+    }
+
+    #[test]
+    fn the_init_template_loads_as_a_shared_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("decks");
+        write_profile_fixture(
+            dir.path(),
+            Some(default_config_toml()),
+            "main",
+            &profile_text(&root, None),
+        );
+        Config::load_profile_in(dir.path(), "main").unwrap();
+    }
+
+    #[test]
+    fn law_every_shared_key_layers_under_the_profile() {
+        let rows = shared_config_rows();
+        for (key, shared_value, profile_value) in &rows {
+            let dir = tempfile::tempdir().unwrap();
+            let root = dir.path().join("decks");
+            let shared = format!("{key} = {shared_value}\n");
+            write_profile_fixture(
+                dir.path(),
+                Some(&shared),
+                "main",
+                &profile_text(&root, None),
+            );
+            let mut expected = Config::from_toml(&shared).unwrap();
+            expected.decks_root = Some(root.clone());
+            assert_eq!(
+                expected,
+                Config::load_profile_in(dir.path(), "main").unwrap(),
+                "shared-only {key}"
+            );
+
+            let profile = profile_text(&root, Some((key, profile_value)));
+            write_profile_fixture(dir.path(), Some(&shared), "main", &profile);
+            let mut expected = Config::from_toml(&format!("{key} = {profile_value}\n")).unwrap();
+            expected.decks_root = Some(root);
+            assert_eq!(
+                expected,
+                Config::load_profile_in(dir.path(), "main").unwrap(),
+                "profile override {key}"
+            );
+        }
+
+        let row_keys = rows
+            .iter()
+            .map(|(key, _, _)| *key)
+            .collect::<std::collections::BTreeSet<_>>();
+        let mut section = "";
+        for line in default_config_toml().lines() {
+            if let Some(name) = line
+                .strip_prefix('[')
+                .and_then(|line| line.strip_suffix(']'))
+            {
+                section = name;
+            }
+            let Some(setting) = line.trim_start().strip_prefix("# ") else {
+                continue;
+            };
+            let Some((key, _)) = setting.split_once('=') else {
+                continue;
+            };
+            let key = key.trim();
+            if key.is_empty()
+                || !key.chars().all(|c| c.is_ascii_lowercase() || c == '_')
+                || key == "decks_dir"
+                || section == "serve"
+            {
+                continue;
+            }
+            let dotted = format!("{section}.{key}");
+            assert!(
+                row_keys.contains(dotted.as_str()),
+                "missing row for {dotted}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_profile_with_only_its_root_inherits_everything_else() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("decks");
+        let shared = "[ask]\nbackend = \"codex\"\n[review]\nmax_session = 17\n";
+        write_profile_fixture(dir.path(), Some(shared), "main", &profile_text(&root, None));
+        let mut expected = Config::from_toml(shared).unwrap();
+        expected.decks_root = Some(root);
+        assert_eq!(
+            expected,
+            Config::load_profile_in(dir.path(), "main").unwrap()
+        );
+    }
+
+    #[test]
+    fn a_bad_value_names_the_file_that_holds_it() {
+        for bad_file in ["shared", "profile"] {
+            let dir = tempfile::tempdir().unwrap();
+            let root = dir.path().join("decks");
+            let bad = "[log]\nmax_bytes = 0\n";
+            let shared = (bad_file == "shared").then_some(bad);
+            let profile = if bad_file == "profile" {
+                profile_text(&root, Some(("log.max_bytes", "0")))
+            } else {
+                profile_text(&root, None)
+            };
+            write_profile_fixture(dir.path(), shared, "main", &profile);
+            let error = Config::load_profile_in(dir.path(), "main").unwrap_err();
+            let expected_path = if bad_file == "shared" {
+                shared_file_in(dir.path())
+            } else {
+                profile_file_in(dir.path(), "main")
+            };
+            assert!(
+                format!("{error:#}").contains(&expected_path.display().to_string()),
+                "{error:#}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_key_clash_across_both_files_names_both() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("decks");
+        write_profile_fixture(
+            dir.path(),
+            Some("[keys.review]\nfailed = [\"z\"]\n"),
+            "main",
+            &profile_text(&root, Some(("keys.review.passed", "[\"z\"]"))),
+        );
+        let error = Config::load_profile_in(dir.path(), "main").unwrap_err();
+        let message = format!("{error:#}");
+        assert!(
+            message.contains(&shared_file_in(dir.path()).display().to_string()),
+            "{message}"
+        );
+        assert!(
+            message.contains(&profile_file_in(dir.path(), "main").display().to_string()),
+            "{message}"
+        );
+    }
+
+    #[test]
+    fn a_relative_decks_root_is_refused() {
+        let dir = tempfile::tempdir().unwrap();
+        write_profile_fixture(dir.path(), None, "main", "decks_root = \"decks\"\n");
+        let error = Config::load_profile_in(dir.path(), "main").unwrap_err();
+        assert!(
+            format!("{error:#}").contains("profile `main`: `decks_root` must be an absolute path"),
+            "{error:#}"
+        );
+    }
 
     #[test]
     fn a_workspace_local_manifest_sets_the_exam_effort_over_the_users() {
