@@ -1,4 +1,5 @@
 use std::{
+    collections::BTreeSet,
     env, fs,
     io::IsTerminal,
     path::{Path, PathBuf},
@@ -85,6 +86,19 @@ fn create_profile_at_profiles_dir(
     if path.exists() {
         bail!("profile `{name}` already exists; remove it first");
     }
+    let config_folder = dir.parent().unwrap_or(dir);
+    let port = match port {
+        Some(port) => {
+            if let Some((profile, _)) = profile_ports_in(config_folder)?
+                .into_iter()
+                .find(|(_, held)| *held == port)
+            {
+                bail!("port {port} is already used by profile `{profile}`");
+            }
+            port
+        }
+        None => free_port_in(config_folder)?,
+    };
     let decks_root = if decks_root.is_absolute() {
         decks_root.to_path_buf()
     } else {
@@ -114,7 +128,6 @@ fn create_profile_at_profiles_dir(
     let decks = decks_root
         .to_str()
         .context("the decks path is not valid UTF-8")?;
-    let port = port.unwrap_or(Config::default().serve.port);
     let audience = if kids { "kids" } else { "adult" };
     let token = crate::launch::generate_token()?;
     let toml = format!(
@@ -234,6 +247,30 @@ fn profile_paths_in(dir: &Path) -> Result<Vec<PathBuf>> {
     }
     paths.sort();
     Ok(paths)
+}
+
+fn profile_ports_in(config_folder: &Path) -> Result<Vec<(String, u16)>> {
+    let mut ports = Vec::new();
+    for path in profile_paths_in(&config_folder.join("profiles"))? {
+        let name = path
+            .file_stem()
+            .and_then(|name| name.to_str())
+            .context("a profile filename is not valid UTF-8")?
+            .to_string();
+        let config = Config::load_profile_in(config_folder, &name)?;
+        ports.push((name, config.serve.port));
+    }
+    Ok(ports)
+}
+
+fn free_port_in(config_folder: &Path) -> Result<u16> {
+    let held: BTreeSet<_> = profile_ports_in(config_folder)?
+        .into_iter()
+        .map(|(_, port)| port)
+        .collect();
+    (Config::default().serve.port..=u16::MAX)
+        .find(|port| !held.contains(port))
+        .context("no free profile port remains")
 }
 
 pub(crate) fn profile_folders_in(dir: &Path) -> Result<Vec<ProfileFolder>> {
@@ -997,6 +1034,102 @@ mod tests {
         add_in(&dir, &second, &config).unwrap();
 
         assert_eq!(Some("timmy".to_string()), read_default_in(&dir).unwrap());
+    }
+
+    fn add_args(name: &str, decks_root: PathBuf, port: Option<u16>) -> ProfileAddArgs {
+        ProfileAddArgs {
+            name: Some(name.to_string()),
+            decks_root: Some(decks_root),
+            port,
+            kids: false,
+        }
+    }
+
+    #[test]
+    fn two_profiles_added_without_a_port_get_different_ports() {
+        let temp = TempDir::new().unwrap();
+        let profiles = temp.path().join("profiles");
+        let anna = add_args("anna", temp.path().join("anna-decks"), None);
+        let bob = add_args("bob", temp.path().join("bob-decks"), None);
+
+        add_in(&profiles, &anna, &Config::default()).unwrap();
+        add_in(&profiles, &bob, &Config::default()).unwrap();
+
+        assert_eq!(
+            (7777, 7778),
+            (
+                Config::load_profile_in(temp.path(), "anna")
+                    .unwrap()
+                    .serve
+                    .port,
+                Config::load_profile_in(temp.path(), "bob")
+                    .unwrap()
+                    .serve
+                    .port,
+            )
+        );
+    }
+
+    #[test]
+    fn a_port_another_profile_holds_is_refused() {
+        let temp = TempDir::new().unwrap();
+        let profiles = temp.path().join("profiles");
+        let anna = add_args("anna", temp.path().join("anna-decks"), Some(8123));
+        let bob = add_args("bob", temp.path().join("bob-decks"), Some(8123));
+        add_in(&profiles, &anna, &Config::default()).unwrap();
+
+        let error = add_in(&profiles, &bob, &Config::default())
+            .unwrap_err()
+            .to_string();
+
+        assert!(error.contains("8123"), "{error}");
+        assert!(error.contains("anna"), "{error}");
+        assert!(!config_path_in(&profiles, "bob").exists());
+    }
+
+    #[test]
+    fn a_profile_file_without_a_port_key_holds_7777() {
+        let temp = TempDir::new().unwrap();
+        let profiles = temp.path().join("profiles");
+        let anna_decks = temp.path().join("anna-decks");
+        fs::create_dir_all(&profiles).unwrap();
+        fs::create_dir_all(&anna_decks).unwrap();
+        fs::write(
+            config_path_in(&profiles, "anna"),
+            format!("decks_root = {:?}\n", anna_decks.to_str().unwrap()),
+        )
+        .unwrap();
+        let bob = add_args("bob", temp.path().join("bob-decks"), None);
+
+        add_in(&profiles, &bob, &Config::default()).unwrap();
+
+        assert_eq!(
+            7778,
+            Config::load_profile_in(temp.path(), "bob")
+                .unwrap()
+                .serve
+                .port
+        );
+    }
+
+    #[test]
+    fn add_fails_while_another_profile_file_does_not_load() {
+        let temp = TempDir::new().unwrap();
+        let profiles = temp.path().join("profiles");
+        fs::create_dir_all(&profiles).unwrap();
+        fs::write(
+            config_path_in(&profiles, "anna"),
+            "decks_root = [not, a, path]\n",
+        )
+        .unwrap();
+        let bob = add_args("bob", temp.path().join("bob-decks"), None);
+
+        let error = add_in(&profiles, &bob, &Config::default())
+            .unwrap_err()
+            .to_string();
+
+        assert!(error.contains("anna.toml"), "{error}");
+        assert!(!config_path_in(&profiles, "bob").exists());
     }
 
     #[test]
