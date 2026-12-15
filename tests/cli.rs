@@ -9964,6 +9964,29 @@ fn a_sync_identity_write_failure_precedes_the_success_banner() {
 }
 
 #[test]
+fn a_decks_root_without_a_readable_sync_identity_fails_the_launch() {
+    let dir = TempDir::new().unwrap();
+    let decks = dir.path().join("decks");
+    std::fs::create_dir_all(decks.join(".alix")).unwrap();
+    std::fs::write(decks.join(".alix/sync.toml"), "root_id = \"bad\"\n").unwrap();
+
+    let out = alix(&[decks.to_str().unwrap(), "--port", "0"]);
+    let out_stdout = stdout(&out);
+    let out_stderr = stderr(&out);
+
+    assert!(
+        !out.status.success(),
+        "the damaged identity must stop startup"
+    );
+    assert!(!out_stdout.contains("Serving "), "{out_stdout}");
+    assert!(
+        out_stderr.contains("cannot record the served folder's sync identity")
+            && out_stderr.contains("sync.toml"),
+        "{out_stderr}"
+    );
+}
+
+#[test]
 fn doctor_on_a_workspace_reports_a_deck_root_nested_in_a_manifest_root_as_an_error() {
     let root = TempDir::new().unwrap();
     let workspace = root.path();

@@ -282,7 +282,7 @@ pub fn run_review(
         config_path,
         log_path,
         pair,
-        scoped,
+        scoped: _,
         tutorial_base,
         cfg,
     } = opts;
@@ -294,7 +294,6 @@ pub fn run_review(
     let browse_keys = BrowseKeys::from(&browse_bindings);
     let ask_info = AskInfoDto::from(&ask_cfg);
     let started_at = Instant::now();
-    let decks_dir = effective_decks_dir(scoped, config_path.as_deref(), &decks_dir);
     crate::sync::root_id(&decks_dir)?;
     let report_root = decks_dir.clone();
 
@@ -330,7 +329,6 @@ pub fn run_review(
         failure.clone(),
         CatalogState::new(
             CatalogConfig {
-                scoped,
                 config_path: config_path.clone(),
                 review_cfg,
             },

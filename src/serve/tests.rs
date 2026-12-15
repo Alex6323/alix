@@ -3003,52 +3003,6 @@ fn a_lan_pairing_reply_carries_a_qr_svg() {
     assert!(svg.unwrap().starts_with("<svg "));
 }
 
-#[test]
-fn a_scoped_instance_always_keeps_its_current_dir() {
-    let current = tempfile::tempdir().unwrap();
-    let other = tempfile::tempdir().unwrap();
-    let cfg = current.path().join("config.toml");
-    // Forward slashes: in a TOML basic string a Windows `\U...` path reads as
-    // an (invalid) escape sequence.
-    std::fs::write(
-        &cfg,
-        format!(
-            "decks_dir = \"{}\"\n",
-            other.path().display().to_string().replace('\\', "/")
-        ),
-    )
-    .unwrap();
-    let dir = effective_decks_dir(true, Some(&cfg), current.path());
-    assert_eq!(current.path(), dir);
-}
-
-#[test]
-fn an_unscoped_instance_follows_a_config_naming_a_different_dir() {
-    let current = tempfile::tempdir().unwrap();
-    let other = tempfile::tempdir().unwrap();
-    let cfg = current.path().join("config.toml");
-    // Forward slashes: see a_scoped_instance_always_keeps_its_current_dir.
-    std::fs::write(
-        &cfg,
-        format!(
-            "decks_dir = \"{}\"\n",
-            other.path().display().to_string().replace('\\', "/")
-        ),
-    )
-    .unwrap();
-    let dir = effective_decks_dir(false, Some(&cfg), current.path());
-    assert_eq!(other.path(), dir);
-}
-
-#[test]
-fn an_unparseable_config_keeps_the_current_dir() {
-    let current = tempfile::tempdir().unwrap();
-    let cfg = current.path().join("config.toml");
-    std::fs::write(&cfg, "not valid toml [[[\n").unwrap();
-    let dir = effective_decks_dir(false, Some(&cfg), current.path());
-    assert_eq!(current.path(), dir);
-}
-
 /// The reachability law: the diagram unit's
 /// /img/<key> URL and the session image allowlist must agree on the key,
 /// or the PNG 404s: nothing else registers frozen rasters.

@@ -19,7 +19,7 @@ use crate::{
     augment::AugmentCache,
     cache::DeckCache,
     card::Card,
-    config::{Config, ReviewConfig},
+    config::ReviewConfig,
     deck,
     depth::{Depth, Launch, depth_name},
     picker,
@@ -657,22 +657,6 @@ pub(super) fn icon_field(
         }
         None => (None, false),
     }
-}
-
-/// A config that fails to parse keeps the current dir (the picker must never
-/// go down over a typo).
-pub(super) fn effective_decks_dir(
-    scoped: bool,
-    config_path: Option<&Path>,
-    current: &Path,
-) -> PathBuf {
-    if scoped {
-        return current.to_path_buf();
-    }
-    Config::load(config_path)
-        .ok()
-        .and_then(|c| c.decks_dir())
-        .unwrap_or_else(|| current.to_path_buf())
 }
 
 /// `with_lock` is false for the browse screen: locking gates review only, so

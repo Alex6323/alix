@@ -19,7 +19,6 @@ use crate::{
 };
 
 pub(super) struct CatalogConfig {
-    pub(super) scoped: bool,
     pub(super) config_path: Option<PathBuf>,
     pub(super) review_cfg: ReviewConfig,
 }
@@ -107,15 +106,7 @@ impl CatalogState {
     }
 
     fn sync_root(&mut self) -> Result<SyncRootSnapshot, crate::sync::SyncFailure> {
-        let path = effective_decks_dir(
-            self.config.scoped,
-            self.config.config_path.as_deref(),
-            &self.decks_dir,
-        );
-        if path != self.decks_dir {
-            self.decks_dir = path.clone();
-            self.invalidate();
-        }
+        let path = self.decks_dir.clone();
         let root_id = crate::sync::root_id(&path)?;
         let profile = crate::config::profile_name_for(self.config.config_path.as_deref());
         Ok(SyncRootSnapshot {
@@ -419,21 +410,6 @@ impl CatalogState {
         }
     }
 
-    fn refresh_root(&mut self) {
-        let dir = effective_decks_dir(
-            self.config.scoped,
-            self.config.config_path.as_deref(),
-            &self.decks_dir,
-        );
-        if dir != self.decks_dir {
-            self.decks_dir = dir;
-            // A root change invalidates the build generation too, so an
-            // in-flight complete build from the old root is discarded at
-            // finish instead of publishing stale rows and caches.
-            self.invalidate();
-        }
-    }
-
     fn sync_snapshot_for(
         &mut self,
         expected: &SyncRootSnapshot,
@@ -447,7 +423,6 @@ impl CatalogState {
     }
 
     fn ensure_resolution(&mut self) {
-        self.refresh_root();
         let meta = root_meta(&self.decks_dir, &self.recent);
         if self
             .resolution
@@ -481,7 +456,6 @@ impl CatalogState {
 
     fn resolve_dest(&mut self, name: Option<&str>) -> Option<PathBuf> {
         let Some(name) = name.filter(|d| !d.is_empty()) else {
-            self.refresh_root();
             return Some(workspace::member_dir(&self.decks_dir));
         };
         self.ensure_resolution();
@@ -503,7 +477,6 @@ impl CatalogState {
             build.waiters.push(tx);
             return BuildStart::Join(rx);
         }
-        self.refresh_root();
         self.builds.push(InFlightBuild {
             generation: self.build_generation,
             writes,
@@ -587,7 +560,6 @@ mod tests {
     fn state_over(dir: &Path) -> CatalogState {
         CatalogState::new(
             CatalogConfig {
-                scoped: true,
                 config_path: None,
                 review_cfg: ReviewConfig::default(),
             },
@@ -740,69 +712,7 @@ mod tests {
     }
 
     #[test]
-    fn changing_the_effective_root_invalidates_an_in_flight_complete_build() {
-        let dir = tempfile::tempdir().unwrap();
-        let first = dir.path().join("first");
-        let second = dir.path().join("second");
-        std::fs::create_dir(&first).unwrap();
-        std::fs::create_dir(&second).unwrap();
-        write_deck(&first.join("alpha.md"), "alpha");
-        write_deck(&second.join("beta.md"), "beta");
-        let config_path = dir.path().join("config.toml");
-        // Forward slashes: in a TOML basic string a Windows `\U...` path
-        // reads as an (invalid) escape sequence.
-        std::fs::write(
-            &config_path,
-            format!(
-                "decks_dir = \"{}\"\n",
-                first.display().to_string().replace('\\', "/")
-            ),
-        )
-        .unwrap();
-        let mut s = CatalogState::new(
-            CatalogConfig {
-                scoped: false,
-                config_path: Some(config_path.clone()),
-                review_cfg: ReviewConfig::default(),
-            },
-            first.clone(),
-            RecentDecks::load(dir.path().join("recent.json")),
-        );
-
-        let BuildStart::Lead(inputs) = s.begin_list(0) else {
-            panic!("the first requester leads");
-        };
-        std::fs::write(
-            &config_path,
-            format!(
-                "decks_dir = \"{}\"\n",
-                second.display().to_string().replace('\\', "/")
-            ),
-        )
-        .unwrap();
-        s.refresh_root();
-        assert_eq!(second, s.decks_dir);
-
-        let done = s.finish_list(
-            inputs.generation,
-            0,
-            Ok(DeckListDto {
-                workspaces: Vec::new(),
-                recent: Vec::new(),
-                folders: Vec::new(),
-            }),
-            inputs.cache,
-            inputs.launcher_icons,
-        );
-        assert!(
-            matches!(done, BuildWait::Retry),
-            "a listing built from the old root must be discarded"
-        );
-        assert_eq!(0, s.builds_merged);
-    }
-
-    #[test]
-    fn sync_root_and_catalog_change_as_one_hot_reload_snapshot() {
+    fn a_server_keeps_its_decks_root_when_its_config_file_names_another() {
         let dir = tempfile::tempdir().unwrap();
         let first = dir.path().join("first");
         let second = dir.path().join("second");
@@ -814,7 +724,6 @@ mod tests {
         std::fs::write(&config_path, format!("decks_dir = {:?}\n", first)).unwrap();
         let mut state = CatalogState::new(
             CatalogConfig {
-                scoped: false,
                 config_path: Some(config_path.clone()),
                 review_cfg: ReviewConfig::default(),
             },
@@ -822,65 +731,18 @@ mod tests {
             RecentDecks::load(dir.path().join("recent.json")),
         );
 
-        let before = state.sync_snapshot().unwrap();
         std::fs::write(&config_path, format!("decks_dir = {:?}\n", second)).unwrap();
-        let after = state.sync_snapshot().unwrap();
+        let snapshot = state.sync_snapshot().unwrap();
 
-        assert_ne!(before.root.root_id, after.root.root_id);
-        assert_eq!(first, before.root.path);
-        assert_eq!(second, after.root.path);
+        assert_eq!(first, snapshot.root.path);
         assert_eq!(
             vec!["alpha.md"],
-            before
+            snapshot
                 .catalog
                 .entries()
                 .iter()
-                .map(|e| e.name.as_str())
+                .map(|entry| entry.name.as_str())
                 .collect::<Vec<_>>()
-        );
-        assert_eq!(
-            vec!["beta.md"],
-            after
-                .catalog
-                .entries()
-                .iter()
-                .map(|e| e.name.as_str())
-                .collect::<Vec<_>>()
-        );
-    }
-
-    #[test]
-    fn malformed_reloaded_root_fails_sync_instead_of_serving_the_old_snapshot() {
-        let dir = tempfile::tempdir().unwrap();
-        let first = dir.path().join("first");
-        let broken = dir.path().join("broken");
-        std::fs::create_dir(&first).unwrap();
-        std::fs::create_dir_all(broken.join(".alix")).unwrap();
-        write_deck(&first.join("alpha.md"), "alpha");
-        std::fs::write(broken.join(".alix/sync.toml"), "root_id = \"bad\"\n").unwrap();
-        let config_path = dir.path().join("config.toml");
-        std::fs::write(&config_path, format!("decks_dir = {:?}\n", first)).unwrap();
-        let mut state = CatalogState::new(
-            CatalogConfig {
-                scoped: false,
-                config_path: Some(config_path.clone()),
-                review_cfg: ReviewConfig::default(),
-            },
-            first,
-            RecentDecks::load(dir.path().join("recent.json")),
-        );
-        let old = state.sync_snapshot().unwrap();
-        std::fs::write(&config_path, format!("decks_dir = {:?}\n", broken)).unwrap();
-
-        let error = state.sync_snapshot().unwrap_err();
-
-        assert!(
-            error.message.contains("sync.toml"),
-            "the new root error is returned: {error}"
-        );
-        assert_ne!(
-            old.root.path, state.decks_dir,
-            "the old root must not remain the sync answer"
         );
     }
 
