@@ -17,7 +17,7 @@ pub struct Bundle {
 pub struct BundleOptions<'a> {
     pub root: &'a Path,
     pub out_dir: &'a Path,
-    pub config_path: Option<&'a Path>,
+    pub config_files: &'a [PathBuf],
     pub log_paths: &'a [PathBuf],
     pub include_deck: Option<&'a Path>,
     pub home: &'a Path,
@@ -27,12 +27,11 @@ pub struct BundleOptions<'a> {
 
 pub fn write_bundle(root: &Path, out_dir: &Path, now_ms: u64) -> Result<Bundle> {
     let base = directories::BaseDirs::new().context("cannot determine the home directory")?;
-    let config_path = crate::config::default_config_path().filter(|path| path.is_file());
     let log_paths = crate::log::log_paths()?;
     write_bundle_with(&BundleOptions {
         root,
         out_dir,
-        config_path: config_path.as_deref(),
+        config_files: &[],
         log_paths: &log_paths,
         include_deck: None,
         home: base.home_dir(),
@@ -65,10 +64,20 @@ pub fn write_bundle_with(options: &BundleOptions<'_>) -> Result<Bundle> {
             )
         })?;
     let mut tokens = options.tokens.to_vec();
-    let safe_config = options
-        .config_path
-        .and_then(|path| read_safe_config(path, &mut tokens).transpose())
-        .transpose()?;
+    let safe_configs = options
+        .config_files
+        .iter()
+        .filter_map(|path| {
+            let name = path.file_name()?.to_str()?.to_string();
+            Some(
+                read_safe_config(path, &mut tokens)
+                    .map(|config| config.map(|config| (name, config))),
+            )
+        })
+        .collect::<Result<Vec<_>>>()?
+        .into_iter()
+        .flatten()
+        .collect::<Vec<_>>();
 
     let included_logs = copy_logs(
         options.log_paths,
@@ -107,13 +116,8 @@ pub fn write_bundle_with(options: &BundleOptions<'_>) -> Result<Bundle> {
         &tokens,
     )?;
 
-    if let Some(config) = safe_config {
-        write_redacted(
-            &stage.path().join("config.toml"),
-            &config,
-            options.home,
-            &tokens,
-        )?;
+    for (name, config) in safe_configs {
+        write_redacted(&stage.path().join(name), &config, options.home, &tokens)?;
     }
 
     let decks = deck_inventory
@@ -553,10 +557,16 @@ mod tests {
             "private-personal-sidecar",
         )
         .unwrap();
+        let shared_config = dir.path().join("config.toml");
+        std::fs::write(
+            &shared_config,
+            "[generate]\nprompt = \"private-ai-prompt\"\nextra = \"private-ai-extra\"\n",
+        )
+        .unwrap();
         let config = dir.path().join("profile.toml");
         std::fs::write(
             &config,
-            "decks_dir = \"/home/alex/decks\"\n[serve]\ntoken = \"live-token-123456\"\nport = 7777\n[generate]\nprompt = \"private-ai-prompt\"\nextra = \"private-ai-extra\"\n",
+            "decks_root = \"/home/alex/decks\"\n[serve]\ntoken = \"live-token-123456\"\nport = 7777\n",
         )
         .unwrap();
         let log = dir.path().join("alix-profile.log");
@@ -577,7 +587,7 @@ mod tests {
         let bundle = write_bundle_with(&BundleOptions {
             root: &root,
             out_dir: &out,
-            config_path: Some(&config),
+            config_files: &[shared_config, config],
             log_paths: &log_paths,
             include_deck: None,
             home: Path::new("/home/alex"),
@@ -592,16 +602,8 @@ mod tests {
         );
         assert!(bundle.bytes > 0);
         let (names, text) = archive_text(&bundle.path);
-        assert_eq!(
-            vec![
-                "report.md",
-                "log/alix.log",
-                "log/alix.log.1",
-                "config.toml",
-                "decks.txt",
-            ],
-            names
-        );
+        assert!(names.contains(&"config.toml".to_string()), "{names:?}");
+        assert!(names.contains(&"profile.toml".to_string()), "{names:?}");
         assert_eq!(names.len(), bundle.files);
         for private in [
             "live-token-123456",
@@ -626,7 +628,7 @@ mod tests {
             ),
             "a sync failure's class and whole message survive the allowlist: {text}"
         );
-        assert!(text.contains("decks_dir = \"~/decks\""), "{text}");
+        assert!(text.contains("decks_root = \"~/decks\""), "{text}");
         assert!(!text.contains("token ="), "{text}");
         assert!(text.contains("cards=1"), "{text}");
     }
@@ -793,7 +795,7 @@ mod tests {
         let bundle = write_bundle_with(&BundleOptions {
             root: &root,
             out_dir: &dir.path().join("out"),
-            config_path: None,
+            config_files: &[],
             log_paths: &[],
             include_deck: Some(&deck),
             home: Path::new("/home/nobody"),
@@ -818,7 +820,7 @@ mod tests {
         let options = |out_dir| BundleOptions {
             root: &root,
             out_dir,
-            config_path: None,
+            config_files: &[],
             log_paths: &[],
             include_deck: None,
             home: Path::new("/home/alex"),

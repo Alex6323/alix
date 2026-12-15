@@ -644,17 +644,8 @@ pub struct Config {
     pub serve: ServeConfig,
     pub log: LogConfig,
     pub review: ReviewConfig,
-    pub decks_dir: Option<PathBuf>,
-    pub decks_root: Option<PathBuf>,
 }
 
-impl Config {
-    pub fn decks_dir(&self) -> Option<PathBuf> {
-        self.decks_dir.clone().or_else(default_decks_dir)
-    }
-}
-
-#[allow(dead_code)]
 #[derive(Deserialize, Default)]
 #[serde(deny_unknown_fields)]
 struct RawSharedConfig {
@@ -676,7 +667,6 @@ struct RawSharedConfig {
     review: RawReviewConfig,
 }
 
-#[allow(dead_code)]
 #[derive(Deserialize, Default)]
 #[serde(deny_unknown_fields)]
 struct RawProfileConfig {
@@ -701,29 +691,48 @@ struct RawProfileConfig {
     decks_root: Option<String>,
 }
 
-#[derive(Deserialize, Default)]
-#[serde(deny_unknown_fields)]
-struct RawConfig {
-    #[serde(default)]
+struct RawValues {
     keys: RawKeys,
-    #[serde(default)]
     ask: RawAsk,
-    #[serde(default)]
     generate: RawGenerate,
-    #[serde(default)]
     exam: RawExam,
-    #[serde(default)]
     trace: RawTrace,
-    #[serde(default)]
     ai: RawAi,
-    #[serde(default)]
     serve: RawServe,
-    #[serde(default)]
     log: RawLog,
-    #[serde(default)]
     review: RawReviewConfig,
-    decks_dir: Option<String>,
-    decks_root: Option<String>,
+}
+
+impl From<RawSharedConfig> for RawValues {
+    fn from(raw: RawSharedConfig) -> Self {
+        Self {
+            keys: raw.keys,
+            ask: raw.ask,
+            generate: raw.generate,
+            exam: raw.exam,
+            trace: raw.trace,
+            ai: raw.ai,
+            serve: RawServe::default(),
+            log: raw.log,
+            review: raw.review,
+        }
+    }
+}
+
+impl From<RawProfileConfig> for RawValues {
+    fn from(raw: RawProfileConfig) -> Self {
+        Self {
+            keys: raw.keys,
+            ask: raw.ask,
+            generate: raw.generate,
+            exam: raw.exam,
+            trace: raw.trace,
+            ai: raw.ai,
+            serve: raw.serve,
+            log: raw.log,
+            review: raw.review,
+        }
+    }
 }
 
 #[derive(Deserialize, Default)]
@@ -926,9 +935,20 @@ impl Config {
     }
 
     pub fn from_table(table: toml::Table) -> Result<Self> {
-        let raw: RawConfig = toml::Value::Table(table)
+        let raw: RawProfileConfig = toml::Value::Table(table)
             .try_into()
             .context("invalid config file")?;
+        Self::from_raw(raw.into())
+    }
+
+    fn from_shared_table(table: toml::Table) -> Result<Self> {
+        let raw: RawSharedConfig = toml::Value::Table(table)
+            .try_into()
+            .context("invalid config file")?;
+        Self::from_raw(raw.into())
+    }
+
+    fn from_raw(raw: RawValues) -> Result<Self> {
         let mut keys = Bindings::default();
 
         let assign = |target: &mut Vec<KeyPattern>,
@@ -1157,9 +1177,6 @@ impl Config {
         review.max_session = raw.review.max_session;
         review.new_cards_percent = raw.review.new_cards_percent.map(|n| n.min(100));
 
-        let decks_dir = raw.decks_dir.map(|s| expand_tilde(&s));
-        let decks_root = raw.decks_root.map(|s| expand_tilde(&s));
-
         Ok(Self {
             keys,
             picker,
@@ -1172,18 +1189,7 @@ impl Config {
             serve,
             log,
             review,
-            decks_dir,
-            decks_root,
         })
-    }
-
-    pub fn load(path: Option<&Path>) -> Result<Self> {
-        let Some(path) = selected_config_path(path, default_config_path()) else {
-            return Ok(Self::default());
-        };
-        let text = std::fs::read_to_string(&path)
-            .with_context(|| format!("cannot read config file {}", path.display()))?;
-        Self::from_toml(&text).with_context(|| format!("in config file {}", path.display()))
     }
 
     pub fn load_profile_in(config_folder: &Path, name: &str) -> Result<Self> {
@@ -1196,10 +1202,7 @@ impl Config {
         } else {
             toml::Table::new()
         };
-        let _: RawSharedConfig = toml::Value::Table(shared.clone())
-            .try_into()
-            .with_context(|| format!("in {}", shared_path.display()))?;
-        Self::from_table(shared.clone())
+        Self::from_shared_table(shared.clone())
             .with_context(|| format!("in {}", shared_path.display()))?;
 
         let profile = read_config_table(&profile_path)?;
@@ -1238,6 +1241,23 @@ impl Config {
     }
 }
 
+pub fn profile_decks_root_in(config_folder: &Path, name: &str) -> Result<PathBuf> {
+    validate_profile_name(name)?;
+    let path = profile_file_in(config_folder, name);
+    let table = read_config_table(&path)?;
+    let raw: RawProfileConfig = toml::Value::Table(table)
+        .try_into()
+        .with_context(|| format!("in {}", path.display()))?;
+    let decks_root = raw
+        .decks_root
+        .with_context(|| format!("profile `{name}` has no `decks_root`"))?;
+    let decks_root = expand_tilde(&decks_root);
+    if !decks_root.is_absolute() {
+        bail!("profile `{name}`: `decks_root` must be an absolute path");
+    }
+    Ok(decks_root)
+}
+
 fn read_config_table(path: &Path) -> Result<toml::Table> {
     let text = std::fs::read_to_string(path)
         .with_context(|| format!("cannot read config file {}", path.display()))?;
@@ -1256,12 +1276,6 @@ fn merge_tables(mut shared: toml::Table, profile: toml::Table) -> toml::Table {
         }
     }
     shared
-}
-
-fn selected_config_path(explicit: Option<&Path>, default: Option<PathBuf>) -> Option<PathBuf> {
-    explicit
-        .map(Path::to_path_buf)
-        .or_else(|| default.filter(|path| path.exists()))
 }
 
 pub fn default_config_path() -> Option<PathBuf> {
@@ -1296,23 +1310,6 @@ pub fn validate_profile_name(name: &str) -> Result<()> {
     Ok(())
 }
 
-/// The launch profile a config path names: a file directly inside a
-/// `profiles` directory is named by its stem. Every other way of starting
-/// alix (an explicit config path, a scoped folder, the default config) has
-/// no profile name, and callers show what they know instead.
-pub fn profile_name_for(config_path: Option<&Path>) -> Option<String> {
-    config_path
-        .filter(|path| {
-            path.parent()
-                .and_then(Path::file_name)
-                .is_some_and(|name| name == "profiles")
-        })
-        .and_then(Path::file_stem)
-        .and_then(|name| name.to_str())
-        .filter(|name| !name.is_empty())
-        .map(str::to_string)
-}
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ProfileFolder {
     pub name: String,
@@ -1323,6 +1320,202 @@ pub struct ProfileFolder {
 pub struct ProfileFolderConflict {
     pub first: ProfileFolder,
     pub second: ProfileFolder,
+}
+
+#[derive(Clone, Debug)]
+pub struct ProfileSelection {
+    pub name: String,
+    pub decks_root: PathBuf,
+    pub config: Config,
+    pub config_files: Vec<PathBuf>,
+}
+
+fn profile_paths_in(config_folder: &Path) -> Result<Vec<PathBuf>> {
+    let dir = config_folder.join("profiles");
+    if !dir.exists() {
+        return Ok(Vec::new());
+    }
+    let mut paths = Vec::new();
+    for entry in
+        std::fs::read_dir(&dir).with_context(|| format!("cannot read {}", dir.display()))?
+    {
+        let path = entry?.path();
+        if path.is_file()
+            && path
+                .extension()
+                .is_some_and(|extension| extension == "toml")
+        {
+            paths.push(path);
+        }
+    }
+    paths.sort();
+    Ok(paths)
+}
+
+pub fn profiles_exist_in(config_folder: &Path) -> Result<bool> {
+    Ok(!profile_paths_in(config_folder)?.is_empty())
+}
+
+fn selection_in(config_folder: &Path, name: &str) -> Result<ProfileSelection> {
+    validate_profile_name(name)?;
+    let profile_file = profile_file_in(config_folder, name);
+    if !profile_file.exists() {
+        bail!("no profile `{name}` (looked in {})", profile_file.display());
+    }
+    let config = Config::load_profile_in(config_folder, name)?;
+    let decks_root = profile_decks_root_in(config_folder, name)?;
+    let shared_file = shared_file_in(config_folder);
+    let mut config_files = Vec::new();
+    if shared_file.exists() {
+        config_files.push(shared_file);
+    }
+    config_files.push(profile_file);
+    Ok(ProfileSelection {
+        name: name.to_string(),
+        decks_root,
+        config,
+        config_files,
+    })
+}
+
+fn absolute_path(path: &Path) -> Result<PathBuf> {
+    if path.is_absolute() {
+        Ok(path.to_path_buf())
+    } else {
+        Ok(std::env::current_dir()
+            .context("cannot determine the current directory")?
+            .join(path))
+    }
+}
+
+pub fn owning_profile_in(config_folder: &Path, path: &Path) -> Result<Option<String>> {
+    let written = absolute_path(path)?;
+    let canonical = canonical_profile_folder(path)
+        .with_context(|| format!("cannot resolve `{}`", path.display()))?;
+    let mut owners = Vec::new();
+    for profile_path in profile_paths_in(config_folder)? {
+        let name = profile_path
+            .file_stem()
+            .and_then(|name| name.to_str())
+            .context("a profile filename is not valid UTF-8")?;
+        let selection = selection_in(config_folder, name)?;
+        let root_written = absolute_path(&selection.decks_root)?;
+        let root_canonical =
+            canonical_profile_folder(&selection.decks_root).with_context(|| {
+                format!(
+                    "cannot resolve decks folder `{}` for profile `{name}`",
+                    selection.decks_root.display()
+                )
+            })?;
+        if written.starts_with(&root_written) || canonical.starts_with(&root_canonical) {
+            owners.push(name.to_string());
+        }
+    }
+    match owners.as_slice() {
+        [] => Ok(None),
+        [owner] => Ok(Some(owner.clone())),
+        [first, second, ..] => bail!(
+            "`{}` belongs to overlapping profiles `{first}` and `{second}`",
+            path.display()
+        ),
+    }
+}
+
+pub fn select_profile_in(
+    config_folder: &Path,
+    flag: Option<&str>,
+    path: Option<&Path>,
+) -> Result<ProfileSelection> {
+    if let Some(name) = flag {
+        let profile_file = profile_file_in(config_folder, name);
+        if !profile_file.exists() {
+            bail!("no profile `{name}` (looked in {})", profile_file.display());
+        }
+    }
+    if let Some(path) = path {
+        let Some(owner) = owning_profile_in(config_folder, path)? else {
+            bail!(
+                "`{}` is not inside any profile's decks root",
+                path.display()
+            );
+        };
+        if let Some(flag) = flag
+            && flag != owner
+        {
+            bail!("`{}` belongs to profile `{owner}`", path.display());
+        }
+        return selection_in(config_folder, &owner);
+    }
+    if let Some(name) = flag {
+        return selection_in(config_folder, name);
+    }
+    let marker = config_folder.join("profiles/default");
+    if marker.exists() {
+        let name = std::fs::read_to_string(&marker)
+            .with_context(|| format!("cannot read {}", marker.display()))?;
+        let name = name.trim();
+        if !name.is_empty() {
+            return selection_in(config_folder, name);
+        }
+    }
+    bail!("no default profile; set one with `alix profile default <name>`")
+}
+
+/// Selects enough of a profile for `doctor` to report a configuration error.
+/// Unlike normal selection, this deliberately falls back to default settings
+/// when layering fails; no other command may continue past an invalid config.
+pub fn select_profile_for_diagnosis_in(
+    config_folder: &Path,
+    flag: Option<&str>,
+) -> Result<ProfileSelection> {
+    let name = match flag {
+        Some(name) => name.to_string(),
+        None => {
+            let marker = config_folder.join("profiles/default");
+            let name = std::fs::read_to_string(&marker)
+                .with_context(|| format!("cannot read {}", marker.display()))?;
+            let name = name.trim();
+            if name.is_empty() {
+                bail!("no default profile; set one with `alix profile default <name>`");
+            }
+            name.to_string()
+        }
+    };
+    validate_profile_name(&name)?;
+    let profile_file = profile_file_in(config_folder, &name);
+    if !profile_file.exists() {
+        bail!("no profile `{name}` (looked in {})", profile_file.display());
+    }
+    let table = read_config_table(&profile_file)?;
+    let decks_root = table
+        .get("decks_root")
+        .and_then(toml::Value::as_str)
+        .map(expand_tilde)
+        .with_context(|| format!("profile `{name}` has no `decks_root`"))?;
+    if !decks_root.is_absolute() {
+        bail!("profile `{name}`: `decks_root` must be an absolute path");
+    }
+    let config = Config::load_profile_in(config_folder, &name).unwrap_or_default();
+    let shared_file = shared_file_in(config_folder);
+    let mut config_files = Vec::new();
+    if shared_file.exists() {
+        config_files.push(shared_file);
+    }
+    config_files.push(profile_file);
+    Ok(ProfileSelection {
+        name,
+        decks_root,
+        config,
+        config_files,
+    })
+}
+
+pub fn select_profile(flag: Option<&str>, path: Option<&Path>) -> Result<ProfileSelection> {
+    let config_folder = directories::ProjectDirs::from("", "", "alix")
+        .context("cannot determine the alix config folder")?
+        .config_dir()
+        .to_path_buf();
+    select_profile_in(&config_folder, flag, path)
 }
 
 fn canonical_profile_folder(path: &Path) -> Result<PathBuf> {
@@ -1512,6 +1705,8 @@ pub fn default_config_toml() -> &'static str {
 # failed = ["1", "f"]           # self-graded: grade as failed (reset)
 # partly = ["2", "p"]           # self-graded: grade as partly (FSRS Hard, still a pass)
 # passed = ["3", "n"]           # self-graded: grade as passed (advance)
+# up = ["k"]                    # move to the previous choice or line
+# down = ["j"]                  # move to the next choice or line
 # reveal = ["space", "enter"]   # flip mode: show the answer
 # submit = ["enter"]            # submit a typed answer, a line, or a multi-choice selection
 # skip = []                     # requeue the current card without grading
@@ -1632,6 +1827,7 @@ pub fn default_config_toml() -> &'static str {
 # override these in its own alix.local.toml (which is never shared).
 [review]
 # retention = 0.9               # FSRS target retrievability (0.70–0.99); higher = shorter intervals
+# recognize_retention = 0.85    # lower target for choice-mode recognition reviews
 # retire_after = "1y"           # a card rests once its interval reaches this ("2w", "6m", "30d", or "never")
 # introduction_cooldown = "5m"       # settle gap before a new card's first quiz, and the same-card retry floor ("90s", "10m"; "0" = none)
 # short_term = true             # FSRS's same-day learning steps; false graduates a card on its first pass
@@ -1805,8 +2001,7 @@ mod tests {
                 "main",
                 &profile_text(&root, None),
             );
-            let mut expected = Config::from_toml(&shared).unwrap();
-            expected.decks_root = Some(root.clone());
+            let expected = Config::from_toml(&shared).unwrap();
             assert_eq!(
                 expected,
                 Config::load_profile_in(dir.path(), "main").unwrap(),
@@ -1815,8 +2010,7 @@ mod tests {
 
             let profile = profile_text(&root, Some((key, profile_value)));
             write_profile_fixture(dir.path(), Some(&shared), "main", &profile);
-            let mut expected = Config::from_toml(&format!("{key} = {profile_value}\n")).unwrap();
-            expected.decks_root = Some(root);
+            let expected = Config::from_toml(&format!("{key} = {profile_value}\n")).unwrap();
             assert_eq!(
                 expected,
                 Config::load_profile_in(dir.path(), "main").unwrap(),
@@ -1828,6 +2022,7 @@ mod tests {
             .iter()
             .map(|(key, _, _)| *key)
             .collect::<std::collections::BTreeSet<_>>();
+        let mut template_keys = std::collections::BTreeSet::new();
         let mut section = "";
         for line in default_config_toml().lines() {
             if let Some(name) = line
@@ -1843,17 +2038,20 @@ mod tests {
                 continue;
             };
             let key = key.trim();
-            if key.is_empty()
-                || !key.chars().all(|c| c.is_ascii_lowercase() || c == '_')
-                || key == "decks_dir"
-                || section == "serve"
-            {
+            if key.is_empty() || !key.chars().all(|c| c.is_ascii_lowercase() || c == '_') {
                 continue;
             }
             let dotted = format!("{section}.{key}");
+            template_keys.insert(dotted.clone());
             assert!(
                 row_keys.contains(dotted.as_str()),
                 "missing row for {dotted}"
+            );
+        }
+        for key in row_keys {
+            assert!(
+                template_keys.contains(key),
+                "init template is missing {key}"
             );
         }
     }
@@ -1864,8 +2062,7 @@ mod tests {
         let root = dir.path().join("decks");
         let shared = "[ask]\nbackend = \"codex\"\n[review]\nmax_session = 17\n";
         write_profile_fixture(dir.path(), Some(shared), "main", &profile_text(&root, None));
-        let mut expected = Config::from_toml(shared).unwrap();
-        expected.decks_root = Some(root);
+        let expected = Config::from_toml(shared).unwrap();
         assert_eq!(
             expected,
             Config::load_profile_in(dir.path(), "main").unwrap()
@@ -1928,6 +2125,71 @@ mod tests {
         assert!(
             format!("{error:#}").contains("profile `main`: `decks_root` must be an absolute path"),
             "{error:#}"
+        );
+    }
+
+    #[test]
+    fn a_path_selects_its_owning_profile_and_rejects_another_flag() {
+        let dir = tempfile::tempdir().unwrap();
+        let first = dir.path().join("first");
+        let second = dir.path().join("second");
+        std::fs::create_dir_all(first.join("nested")).unwrap();
+        std::fs::create_dir_all(&second).unwrap();
+        write_profile_fixture(dir.path(), None, "first", &profile_text(&first, None));
+        write_profile_fixture(dir.path(), None, "second", &profile_text(&second, None));
+
+        let selected =
+            select_profile_in(dir.path(), None, Some(&first.join("nested/deck.md"))).unwrap();
+        assert_eq!("first", selected.name);
+        assert_eq!(first, selected.decks_root);
+        let error = select_profile_in(
+            dir.path(),
+            Some("second"),
+            Some(&selected.decks_root.join("nested/deck.md")),
+        )
+        .unwrap_err();
+        assert!(
+            format!("{error:#}").contains("belongs to profile `first`"),
+            "{error:#}"
+        );
+    }
+
+    #[test]
+    fn an_unowned_path_and_a_missing_default_are_refused() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("root");
+        let outside = dir.path().join("outside/deck.md");
+        std::fs::create_dir_all(&root).unwrap();
+        write_profile_fixture(dir.path(), None, "main", &profile_text(&root, None));
+
+        let error = select_profile_in(dir.path(), None, Some(&outside)).unwrap_err();
+        assert!(
+            format!("{error:#}").contains("is not inside any profile's decks root"),
+            "{error:#}"
+        );
+        let error = select_profile_in(dir.path(), None, None).unwrap_err();
+        assert!(
+            format!("{error:#}")
+                .contains("no default profile; set one with `alix profile default <name>`"),
+            "{error:#}"
+        );
+    }
+
+    #[test]
+    fn ownership_holds_through_symbolic_links_and_missing_descendants() {
+        let dir = tempfile::tempdir().unwrap();
+        let real = dir.path().join("real");
+        let alias = dir.path().join("alias");
+        std::fs::create_dir_all(&real).unwrap();
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(&real, &alias).unwrap();
+        #[cfg(windows)]
+        std::os::windows::fs::symlink_dir(&real, &alias).unwrap();
+        write_profile_fixture(dir.path(), None, "main", &profile_text(&alias, None));
+
+        assert_eq!(
+            Some("main".to_string()),
+            owning_profile_in(dir.path(), &real.join("new/child/deck.md")).unwrap()
         );
     }
 
@@ -2353,55 +2615,9 @@ mod tests {
     }
 
     #[test]
-    fn only_a_config_inside_a_profiles_directory_carries_a_profile_name() {
-        let cases: [(Option<&str>, Option<&str>); 7] = [
-            (Some("/c/alix/profiles/study.toml"), Some("study")),
-            (Some("/c/alix/profiles/two words.toml"), Some("two words")),
-            (Some("/c/alix/profiles/study"), Some("study")),
-            (Some("/c/alix/config.toml"), None),
-            (Some("/c/alix/profiles-old/study.toml"), None),
-            // The stem is the name whatever it looks like: `profile add`
-            // validates what it writes, so a dotfile here was placed by hand.
-            (Some("/c/alix/profiles/.toml"), Some(".toml")),
-            (None, None),
-        ];
-        for (path, expected) in cases {
-            let owned = path.map(PathBuf::from);
-            assert_eq!(
-                expected.map(str::to_string),
-                profile_name_for(owned.as_deref()),
-                "profile name for {path:?}"
-            );
-        }
-    }
-
-    #[test]
-    fn default_config_selection_requires_an_existing_default_only() {
-        let dir = tempfile::tempdir().unwrap();
-        let existing = dir.path().join("config.toml");
-        std::fs::write(&existing, "").unwrap();
-        let missing = dir.path().join("missing.toml");
-
-        assert_eq!(
-            Some(existing.clone()),
-            selected_config_path(None, Some(existing))
-        );
-        assert_eq!(None, selected_config_path(None, Some(missing.clone())));
-        assert_eq!(
-            Some(missing.clone()),
-            selected_config_path(Some(&missing), None),
-            "an explicit missing path must reach the loud read error"
-        );
-    }
-
-    #[test]
-    fn defaults_are_consistent_and_an_empty_file_loads() {
-        // Hermetic: a tempdir, never the user's real config dir (`Config::load(None)`).
+    fn defaults_are_consistent_and_an_empty_shared_file_parses() {
         assert_eq!(Bindings::default(), Config::default().keys);
-        let dir = tempfile::tempdir().unwrap();
-        let cfg = dir.path().join("config.toml");
-        std::fs::write(&cfg, "").unwrap();
-        assert!(Config::load(Some(&cfg)).is_ok());
+        assert!(Config::from_toml("").is_ok());
     }
 
     #[test]
@@ -2902,15 +3118,6 @@ mod tests {
         assert!(Config::from_toml("[log]\nmax_bytes = 0\n").is_err());
         assert!(Config::from_toml("[log]\nlevel = \"debug\"\n").is_err());
         assert!(default_config_toml().contains("[log]"));
-    }
-
-    #[test]
-    fn decks_dir_defaults_to_none_and_expands_tilde() {
-        assert_eq!(None, Config::default().decks_dir);
-        let config = Config::from_toml("decks_dir = \"~/my-decks\"\n").unwrap();
-        let dir = config.decks_dir.unwrap();
-        assert!(dir.ends_with("my-decks"));
-        assert!(!dir.to_string_lossy().contains('~'));
     }
 
     #[test]

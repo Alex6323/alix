@@ -12,6 +12,25 @@ fn reset_orphans_clears_a_deleted_last_decks_progress() {
     store.get_or_insert("card-deleted1");
     store.save().unwrap();
 
+    let added = Command::new(env!("CARGO_BIN_EXE_alix"))
+        .args([
+            "profile",
+            "add",
+            "main",
+            "--decks-root",
+            dir.path().to_str().unwrap(),
+        ])
+        .env("HOME", dir.path())
+        .env("XDG_CONFIG_HOME", dir.path())
+        .env("XDG_DATA_HOME", dir.path())
+        .output()
+        .unwrap();
+    assert!(
+        added.status.success(),
+        "{}",
+        String::from_utf8_lossy(&added.stderr)
+    );
+
     let output = Command::new(env!("CARGO_BIN_EXE_alix"))
         .args(["reset", "--orphans", dir.path().to_str().unwrap(), "--yes"])
         .env("HOME", dir.path())

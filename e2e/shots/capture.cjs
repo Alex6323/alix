@@ -257,10 +257,34 @@ function buildAlix() {
   return alixBinary;
 }
 
-function startServer(dir, port, extraArgs = []) {
-  const args = [dir, "--port", String(port), "--session", "20", ...extraArgs];
+function serverEnv(name, dir, configPath) {
+  const runtime = path.join(WORK, `${name}-runtime`);
+  const profiles = path.join(runtime, "config", "alix", "profiles");
+  fs.rmSync(runtime, { recursive: true, force: true });
+  fs.mkdirSync(profiles, { recursive: true });
+  const settings = fs.readFileSync(configPath, "utf8");
+  fs.writeFileSync(
+    path.join(profiles, `${name}.toml`),
+    `decks_root = ${JSON.stringify(dir)}\n\n${settings}`,
+  );
+  fs.writeFileSync(path.join(profiles, "default"), `${name}\n`);
+  return {
+    ...process.env,
+    HOME: path.join(runtime, "home"),
+    XDG_CONFIG_HOME: path.join(runtime, "config"),
+    XDG_STATE_HOME: path.join(runtime, "state"),
+    XDG_DATA_HOME: path.join(runtime, "data"),
+  };
+}
+
+function startServer(name, dir, configPath, port) {
+  const args = ["--port", String(port), "--session", "20", "--local", "profile", name];
   log("starting: alix", args.join(" "));
-  const child = spawn(buildAlix(), args, { cwd: REPO_ROOT, stdio: ["ignore", "pipe", "pipe"] });
+  const child = spawn(buildAlix(), args, {
+    cwd: REPO_ROOT,
+    env: serverEnv(name, dir, configPath),
+    stdio: ["ignore", "pipe", "pipe"],
+  });
   child.stdout.on("data", (d) => process.stdout.write(`[alix:${port}] ${d}`));
   child.stderr.on("data", (d) => process.stderr.write(`[alix:${port}] ${d}`));
   children.push(child);
@@ -1045,8 +1069,8 @@ async function main() {
 
   freePort(DEMO_PORT);
   freePort(KIDS_PORT);
-  startServer(DEMO_DIR, DEMO_PORT, ["--config", DEMO_CONFIG]);
-  startServer(KIDS_DIR, KIDS_PORT, ["--config", KIDS_CONFIG]);
+  startServer("demo", DEMO_DIR, DEMO_CONFIG, DEMO_PORT);
+  startServer("kids", KIDS_DIR, KIDS_CONFIG, KIDS_PORT);
   await waitForServer(DEMO_BASE);
   await waitForServer(KIDS_BASE);
 

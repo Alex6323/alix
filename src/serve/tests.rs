@@ -95,7 +95,7 @@ fn sync_pull_archive_file_is_deleted_when_its_response_lease_ends() {
         root: SyncRootSnapshot {
             path: dir.path().to_path_buf(),
             root_id: "root-00000000000000000000000000".to_string(),
-            profile: None,
+            profile: "test".to_string(),
         },
         catalog,
     };
@@ -150,13 +150,13 @@ fn sync_push_handler_commits_once_on_the_study_owner_thread() {
         generate: config.generate,
         audience: config.serve.audience,
         auth: None,
-        config_path: None,
+        profile: "test".to_string(),
+        config_files: vec![],
         log_path: None,
         pair: PairInfo {
             url: format!("http://{address}"),
             lan: false,
         },
-        scoped: true,
         tutorial_base: None,
         cfg: assemble::AssembleConfig {
             review: config.review,
@@ -258,13 +258,13 @@ fn law_review_server_lives_until_it_is_unblocked() {
         generate: config.generate,
         audience,
         auth: None,
-        config_path: None,
+        profile: "test".to_string(),
+        config_files: vec![],
         log_path: Some(std::path::PathBuf::from("/state/alix-test.log")),
         pair: PairInfo {
             url: format!("http://127.0.0.1:{port}"),
             lan: false,
         },
-        scoped: true,
         tutorial_base: None,
         cfg: assemble::AssembleConfig {
             review: config.review,

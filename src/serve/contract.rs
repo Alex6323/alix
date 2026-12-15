@@ -2198,7 +2198,7 @@ fn askinfodto_and_versiondto_wire_shape() {
         version: env!("CARGO_PKG_VERSION"),
         commit: "c152742caa38",
         root_id: "root-00000000000000000000000000".to_string(),
-        profile: Some("study".to_string()),
+        profile: "study".to_string(),
         host: Some("study-box".to_string()),
     };
     pin(
@@ -2211,23 +2211,6 @@ fn askinfodto_and_versiondto_wire_shape() {
             "profile": "study",
             "host": "study-box",
         }),
-    );
-    // Not pinned through `pin`: the corpus keeps one file per DTO and the
-    // named case is the one that shows a generator the field's type.
-    assert_eq!(
-        serde_json::to_value(VersionDto {
-            profile: None,
-            ..version
-        })
-        .unwrap(),
-        json!({
-            "version": env!("CARGO_PKG_VERSION"),
-            "commit": "c152742caa38",
-            "root_id": "root-00000000000000000000000000",
-            "profile": null,
-            "host": "study-box",
-        }),
-        "a root with no launch profile reports a null, never an invented name"
     );
     assert_eq!(
         [

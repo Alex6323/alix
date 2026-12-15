@@ -10,6 +10,16 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Alix now launches only named profiles. `alix profile add` records an
+  absolute decks root, port, audience, and token; bare `alix` launches the
+  default profile, and `alix profile <name>` launches a named one. The old
+  positional decks root, `--config`, and `--lan` launch forms were removed.
+  Servers bind to the LAN by default; `--local` opts into loopback-only use.
+
+- Configuration is split between shared `config.toml` settings and each
+  profile's `profiles/<name>.toml` settings. `GET /api/version` now always
+  returns a string in `profile`.
+
 ### Fixed
 
 - `alix stats`, `alix list`, and `alix reset` on a plain folder now include

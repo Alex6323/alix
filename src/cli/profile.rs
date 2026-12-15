@@ -1,5 +1,6 @@
 use std::{
     env, fs,
+    io::IsTerminal,
     path::{Path, PathBuf},
     process::Command,
 };
@@ -7,7 +8,10 @@ use std::{
 use alix::config::{Audience, Config, ProfileFolder, validate_profile_name};
 use anyhow::{Context, Result, bail};
 
-use crate::{ProfileAddArgs, ProfileCommand, ProfileDefaultArgs, common::confirm};
+use crate::{
+    LaunchArgs, ProfileAddArgs, ProfileCommand, ProfileDefaultArgs,
+    common::{ask_decks_root, ask_profile_name, confirm},
+};
 
 pub(crate) fn profiles_dir() -> Result<PathBuf> {
     alix::config::profiles_dir().context("cannot determine the alix config directory")
@@ -21,42 +25,85 @@ pub(crate) fn default_marker_in(dir: &Path) -> PathBuf {
     dir.join("default")
 }
 
-pub(crate) fn run(cmd: ProfileCommand) -> Result<()> {
+pub(crate) fn run(cmd: ProfileCommand, launch: LaunchArgs) -> Result<()> {
     match cmd {
         ProfileCommand::Add(args) => add(args),
         ProfileCommand::List => list(),
         ProfileCommand::Remove(args) => remove(&args.name, args.yes),
         ProfileCommand::Default(args) => default_cmd(args),
-        ProfileCommand::Launch(args) => launch_named(args),
+        ProfileCommand::Launch(args) => launch_named(args, launch),
     }
 }
 
 fn add(args: ProfileAddArgs) -> Result<()> {
-    let dir = profiles_dir()?;
-    let config = Config::load(None)?;
-    add_in(&dir, &args, &config)
+    let interactive = std::io::stdin().is_terminal() && std::io::stderr().is_terminal();
+    if !interactive && (args.name.is_none() || args.decks_root.is_none()) {
+        bail!("a name and `--decks-root` are required when no terminal is attached");
+    }
+    let mut input = std::io::BufReader::new(std::io::stdin().lock());
+    let mut output = std::io::stderr().lock();
+    let name = match args.name {
+        Some(name) => name,
+        None => ask_profile_name(&mut input, &mut output)?,
+    };
+    let decks_root = match args.decks_root {
+        Some(root) => root,
+        None => ask_decks_root(&mut input, &mut output, None)?,
+    };
+    let config_folder = profiles_dir()?
+        .parent()
+        .context("cannot determine the alix config directory")?
+        .to_path_buf();
+    create_profile_in(&config_folder, &name, &decks_root, args.kids, args.port)
 }
 
-fn add_in(dir: &Path, args: &ProfileAddArgs, config: &Config) -> Result<()> {
-    validate_profile_name(&args.name)?;
-    let path = config_path_in(dir, &args.name);
-    if path.exists() {
-        bail!("profile `{}` already exists; remove it first", args.name);
-    }
+pub(crate) fn create_profile_in(
+    config_folder: &Path,
+    name: &str,
+    decks_root: &Path,
+    kids: bool,
+    port: Option<u16>,
+) -> Result<()> {
+    create_profile_at_profiles_dir(
+        &config_folder.join("profiles"),
+        name,
+        decks_root,
+        kids,
+        port,
+    )
+}
 
-    let decks = args
-        .decks
-        .clone()
-        .or_else(|| config.decks_dir())
-        .context("cannot determine the decks directory")?;
+fn create_profile_at_profiles_dir(
+    dir: &Path,
+    name: &str,
+    decks_root: &Path,
+    kids: bool,
+    port: Option<u16>,
+) -> Result<()> {
+    validate_profile_name(name)?;
+    let path = config_path_in(dir, name);
+    if path.exists() {
+        bail!("profile `{name}` already exists; remove it first");
+    }
+    let decks_root = if decks_root.is_absolute() {
+        decks_root.to_path_buf()
+    } else {
+        env::current_dir()
+            .context("cannot determine the current folder")?
+            .join(decks_root)
+    };
+    fs::create_dir_all(&decks_root)
+        .with_context(|| format!("cannot create {}", decks_root.display()))?;
+    let decks_root = fs::canonicalize(&decks_root)
+        .with_context(|| format!("cannot resolve {}", decks_root.display()))?;
     let mut folders = profile_folders_in(dir)?;
     folders.push(ProfileFolder {
-        name: args.name.clone(),
-        folder: decks.clone(),
+        name: name.to_string(),
+        folder: decks_root.clone(),
     });
     if let Some(conflict) = alix::config::profile_folder_conflicts(&folders)?
         .into_iter()
-        .find(|conflict| conflict.second.name == args.name)
+        .find(|conflict| conflict.second.name == name)
     {
         bail!(
             "profile `{}` already serves `{}`, which overlaps this decks folder",
@@ -64,30 +111,38 @@ fn add_in(dir: &Path, args: &ProfileAddArgs, config: &Config) -> Result<()> {
             conflict.first.folder.display()
         );
     }
-    let decks = decks
+    let decks = decks_root
         .to_str()
         .context("the decks path is not valid UTF-8")?;
-    let port = args.port.unwrap_or(config.serve.port);
-    let audience = match (args.kids, args.adult) {
-        (true, _) => "kids",
-        _ => "adult",
-    };
+    let port = port.unwrap_or(Config::default().serve.port);
+    let audience = if kids { "kids" } else { "adult" };
     let token = crate::launch::generate_token()?;
     let toml = format!(
-        "decks_dir = {decks:?}\n\n[serve]\nport = {port}\naudience = \"{audience}\"\ntoken = \"{token}\"\n"
+        "decks_root = {decks:?}\n\n[serve]\nport = {port}\naudience = \"{audience}\"\ntoken = \"{token}\"\n"
     );
 
     fs::create_dir_all(dir).with_context(|| format!("cannot create {}", dir.display()))?;
     write_atomic(&path, &toml)?;
     let marker = default_marker_in(dir);
     if !marker.exists() {
-        write_atomic(&marker, &format!("{}\n", args.name))?;
+        write_atomic(&marker, &format!("{name}\n"))?;
     }
-    println!("wrote profile `{}` to {}", args.name, path.display());
-    if args.kids {
+    println!("wrote profile `{name}` to {}", path.display());
+    if kids {
         println!("this profile launches on your LAN with a stable token; bookmark its printed URL");
     }
     Ok(())
+}
+
+#[cfg(test)]
+fn add_in(dir: &Path, args: &ProfileAddArgs, config: &Config) -> Result<()> {
+    let _ = config;
+    let name = args.name.as_deref().context("a profile name is required")?;
+    let decks_root = args
+        .decks_root
+        .clone()
+        .context("a decks root is required")?;
+    create_profile_at_profiles_dir(dir, name, &decks_root, args.kids, args.port)
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -147,10 +202,10 @@ fn profile_rows_in(dir: &Path) -> Result<Vec<ProfileRow>> {
             .and_then(|name| name.to_str())
             .context("a profile filename is not valid UTF-8")?
             .to_string();
-        let config = Config::load(Some(&path))?;
-        let decks = config
-            .decks_dir()
-            .context("cannot determine the decks directory")?;
+        let config_folder = dir.parent().unwrap_or(dir);
+        let selection = alix::config::select_profile_in(config_folder, Some(&name), None)?;
+        let config = selection.config;
+        let decks = selection.decks_root;
         rows.push(ProfileRow {
             name,
             audience: config.serve.audience,
@@ -189,10 +244,9 @@ pub(crate) fn profile_folders_in(dir: &Path) -> Result<Vec<ProfileFolder>> {
             .and_then(|name| name.to_str())
             .context("a profile filename is not valid UTF-8")?
             .to_string();
-        let config = Config::load(Some(&path))?;
-        let folder = config
-            .decks_dir()
-            .context("cannot determine the decks directory")?;
+        let config_folder = dir.parent().unwrap_or(dir);
+        let selection = alix::config::select_profile_in(config_folder, Some(&name), None)?;
+        let folder = selection.decks_root;
         folders.push(ProfileFolder { name, folder });
     }
     Ok(folders)
@@ -218,7 +272,7 @@ fn remove_in(dir: &Path, data_root: &Path, name: &str, yes: bool) -> Result<()> 
         return Ok(());
     }
     let removes_default = read_default_in(dir)?.as_deref() == Some(name);
-    let tutorial = alix::tutorial::base_dir(data_root, Some(name));
+    let tutorial = alix::tutorial::base_dir(data_root, name);
     if tutorial.exists() {
         fs::remove_dir_all(&tutorial)
             .with_context(|| format!("cannot remove {}", tutorial.display()))?;
@@ -288,73 +342,21 @@ fn write_atomic(path: &Path, contents: &str) -> Result<()> {
     fs::rename(&tmp, path).with_context(|| format!("cannot write {}", path.display()))
 }
 
-fn launch_named(args: Vec<String>) -> Result<()> {
+fn launch_named(args: Vec<String>, launch: LaunchArgs) -> Result<()> {
     if args.len() != 1 {
         bail!("unknown profile command `{}`", args.join(" "));
     }
-    launch_profile(&args[0])
+    launch_profile_with_args(&args[0], launch)
 }
 
-pub(crate) fn launch_profile(name: &str) -> Result<()> {
-    launch_profile_with_log(name, Vec::new())
-}
-
-pub(crate) fn launch_profile_with_log(name: &str, log: Vec<alix::log::Target>) -> Result<()> {
+pub(crate) fn launch_profile_with_args(name: &str, launch: LaunchArgs) -> Result<()> {
     validate_profile_name(name)?;
-    let path = config_path_in(&profiles_dir()?, name);
-    if !path.exists() {
-        bail!("no profile `{name}` (looked in {})", path.display());
-    }
-    crate::launch::launch(
-        crate::LaunchArgs {
-            dir: None,
-            port: None,
-            lan: true,
-            token: None,
-            session: None,
-            config: Some(path),
-            log,
-            launch_all: false,
-        },
-        name,
-    )
-}
-
-pub(crate) fn instance_name_for_launch(config: Option<&Path>, dir: Option<&Path>) -> String {
-    if let Some(name) = alix::config::profile_name_for(config) {
-        return name;
-    }
-    if let Some(path) = config {
-        return path_instance("config", path);
-    }
-    if let Some(path) = dir {
-        return path_instance("scoped", path);
-    }
-    "default".into()
-}
-
-fn path_instance(kind: &str, path: &Path) -> String {
-    let canonical = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
-    format!("{kind}:{}", canonical.display())
-}
-
-pub(crate) fn resolve_default() -> Result<Option<String>> {
-    resolve_default_in(&profiles_dir()?)
-}
-
-fn resolve_default_in(dir: &Path) -> Result<Option<String>> {
-    let Some(name) = read_default_in(dir)? else {
-        return Ok(None);
-    };
-    validate_profile_name(&name)?;
-    let path = config_path_in(dir, &name);
-    if !path.exists() {
-        bail!(
-            "default profile `{name}` does not exist (looked in {})",
-            path.display()
-        );
-    }
-    Ok(Some(name))
+    let config_folder = profiles_dir()?
+        .parent()
+        .context("cannot determine the alix config directory")?
+        .to_path_buf();
+    let selection = alix::config::select_profile_in(&config_folder, Some(name), None)?;
+    crate::launch::launch(launch, selection)
 }
 
 pub(crate) fn launch_all(log: &[alix::log::Target]) -> Result<()> {
@@ -432,7 +434,10 @@ fn plan_launch_all(dir: &Path) -> Result<Vec<(String, u16)>> {
             .and_then(|name| name.to_str())
             .context("a profile filename is not valid UTF-8")?
             .to_string();
-        let config = Config::load(Some(&path))?;
+        let config_folder = dir
+            .parent()
+            .context("cannot determine the config directory")?;
+        let config = Config::load_profile_in(config_folder, &name)?;
         plan.push((name, config.serve.port));
     }
     Ok(plan)
@@ -453,33 +458,11 @@ mod tests {
     }
 
     #[test]
-    fn launch_inputs_select_stable_distinct_log_instances_without_exposing_paths() {
-        assert_eq!(
-            "timmy",
-            instance_name_for_launch(Some(Path::new("/cfg/profiles/timmy.toml")), None)
-        );
-        let first = instance_name_for_launch(Some(Path::new("/one/config.toml")), None);
-        let second = instance_name_for_launch(Some(Path::new("/two/config.toml")), None);
-        assert!(first.starts_with("config:") && second.starts_with("config:"));
-        assert_ne!(
-            alix::log::log_path(&first),
-            alix::log::log_path(&second),
-            "independent config instances must never share a writer"
-        );
-        assert!(
-            instance_name_for_launch(None, Some(Path::new("/private/decks")))
-                .starts_with("scoped:")
-        );
-        assert_eq!("default", instance_name_for_launch(None, None));
-    }
-
-    #[test]
     fn profile_management_round_trips_configs_rows_and_removal() {
         let temp = TempDir::new().unwrap();
         let dir = temp.path().join("profiles");
         let decks = temp.path().join("timmy-decks");
         let config = Config {
-            decks_dir: Some(temp.path().join("fallback-decks")),
             serve: ServeConfig {
                 port: 9000,
                 ..ServeConfig::default()
@@ -488,17 +471,19 @@ mod tests {
         };
         fs::create_dir_all(&decks).unwrap();
         let args = ProfileAddArgs {
-            name: "timmy".to_string(),
-            decks: Some(decks.clone()),
+            name: Some("timmy".to_string()),
+            decks_root: Some(decks.clone()),
             port: Some(7002),
             kids: true,
-            adult: false,
         };
 
         add_in(&dir, &args, &config).unwrap();
         let path = config_path_in(&dir, "timmy");
-        let loaded = Config::load(Some(&path)).unwrap();
-        assert_eq!(Some(decks.clone()), loaded.decks_dir);
+        let loaded = Config::load_profile_in(temp.path(), "timmy").unwrap();
+        assert_eq!(
+            decks.clone(),
+            alix::config::profile_decks_root_in(temp.path(), "timmy").unwrap()
+        );
         assert_eq!(7002, loaded.serve.port);
         assert_eq!(Audience::Kids, loaded.serve.audience);
         assert!(loaded.serve.token.is_some_and(|token| !token.is_empty()));
@@ -628,15 +613,14 @@ mod tests {
             fs::create_dir_all(&profiles).unwrap();
             fs::write(
                 config_path_in(&profiles, "anna"),
-                format!("decks_dir = {:?}\n", existing.to_str().unwrap()),
+                format!("decks_root = {:?}\n", existing.to_str().unwrap()),
             )
             .unwrap();
             let args = ProfileAddArgs {
-                name: "bob".to_string(),
-                decks: Some(candidate.clone()),
+                name: Some("bob".to_string()),
+                decks_root: Some(candidate.clone()),
                 port: None,
                 kids: false,
-                adult: false,
             };
 
             let added = add_in(&profiles, &args, &Config::default());
@@ -655,7 +639,7 @@ mod tests {
                 );
                 fs::write(
                     config_path_in(&profiles, "bob"),
-                    format!("decks_dir = {:?}\n", candidate.to_str().unwrap()),
+                    format!("decks_root = {:?}\n", candidate.to_str().unwrap()),
                 )
                 .unwrap();
             } else {
@@ -702,7 +686,7 @@ mod tests {
         ] {
             fs::write(
                 config_path_in(&profiles, name),
-                format!("decks_dir = {:?}\n", folder.to_str().unwrap()),
+                format!("decks_root = {:?}\n", folder.to_str().unwrap()),
             )
             .unwrap();
         }
@@ -746,15 +730,14 @@ mod tests {
             std::os::unix::fs::symlink(&real, &alias).unwrap();
             fs::write(
                 config_path_in(&profiles, "anna"),
-                format!("decks_dir = {:?}\n", real.to_str().unwrap()),
+                format!("decks_root = {:?}\n", real.to_str().unwrap()),
             )
             .unwrap();
             let args = ProfileAddArgs {
-                name: "bob".to_string(),
-                decks: Some(alias.clone()),
+                name: Some("bob".to_string()),
+                decks_root: Some(alias.clone()),
                 port: None,
                 kids: false,
-                adult: false,
             };
 
             assert_eq!(
@@ -771,7 +754,7 @@ mod tests {
             );
             fs::write(
                 config_path_in(&profiles, "bob"),
-                format!("decks_dir = {:?}\n", alias.to_str().unwrap()),
+                format!("decks_root = {:?}\n", alias.to_str().unwrap()),
             )
             .unwrap();
             assert_eq!(
@@ -845,7 +828,7 @@ mod tests {
                 fs::create_dir_all(&folder).unwrap();
                 fs::write(
                     config_path_in(&profiles, profile),
-                    format!("decks_dir = {:?}\n", folder.to_str().unwrap()),
+                    format!("decks_root = {:?}\n", folder.to_str().unwrap()),
                 )
                 .unwrap();
                 if let Some(root_id) = root_id {
@@ -895,16 +878,12 @@ mod tests {
     #[test]
     fn add_rejects_a_reserved_profile_name() {
         let temp = TempDir::new().unwrap();
-        let config = Config {
-            decks_dir: Some(temp.path().join("decks")),
-            ..Config::default()
-        };
+        let config = Config::default();
         let args = ProfileAddArgs {
-            name: "add".to_string(),
-            decks: None,
+            name: Some("add".to_string()),
+            decks_root: Some(temp.path().join("decks")),
             port: None,
             kids: false,
-            adult: false,
         };
 
         assert!(add_in(temp.path(), &args, &config).is_err());
@@ -947,21 +926,6 @@ mod tests {
     }
 
     #[test]
-    fn default_resolution_handles_absent_valid_and_missing_profiles() {
-        let temp = TempDir::new().unwrap();
-        let dir = temp.path().join("profiles");
-        assert_eq!(None, resolve_default_in(&dir).unwrap());
-
-        fs::create_dir_all(&dir).unwrap();
-        fs::write(config_path_in(&dir, "timmy"), "").unwrap();
-        fs::write(default_marker_in(&dir), "timmy\n").unwrap();
-        assert_eq!(Some("timmy".to_string()), resolve_default_in(&dir).unwrap());
-
-        fs::remove_file(config_path_in(&dir, "timmy")).unwrap();
-        assert!(resolve_default_in(&dir).is_err());
-    }
-
-    #[test]
     fn removing_the_default_profile_deletes_the_marker() {
         let temp = TempDir::new().unwrap();
         let dir = temp.path().join("profiles");
@@ -994,16 +958,12 @@ mod tests {
         let dir = temp.path().join("profiles");
         let decks = temp.path().join("timmy-decks");
         fs::create_dir_all(&decks).unwrap();
-        let config = Config {
-            decks_dir: Some(decks),
-            ..Config::default()
-        };
+        let config = Config::default();
         let args = ProfileAddArgs {
-            name: "timmy".to_string(),
-            decks: None,
+            name: Some("timmy".to_string()),
+            decks_root: Some(decks),
             port: None,
             kids: false,
-            adult: false,
         };
 
         add_in(&dir, &args, &config).unwrap();
@@ -1021,18 +981,16 @@ mod tests {
         fs::create_dir_all(&second_decks).unwrap();
         let config = Config::default();
         let first = ProfileAddArgs {
-            name: "timmy".to_string(),
-            decks: Some(first_decks),
+            name: Some("timmy".to_string()),
+            decks_root: Some(first_decks),
             port: None,
             kids: false,
-            adult: false,
         };
         let second = ProfileAddArgs {
-            name: "anna".to_string(),
-            decks: Some(second_decks),
+            name: Some("anna".to_string()),
+            decks_root: Some(second_decks),
             port: None,
             kids: false,
-            adult: false,
         };
 
         add_in(&dir, &first, &config).unwrap();
@@ -1048,12 +1006,12 @@ mod tests {
         fs::create_dir_all(&dir).unwrap();
         fs::write(
             config_path_in(&dir, "timmy"),
-            "decks_dir = \"/tmp/timmy\"\n[serve]\nport = 7002\n",
+            "decks_root = \"/tmp/timmy\"\n[serve]\nport = 7002\n",
         )
         .unwrap();
         fs::write(
             config_path_in(&dir, "anna"),
-            "decks_dir = \"/tmp/anna\"\n[serve]\nport = 7001\n",
+            "decks_root = \"/tmp/anna\"\n[serve]\nport = 7001\n",
         )
         .unwrap();
         fs::write(default_marker_in(&dir), "timmy\n").unwrap();

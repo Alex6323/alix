@@ -24,6 +24,24 @@ fn reset_orphans_does_not_prune_progress_for_a_malformed_live_deck() {
         "---\nformat-version: 1\nid: deck-live\n---\n## question\n<!-- id: card-live1 -->\n",
     )
     .unwrap();
+    let added = Command::new(env!("CARGO_BIN_EXE_alix"))
+        .args([
+            "profile",
+            "add",
+            "main",
+            "--decks-root",
+            dir.path().to_str().unwrap(),
+        ])
+        .env("HOME", dir.path())
+        .env("XDG_CONFIG_HOME", dir.path())
+        .env("XDG_DATA_HOME", dir.path())
+        .output()
+        .unwrap();
+    assert!(
+        added.status.success(),
+        "{}",
+        String::from_utf8_lossy(&added.stderr)
+    );
     let output = Command::new(env!("CARGO_BIN_EXE_alix"))
         .args(["reset", "--orphans", dir.path().to_str().unwrap(), "--yes"])
         .env("HOME", dir.path())
@@ -38,4 +56,5 @@ fn reset_orphans_does_not_prune_progress_for_a_malformed_live_deck() {
         "progress for the malformed live deck was pruned; stdout: {}",
         String::from_utf8_lossy(&output.stdout)
     );
+    assert!(!output.status.success());
 }

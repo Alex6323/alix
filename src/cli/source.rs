@@ -138,14 +138,10 @@ fn parse_root(text: &str) -> Result<(String, PathBuf), String> {
     }
 }
 
-fn resolve(deck: &str, config: &Config) -> Result<PathBuf> {
+fn resolve(deck: &str, decks_root: &Path) -> Result<PathBuf> {
     let cwd = std::env::current_dir()?;
-    let decks_dir = if cwd.join(deck).is_file() {
-        None
-    } else {
-        config.decks_dir()
-    };
-    commands::resolve_deck(deck, &cwd, decks_dir.as_deref())
+    let decks_dir = (!cwd.join(deck).is_file()).then_some(decks_root);
+    commands::resolve_deck(deck, &cwd, decks_dir)
 }
 
 fn exam_for(deck: &Path, config: &Config) -> ExamConfig {
@@ -171,11 +167,30 @@ fn shown(path: Option<&Path>) -> String {
     path.map_or_else(|| "(none)".to_string(), |path| path.display().to_string())
 }
 
-pub(crate) fn run(action: SourceAction) -> Result<()> {
-    let config = Config::load(None)?;
+pub(crate) fn run(action: SourceAction, profile: Option<&str>) -> Result<()> {
+    let deck_arg = match &action {
+        SourceAction::Add(args) => &args.deck,
+        SourceAction::Remove(args) => &args.deck,
+        SourceAction::Update(args) => &args.deck,
+        SourceAction::Bind(args) => &args.deck,
+        SourceAction::Unbind(args) => &args.deck,
+        SourceAction::Root(RootAction::Set(args)) => &args.deck,
+        SourceAction::Root(RootAction::Unset(args)) => &args.deck,
+        SourceAction::List(args) => &args.deck,
+    };
+    let cwd = std::env::current_dir()?;
+    let direct = cwd.join(deck_arg);
+    let path = if direct.is_file() {
+        Some(direct)
+    } else {
+        let folder = crate::config_folder()?;
+        alix::config::owning_profile_in(&folder, &cwd)?.map(|_| cwd)
+    };
+    let selection = crate::select_or_create_profile(profile, path.as_deref())?;
+    let config = &selection.config;
     match action {
         SourceAction::Add(args) => {
-            let deck = resolve(&args.deck, &config)?;
+            let deck = resolve(&args.deck, &selection.decks_root)?;
             let report = commands::add(
                 AddRequest {
                     deck: &deck,
@@ -184,7 +199,7 @@ pub(crate) fn run(action: SourceAction) -> Result<()> {
                     key: args.key,
                     topics: args.topics,
                 },
-                &exam_for(&deck, &config),
+                &exam_for(&deck, config),
             )?;
             for (id, path) in &report.added {
                 println!("added {id} {path}");
@@ -193,7 +208,7 @@ pub(crate) fn run(action: SourceAction) -> Result<()> {
             warn_over_limit(&report.over_limit);
         }
         SourceAction::Remove(args) => {
-            let deck = resolve(&args.deck, &config)?;
+            let deck = resolve(&args.deck, &selection.decks_root)?;
             let report = commands::remove(&deck, &args.sources)?;
             for (id, path) in &report.removed {
                 println!("removed {id} {path}");
@@ -201,14 +216,14 @@ pub(crate) fn run(action: SourceAction) -> Result<()> {
             print_collected(&report.collected);
         }
         SourceAction::Update(args) => {
-            let deck = resolve(&args.deck, &config)?;
+            let deck = resolve(&args.deck, &selection.decks_root)?;
             let report = commands::update(
                 &deck,
                 &args.source,
                 &args.file,
                 args.key.as_deref(),
                 args.keep_results,
-                &exam_for(&deck, &config),
+                &exam_for(&deck, config),
             )?;
             println!(
                 "updated {} -> {} {}",
@@ -221,17 +236,17 @@ pub(crate) fn run(action: SourceAction) -> Result<()> {
             warn_over_limit(&report.over_limit);
         }
         SourceAction::Bind(args) => {
-            let deck = resolve(&args.deck, &config)?;
+            let deck = resolve(&args.deck, &selection.decks_root)?;
             let report =
-                commands::bind(&deck, &args.source, &args.topics, &exam_for(&deck, &config))?;
+                commands::bind(&deck, &args.source, &args.topics, &exam_for(&deck, config))?;
             warn_over_limit(&report.over_limit);
         }
         SourceAction::Unbind(args) => {
-            let deck = resolve(&args.deck, &config)?;
+            let deck = resolve(&args.deck, &selection.decks_root)?;
             commands::unbind(&deck, &args.source, &args.topics)?;
         }
         SourceAction::Root(RootAction::Set(args)) => {
-            let deck = resolve(&args.deck, &config)?;
+            let deck = resolve(&args.deck, &selection.decks_root)?;
             let change = commands::root_set(&deck, &args.key, &args.dir)?;
             println!(
                 "root {}: {} -> {}",
@@ -241,7 +256,7 @@ pub(crate) fn run(action: SourceAction) -> Result<()> {
             );
         }
         SourceAction::Root(RootAction::Unset(args)) => {
-            let deck = resolve(&args.deck, &config)?;
+            let deck = resolve(&args.deck, &selection.decks_root)?;
             let old = commands::root_unset(&deck, &args.key)?;
             if old.is_none() {
                 bail!("no root `{}` is saved", args.key);
@@ -249,8 +264,8 @@ pub(crate) fn run(action: SourceAction) -> Result<()> {
             println!("root {}: {} -> (none)", args.key, shown(old.as_deref()));
         }
         SourceAction::List(args) => {
-            let deck = resolve(&args.deck, &config)?;
-            let listing = commands::list(&deck, &exam_for(&deck, &config))?;
+            let deck = resolve(&args.deck, &selection.decks_root)?;
+            let listing = commands::list(&deck, &exam_for(&deck, config))?;
             println!("topics:");
             for topic in &listing.topics {
                 println!(

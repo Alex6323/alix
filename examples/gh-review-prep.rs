@@ -386,7 +386,9 @@ fn build_workspace(
     title: &str,
     goal: &str,
 ) -> Result<alix::explore::Materialized> {
-    let config = alix::config::Config::load(None).context("failed to load alix config")?;
+    let config = alix::config::select_profile(None, None)
+        .context("failed to load the default alix profile")?
+        .config;
     let source_text = root.to_string_lossy();
     let source: &str = &source_text;
     let spec = alix::generate::GenerationSpec::from_config(goal, &config.generate);

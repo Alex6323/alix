@@ -51,8 +51,22 @@ impl Finding {
 
 /// The one check that must not assume the config loads (unlike every other
 /// alix command).
-pub fn check_config(path: Option<&Path>) -> (Finding, Config) {
-    match Config::load(path) {
+pub fn check_config(paths: &[PathBuf]) -> (Finding, Config) {
+    let loaded = match paths.last() {
+        None => Ok(Config::default()),
+        Some(profile_path) => {
+            let name = profile_path.file_stem().and_then(|name| name.to_str());
+            let config_folder = profile_path.parent().and_then(Path::parent);
+            match (config_folder, name) {
+                (Some(config_folder), Some(name)) => Config::load_profile_in(config_folder, name),
+                _ => Err(anyhow::anyhow!(
+                    "cannot determine the profile for {}",
+                    profile_path.display()
+                )),
+            }
+        }
+    };
+    match loaded {
         Ok(config) => (Finding::ok("config", "loads fine"), config),
         Err(e) => (
             Finding::bad(
@@ -106,7 +120,7 @@ pub fn check_decks(decks_dir: &Path) -> Finding {
             "decks",
             Status::Warn,
             format!("{} does not exist", decks_dir.display()),
-            "create it, serve another folder (`alix <dir>`), or set `decks_dir` in the config",
+            "create it, or update the profile's `decks_root` with `alix profile remove` and `alix profile add`",
         );
     }
     let found = match workspace::classify_deck_files(decks_dir) {
@@ -116,7 +130,7 @@ pub fn check_decks(decks_dir: &Path) -> Finding {
                 "decks",
                 Status::Fail,
                 format!("cannot read {}: {source}", decks_dir.display()),
-                "check the folder's permissions, or serve another folder (`alix <dir>`)",
+                "check the folder's permissions, or update the profile's `decks_root`",
             );
         }
     };
@@ -484,19 +498,21 @@ mod tests {
     #[test]
     fn a_config_typo_reports_fail_with_a_remedy() {
         let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("config.toml");
+        let profiles = dir.path().join("profiles");
+        std::fs::create_dir(&profiles).unwrap();
+        let path = profiles.join("main.toml");
         std::fs::write(&path, "[review]\nfrobnicate = 1\n").unwrap();
-        let (finding, _) = check_config(Some(&path));
+        let (finding, _) = check_config(&[path]);
         assert_eq!(Status::Fail, finding.status);
         assert!(finding.remedy.is_some());
     }
 
     #[test]
     fn an_explicitly_named_missing_config_fails() {
-        // Only the *default* config path may be absent (defaults apply); a
-        // `--config` the user pointed at must exist.
+        // A selected profile file must exist; only the shared config is
+        // allowed to be absent (built-in shared defaults then apply).
         let dir = tempfile::tempdir().unwrap();
-        let (finding, _) = check_config(Some(&dir.path().join("nope.toml")));
+        let (finding, _) = check_config(&[dir.path().join("profiles/nope.toml")]);
         assert_eq!(Status::Fail, finding.status);
     }
 

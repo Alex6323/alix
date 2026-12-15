@@ -1899,7 +1899,10 @@ fn nested_sync_root_files(root: &Path) -> Result<Vec<PathBuf>> {
 
 // Exits non-zero only on a hard fail; a missing optional binary (a warn)
 // never breaks a script.
-pub(crate) fn doctor_cmd(args: DoctorArgs) -> Result<()> {
+pub(crate) fn doctor_cmd(
+    args: DoctorArgs,
+    selection: Option<&alix::config::ProfileSelection>,
+) -> Result<()> {
     use alix::doctor::{self, Status};
     let repair_after_explicit_path = repair_after_explicit_path(args.dir.as_deref());
     let repairs = Repairs::of(&args);
@@ -1907,11 +1910,14 @@ pub(crate) fn doctor_cmd(args: DoctorArgs) -> Result<()> {
         cite_locators: args.warn_on_cite_locator_drift,
         sources: args.warn_on_source_drift,
     };
-    let (config_finding, config) = doctor::check_config(args.config.as_deref());
+    let config_files = selection.map_or(&[][..], |selection| selection.config_files.as_slice());
+    let (config_finding, _) = doctor::check_config(config_files);
+    let default_config = alix::config::Config::default();
+    let config = selection.map_or(&default_config, |selection| &selection.config);
     if let Some(path) = &args.dir {
         if path.is_file() {
             repairs.run(std::slice::from_ref(path), &config.exam)?;
-            return check(vec![path.clone()], drift, config.exam);
+            return check(vec![path.clone()], drift, config.exam.clone());
         }
         if alix::workspace::is_workspace(path) {
             if repairs.any() {
@@ -1921,13 +1927,14 @@ pub(crate) fn doctor_cmd(args: DoctorArgs) -> Result<()> {
         }
     }
     let mut findings = vec![config_finding];
-    let instance =
-        crate::profile::instance_name_for_launch(args.config.as_deref(), args.dir.as_deref());
-    findings.push(doctor::check_log(alix::log::log_path(&instance)));
+    let instance = selection.map_or("default", |selection| selection.name.as_str());
+    findings.push(doctor::check_log(alix::log::log_path(instance)));
     let (decks_dir, store_path) = match &args.dir {
         Some(path) => (path.clone(), workspace::root_store_path(path)),
         None => {
-            let dir = config.decks_dir().context("cannot determine ~/decks")?;
+            let dir = selection
+                .map(|selection| selection.decks_root.clone())
+                .context("cannot determine the decks root")?;
             let store = workspace::root_store_path(&dir);
             (dir, store)
         }
@@ -2021,7 +2028,7 @@ pub(crate) fn doctor_cmd(args: DoctorArgs) -> Result<()> {
     // model, not a broken setup. Only an infrastructure error fails the run.
     if args.grading {
         println!();
-        grading_spot_check(&config)?;
+        grading_spot_check(config)?;
     }
     if failed {
         bail!("doctor found problems (✗ above)");
@@ -4572,10 +4579,17 @@ printf ']}}'
     #[test]
     fn repair_flag_controls_plain_directory_repair_exactly_once() {
         let dir = tempfile::tempdir().unwrap();
+        let config_dir = dir.path().join("config-root");
+        let profiles = config_dir.join("profiles");
+        std::fs::create_dir_all(&profiles).unwrap();
+        w(&config_dir, "config.toml", "");
         w(
-            dir.path(),
-            "config.toml",
-            "[ask]\ncommand = \"/missing/alix-test-backend\"\n",
+            &profiles,
+            "test.toml",
+            &format!(
+                "decks_root = {:?}\n[ask]\ncommand = \"/missing/alix-test-backend\"\n",
+                dir.path()
+            ),
         );
         w(dir.path(), "source.txt", "evidence\n");
         let deck = dir.path().join("facts.md");
@@ -4602,13 +4616,22 @@ printf ']}}'
             warn_on_source_drift: false,
             remove_backup_files: false,
             yes: false,
-            config: Some(dir.path().join("config.toml")),
+            profile: None,
+        };
+        let selection = alix::config::ProfileSelection {
+            name: "test".to_string(),
+            decks_root: dir.path().to_path_buf(),
+            config: alix::config::Config::from_toml(
+                "[ask]\ncommand = \"/missing/alix-test-backend\"\n",
+            )
+            .unwrap(),
+            config_files: vec![config_dir.join("config.toml"), profiles.join("test.toml")],
         };
 
-        doctor_cmd(args(false)).unwrap();
+        doctor_cmd(args(false), Some(&selection)).unwrap();
         assert_eq!(before, std::fs::read_to_string(&deck).unwrap());
 
-        doctor_cmd(args(true)).unwrap();
+        doctor_cmd(args(true), Some(&selection)).unwrap();
         let repaired = std::fs::read_to_string(&deck).unwrap();
         assert_ne!(before, repaired);
         assert!(repaired.contains("fingerprint: "), "{repaired}");

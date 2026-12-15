@@ -345,9 +345,8 @@ pub(super) struct VersionDto {
     /// Empty when the server was built without a git checkout.
     pub(super) commit: &'static str,
     pub(super) root_id: String,
-    /// The launch profile serving this root, when it has one; a client shows
-    /// what it already knows about the server (its address) when it is null.
-    pub(super) profile: Option<String>,
+    /// The launch profile serving this root.
+    pub(super) profile: String,
     /// The serving machine's hostname without its domain, null when the
     /// system reports none.
     pub(super) host: Option<String>,

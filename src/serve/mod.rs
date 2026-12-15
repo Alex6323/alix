@@ -167,10 +167,10 @@ pub struct ReviewOptions {
     pub generate: GenerateDeckConfig,
     pub audience: Audience,
     pub auth: Option<String>,
-    pub config_path: Option<PathBuf>,
+    pub profile: String,
+    pub config_files: Vec<PathBuf>,
     pub log_path: Option<PathBuf>,
     pub pair: PairInfo,
-    pub scoped: bool,
     pub tutorial_base: Option<PathBuf>,
     pub cfg: assemble::AssembleConfig,
 }
@@ -279,10 +279,10 @@ pub fn run_review(
         generate: generate_cfg,
         audience,
         auth,
-        config_path,
+        profile,
+        config_files,
         log_path,
         pair,
-        scoped: _,
         tutorial_base,
         cfg,
     } = opts;
@@ -329,7 +329,7 @@ pub fn run_review(
         failure.clone(),
         CatalogState::new(
             CatalogConfig {
-                config_path: config_path.clone(),
+                profile: profile.clone(),
                 review_cfg,
             },
             decks_dir,
@@ -397,7 +397,7 @@ pub fn run_review(
             let exam_cfg = &exam_cfg;
             let pair = &pair;
             let auth = &auth;
-            let config_path = &config_path;
+            let config_files = &config_files;
             let log_path = &log_path;
             let report_root = &report_root;
             scope.spawn(move || loop {
@@ -524,7 +524,7 @@ pub fn run_review(
                                 &crate::bug_report::BundleOptions {
                                     root: report_root,
                                     out_dir: stage.path(),
-                                    config_path: config_path.as_deref(),
+                                    config_files,
                                     log_paths: &log_paths,
                                     include_deck: None,
                                     home: home.home_dir(),
@@ -592,7 +592,7 @@ pub fn run_review(
                             respond_status(request, 503);
                             continue;
                         };
-                        let (cfg, _) = doctor::check_config(config_path.as_deref());
+                        let (cfg, _) = doctor::check_config(config_files);
                         let rows = vec![
                             cfg,
                             doctor::check_log(log_path.clone()),

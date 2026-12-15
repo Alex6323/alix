@@ -4,39 +4,50 @@ use std::{
     sync::Arc,
 };
 
-use alix::{assemble, config::Config, recent::RecentDecks, serve, state::UserFiles, workspace};
+use alix::{
+    assemble,
+    config::{Config, ProfileSelection},
+    recent::RecentDecks,
+    serve,
+    state::UserFiles,
+    workspace,
+};
 use anyhow::{Context, Result, bail};
 
 use crate::LaunchArgs;
 
-fn serve_addr(port: Option<u16>, lan: bool, config: &Config) -> SocketAddr {
-    let ip = if lan {
-        Ipv4Addr::UNSPECIFIED
-    } else {
+fn serve_addr(port: Option<u16>, local: bool, config: &Config) -> SocketAddr {
+    let ip = if local {
         Ipv4Addr::LOCALHOST
+    } else {
+        Ipv4Addr::UNSPECIFIED
     };
     SocketAddr::from((ip, port.unwrap_or(config.serve.port)))
 }
 
-/// Fails closed: if `--lan` needs a token but generation fails, this errors
+/// Fails closed: if a LAN launch needs a token but generation fails, this errors
 /// rather than leaving the network API open.
 const MIN_LAN_TOKEN_CHARS: usize = 16;
 
-fn resolve_serve_token(cli: Option<String>, lan: bool, config: &Config) -> Result<Option<String>> {
+fn resolve_serve_token(
+    cli: Option<String>,
+    local: bool,
+    config: &Config,
+) -> Result<Option<String>> {
     if let Some(t) = cli
         .or_else(|| config.serve.token.clone())
         .filter(|t| !t.is_empty())
     {
         let chars = t.chars().count();
-        if lan && chars < MIN_LAN_TOKEN_CHARS {
+        if !local && chars < MIN_LAN_TOKEN_CHARS {
             bail!(
-                "the pairing token has {chars} characters; `--lan` needs at least \
+                "the pairing token has {chars} characters; a LAN launch needs at least \
                  {MIN_LAN_TOKEN_CHARS} (drop `--token` and `[serve] token` to have one minted)"
             );
         }
         return Ok(Some(t));
     }
-    if lan {
+    if !local {
         return Ok(Some(generate_token()?));
     }
     Ok(None)
@@ -57,39 +68,24 @@ fn log_settings(config: &Config, targets: &[alix::log::Target]) -> alix::log::Se
     }
 }
 
-fn create_decks_dir(dir: &Path) {
-    let _ = std::fs::create_dir_all(dir);
-}
-
-pub(crate) fn launch(args: LaunchArgs, instance: &str) -> Result<()> {
-    let config = Config::load(args.config.as_deref())?;
+pub(crate) fn launch(args: LaunchArgs, selection: ProfileSelection) -> Result<()> {
+    let ProfileSelection {
+        name,
+        decks_root: decks_dir,
+        config,
+        config_files,
+    } = selection;
     let logging = log_settings(&config, &args.log);
-    if let Err(error) = alix::log::init(instance, logging) {
+    if let Err(error) = alix::log::init(&name, logging) {
         eprintln!("warning: could not open the server log: {error}");
     }
-    let log_path = alix::log::log_path(instance);
-    let scoped = args.dir.is_some();
-    let (decks_dir, user_root) = match &args.dir {
-        None => {
-            let dir = config.decks_dir().context("cannot determine ~/decks")?;
-            create_decks_dir(&dir);
-            let user_root = workspace::root_store_path(&dir);
-            (dir, user_root)
-        }
-        Some(path) if path.is_file() => bail!(
-            "`{}` is a deck file; `alix` serves a decks folder or a workspace: \
-             run `alix` and pick the deck there, or serve its folder with `alix {}`",
-            path.display(),
-            path.parent().unwrap_or_else(|| Path::new(".")).display()
-        ),
-        Some(path) if !path.is_dir() => bail!("`{}` is not a folder", path.display()),
-        Some(path) => (path.clone(), workspace::root_store_path(path)),
-    };
+    let log_path = alix::log::log_path(&name);
+    let user_root = workspace::root_store_path(&decks_dir);
     let recent = RecentDecks::load(UserFiles::new(&user_root).recent());
     let instance_store = Some(user_root);
     let store = assemble::open_store_tolerant(instance_store.clone())?;
-    let token = resolve_serve_token(args.token.clone(), args.lan, &config)?;
-    let addr = serve_addr(args.port, args.lan, &config);
+    let token = resolve_serve_token(args.token.clone(), args.local, &config)?;
+    let addr = serve_addr(args.port, args.local, &config);
     // Bind before announcing: a taken port errors here rather than after printing a success URL.
     // `Arc`-shared so `run_review` can be stopped from outside its own thread.
     let server = Arc::new(serve::bind(addr)?);
@@ -118,10 +114,9 @@ pub(crate) fn launch(args: LaunchArgs, instance: &str) -> Result<()> {
             decks_dir.join(".alix").display()
         )
     })?;
-    let pair = announce(addr, args.lan, token.as_deref(), &decks_dir);
-    let profile = alix::config::profile_name_for(args.config.as_deref());
+    let pair = announce(addr, !args.local, token.as_deref(), &decks_dir);
     let tutorial_base =
-        alix::tutorial::data_root().map(|root| alix::tutorial::base_dir(&root, profile.as_deref()));
+        alix::tutorial::data_root().map(|root| alix::tutorial::base_dir(&root, &name));
 
     let opts = serve::ReviewOptions {
         keys: config.keys.clone(),
@@ -132,10 +127,10 @@ pub(crate) fn launch(args: LaunchArgs, instance: &str) -> Result<()> {
         generate: config.generate.clone(),
         audience: config.serve.audience,
         auth: token,
-        config_path: args.config.clone(),
+        profile: name,
+        config_files,
         log_path,
         pair,
-        scoped,
         tutorial_base,
         cfg: assemble::AssembleConfig {
             review: config.review,
@@ -250,9 +245,9 @@ mod tests {
     #[test]
     fn serve_token_is_generated_only_when_exposed() {
         let cfg = Config::default();
-        assert_eq!(resolve_serve_token(None, false, &cfg).unwrap(), None);
+        assert_eq!(resolve_serve_token(None, true, &cfg).unwrap(), None);
         assert!(
-            resolve_serve_token(None, true, &cfg)
+            resolve_serve_token(None, false, &cfg)
                 .unwrap()
                 .is_some_and(|t| !t.is_empty())
         );
@@ -263,28 +258,28 @@ mod tests {
         let long = "sixteen-chars-ok";
         let sixteen_multibyte = "äöüäöüäöüäöüäöüä";
         let rows = [
-            ("abc", false, true),
-            ("abc", true, false),
-            ("fifteen-chars-x", true, false),
-            (long, true, true),
-            (sixteen_multibyte, true, true),
+            ("abc", true, true),
+            ("abc", false, false),
+            ("fifteen-chars-x", false, false),
+            (long, false, true),
+            (sixteen_multibyte, false, true),
         ];
-        for (token, lan, accepted) in rows {
+        for (token, local, accepted) in rows {
             let mut cfg = Config::default();
             cfg.serve.token = Some(token.to_string());
             for (label, cli, config) in [
                 ("cli", Some(token.to_string()), &Config::default()),
                 ("config", None, &cfg),
             ] {
-                let result = resolve_serve_token(cli, lan, config);
+                let result = resolve_serve_token(cli, local, config);
                 match (accepted, result) {
-                    (true, Ok(Some(t))) => assert_eq!(token, t, "{label} {token:?} lan={lan}"),
+                    (true, Ok(Some(t))) => assert_eq!(token, t, "{label} {token:?} local={local}"),
                     (false, Err(error)) => assert!(
                         error.to_string().contains("needs at least 16")
                             && !error.to_string().contains(token),
-                        "{label} {token:?} lan={lan}: {error}"
+                        "{label} {token:?} local={local}: {error}"
                     ),
-                    (_, other) => panic!("{label} {token:?} lan={lan}: {other:?}"),
+                    (_, other) => panic!("{label} {token:?} local={local}: {other:?}"),
                 }
             }
         }

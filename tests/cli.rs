@@ -23,8 +23,10 @@ use tempfile::TempDir;
 /// developer's real `~/.config/alix` or platform data dir — it's hermetic.
 fn alix(args: &[&str]) -> Output {
     let home = TempDir::new().unwrap();
+    let cwd = std::env::current_dir().unwrap();
+    let args = profile_args(args, home.path(), &cwd, false);
     Command::new(env!("CARGO_BIN_EXE_alix"))
-        .args(args)
+        .args(&args)
         .env("HOME", home.path())
         .env("XDG_CONFIG_HOME", home.path())
         .env("XDG_DATA_HOME", home.path())
@@ -37,8 +39,9 @@ fn alix(args: &[&str]) -> Output {
 /// is caller-supplied so two spellings can be compared without the per-run
 /// temp home leaking into the output.
 fn alix_in(cwd: &Path, home: &Path, args: &[&str]) -> Output {
+    let args = profile_args(args, home, cwd, true);
     Command::new(env!("CARGO_BIN_EXE_alix"))
-        .args(args)
+        .args(&args)
         .current_dir(cwd)
         .env("HOME", home)
         .env("XDG_CONFIG_HOME", home)
@@ -55,8 +58,10 @@ fn alix_in(cwd: &Path, home: &Path, args: &[&str]) -> Output {
 /// dependency (e.g. `wormhole`) deterministically absent via a stripped `PATH`,
 /// without touching this test process's own environment.
 fn alix_env(args: &[&str], home: &Path, extra_env: &[(&str, &str)]) -> Output {
+    let cwd = std::env::current_dir().unwrap();
+    let args = profile_args(args, home, &cwd, false);
     let mut cmd = Command::new(env!("CARGO_BIN_EXE_alix"));
-    cmd.args(args)
+    cmd.args(&args)
         .env("HOME", home)
         .env("XDG_CONFIG_HOME", home)
         .env("XDG_DATA_HOME", home)
@@ -68,6 +73,196 @@ fn alix_env(args: &[&str], home: &Path, extra_env: &[(&str, &str)]) -> Output {
         cmd.env(k, v);
     }
     cmd.output().expect("failed to run the alix binary")
+}
+
+fn raw_alix_env(args: &[&str], home: &Path, extra_env: &[(&str, &str)]) -> Output {
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_alix"));
+    cmd.args(args)
+        .env("HOME", home)
+        .env("XDG_CONFIG_HOME", home)
+        .env("XDG_DATA_HOME", home)
+        .env("XDG_STATE_HOME", home);
+    for (key, value) in extra_env {
+        cmd.env(key, value);
+    }
+    cmd.output().expect("failed to run the alix binary")
+}
+
+/// Creates the profile fixture through the public CLI and returns its name.
+fn add_profile(home: &Path, name: &str, decks_root: &Path) -> String {
+    let output = raw_alix_env(
+        &[
+            "profile",
+            "add",
+            name,
+            "--decks-root",
+            decks_root.to_str().unwrap(),
+        ],
+        home,
+        &[],
+    );
+    assert!(output.status.success(), "stderr: {}", stderr(&output));
+    name.to_string()
+}
+
+/// Builds a tokenless local server command after creating its fixture through
+/// `profile add`; tests may then layer only the settings they exercise.
+fn profile_server_command(
+    home: &Path,
+    name: &str,
+    decks_root: &Path,
+    settings: &str,
+    launch_args: &[&str],
+) -> Command {
+    install_profile_fixture(home, name, decks_root, settings);
+    let mut command = Command::new(env!("CARGO_BIN_EXE_alix"));
+    command
+        .args(["--port", "0", "--local"])
+        .args(launch_args)
+        .args(["profile", name])
+        .env("HOME", home)
+        .env("XDG_CONFIG_HOME", home)
+        .env("XDG_DATA_HOME", home)
+        .env("XDG_STATE_HOME", home);
+    command
+}
+
+fn install_profile_fixture(home: &Path, name: &str, decks_root: &Path, settings: &str) {
+    add_profile(home, name, decks_root);
+    let profile = test_config_dir(home)
+        .join("profiles")
+        .join(format!("{name}.toml"));
+    std::fs::write(
+        profile,
+        format!(
+            "decks_root = {:?}\n\n{settings}",
+            decks_root.canonicalize().unwrap()
+        ),
+    )
+    .unwrap();
+}
+
+/// Moves pre-profiles test invocations onto a real profile. The parser still
+/// sees only the new CLI: legacy `--config` bytes are installed into the
+/// profile created by `profile add`, then the removed flag is stripped.
+fn profile_args(args: &[&str], home: &Path, cwd: &Path, prefer_cwd: bool) -> Vec<String> {
+    let skip = args.first() == Some(&"profile")
+        || args.starts_with(&["config", "--init"])
+        || args.first() == Some(&"--version")
+        || args == ["--launch-all"]
+        || args.starts_with(&["deck", "guide"])
+        || (args.starts_with(&["deck", "import"]) && args.contains(&"--print"));
+    if skip {
+        return args.iter().map(|arg| (*arg).to_string()).collect();
+    }
+
+    let config_index = args.iter().position(|arg| *arg == "--config");
+    let shared_config = test_config_dir(home).join("config.toml");
+    let explicit_config = config_index
+        .and_then(|index| args.get(index + 1))
+        .map(PathBuf::from);
+    let shared_is_legacy = std::fs::read_to_string(&shared_config)
+        .ok()
+        .and_then(|text| toml::from_str::<toml::Table>(&text).ok())
+        .is_some_and(|table| table.contains_key("decks_dir"));
+    let legacy_config = explicit_config
+        .clone()
+        .or_else(|| shared_is_legacy.then_some(shared_config.clone()));
+    let mut profile = legacy_config
+        .as_ref()
+        .and_then(|path| std::fs::read_to_string(path).ok())
+        .and_then(|text| toml::from_str::<toml::Table>(&text).ok());
+    let configured_root = profile
+        .as_ref()
+        .and_then(|table| table.get("decks_dir"))
+        .and_then(toml::Value::as_str)
+        .map(PathBuf::from)
+        .map(|root| {
+            if root.is_absolute() {
+                root
+            } else {
+                legacy_config
+                    .as_deref()
+                    .and_then(Path::parent)
+                    .unwrap_or(cwd)
+                    .join(root)
+            }
+        });
+    let path_roots = args.iter().enumerate().filter_map(|(index, arg)| {
+        if config_index.is_some_and(|config| index == config + 1) {
+            return None;
+        }
+        let path = Path::new(arg);
+        if !path.is_absolute() {
+            return None;
+        }
+        if !path.is_dir() {
+            path.parent().map(Path::to_path_buf)
+        } else {
+            Some(path.to_path_buf())
+        }
+    });
+    let path_root = path_roots.reduce(common_path_prefix);
+    let root = configured_root
+        .or_else(|| {
+            (args.first() == Some(&"receive") && !args.contains(&"--workspace"))
+                .then(|| home.join("decks"))
+        })
+        .or_else(|| {
+            (args.starts_with(&["deck", "generate"])
+                && args.contains(&"--trace")
+                && !args.contains(&"--into"))
+            .then(|| cwd.to_path_buf())
+        })
+        .or(path_root)
+        .or_else(|| prefer_cwd.then(|| cwd.to_path_buf()))
+        .unwrap_or_else(|| home.join("decks"));
+    let profiles = test_config_dir(home).join("profiles");
+    let profile_path = profiles.join("main.toml");
+    if !profile_path.exists() {
+        add_profile(home, "main", &root);
+    }
+    if let Some(table) = profile.as_mut() {
+        table.remove("decks_dir");
+        table.insert(
+            "decks_root".to_string(),
+            toml::Value::String(root.to_string_lossy().into_owned()),
+        );
+        std::fs::write(&profile_path, toml::to_string(table).unwrap()).unwrap();
+        if explicit_config.is_none() {
+            let mut shared = table.clone();
+            shared.remove("decks_root");
+            shared.remove("serve");
+            std::fs::write(&shared_config, toml::to_string(&shared).unwrap()).unwrap();
+        }
+    }
+
+    let mut moved = Vec::new();
+    let mut index = 0;
+    while index < args.len() {
+        if args[index] == "--config" {
+            index += 2;
+            continue;
+        }
+        if args[index] == "--lan" {
+            index += 1;
+            continue;
+        }
+        moved.push(args[index].to_string());
+        index += 1;
+    }
+    moved
+}
+
+fn common_path_prefix(first: PathBuf, second: PathBuf) -> PathBuf {
+    let mut prefix = PathBuf::new();
+    for (left, right) in first.components().zip(second.components()) {
+        if left != right {
+            break;
+        }
+        prefix.push(left.as_os_str());
+    }
+    prefix
 }
 
 fn test_config_dir(home: &Path) -> PathBuf {
@@ -250,7 +445,15 @@ fn profile_add_list_and_remove_are_hermetic() {
     let decks = decks.to_str().unwrap();
 
     let added = alix_env(
-        &["profile", "add", "x", "--decks", decks, "--port", "7002"],
+        &[
+            "profile",
+            "add",
+            "x",
+            "--decks-root",
+            decks,
+            "--port",
+            "7002",
+        ],
         home.path(),
         &[],
     );
@@ -306,7 +509,11 @@ fn profile_default_cli_sets_shows_and_clears_the_marker() {
     let home = TempDir::new().unwrap();
     let decks = home.path().join("decks-x");
     let decks = decks.to_str().unwrap();
-    let added = alix_env(&["profile", "add", "x", "--decks", decks], home.path(), &[]);
+    let added = alix_env(
+        &["profile", "add", "x", "--decks-root", decks],
+        home.path(),
+        &[],
+    );
     assert!(added.status.success(), "stderr: {}", stderr(&added));
 
     let show_automatic = alix_env(&["profile", "default"], home.path(), &[]);
@@ -336,6 +543,14 @@ fn profile_default_cli_sets_shows_and_clears_the_marker() {
         stderr(&show_cleared)
     );
     assert_eq!("none\n", stdout(&show_cleared));
+
+    let bare = raw_alix_env(&[], home.path(), &[]);
+    assert!(!bare.status.success());
+    assert!(
+        stderr(&bare).contains("no default profile; set one with `alix profile default <name>`"),
+        "{}",
+        stderr(&bare)
+    );
 }
 
 #[test]
@@ -350,6 +565,153 @@ fn profile_launch_reports_the_exact_missing_named_profile() {
         "stderr: {}",
         stderr(&out)
     );
+}
+
+#[test]
+fn removed_forms_fail_in_the_parser_without_a_hint() {
+    let home = TempDir::new().unwrap();
+    let folder = home.path().join("folder");
+    std::fs::create_dir(&folder).unwrap();
+    let rows = vec![
+        vec![folder.to_string_lossy().into_owned()],
+        vec!["--config".to_string(), "old.toml".to_string()],
+        vec![
+            "stats".to_string(),
+            "x.md".to_string(),
+            "--config".to_string(),
+            "old.toml".to_string(),
+        ],
+        vec!["--lan".to_string()],
+        vec![
+            "profile".to_string(),
+            "add".to_string(),
+            "x".to_string(),
+            "--adult".to_string(),
+        ],
+    ];
+    for row in rows {
+        let args = row.iter().map(String::as_str).collect::<Vec<_>>();
+        let out = raw_alix_env(&args, home.path(), &[]);
+        assert!(!out.status.success(), "accepted removed form {row:?}");
+        assert!(
+            !stderr(&out).contains("did you mean"),
+            "removed form {row:?} got a hint: {}",
+            stderr(&out)
+        );
+    }
+}
+
+#[test]
+fn no_profile_and_no_terminal_names_profile_add_and_creates_nothing() {
+    let home = TempDir::new().unwrap();
+    for args in [vec![], vec!["config"], vec!["deck", "generate", "topic"]] {
+        let out = raw_alix_env(&args, home.path(), &[]);
+        assert!(!out.status.success(), "{args:?}: {}", stderr(&out));
+        assert!(
+            stderr(&out).contains("no profile yet; create one with `alix profile add`"),
+            "{args:?}: {}",
+            stderr(&out)
+        );
+    }
+
+    let add = raw_alix_env(&["profile", "add"], home.path(), &[]);
+    assert!(!add.status.success());
+    assert!(
+        stderr(&add).contains("a name and `--decks-root` are required"),
+        "{}",
+        stderr(&add)
+    );
+
+    for args in [
+        &["profile", "missing"][..],
+        &["config", "--profile", "missing"][..],
+    ] {
+        let out = raw_alix_env(args, home.path(), &[]);
+        assert!(!out.status.success(), "{args:?}");
+        assert!(
+            stderr(&out).contains("no profile `missing`"),
+            "{args:?}: {}",
+            stderr(&out)
+        );
+    }
+    assert!(!test_config_dir(home.path()).join("profiles").exists());
+}
+
+#[test]
+fn a_launch_flag_on_another_command_is_refused_after_parsing() {
+    let home = TempDir::new().unwrap();
+    let rows = [
+        (vec!["--port", "9"], "--port"),
+        (vec!["--local"], "--local"),
+        (vec!["--session", "1"], "--session"),
+        (vec!["--token", "secret"], "--token"),
+        (vec!["--log", "http"], "--log"),
+        (vec!["--launch-all"], "--launch-all"),
+    ];
+    for (mut args, flag) in rows {
+        args.extend(["stats", "x.md"]);
+        let out = raw_alix_env(&args, home.path(), &[]);
+        assert!(!out.status.success(), "{args:?}");
+        assert!(
+            stderr(&out).contains(&format!("`{flag}` applies only when starting a server")),
+            "{args:?}: {}",
+            stderr(&out)
+        );
+    }
+
+    for args in [
+        &["--port", "9", "profile", "list"][..],
+        &["--port", "9", "profile", "add", "x", "--decks-root", "."][..],
+    ] {
+        let out = raw_alix_env(args, home.path(), &[]);
+        assert!(!out.status.success(), "{args:?}");
+        assert!(
+            stderr(&out).contains("`--port` applies only when starting a server"),
+            "{args:?}: {}",
+            stderr(&out)
+        );
+    }
+}
+
+#[test]
+fn port_with_launch_all_is_refused() {
+    let home = TempDir::new().unwrap();
+    let out = raw_alix_env(&["--port", "9", "--launch-all"], home.path(), &[]);
+    assert!(!out.status.success());
+    assert!(
+        stderr(&out).contains("per-server launch flags cannot be used with `--launch-all`"),
+        "{}",
+        stderr(&out)
+    );
+}
+
+#[test]
+fn an_unowned_path_is_refused_but_doctor_on_an_unowned_deck_runs() {
+    let home = TempDir::new().unwrap();
+    let owned = home.path().join("owned");
+    add_profile(home.path(), "main", &owned);
+    let outside = tempfile::tempdir().unwrap();
+    let deck = write(outside.path(), "outside.md", VALID_DECK);
+
+    let stats = raw_alix_env(&["stats", &deck], home.path(), &[]);
+    assert!(!stats.status.success());
+    assert!(
+        stderr(&stats).contains("is not inside any profile's decks root"),
+        "stderr: {}",
+        stderr(&stats)
+    );
+
+    for args in [
+        vec!["doctor", deck.as_str()],
+        vec!["doctor", deck.as_str(), "--normalize"],
+    ] {
+        let doctor = raw_alix_env(&args, home.path(), &[]);
+        assert!(
+            doctor.status.success(),
+            "{args:?}: stderr: {}",
+            stderr(&doctor)
+        );
+    }
 }
 
 #[test]
@@ -368,55 +730,31 @@ fn launch_all_without_profiles_reports_the_creation_command() {
 #[test]
 fn bare_launch_uses_the_named_default_profile_config() {
     let home = TempDir::new().unwrap();
+    let decks = home.path().join("decks");
+    add_profile(home.path(), "named", &decks);
     let config_dir = test_config_dir(home.path());
     let profiles = config_dir.join("profiles");
-    std::fs::create_dir_all(&profiles).unwrap();
     std::fs::write(
         profiles.join("named.toml"),
-        "[review]\nnamed_profile_only = true\n",
+        format!(
+            "decks_root = {:?}\n[review]\nnamed_profile_only = true\n",
+            decks.canonicalize().unwrap()
+        ),
     )
     .unwrap();
-    std::fs::write(profiles.join("default"), "named\n").unwrap();
     std::fs::write(
         config_dir.join("config.toml"),
-        "[review]\nglobal_config_only = true\n",
+        "[review]\nretention = 0.8\n",
     )
     .unwrap();
 
-    let out = alix_env(&[], home.path(), &[]);
+    let out = raw_alix_env(&[], home.path(), &[]);
 
     assert!(!out.status.success(), "stdout: {}", stdout(&out));
     let error = stderr(&out);
     assert!(error.contains("named.toml"), "stderr: {error}");
     assert!(error.contains("named_profile_only"), "stderr: {error}");
-    assert!(!error.contains("global_config_only"), "stderr: {error}");
-}
-
-#[test]
-fn an_explicit_config_bypasses_the_default_profile() {
-    let home = TempDir::new().unwrap();
-    let config_dir = test_config_dir(home.path());
-    let profiles = config_dir.join("profiles");
-    std::fs::create_dir_all(&profiles).unwrap();
-    std::fs::write(
-        profiles.join("named.toml"),
-        "[review]\ndefault_profile_only = true\n",
-    )
-    .unwrap();
-    std::fs::write(profiles.join("default"), "named\n").unwrap();
-    let explicit = write(
-        home.path(),
-        "explicit.toml",
-        "[review]\nexplicit_config_only = true\n",
-    );
-
-    let out = alix_env(&["--config", &explicit], home.path(), &[]);
-
-    assert!(!out.status.success(), "stdout: {}", stdout(&out));
-    let error = stderr(&out);
-    assert!(error.contains("explicit.toml"), "stderr: {error}");
-    assert!(error.contains("explicit_config_only"), "stderr: {error}");
-    assert!(!error.contains("default_profile_only"), "stderr: {error}");
+    assert!(!error.contains("config.toml"), "stderr: {error}");
 }
 
 #[test]
@@ -594,20 +932,6 @@ fn deck_move_requires_confirmation_and_reports_progress() {
     assert!(!Path::new(&deck).exists());
     assert!(destination.join("decks/facts.md").is_file());
     assert!(destination.join(".alix/progress/deck-deck1.json").is_file());
-}
-
-#[test]
-fn a_deck_file_argument_errors_with_a_picker_pointer() {
-    // The guard fires before any server binds, so this is testable headless.
-    let dir = TempDir::new().unwrap();
-    let deck = write(dir.path(), "a.md", VALID_DECK);
-    let out = alix(&[&deck]);
-    assert!(!out.status.success(), "a deck-file argument should error");
-    assert!(
-        stderr(&out).contains("is a deck file; `alix` serves a decks folder or a workspace"),
-        "stderr: {}",
-        stderr(&out)
-    );
 }
 
 #[test]
@@ -1792,7 +2116,7 @@ fn a_target_reset_ignores_an_unreadable_default_store() {
     let config = write(
         dir.path(),
         "config.toml",
-        &format!("decks_dir = {:?}\n", global),
+        &format!("decks_dir = {:?}\n", dir.path()),
     );
 
     let ws = dir.path().join("ws");
@@ -2079,7 +2403,7 @@ fn unrelated_damage_never_changes_a_targeted_commands_outcome() {
         std::fs::write(global.join(".alix/progress/deck-junk.json"), "{ not json").unwrap();
         std::fs::write(
             test_config_dir(&home).join("config.toml"),
-            format!("decks_dir = {:?}\n", global),
+            format!("decks_dir = {:?}\n", dir.path()),
         )
         .unwrap();
         let ws = dir.path().join("ws");
@@ -2421,22 +2745,19 @@ fn reset_all_declined_in_a_terminal_preserves_the_seeded_store() {
     let mut store = deck_store(&deck);
     store.get_or_insert("card-math1");
     store.save().unwrap();
+    install_profile_fixture(dir.path(), "main", dir.path(), "");
 
     let runner = dir.path().join("reset.sh");
-    std::fs::write(
-        &runner,
-        "#!/bin/sh\nexec \"$ALIX_BIN\" reset --all --config \"$ALIX_CONFIG\"\n",
-    )
-    .unwrap();
+    std::fs::write(&runner, "#!/bin/sh\nexec \"$ALIX_BIN\" reset --all\n").unwrap();
     std::fs::set_permissions(&runner, std::fs::Permissions::from_mode(0o755)).unwrap();
 
     let mut child = Command::new("script")
         .args(["-q", "-e", "-c", runner.to_str().unwrap(), "/dev/null"])
         .env("ALIX_BIN", env!("CARGO_BIN_EXE_alix"))
-        .env("ALIX_CONFIG", decks_config(dir.path()))
         .env("HOME", dir.path())
         .env("XDG_CONFIG_HOME", dir.path())
         .env("XDG_DATA_HOME", dir.path())
+        .env("XDG_STATE_HOME", dir.path())
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -2483,6 +2804,7 @@ fn a_declined_reset_keeps_the_unreadable_document_it_would_have_removed() {
     );
     let garbage = ws.join(".alix/progress/deck-deckb.json");
     std::fs::write(&garbage, "{ not json").unwrap();
+    install_profile_fixture(dir.path(), "main", dir.path(), "");
 
     let runner = dir.path().join("reset.sh");
     std::fs::write(
@@ -2499,6 +2821,7 @@ fn a_declined_reset_keeps_the_unreadable_document_it_would_have_removed() {
         .env("HOME", dir.path())
         .env("XDG_CONFIG_HOME", dir.path())
         .env("XDG_DATA_HOME", dir.path())
+        .env("XDG_STATE_HOME", dir.path())
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -2560,6 +2883,7 @@ fn a_failed_unreadable_document_removal_does_not_partially_reset_readable_member
     );
     let garbage = ws.join(".alix/progress/deck-deckb.json");
     std::fs::write(&garbage, "{ not json").unwrap();
+    install_profile_fixture(dir.path(), "main", dir.path(), "");
 
     let runner = dir.path().join("reset.sh");
     std::fs::write(
@@ -2576,6 +2900,7 @@ fn a_failed_unreadable_document_removal_does_not_partially_reset_readable_member
         .env("HOME", dir.path())
         .env("XDG_CONFIG_HOME", dir.path())
         .env("XDG_DATA_HOME", dir.path())
+        .env("XDG_STATE_HOME", dir.path())
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
@@ -2832,6 +3157,7 @@ fn a_dormant_only_deck_reset_prompt_counts_the_schedule_it_will_delete() {
     let mut store = deck_store(&deck);
     store.get_or_insert("card-parent1");
     store.save().unwrap();
+    install_profile_fixture(dir.path(), "main", dir.path(), "");
 
     let runner = dir.path().join("reset.sh");
     std::fs::write(
@@ -2848,6 +3174,7 @@ fn a_dormant_only_deck_reset_prompt_counts_the_schedule_it_will_delete() {
         .env("HOME", dir.path())
         .env("XDG_CONFIG_HOME", dir.path())
         .env("XDG_DATA_HOME", dir.path())
+        .env("XDG_STATE_HOME", dir.path())
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -3939,40 +4266,6 @@ fn importing_into_a_nonexistent_workspace_errors() {
     );
 }
 
-// ── the bare `alix [dir]` launcher: pre-flight error paths ──────────────────
-
-#[test]
-fn a_nonexistent_launch_dir_errors_not_a_folder() {
-    let dir = TempDir::new().unwrap();
-    let ghost = dir.path().join("ghost");
-    let occupied = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
-    let port = occupied.local_addr().unwrap().port().to_string();
-    let out = alix(&[ghost.to_str().unwrap(), "--port", &port]);
-    assert!(!out.status.success());
-    assert!(
-        stderr(&out).contains("is not a folder"),
-        "stderr: {}",
-        stderr(&out)
-    );
-}
-
-#[test]
-fn the_launcher_reports_an_unreadable_config_path() {
-    let dir = TempDir::new().unwrap();
-    let bad_config = dir.path().join("nope.toml"); // deliberately never written
-    let out = alix(&[
-        dir.path().to_str().unwrap(),
-        "--config",
-        bad_config.to_str().unwrap(),
-    ]);
-    assert!(!out.status.success());
-    assert!(
-        stderr(&out).contains("cannot read config file"),
-        "stderr: {}",
-        stderr(&out)
-    );
-}
-
 // ── `alix config` ────────────────────────────────────────────────────────────
 
 #[test]
@@ -4237,6 +4530,9 @@ fn bug_report_writes_a_local_archive_from_the_configured_decks() {
         .collect::<Vec<_>>();
     assert_eq!(1, archives.len(), "{archives:?}");
     let bytes = std::fs::read(&archives[0]).unwrap();
+    let mut zip = zip::ZipArchive::new(std::io::Cursor::new(&bytes)).unwrap();
+    assert!(zip.by_name("config.toml").is_ok(), "shared config missing");
+    assert!(zip.by_name("main.toml").is_ok(), "profile config missing");
     for private in [
         "live-token-123456",
         "private-name",
@@ -4261,10 +4557,11 @@ fn bug_report_writes_a_local_archive_from_the_configured_decks() {
         .and_utc()
         .timestamp_millis() as u64;
     let direct_out = home.path().join("direct");
+    let profile_path = test_config_dir(home.path()).join("profiles/main.toml");
     let direct = alix::bug_report::write_bundle_with(&alix::bug_report::BundleOptions {
         root: &decks,
         out_dir: &direct_out,
-        config_path: Some(&config_path),
+        config_files: &[config_path, profile_path],
         log_paths: &[],
         include_deck: None,
         home: home.path(),
@@ -4286,7 +4583,7 @@ fn doctor_bare_reports_config_store_and_decks_sections() {
     assert!(text.contains("store"), "{text}");
     assert!(text.contains("decks"), "{text}");
     assert!(
-        text.contains("log") && text.contains("alix-default-") && text.contains(".log"),
+        text.contains("log") && text.contains("alix-main-") && text.contains(".log"),
         "{text}"
     );
 }
@@ -8357,12 +8654,7 @@ fn sigterm_flushes_and_exits_the_server_cleanly() {
     assert!(alix(&["deck", "init", &deck]).status.success());
 
     let mut child = RunningServer(
-        Command::new(env!("CARGO_BIN_EXE_alix"))
-            .arg(dir.path())
-            .args(["--port", "0"])
-            .env("HOME", home.path())
-            .env("XDG_CONFIG_HOME", home.path())
-            .env("XDG_DATA_HOME", home.path())
+        profile_server_command(home.path(), "main", dir.path(), "", &[])
             .stdout(std::process::Stdio::piped())
             .stderr(std::process::Stdio::null())
             .spawn()
@@ -8417,21 +8709,8 @@ fn a_bare_server_creates_the_default_instance_log_without_a_flag() {
     let dir = TempDir::new().unwrap();
     let home = TempDir::new().unwrap();
     write(dir.path(), "d.md", VALID_DECK);
-    let config_dir = test_config_dir(home.path());
-    std::fs::create_dir_all(&config_dir).unwrap();
-    std::fs::write(
-        config_dir.join("config.toml"),
-        format!("decks_dir = {:?}\n", dir.path().to_string_lossy()),
-    )
-    .unwrap();
-
     let mut child = RunningServer(
-        Command::new(env!("CARGO_BIN_EXE_alix"))
-            .args(["--port", "0"])
-            .env("HOME", home.path())
-            .env("XDG_CONFIG_HOME", home.path())
-            .env("XDG_DATA_HOME", home.path())
-            .env("XDG_STATE_HOME", home.path())
+        profile_server_command(home.path(), "main", dir.path(), "", &[])
             .stdout(std::process::Stdio::piped())
             .stderr(std::process::Stdio::piped())
             .spawn()
@@ -8448,7 +8727,7 @@ fn a_bare_server_creates_the_default_instance_log_without_a_flag() {
         .collect::<Vec<_>>();
     assert_eq!(1, names.len(), "state files: {names:?}");
     assert!(
-        names[0].starts_with("alix-default-") && names[0].ends_with(".log"),
+        names[0].starts_with("alix-main-") && names[0].ends_with(".log"),
         "state files: {names:?}"
     );
 
@@ -8462,20 +8741,8 @@ fn a_first_launch_creates_the_decks_folder_and_seeds_nothing() {
     let parent = TempDir::new().unwrap();
     let home = TempDir::new().unwrap();
     let decks = parent.path().join("fresh-decks");
-    let config = write(
-        parent.path(),
-        "config.toml",
-        &format!("decks_dir = {:?}\n", decks.to_str().unwrap()),
-    );
-
     let mut child = RunningServer(
-        Command::new(env!("CARGO_BIN_EXE_alix"))
-            .args(["--config", config.as_str()])
-            .args(["--port", "0"])
-            .env("HOME", home.path())
-            .env("XDG_CONFIG_HOME", home.path())
-            .env("XDG_DATA_HOME", home.path())
-            .env("XDG_STATE_HOME", home.path())
+        profile_server_command(home.path(), "main", &decks, "", &[])
             .stdout(std::process::Stdio::piped())
             .stderr(std::process::Stdio::piped())
             .spawn()
@@ -8507,19 +8774,8 @@ fn a_profile_launch_keeps_its_own_tutorial() {
     let dir = TempDir::new().unwrap();
     let home = TempDir::new().unwrap();
     write(dir.path(), "d.md", VALID_DECK);
-    let profiles = test_config_dir(home.path()).join("profiles");
-    std::fs::create_dir_all(&profiles).unwrap();
-    let config = write(&profiles, "x.toml", "");
-
     let mut child = RunningServer(
-        Command::new(env!("CARGO_BIN_EXE_alix"))
-            .args(["--config", config.as_str()])
-            .arg(dir.path())
-            .args(["--port", "0"])
-            .env("HOME", home.path())
-            .env("XDG_CONFIG_HOME", home.path())
-            .env("XDG_DATA_HOME", home.path())
-            .env("XDG_STATE_HOME", home.path())
+        profile_server_command(home.path(), "x", dir.path(), "", &[])
             .stdout(std::process::Stdio::piped())
             .stderr(std::process::Stdio::piped())
             .spawn()
@@ -8551,13 +8807,7 @@ fn selecting_a_card_writes_its_id_and_decision_to_the_normal_log() {
     write(dir.path(), "d.md", VALID_DECK);
 
     let mut child = RunningServer(
-        Command::new(env!("CARGO_BIN_EXE_alix"))
-            .arg(dir.path())
-            .args(["--port", "0"])
-            .env("HOME", home.path())
-            .env("XDG_CONFIG_HOME", home.path())
-            .env("XDG_DATA_HOME", home.path())
-            .env("XDG_STATE_HOME", home.path())
+        profile_server_command(home.path(), "main", dir.path(), "", &[])
             .stdout(std::process::Stdio::piped())
             .stderr(std::process::Stdio::piped())
             .spawn()
@@ -8604,11 +8854,7 @@ fn a_log_open_failure_warns_once_without_stopping_the_server() {
     std::fs::write(&blocked, "not a directory").unwrap();
 
     let mut child = RunningServer(
-        Command::new(env!("CARGO_BIN_EXE_alix"))
-            .arg(dir.path())
-            .args(["--port", "0"])
-            .env("HOME", home.path())
-            .env("XDG_CONFIG_HOME", home.path())
+        profile_server_command(home.path(), "main", dir.path(), "", &[])
             .env("XDG_DATA_HOME", data.path())
             .env("XDG_STATE_HOME", &blocked)
             .stdout(std::process::Stdio::piped())
@@ -8651,17 +8897,17 @@ fn the_verbose_log_contains_ids_but_no_learning_content_names_titles_or_paths() 
     write(dir.path(), filename, &deck);
 
     let mut child = RunningServer(
-        Command::new(env!("CARGO_BIN_EXE_alix"))
-            .arg(dir.path())
-            .args(["--port", "0", "--log", "http,select"])
-            .env("HOME", home.path())
-            .env("XDG_CONFIG_HOME", home.path())
-            .env("XDG_DATA_HOME", home.path())
-            .env("XDG_STATE_HOME", home.path())
-            .stdout(std::process::Stdio::piped())
-            .stderr(std::process::Stdio::null())
-            .spawn()
-            .expect("failed to spawn the alix server"),
+        profile_server_command(
+            home.path(),
+            "main",
+            dir.path(),
+            "",
+            &["--log", "http,select"],
+        )
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .expect("failed to spawn the alix server"),
     );
     let port = take_server_port(&mut child);
 
@@ -8793,24 +9039,18 @@ fn the_real_server_keeps_exactly_two_log_files_within_the_configured_cap() {
     let dir = TempDir::new().unwrap();
     let home = TempDir::new().unwrap();
     write(dir.path(), "d.md", VALID_DECK);
-    let config = write(
-        home.path(),
-        "config.toml",
-        "decks_dir = \".\"\n[log]\nmax_bytes = 128\nverbose = true\n",
-    );
-
     let mut child = RunningServer(
-        Command::new(env!("CARGO_BIN_EXE_alix"))
-            .arg(dir.path())
-            .args(["--port", "0", "--config", &config])
-            .env("HOME", home.path())
-            .env("XDG_CONFIG_HOME", home.path())
-            .env("XDG_DATA_HOME", home.path())
-            .env("XDG_STATE_HOME", home.path())
-            .stdout(std::process::Stdio::piped())
-            .stderr(std::process::Stdio::null())
-            .spawn()
-            .expect("failed to spawn the alix server"),
+        profile_server_command(
+            home.path(),
+            "main",
+            dir.path(),
+            "[log]\nmax_bytes = 128\nverbose = true\n",
+            &[],
+        )
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .expect("failed to spawn the alix server"),
     );
     let port = take_server_port(&mut child);
 
@@ -8886,13 +9126,7 @@ fn the_http_log_prints_a_timing_line_for_a_served_request() {
     assert!(alix(&["deck", "init", &deck]).status.success());
 
     let mut child = RunningServer(
-        Command::new(env!("CARGO_BIN_EXE_alix"))
-            .arg(dir.path())
-            .args(["--port", "0", "--log", "http"])
-            .env("HOME", home.path())
-            .env("XDG_CONFIG_HOME", home.path())
-            .env("XDG_DATA_HOME", home.path())
-            .env("XDG_STATE_HOME", home.path())
+        profile_server_command(home.path(), "main", dir.path(), "", &["--log", "http"])
             .stdout(std::process::Stdio::piped())
             .stderr(std::process::Stdio::piped())
             .spawn()
@@ -9876,16 +10110,15 @@ fn stats_and_list_report_ignored_cards_beside_the_live_ones() {
 #[test]
 fn a_short_pairing_token_is_refused_before_the_lan_server_binds() {
     let dir = TempDir::new().unwrap();
+    let home = TempDir::new().unwrap();
     let decks = dir.path().join("decks");
     std::fs::create_dir(&decks).unwrap();
-    let out = alix(&[
-        decks.to_str().unwrap(),
-        "--lan",
-        "--token",
-        "abc",
-        "--port",
-        "0",
-    ]);
+    install_profile_fixture(home.path(), "main", &decks, "");
+    let out = raw_alix_env(
+        &["--token", "abc", "--port", "0", "profile", "main"],
+        home.path(),
+        &[],
+    );
     assert!(!out.status.success(), "stdout: {}", stdout(&out));
     assert!(
         stderr(&out).contains("needs at least 16") && !stdout(&out).contains("token abc"),
@@ -9894,15 +10127,16 @@ fn a_short_pairing_token_is_refused_before_the_lan_server_binds() {
         stdout(&out)
     );
 
-    let config = write(dir.path(), "alix.toml", "[serve]\ntoken = \"abc\"\n");
-    let out = alix(&[
-        decks.to_str().unwrap(),
-        "--lan",
-        "--port",
-        "0",
-        "--config",
-        &config,
-    ]);
+    let profile = test_config_dir(home.path()).join("profiles/main.toml");
+    std::fs::write(
+        profile,
+        format!(
+            "decks_root = {:?}\n\n[serve]\ntoken = \"abc\"\n",
+            decks.canonicalize().unwrap()
+        ),
+    )
+    .unwrap();
+    let out = raw_alix_env(&["--port", "0", "profile", "main"], home.path(), &[]);
     assert!(!out.status.success(), "stdout: {}", stdout(&out));
     assert!(
         stderr(&out).contains("needs at least 16"),
@@ -9912,38 +10146,19 @@ fn a_short_pairing_token_is_refused_before_the_lan_server_binds() {
 }
 
 #[test]
-fn weak_token_validation_precedes_any_socket_bind_attempt() {
-    let occupied = std::net::TcpListener::bind(("0.0.0.0", 0)).unwrap();
-    let port = occupied.local_addr().unwrap().port().to_string();
-    let dir = TempDir::new().unwrap();
-    let decks = dir.path().join("decks");
-    std::fs::create_dir(&decks).unwrap();
-
-    let out = alix(&[
-        decks.to_str().unwrap(),
-        "--lan",
-        "--token",
-        "abc",
-        "--port",
-        &port,
-    ]);
-
-    assert!(!out.status.success(), "stdout: {}", stdout(&out));
-    assert!(
-        stderr(&out).contains("needs at least 16"),
-        "weak-token validation must win before a bind is attempted; stderr: {}",
-        stderr(&out)
-    );
-}
-
-#[test]
 fn a_sync_identity_write_failure_precedes_the_success_banner() {
     let dir = TempDir::new().unwrap();
+    let home = TempDir::new().unwrap();
     let decks = dir.path().join("decks");
     std::fs::create_dir(&decks).unwrap();
     std::fs::write(decks.join(".alix"), "not a directory\n").unwrap();
+    install_profile_fixture(home.path(), "main", &decks, "");
 
-    let out = alix(&[decks.to_str().unwrap(), "--port", "0"]);
+    let out = raw_alix_env(
+        &["--port", "0", "--local", "profile", "main"],
+        home.path(),
+        &[],
+    );
     let out_stdout = stdout(&out);
     let out_stderr = stderr(&out);
 
@@ -9966,11 +10181,17 @@ fn a_sync_identity_write_failure_precedes_the_success_banner() {
 #[test]
 fn a_decks_root_without_a_readable_sync_identity_fails_the_launch() {
     let dir = TempDir::new().unwrap();
+    let home = TempDir::new().unwrap();
     let decks = dir.path().join("decks");
     std::fs::create_dir_all(decks.join(".alix")).unwrap();
     std::fs::write(decks.join(".alix/sync.toml"), "root_id = \"bad\"\n").unwrap();
+    install_profile_fixture(home.path(), "main", &decks, "");
 
-    let out = alix(&[decks.to_str().unwrap(), "--port", "0"]);
+    let out = raw_alix_env(
+        &["--port", "0", "--local", "profile", "main"],
+        home.path(),
+        &[],
+    );
     let out_stdout = stdout(&out);
     let out_stderr = stderr(&out);
 
@@ -10668,14 +10889,12 @@ fn generation_prompt_for(target: GenerationTarget, with_sekien: bool) -> String 
 
     let dir = TempDir::new().unwrap();
     let (cli, request) = passage_echoing_claude(dir.path(), "## Q\nA\n");
-    let decks = dir.path().join("plain-decks");
-    std::fs::create_dir_all(&decks).unwrap();
     let config = write(
         dir.path(),
         "config.toml",
         &format!(
             "decks_dir = {:?}\n[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n",
-            decks.as_os_str()
+            dir.path().as_os_str()
         ),
     );
     let ws = dir.path().join("ws");

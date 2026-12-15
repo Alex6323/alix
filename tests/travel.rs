@@ -1038,6 +1038,25 @@ fn public_share_without_the_flag_omits_sources_and_says_so_and_with_it_carries_a
     fs::create_dir_all(&home).unwrap();
     let shared = workspace_at(&base, "shared");
     let member = sourced_member(&shared);
+    let added = Command::new(env!("CARGO_BIN_EXE_alix"))
+        .args([
+            "profile",
+            "add",
+            "main",
+            "--decks-root",
+            base.to_str().unwrap(),
+        ])
+        .env("HOME", &home)
+        .env("XDG_CONFIG_HOME", &home)
+        .env("XDG_DATA_HOME", &home)
+        .env("XDG_STATE_HOME", &home)
+        .output()
+        .unwrap();
+    assert!(
+        added.status.success(),
+        "profile add: {}",
+        String::from_utf8_lossy(&added.stderr)
+    );
     let rows: [(&str, PathBuf, &str); 2] = [
         ("workspace", shared.clone(), "shared"),
         ("deck", deck_path(&shared), "facts.alix-deck"),

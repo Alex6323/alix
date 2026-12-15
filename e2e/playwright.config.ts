@@ -8,13 +8,9 @@ const PREPARE_SCRIPT = path.join(ROOT, "prepare-fixtures.cjs");
 // One `alix` server config per web client under test, each on its own port
 // and its own scratch decks copy (see prepare-fixtures.cjs) — so the two
 // servers' progress/recent writes never collide.
-const KIDS_CONFIG = path.join(ROOT, "fixtures", "kids.toml");
-const KIDS_DECKS_DIR = path.join(ROOT, ".tmp", "kids", "decks");
 const KIDS_PORT = 7788;
 const KIDS_BASE_URL = `http://127.0.0.1:${KIDS_PORT}`;
 
-const ADULT_CONFIG = path.join(ROOT, "fixtures", "adult.toml");
-const ADULT_DECKS_DIR = path.join(ROOT, ".tmp", "adult", "decks");
 const ADULT_PORT = 7789;
 const ADULT_BASE_URL = `http://127.0.0.1:${ADULT_PORT}`;
 // The tutorial folder lives under the platform state dir, so each adult server
@@ -25,6 +21,7 @@ function scratchEnv(name: string): Record<string, string> {
   const base = path.join(ROOT, ".tmp", name);
   return {
     HOME: path.join(base, "home"),
+    XDG_CONFIG_HOME: path.join(base, "config"),
     XDG_STATE_HOME: path.join(base, "state"),
     XDG_DATA_HOME: path.join(base, "data"),
     CARGO_HOME: process.env.CARGO_HOME ?? path.join(REAL_HOME, ".cargo"),
@@ -34,7 +31,6 @@ function scratchEnv(name: string): Record<string, string> {
 
 // The adult client again, over an empty decks folder, for the picker's
 // empty-state Tutorial button.
-const ADULT_EMPTY_DECKS_DIR = path.join(ROOT, ".tmp", "adult-empty", "decks");
 const ADULT_EMPTY_PORT = 7790;
 const ADULT_EMPTY_BASE_URL = `http://127.0.0.1:${ADULT_EMPTY_PORT}`;
 
@@ -43,8 +39,6 @@ const ADULT_EMPTY_BASE_URL = `http://127.0.0.1:${ADULT_EMPTY_PORT}`;
 // graded quiz is reachable in one run. The ordinary kids server keeps the
 // default cooldown, under which every card of a fresh store can only be
 // introduced, and kids has no cram to bring one back.
-const KIDS_GRADED_CONFIG = path.join(ROOT, "fixtures", "kids-graded.toml");
-const KIDS_GRADED_DECKS_DIR = path.join(ROOT, ".tmp", "kids-graded", "decks");
 const KIDS_GRADED_PORT = 7787;
 const KIDS_GRADED_BASE_URL = `http://127.0.0.1:${KIDS_GRADED_PORT}`;
 
@@ -86,11 +80,11 @@ export default defineConfig({
       // Prepares the scratch decks dir itself (not just via globalSetup —
       // see prepare-fixtures.cjs) so it's guaranteed to exist before
       // `cargo run` checks for it, then runs the real binary against it.
-      // `--config` is required: without it `alix` would read the developer's
-      // real platform config — their real decks dir and AI backend.
+      // The fixture preparer writes an isolated profile under this server's
+      // XDG config root, so no server can read the developer's real profile.
       command:
         `node "${PREPARE_SCRIPT}" kids && ` +
-        `cargo run --quiet -- --config "${KIDS_CONFIG}" "${KIDS_DECKS_DIR}" --port ${KIDS_PORT} --log http`,
+        `cargo run --quiet -- --port ${KIDS_PORT} --local --log http profile kids`,
       cwd: REPO_ROOT,
       url: KIDS_BASE_URL,
       timeout: 180_000, // cargo may need to build first
@@ -104,11 +98,12 @@ export default defineConfig({
       // instead of the picker — a test that passed alone and failed in suite.
       // The binary is already built, so a fresh spawn costs ~a second.
       reuseExistingServer: false,
+      env: scratchEnv("kids"),
     },
     {
       command:
         `node "${PREPARE_SCRIPT}" adult && ` +
-        `cargo run --quiet -- --config "${ADULT_CONFIG}" "${ADULT_DECKS_DIR}" --port ${ADULT_PORT} --log http`,
+        `cargo run --quiet -- --port ${ADULT_PORT} --local --log http profile adult`,
       cwd: REPO_ROOT,
       url: ADULT_BASE_URL,
       timeout: 180_000,
@@ -125,7 +120,7 @@ export default defineConfig({
     {
       command:
         `node "${PREPARE_SCRIPT}" adult-empty && ` +
-        `cargo run --quiet -- --config "${ADULT_CONFIG}" "${ADULT_EMPTY_DECKS_DIR}" --port ${ADULT_EMPTY_PORT} --log http`,
+        `cargo run --quiet -- --port ${ADULT_EMPTY_PORT} --local --log http profile adult-empty`,
       cwd: REPO_ROOT,
       url: ADULT_EMPTY_BASE_URL,
       timeout: 180_000,
@@ -136,12 +131,13 @@ export default defineConfig({
     {
       command:
         `node "${PREPARE_SCRIPT}" kids-graded && ` +
-        `cargo run --quiet -- --config "${KIDS_GRADED_CONFIG}" "${KIDS_GRADED_DECKS_DIR}" --port ${KIDS_GRADED_PORT} --log http`,
+        `cargo run --quiet -- --port ${KIDS_GRADED_PORT} --local --log http profile kids-graded`,
       cwd: REPO_ROOT,
       url: KIDS_GRADED_BASE_URL,
       timeout: 180_000,
       stderr: "pipe",
       reuseExistingServer: false,
+      env: scratchEnv("kids-graded"),
     },
   ],
   projects: [

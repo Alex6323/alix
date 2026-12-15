@@ -1,27 +1,18 @@
-use alix::{bug_report::BundleOptions, config::Config};
+use alix::{bug_report::BundleOptions, config::ProfileSelection};
 use anyhow::{Context, Result};
 
-use crate::{BugReportArgs, profile};
+use crate::BugReportArgs;
 
-pub(crate) fn bug_report_cmd(args: BugReportArgs) -> Result<()> {
-    let config_path = match profile::resolve_default()? {
-        Some(name) => {
-            let path = profile::config_path_in(&profile::profiles_dir()?, &name);
-            Some(path)
-        }
-        None => alix::config::default_config_path().filter(|path| path.is_file()),
-    };
-    let config = Config::load(config_path.as_deref())?;
-    let root = config
-        .decks_dir()
-        .context("cannot determine the decks directory")?;
+pub(crate) fn bug_report_cmd(args: BugReportArgs, selection: &ProfileSelection) -> Result<()> {
+    let config = &selection.config;
+    let root = &selection.decks_root;
     let home = directories::BaseDirs::new().context("cannot determine the home directory")?;
     let log_paths = alix::log::log_paths()?;
     let tokens = config.serve.token.iter().cloned().collect::<Vec<String>>();
     let bundle = alix::bug_report::write_bundle_with(&BundleOptions {
-        root: &root,
+        root,
         out_dir: &args.out,
-        config_path: config_path.as_deref(),
+        config_files: &selection.config_files,
         log_paths: &log_paths,
         include_deck: args.include_deck.as_deref(),
         home: home.home_dir(),

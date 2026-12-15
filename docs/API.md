@@ -30,8 +30,11 @@ so is every client.
 
 ## 1. Connecting
 
-- Default bind: `127.0.0.1`, port `7777` (config `[serve] port`, `--port`).
-- `--lan` binds `0.0.0.0` and auto-generates a pairing token (16 random bytes,
+- Default bind: `0.0.0.0`, port `7777` (profile `[serve] port`, `--port`).
+  Every profile created by `alix profile add` has a random pairing token.
+  `--local` binds only `127.0.0.1`; without a configured or command-line
+  token, that local server is open.
+- A LAN launch with no stored token auto-generates one (16 random bytes,
   hex). Startup prints the pairing URL and triple:
 
   ```
@@ -43,23 +46,21 @@ so is every client.
 - There is no discovery endpoint (no mDNS, no `/api/ping`); host/port/token are
   handed to a client out of band from this printout — which also renders the
   pairing URL as a terminal QR code, with the machine's real IP.
-- Several instances can serve side by side: `alix <dir>` scopes an instance to
-  one decks folder with its own state (`--lan --port <p>` per instance). Each
-  instance is its own host/port/token triple to pair against.
+- Several instances can serve side by side: each `alix profile <name>` owns
+  one decks root and has its own port and token. Each instance is its own
+  host/port/token triple to pair against.
 - `GET /api/version` →
   `{"version":"0.9.0","commit":"c152742caa38","root_id":"root-00000000000000000000000000","profile":"study","host":"study-box"}`
   is the cheap "am I talking to alix, and which served folder" check. `profile`
-  names the launch profile serving this root, and is `null` when the server was
-  started any other way (an explicit config path, a scoped folder, the default
-  config); `host` is the serving machine's hostname without its domain, `null`
-  when the system reports none. A client names the server from the two
-  (`study@study-box`, or `study-box` alone) and shows the address it dialled
-  only when both are `null`.
+  names the launch profile serving this root and is always a string; `host` is
+  the serving machine's hostname without its domain, `null` when the system
+  reports none. A client names the server `study@study-box` when both are
+  available, or `study` when the hostname is unavailable.
 
 ## 2. Authentication
 
-- With no token configured (the localhost default), everything is open.
-- With a token (`--token`, `[serve] token`, or `--lan` auto-generation), **only
+- With no token configured on a `--local` launch, everything is open.
+- With a token (`--token`, profile `[serve] token`, or LAN auto-generation), **only
   `/api/*` is guarded**. The page shell (`/`, `/theme.css`, `/theme.js`,
   `/alix-logo.js`, the composed `/review.css`, `/review.js`, `/kids.css`,
   `/kids.js`, and `/fonts/<name>.woff2`) and `/img/<key>` stay open — the
@@ -1390,7 +1391,7 @@ Example: `tests/contracts/RefusalDto.json`.
 | `version` | string | The crate version. |
 | `commit` | string | The commit the server was built from; empty when it was built without a git checkout. |
 | `root_id` | string | Stable identity of the served folder, `root-` plus 26 canonical Crockford base32 characters. |
-| `profile` | string? | The launch profile serving this root; null when it has none. |
+| `profile` | string | The launch profile serving this root. |
 | `host` | string? | The serving machine's hostname without its domain; null when the system reports none. |
 
 ### SyncEntriesDto / SyncEntryDto

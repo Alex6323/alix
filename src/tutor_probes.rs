@@ -12,7 +12,7 @@ use sha2::{Digest, Sha256};
 use crate::{
     ask::{TutorContext, TutorSources, parse_json, question_prompt, run, with_source_root},
     card::Card,
-    config::{AskConfig, Audience, BackendKind, Config},
+    config::{AskConfig, Audience, BackendKind},
     deck::Deck,
     exam,
     exam_prompt::TopicMeasure,
@@ -406,7 +406,7 @@ fn the_tutor_answers_as_well_browsing_frozen_sources_as_with_them_pasted() {
     let cards_per_deck = env_or(CARDS_VAR, 10);
     let questions_per_card = env_or(QUESTIONS_VAR, QUESTIONS.len()).min(QUESTIONS.len());
     let mut log = Log::open(&out);
-    let config = Config::load(None).unwrap();
+    let config = crate::config::select_profile(None, None).unwrap().config;
     let base = AskConfig {
         allowed_tools: vec![],
         timeout_secs: CALL_TIMEOUT_SECS,

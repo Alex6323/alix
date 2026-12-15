@@ -24,6 +24,12 @@ const SRC = path.join(ROOT, "fixtures", "decks");
 const TMP = path.join(ROOT, ".tmp");
 // One scratch copy per server in playwright.config.ts.
 const CLIENTS = ["kids", "adult", "kids-graded", "adult-empty"];
+const CONFIG_FIXTURE = {
+  kids: "kids.toml",
+  adult: "adult.toml",
+  "kids-graded": "kids-graded.toml",
+  "adult-empty": "adult.toml",
+};
 
 function isPrivateState(src) {
   const base = path.basename(src);
@@ -35,8 +41,17 @@ function prepareFixtures(name) {
   const dest = path.join(clientTmp, "decks");
   fs.rmSync(clientTmp, { recursive: true, force: true });
   fs.mkdirSync(dest, { recursive: true });
-  if (name === "adult-empty") return dest;
-  fs.cpSync(SRC, dest, { recursive: true, filter: (src) => !isPrivateState(src) });
+  if (name !== "adult-empty") {
+    fs.cpSync(SRC, dest, { recursive: true, filter: (src) => !isPrivateState(src) });
+  }
+  const profiles = path.join(clientTmp, "config", "alix", "profiles");
+  fs.mkdirSync(profiles, { recursive: true });
+  const settings = fs.readFileSync(path.join(ROOT, "fixtures", CONFIG_FIXTURE[name]), "utf8");
+  fs.writeFileSync(
+    path.join(profiles, `${name}.toml`),
+    `decks_root = ${JSON.stringify(dest)}\n\n${settings}`,
+  );
+  fs.writeFileSync(path.join(profiles, "default"), `${name}\n`);
   return dest;
 }
 

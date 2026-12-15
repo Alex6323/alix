@@ -278,13 +278,13 @@ fn review_options(base: &str, auth: Option<String>) -> ReviewOptions {
         // every `/api/*` route below is audience-agnostic.
         audience: config.serve.audience,
         auth,
-        config_path: None,
+        profile: "test".to_string(),
+        config_files: vec![],
         log_path: Some(PathBuf::from("/state/alix-test.log")),
         pair: PairInfo {
             url: base.to_string(),
             lan: false,
         },
-        scoped: true,
         tutorial_base: None,
         // Callers always overwrite this via a `..` struct-update once they
         // know the fixture's own store path — see `spawn_test_server_fixture`
@@ -339,6 +339,15 @@ fn spawn_test_server_impl(
     extra: impl FnOnce(&Path),
     open: impl FnOnce(&Path) -> Store,
 ) -> (String, Guard) {
+    spawn_test_server_impl_with(token, extra, open, |_dir, _options| {})
+}
+
+fn spawn_test_server_impl_with(
+    token: Option<&str>,
+    extra: impl FnOnce(&Path),
+    open: impl FnOnce(&Path) -> Store,
+    configure: impl FnOnce(&Path, &mut ReviewOptions),
+) -> (String, Guard) {
     let dir = TempDir::new().unwrap();
     let deck_path = dir.path().join("sample.md");
     std::fs::write(&deck_path, FIXTURE_DECK).unwrap();
@@ -356,7 +365,8 @@ fn spawn_test_server_impl(
         .expect("bound to a loopback IP")
         .port();
     let base = format!("http://127.0.0.1:{port}");
-    let opts = review_options(&base, token.map(str::to_string));
+    let mut opts = review_options(&base, token.map(str::to_string));
+    configure(dir.path(), &mut opts);
     // `/api/select` runs the real classifier/assembler (`assemble::select`);
     // give it the default pacing (max_session 10, new_cards_percent 30), and
     // pin the instance store to this fixture's own state root.
@@ -892,6 +902,7 @@ fn get_api_version_returns_200_json_with_a_version_field() {
     );
     let body: serde_json::Value = serde_json::from_slice(&resp.body).unwrap();
     assert!(body.get("version").is_some(), "body: {body}");
+    assert_eq!("test", body["profile"], "body: {body}");
     assert!(
         body["root_id"]
             .as_str()
@@ -3640,6 +3651,57 @@ fn get_api_doctor_returns_200_with_doctor_rows() {
         }),
         "body: {body}"
     );
+}
+
+#[test]
+fn api_doctor_reports_a_bad_value_in_either_config_file() {
+    for bad_file in ["shared", "profile"] {
+        let (base, _guard) = spawn_test_server_impl_with(
+            None,
+            |_dir| {},
+            open_instance_store,
+            |dir, options| {
+                let config_dir = dir.join("config");
+                let profiles = config_dir.join("profiles");
+                std::fs::create_dir_all(&profiles).unwrap();
+                let shared = config_dir.join("config.toml");
+                let profile = profiles.join("main.toml");
+                let bad = "[log]\nmax_bytes = 0\n";
+                std::fs::write(&shared, if bad_file == "shared" { bad } else { "" }).unwrap();
+                std::fs::write(
+                    &profile,
+                    format!(
+                        "decks_root = {:?}\n{}",
+                        dir,
+                        if bad_file == "profile" { bad } else { "" }
+                    ),
+                )
+                .unwrap();
+                options.config_files = vec![shared, profile];
+            },
+        );
+
+        let response = http(&base, "GET", "/api/doctor", &[], &[]);
+        assert_eq!(200, response.status, "{bad_file}");
+        let body: serde_json::Value = serde_json::from_slice(&response.body).unwrap();
+        let config = body["rows"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|row| row["name"] == "config")
+            .unwrap();
+        assert_eq!("fail", config["status"], "{bad_file}: {body}");
+        assert!(
+            config["detail"]
+                .as_str()
+                .is_some_and(|detail| detail.contains(if bad_file == "shared" {
+                    "config.toml"
+                } else {
+                    "main.toml"
+                })),
+            "{bad_file}: {body}"
+        );
+    }
 }
 
 /// The doctor's binary probes spawn subprocesses; a parked probe must not
@@ -7199,7 +7261,7 @@ fn bug_report_download_is_token_guarded_private_and_identical_to_the_library_bun
     let direct = alix::bug_report::write_bundle_with(&alix::bug_report::BundleOptions {
         root: guard.dir(),
         out_dir: direct_out.path(),
-        config_path: None,
+        config_files: &[],
         log_paths: &log_paths,
         include_deck: None,
         home: home.home_dir(),

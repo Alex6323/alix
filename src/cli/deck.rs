@@ -90,7 +90,7 @@ fn removal_store_root(deck: &std::path::Path) -> std::path::PathBuf {
     workspace::content_root(deck)
 }
 
-pub(crate) fn workspace_update_cmd(args: WorkspaceUpdateArgs) -> Result<()> {
+pub(crate) fn workspace_update_cmd(args: WorkspaceUpdateArgs, config: &Config) -> Result<()> {
     if args.discard {
         if alix::workspace_update::discard(&args.dir)? {
             println!(
@@ -111,7 +111,6 @@ pub(crate) fn workspace_update_cmd(args: WorkspaceUpdateArgs) -> Result<()> {
         return Ok(());
     }
 
-    let config = Config::load(args.config.as_deref())?;
     eprintln!(
         "Reconciling {} against its live sources (one AI call per source-backed deck)…",
         args.dir.display()
@@ -234,20 +233,19 @@ fn print_transfer_report(action: &str, report: &alix::deck_transfer::TransferRep
 }
 
 /// Foreground: any backend error surfaces here, not mid-review.
-pub(crate) fn augment_cmd(args: AugmentArgs) -> Result<()> {
-    let config = Config::load(args.config.as_deref())?;
+pub(crate) fn augment_cmd(args: AugmentArgs, config: &Config) -> Result<()> {
     // Must stamp before the cache is keyed by `Card::id`: unstamped cards all
     // hash to id 0, collapsing the cache and orphaning the spend.
     let deck = assemble::stamp_and_load_deck(&args.deck)?;
     let ask_cfg = augment_ai::run_config(&config.ai, &config.ask);
     let cache = AugmentCache::open_for_deck(&deck)?;
 
-    announce(target_label(args.target), &deck.subject, &config, &ask_cfg);
+    announce(target_label(args.target), &deck.subject, config, &ask_cfg);
     let format_cards = match args.target {
         AugmentTarget::Format => format_candidates(
             std::slice::from_ref(&deck),
             std::slice::from_ref(&args.deck),
-            &config,
+            config,
         )?,
         _ => Vec::new(),
     };
@@ -258,7 +256,7 @@ pub(crate) fn augment_cmd(args: AugmentArgs) -> Result<()> {
         format_cards: &format_cards,
         deck_token: deck.deck_token.as_deref(),
         guidance: args.with.as_deref(),
-        config: &config,
+        config,
         ask_cfg: &ask_cfg,
         cache,
     })
@@ -267,18 +265,17 @@ pub(crate) fn augment_cmd(args: AugmentArgs) -> Result<()> {
 /// Every member deck's cards in ONE batched call, landing in the workspace's
 /// shared augmentation document. The per-deck command is the one that carries
 /// `--target order`, which a workspace has no single answer for.
-pub(crate) fn workspace_augment_cmd(args: WorkspaceAugmentArgs) -> Result<()> {
+pub(crate) fn workspace_augment_cmd(args: WorkspaceAugmentArgs, config: &Config) -> Result<()> {
     let root = &args.workspace;
     if !workspace::is_workspace(root) {
         bail!("{} is not a workspace", root.display());
     }
-    let config = Config::load(args.config.as_deref())?;
     let ask_cfg = augment_ai::run_config(&config.ai, &config.ask);
     let title = workspace::Workspace::load(root)?.display_name();
 
     let target = match args.target {
         WorkspaceAugmentTarget::Icon => {
-            announce("an emblem", &title, &config, &ask_cfg);
+            announce("an emblem", &title, config, &ask_cfg);
             let svg = alix::icon::render(root, args.with.as_deref(), &ask_cfg)?;
             let installed = alix::icon::install_svg(root, &svg)?;
             println!("drew the emblem for \"{title}\" → {}", installed.display());
@@ -301,9 +298,9 @@ pub(crate) fn workspace_augment_cmd(args: WorkspaceAugmentArgs) -> Result<()> {
         .collect::<Result<Vec<_>>>()?;
     let cache = AugmentCache::open_for_decks(root, &decks)?;
 
-    announce(target_label(target), &title, &config, &ask_cfg);
+    announce(target_label(target), &title, config, &ask_cfg);
     let format_cards = match target {
-        AugmentTarget::Format => format_candidates(&decks, &paths, &config)?,
+        AugmentTarget::Format => format_candidates(&decks, &paths, config)?,
         _ => Vec::new(),
     };
     let cards: Vec<Card> = decks
@@ -317,7 +314,7 @@ pub(crate) fn workspace_augment_cmd(args: WorkspaceAugmentArgs) -> Result<()> {
         format_cards: &format_cards,
         deck_token: None,
         guidance: args.with.as_deref(),
-        config: &config,
+        config,
         ask_cfg: &ask_cfg,
         cache,
     })
@@ -636,8 +633,10 @@ pub(crate) fn workspace_init_cmd(args: WorkspaceInitArgs) -> Result<()> {
     Ok(())
 }
 
-pub(crate) fn import_cmd(args: ImportArgs) -> Result<()> {
-    let config = Config::load(args.config.as_deref())?;
+pub(crate) fn import_cmd(
+    args: ImportArgs,
+    selection: Option<&alix::config::ProfileSelection>,
+) -> Result<()> {
     let tsv = std::fs::read_to_string(&args.file)
         .with_context(|| format!("cannot read {}", args.file.display()))?;
     let text = import::tsv_to_deck(&tsv)?;
@@ -666,7 +665,8 @@ pub(crate) fn import_cmd(args: ImportArgs) -> Result<()> {
         return Ok(());
     }
 
-    let dir = deck_out_dir(args.workspace.as_deref(), &config)?;
+    let selection = selection.context("a profile is required unless `--print` is used")?;
+    let dir = deck_out_dir(args.workspace.as_deref(), &selection.decks_root)?;
     let target = dir.join(&name);
     if target.exists() {
         if !args.force {
@@ -705,7 +705,7 @@ pub(crate) fn import_cmd(args: ImportArgs) -> Result<()> {
     }
 }
 
-pub(crate) fn workspace_deadline_cmd(args: WorkspaceDeadlineArgs) -> Result<()> {
+pub(crate) fn workspace_deadline_cmd(args: WorkspaceDeadlineArgs, config: &Config) -> Result<()> {
     let dir = &args.dir;
     // A deadline only has a product surface inside a real workspace, so a
     // plain folder errors here rather than silently accepting a setting it'd
@@ -719,9 +719,7 @@ pub(crate) fn workspace_deadline_cmd(args: WorkspaceDeadlineArgs) -> Result<()> 
     }
     match args.date.as_deref() {
         None => {
-            let review = Config::load(args.config.as_deref())?
-                .review
-                .for_workspace(dir);
+            let review = config.review.for_workspace(dir);
             match review.deadline {
                 Some(d) => {
                     let days = (d - alix::time::local_date(alix::time::now_ms())).num_days();

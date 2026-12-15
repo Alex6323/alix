@@ -24,6 +24,25 @@ fn reset_orphans_refuses_when_a_live_decks_frontmatter_is_malformed() {
     )
     .unwrap();
 
+    let added = Command::new(env!("CARGO_BIN_EXE_alix"))
+        .args([
+            "profile",
+            "add",
+            "main",
+            "--decks-root",
+            dir.path().to_str().unwrap(),
+        ])
+        .env("HOME", dir.path())
+        .env("XDG_CONFIG_HOME", dir.path())
+        .env("XDG_DATA_HOME", dir.path())
+        .output()
+        .unwrap();
+    assert!(
+        added.status.success(),
+        "{}",
+        String::from_utf8_lossy(&added.stderr)
+    );
+
     let output = Command::new(env!("CARGO_BIN_EXE_alix"))
         .args(["reset", "--orphans", dir.path().to_str().unwrap(), "--yes"])
         .env("HOME", dir.path())

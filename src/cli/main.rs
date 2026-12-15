@@ -13,17 +13,18 @@ mod progress;
 mod share;
 mod source;
 
-use std::{io::Write, path::PathBuf};
+use std::{
+    io::{IsTerminal, Write},
+    path::{Path, PathBuf},
+};
 
-use alix::config::{self, Config};
+use alix::config;
 use anyhow::{Context, Result, bail};
 use clap::{Args, Parser, Subcommand};
-use launch::launch;
 
 /// A learning tool built for understanding, not just remembering.
 ///
-/// Without a subcommand, alix serves its web app: the in-browser deck
-/// picker over your decks directory, or over the folder you name.
+/// Without a subcommand, alix serves its default profile.
 /// Manual: https://alix.study/book
 #[derive(Parser)]
 #[command(version = alix::long_version(), about)]
@@ -35,26 +36,19 @@ struct Cli {
     launch: LaunchArgs,
 }
 
-/// The bare `alix [dir]` launcher: everything is picked in the browser, so the
-/// top level carries only what it takes to spin up the server itself.
+/// The launch flags shared by the default and named-profile forms.
 #[derive(Args)]
 struct LaunchArgs {
-    /// A decks folder or a workspace to serve as this instance's own root:
-    /// scoped to that folder, with its own progress and recent state inside it.
-    /// Default: the configured decks directory.
-    dir: Option<PathBuf>,
-
     /// Port to listen on (default: the `[serve]` config port, 7777).
     #[arg(long)]
     port: Option<u16>,
 
-    /// Listen on all network interfaces so phones and tablets on the same
-    /// network can reach it; generates and prints a pairing token (and QR).
+    /// Bind only to loopback instead of the LAN.
     #[arg(long)]
-    lan: bool,
+    local: bool,
 
     /// Pairing token required on `/api/*`. Defaults to a value auto-generated
-    /// (and printed) for `--lan`.
+    /// (and printed) for a LAN launch.
     #[arg(long)]
     token: Option<String>,
 
@@ -64,17 +58,13 @@ struct LaunchArgs {
     #[arg(long)]
     session: Option<usize>,
 
-    /// Path of the config file (default: platform config dir).
-    #[arg(long)]
-    config: Option<PathBuf>,
-
     /// Mirror comma-separated log targets to stderr and record verbose targets.
     #[arg(long, value_delimiter = ',', value_name = "TARGETS")]
     log: Vec<alix::log::Target>,
 
     /// Launch every profile at once, each on its own port and bound to the LAN.
     /// Runs in the foreground; Ctrl-C (or closing the window) stops them all.
-    #[arg(long, conflicts_with_all = ["dir", "config"])]
+    #[arg(long)]
     launch_all: bool,
 }
 
@@ -130,11 +120,17 @@ enum Command {
     /// Write a private, reviewable diagnostics archive to attach to a bug report.
     BugReport(BugReportArgs),
     /// Show the configuration (key bindings) or create the config file.
-    Config {
-        /// Write a config file with the default bindings to edit.
-        #[arg(long)]
-        init: bool,
-    },
+    Config(ConfigArgs),
+}
+
+#[derive(Args)]
+struct ConfigArgs {
+    /// Write the shared config file with the default bindings to edit.
+    #[arg(long)]
+    init: bool,
+    /// Profile whose effective settings to show.
+    #[arg(long)]
+    profile: Option<String>,
 }
 
 #[derive(Args)]
@@ -145,6 +141,9 @@ struct BugReportArgs {
     /// Include one deck verbatim after reviewing its private contents.
     #[arg(long)]
     include_deck: Option<PathBuf>,
+    /// Profile whose settings and decks root to inspect.
+    #[arg(long)]
+    profile: Option<String>,
 }
 
 #[derive(Subcommand)]
@@ -165,19 +164,16 @@ enum ProfileCommand {
 #[derive(Args)]
 struct ProfileAddArgs {
     /// The profile name (also the config filename). Not add/list/remove/default.
-    name: String,
-    /// The decks folder this profile serves. Default: the configured decks dir.
+    name: Option<String>,
+    /// The decks root this profile owns.
     #[arg(long)]
-    decks: Option<PathBuf>,
+    decks_root: Option<PathBuf>,
     /// The port this profile's server listens on. Default: the `[serve]` default (7777).
     #[arg(long)]
     port: Option<u16>,
     /// Serve the kids frontend for this profile (default: the adult frontend).
-    #[arg(long, conflicts_with = "adult")]
-    kids: bool,
-    /// Serve the adult frontend for this profile (the default; explicit form).
     #[arg(long)]
-    adult: bool,
+    kids: bool,
 }
 
 #[derive(Args)]
@@ -192,7 +188,7 @@ struct ProfileNameArgs {
 struct ProfileDefaultArgs {
     /// The profile to make default. Omit to print the current default.
     name: Option<String>,
-    /// Clear the default (bare `alix` reverts to the global config).
+    /// Clear the default (bare `alix` then asks you to choose one again).
     #[arg(long, conflicts_with = "name")]
     clear: bool,
 }
@@ -200,8 +196,8 @@ struct ProfileDefaultArgs {
 #[derive(Args)]
 struct DoctorArgs {
     /// What to check instead of the configured setup: a decks folder or
-    /// workspace root (with its own store, like `alix <dir>` serves it), or a
-    /// single deck file to lint in depth.
+    /// workspace root owned by the selected profile, or a single deck file
+    /// to lint in depth (even when no profile owns it).
     dir: Option<PathBuf>,
 
     /// Also probe the configured AI backend end to end. This sends one real
@@ -285,9 +281,9 @@ struct DoctorArgs {
     #[arg(long, requires = "remove_backup_files")]
     yes: bool,
 
-    /// Path of the config file (default: platform config dir).
+    /// Profile to use when no checked path selects one.
     #[arg(long)]
-    config: Option<PathBuf>,
+    profile: Option<String>,
 }
 
 /// The `alix workspace` subcommands: create and grow workspaces.
@@ -331,10 +327,6 @@ struct WorkspaceAugmentArgs {
     /// "use common misconceptions", "draw something calm and geometric").
     #[arg(long)]
     with: Option<String>,
-
-    /// Path of the config file (default: platform config dir).
-    #[arg(long)]
-    config: Option<PathBuf>,
 }
 
 /// What `alix workspace augment` generates. The card targets mirror
@@ -380,10 +372,6 @@ struct WorkspaceUpdateArgs {
     /// Delete the existing staged proposal without changing the workspace.
     #[arg(long, conflicts_with = "apply")]
     discard: bool,
-
-    /// Path of the config file (default: platform config dir).
-    #[arg(long)]
-    config: Option<PathBuf>,
 }
 
 #[derive(Args)]
@@ -392,9 +380,6 @@ struct WorkspaceDeadlineArgs {
     dir: PathBuf,
     /// A date (YYYY-MM-DD) to set, `clear` to remove; omit to show.
     date: Option<String>,
-    /// Path of the config file (default: platform config dir).
-    #[arg(long)]
-    config: Option<PathBuf>,
 }
 
 #[derive(Args)]
@@ -434,6 +419,9 @@ struct ReceiveArgs {
     /// overwrite; move the old one aside first).
     #[arg(long)]
     force: bool,
+    /// Profile to receive into when `--workspace` is absent.
+    #[arg(long)]
+    profile: Option<String>,
 }
 
 /// The options both kinds of generation take.
@@ -472,9 +460,9 @@ struct GenerateCommonArgs {
     #[arg(short, long)]
     yes: bool,
 
-    /// Path of the config file (default: platform config dir).
+    /// Profile to use when no output path selects one.
     #[arg(long)]
-    config: Option<PathBuf>,
+    profile: Option<String>,
 }
 
 #[derive(Args)]
@@ -584,8 +572,16 @@ enum DeckAction {
     Restore(DeckRestoreArgs),
     /// Manage a workspace deck's frozen exam material: copies of local text
     /// files, each bound to the topics it grounds.
+    Source(SourceArgs),
+}
+
+#[derive(Args)]
+struct SourceArgs {
     #[command(subcommand)]
-    Source(source::SourceAction),
+    action: source::SourceAction,
+    /// Profile to use when a deck id does not select one by path.
+    #[arg(long, global = true)]
+    profile: Option<String>,
 }
 
 #[derive(Args)]
@@ -644,10 +640,6 @@ struct AugmentArgs {
     /// "use common misconceptions", "add a surprising historical fact").
     #[arg(long)]
     with: Option<String>,
-
-    /// Path of the config file (default: platform config dir).
-    #[arg(long)]
-    config: Option<PathBuf>,
 }
 
 /// What `alix deck augment` generates, named after the review concept it feeds.
@@ -698,9 +690,9 @@ struct ImportArgs {
     #[arg(long)]
     force: bool,
 
-    /// Path of the config file (default: platform config dir).
+    /// Profile to use when `--workspace` is absent.
     #[arg(long)]
-    config: Option<PathBuf>,
+    profile: Option<String>,
 }
 
 #[derive(Args)]
@@ -709,10 +701,6 @@ struct DeckArgs {
     /// (every deck inside it), e.g. `spanish.md` or `~/decks/flutter`.
     #[arg(value_name = "DECK|FOLDER|WORKSPACE")]
     target: PathBuf,
-
-    /// Path of the config file (default: platform config dir).
-    #[arg(long)]
-    config: Option<PathBuf>,
 }
 
 #[derive(Args)]
@@ -749,68 +737,243 @@ struct ResetArgs {
     #[arg(short = 'y', long)]
     yes: bool,
 
-    /// Path of the config file (default: platform config dir).
+    /// Profile to use when no target path selects one.
     #[arg(long)]
-    config: Option<PathBuf>,
+    profile: Option<String>,
 }
 
 fn main() -> Result<()> {
-    let cli = Cli::parse();
-    match cli.command {
+    let Cli {
+        command,
+        launch: launch_args,
+    } = Cli::parse();
+    let named_launch = matches!(&command, Some(Command::Profile(ProfileCommand::Launch(_))));
+    if command.is_some() && !named_launch {
+        reject_launch_flags(&launch_args)?;
+    }
+    match command {
         None => {
-            if cli.launch.launch_all {
-                profile::launch_all(&cli.launch.log)
-            } else if cli.launch.dir.is_none() && cli.launch.config.is_none() {
-                match profile::resolve_default()? {
-                    Some(name) => profile::launch_profile_with_log(&name, cli.launch.log),
-                    None => launch(cli.launch, "default"),
+            if launch_args.launch_all {
+                if launch_args.port.is_some()
+                    || launch_args.session.is_some()
+                    || launch_args.token.is_some()
+                {
+                    bail!("per-server launch flags cannot be used with `--launch-all`");
                 }
+                profile::launch_all(&launch_args.log)
             } else {
-                let instance = profile::instance_name_for_launch(
-                    cli.launch.config.as_deref(),
-                    cli.launch.dir.as_deref(),
-                );
-                launch(cli.launch, &instance)
+                let selection = select_or_create_profile(None, None)?;
+                launch::launch(launch_args, selection)
             }
         }
-        Some(Command::Profile(cmd)) => profile::run(cmd),
-        Some(Command::Stats(args)) => progress::stats(args),
-        Some(Command::List(args)) => progress::list(args),
-        Some(Command::Reset(args)) => progress::reset(args),
+        Some(Command::Profile(cmd)) => profile::run(cmd, launch_args),
+        Some(Command::Stats(args)) => {
+            let selection = select_or_create_profile(None, Some(&args.target))?;
+            progress::stats(args, &selection.config)
+        }
+        Some(Command::List(args)) => {
+            let selection = select_or_create_profile(None, Some(&args.target))?;
+            progress::list(args, &selection.config)
+        }
+        Some(Command::Reset(args)) => {
+            let selection =
+                select_or_create_profile(args.profile.as_deref(), args.target.as_deref())?;
+            progress::reset(args, &selection)
+        }
         Some(Command::Deck(action)) => match action {
-            DeckAction::Generate(args) => generate::deck_cmd(args),
-            DeckAction::Init(args) => deck::init_cmd(args),
+            DeckAction::Generate(args) => {
+                let path = deck_generate_path(&args)?;
+                let selection =
+                    select_or_create_profile(args.common.profile.as_deref(), path.as_deref())?;
+                generate::deck_cmd(args, &selection)
+            }
+            DeckAction::Init(args) => {
+                select_or_create_profile(None, Some(&args.deck))?;
+                deck::init_cmd(args)
+            }
             DeckAction::Guide => {
                 let guide = alix::authoring_guide::part(alix::authoring_guide::Part::Guide);
                 Ok(std::io::stdout().lock().write_all(guide.as_bytes())?)
             }
-            DeckAction::Copy(args) => deck::copy_cmd(args),
-            DeckAction::Move(args) => deck::move_cmd(args),
-            DeckAction::Augment(args) => deck::augment_cmd(args),
-            DeckAction::Import(args) => deck::import_cmd(args),
-            DeckAction::Remove(args) => deck::remove_cmd(args),
-            DeckAction::Restore(args) => deck::restore_cmd(args),
-            DeckAction::Source(action) => source::run(action),
+            DeckAction::Copy(args) => {
+                select_or_create_profile(None, Some(&args.deck))?;
+                select_or_create_profile(None, Some(&args.workspace))?;
+                deck::copy_cmd(args)
+            }
+            DeckAction::Move(args) => {
+                select_or_create_profile(None, Some(&args.deck))?;
+                select_or_create_profile(None, Some(&args.workspace))?;
+                deck::move_cmd(args)
+            }
+            DeckAction::Augment(args) => {
+                let selection = select_or_create_profile(None, Some(&args.deck))?;
+                deck::augment_cmd(args, &selection.config)
+            }
+            DeckAction::Import(args) if args.print => deck::import_cmd(args, None),
+            DeckAction::Import(args) => {
+                let selection =
+                    select_or_create_profile(args.profile.as_deref(), args.workspace.as_deref())?;
+                deck::import_cmd(args, Some(&selection))
+            }
+            DeckAction::Remove(args) => {
+                select_or_create_profile(None, Some(&args.deck))?;
+                deck::remove_cmd(args)
+            }
+            DeckAction::Restore(args) => {
+                select_or_create_profile(None, Some(&args.deck))?;
+                deck::restore_cmd(args)
+            }
+            DeckAction::Source(args) => source::run(args.action, args.profile.as_deref()),
         },
         Some(Command::Workspace(action)) => match action {
-            WorkspaceAction::Generate(args) => generate::workspace_cmd(args),
-            WorkspaceAction::Init(args) => deck::workspace_init_cmd(args),
-            WorkspaceAction::Update(args) => deck::workspace_update_cmd(args),
-            WorkspaceAction::Augment(args) => deck::workspace_augment_cmd(args),
-            WorkspaceAction::Deadline(args) => deck::workspace_deadline_cmd(args),
+            WorkspaceAction::Generate(args) => {
+                let selection =
+                    select_or_create_profile(args.common.profile.as_deref(), args.into.as_deref())?;
+                generate::workspace_cmd(args, &selection)
+            }
+            WorkspaceAction::Init(args) => {
+                select_or_create_profile(None, Some(&args.dir))?;
+                deck::workspace_init_cmd(args)
+            }
+            WorkspaceAction::Update(args) => {
+                let selection = select_or_create_profile(None, Some(&args.dir))?;
+                deck::workspace_update_cmd(args, &selection.config)
+            }
+            WorkspaceAction::Augment(args) => {
+                let selection = select_or_create_profile(None, Some(&args.workspace))?;
+                deck::workspace_augment_cmd(args, &selection.config)
+            }
+            WorkspaceAction::Deadline(args) => {
+                let selection = select_or_create_profile(None, Some(&args.dir))?;
+                deck::workspace_deadline_cmd(args, &selection.config)
+            }
         },
-        Some(Command::Share(args)) => share::share_cmd(args),
-        Some(Command::Receive(args)) => share::receive_cmd(args),
-        Some(Command::BugReport(args)) => bug_report::bug_report_cmd(args),
-        Some(Command::Config { init }) => config_cmd(init),
-        Some(Command::Doctor(args)) => doctor::doctor_cmd(args),
+        Some(Command::Share(args)) => {
+            select_or_create_profile(None, Some(&args.path))?;
+            share::share_cmd(args)
+        }
+        Some(Command::Receive(args)) => {
+            let selection =
+                select_or_create_profile(args.profile.as_deref(), args.workspace.as_deref())?;
+            share::receive_cmd(args, &selection)
+        }
+        Some(Command::BugReport(args)) => {
+            let selection = select_or_create_profile(args.profile.as_deref(), None)?;
+            bug_report::bug_report_cmd(args, &selection)
+        }
+        Some(Command::Config(args)) if args.init => config_cmd(args, None),
+        Some(Command::Config(args)) => {
+            let selection = select_or_create_profile(args.profile.as_deref(), None)?;
+            config_cmd(args, Some(&selection))
+        }
+        Some(Command::Doctor(args)) => doctor_command(args),
     }
 }
 
-fn config_cmd(init: bool) -> Result<()> {
+fn reject_launch_flags(launch: &LaunchArgs) -> Result<()> {
+    let flag = if launch.port.is_some() {
+        Some("--port")
+    } else if launch.local {
+        Some("--local")
+    } else if launch.session.is_some() {
+        Some("--session")
+    } else if launch.token.is_some() {
+        Some("--token")
+    } else if !launch.log.is_empty() {
+        Some("--log")
+    } else if launch.launch_all {
+        Some("--launch-all")
+    } else {
+        None
+    };
+    if let Some(flag) = flag {
+        bail!("`{flag}` applies only when starting a server");
+    }
+    Ok(())
+}
+
+fn config_folder() -> Result<PathBuf> {
+    config::default_config_path()
+        .and_then(|path| path.parent().map(Path::to_path_buf))
+        .context("cannot determine the config directory")
+}
+
+fn select_or_create_profile(
+    flag: Option<&str>,
+    path: Option<&Path>,
+) -> Result<config::ProfileSelection> {
+    let folder = config_folder()?;
+    if let Some(name) = flag
+        && !config::profile_file_in(&folder, name).exists()
+    {
+        return config::select_profile_in(&folder, flag, path);
+    }
+    if !config::profiles_exist_in(&folder)? {
+        if !std::io::stdin().is_terminal() || !std::io::stderr().is_terminal() {
+            bail!("no profile yet; create one with `alix profile add`");
+        }
+        let offered = config::default_decks_dir();
+        let mut input = std::io::BufReader::new(std::io::stdin().lock());
+        let mut output = std::io::stderr().lock();
+        let decks_root = common::ask_decks_root(&mut input, &mut output, offered.as_deref())?;
+        profile::create_profile_in(&folder, "main", &decks_root, false, None)?;
+        writeln!(
+            output,
+            "created profile `main` for `{}`",
+            decks_root.display()
+        )?;
+    }
+    config::select_profile_in(&folder, flag, path)
+}
+
+fn deck_generate_path(args: &GenerateDeckArgs) -> Result<Option<PathBuf>> {
+    if let Some(path) = &args.into {
+        return Ok(Some(path.clone()));
+    }
+    if args.trace {
+        let source = PathBuf::from(&args.source);
+        if source.is_file() {
+            return Ok(Some(source));
+        }
+        return Ok(Some(std::env::current_dir()?));
+    }
+    Ok(None)
+}
+
+fn doctor_command(args: DoctorArgs) -> Result<()> {
+    let deck_file = args.dir.as_deref().is_some_and(Path::is_file);
+    if deck_file {
+        let folder = config_folder()?;
+        let selection = match config::owning_profile_in(&folder, args.dir.as_deref().unwrap())? {
+            Some(_) => Some(config::select_profile_in(
+                &folder,
+                args.profile.as_deref(),
+                Some(args.dir.as_deref().unwrap()),
+            )?),
+            None if args.profile.is_some() => Some(config::select_profile_in(
+                &folder,
+                args.profile.as_deref(),
+                None,
+            )?),
+            None => None,
+        };
+        return doctor::doctor_cmd(args, selection.as_ref());
+    }
+    let selection = match select_or_create_profile(args.profile.as_deref(), args.dir.as_deref()) {
+        Ok(selection) => selection,
+        Err(error) if args.dir.is_none() => {
+            config::select_profile_for_diagnosis_in(&config_folder()?, args.profile.as_deref())
+                .map_err(|_| error)?
+        }
+        Err(error) => return Err(error),
+    };
+    doctor::doctor_cmd(args, Some(&selection))
+}
+
+fn config_cmd(args: ConfigArgs, selection: Option<&config::ProfileSelection>) -> Result<()> {
     let path = config::default_config_path().context("cannot determine the config directory")?;
 
-    if init {
+    if args.init {
         if path.exists() {
             bail!("{} already exists; edit it directly", path.display());
         }
@@ -833,7 +996,13 @@ fn config_cmd(init: bool) -> Result<()> {
             path.display()
         );
     }
-    let config = Config::load(None)?;
+    let selection = selection.context("a profile is required")?;
+    println!("profile: {}", selection.name);
+    for path in &selection.config_files {
+        println!("config file: {}", path.display());
+    }
+    println!("decks root: {}", selection.decks_root.display());
+    let config = &selection.config;
     let keys = &config.keys;
     let show = |action: &str, list: &[config::KeyPattern]| {
         let keys: Vec<String> = list.iter().map(|p| p.to_string()).collect();

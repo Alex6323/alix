@@ -6,7 +6,7 @@ use std::{
 use alix::{
     assemble::{load_decks, open_store, store_path_for},
     card::Card,
-    config::Config,
+    config::{Config, ProfileSelection},
     deck::{Deck, DeckState},
     depth::Depth,
     scheduler::{Fsrs, Scheduler},
@@ -46,8 +46,7 @@ fn state_label(fsrs_state: Option<u8>) -> &'static str {
     }
 }
 
-pub(crate) fn stats(args: DeckArgs) -> Result<()> {
-    let config = Config::load(args.config.as_deref())?;
+pub(crate) fn stats(args: DeckArgs, config: &Config) -> Result<()> {
     let now = now_ms();
 
     let target = expand_target(&args.target)?;
@@ -144,8 +143,7 @@ pub(crate) fn stats(args: DeckArgs) -> Result<()> {
     Ok(())
 }
 
-pub(crate) fn list(args: DeckArgs) -> Result<()> {
-    let config = Config::load(args.config.as_deref())?;
+pub(crate) fn list(args: DeckArgs, config: &Config) -> Result<()> {
     let now = now_ms();
 
     let target = expand_target(&args.target)?;
@@ -199,27 +197,21 @@ fn select_reset_ids(cards: &[Card], card: Option<&str>) -> Vec<(String, String)>
         .collect()
 }
 
-pub(crate) fn reset(args: ResetArgs) -> Result<()> {
-    let config = Config::load(args.config.as_deref())?;
+pub(crate) fn reset(args: ResetArgs, selection: &ProfileSelection) -> Result<()> {
+    let config = &selection.config;
 
     // `--orphans` is explicit opt-in only, never folded into a plain reset.
     if args.orphans {
-        return reset_orphans(&args, &config);
+        return reset_orphans(&args, config, &selection.decks_root);
     }
     if args.exam {
-        return reset_exam(&args, &config);
+        return reset_exam(&args, &selection.decks_root);
     }
 
     // Opened only by the branches that use it (`--all`, exact `--card`): a
     // target reset resolves the TARGET's store below, and an unrelated
     // store's health must not gate it.
-    let default_store = || {
-        open_store(
-            config
-                .decks_dir()
-                .map(|dir| workspace::root_store_path(&dir)),
-        )
-    };
+    let default_store = || open_store(Some(workspace::root_store_path(&selection.decks_root)));
 
     // `store.len()` counts personal-card schedules too, so a store holding
     // only personal cards still reports something to reset.
@@ -368,20 +360,14 @@ pub(crate) fn reset(args: ResetArgs) -> Result<()> {
     )
 }
 
-fn reset_exam(args: &ResetArgs, config: &Config) -> Result<()> {
-    let decks_dir = config.decks_dir();
+fn reset_exam(args: &ResetArgs, decks_root: &Path) -> Result<()> {
     let groups: Vec<Vec<PathBuf>> = match (&args.target, args.all) {
         (Some(path), _) => vec![expand_target(path)?.decks],
-        (None, true) => {
-            let root = decks_dir
-                .clone()
-                .context("`--exam --all` needs a configured decks dir")?;
-            workspace::deck_dirs_under(&root)
-                .iter()
-                .map(|dir| workspace::deck_files(dir))
-                .filter(|decks| !decks.is_empty())
-                .collect()
-        }
+        (None, true) => workspace::deck_dirs_under(decks_root)
+            .iter()
+            .map(|dir| workspace::deck_files(dir))
+            .filter(|decks| !decks.is_empty())
+            .collect(),
         (None, false) => {
             bail!("name a deck, folder, or workspace whose exam to reset, or pass `--all`")
         }
@@ -414,7 +400,7 @@ fn reset_exam(args: &ResetArgs, config: &Config) -> Result<()> {
             &scope,
             &targets,
             &store,
-            decks_dir.as_deref(),
+            Some(decks_root),
         ));
         planned.push((store, targets));
     }
@@ -437,7 +423,7 @@ fn reset_exam(args: &ResetArgs, config: &Config) -> Result<()> {
     Ok(())
 }
 
-fn reset_orphans(args: &ResetArgs, config: &Config) -> Result<()> {
+fn reset_orphans(args: &ResetArgs, _config: &Config, decks_root: &Path) -> Result<()> {
     let folder_scope = |dir: &Path| -> Result<(Vec<PathBuf>, PathBuf)> {
         let store = workspace::root_store_path(dir);
         let found = workspace::classify_deck_files(dir)
@@ -459,7 +445,7 @@ fn reset_orphans(args: &ResetArgs, config: &Config) -> Result<()> {
         }
         Some(target) if target.is_dir() => folder_scope(target)?,
         Some(target) => bail!("`{}` is neither a deck file nor a folder", target.display()),
-        None => folder_scope(&config.decks_dir().context("cannot determine ~/decks")?)?,
+        None => folder_scope(decks_root)?,
     };
 
     // An unstamped card has no id and no store entry, so it's neither known

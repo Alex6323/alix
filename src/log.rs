@@ -304,11 +304,6 @@ fn instance_file_name(instance: &str) -> String {
 }
 
 fn readable_instance_label(instance: &str) -> String {
-    if let Some((kind, _)) = instance.split_once(':')
-        && matches!(kind, "config" | "scoped")
-    {
-        return kind.into();
-    }
     if instance.contains(['/', '\\']) {
         return "profile".into();
     }
@@ -668,13 +663,10 @@ mod tests {
     #[test]
     fn readable_instance_name_survives_with_a_digest_to_disambiguate_collisions() {
         let amelie = instance_file_name("Amelie");
-        let config = instance_file_name("config:/private/Amelie/decks.toml");
 
         assert!(amelie.starts_with("alix-amelie-"));
         assert!(amelie.ends_with(".log"));
         assert_ne!(instance_file_name("a b"), instance_file_name("a-b"));
-        assert!(config.starts_with("alix-config-") && config.ends_with(".log"));
-        assert!(!config.contains("private") && !config.contains("Amelie"));
     }
 
     #[test]

@@ -16,12 +16,8 @@ pub fn data_root() -> Option<PathBuf> {
         .map(|dirs| dirs.state_dir().unwrap_or(dirs.data_dir()).to_path_buf())
 }
 
-pub fn base_dir(data_root: &Path, profile: Option<&str>) -> PathBuf {
-    let tutorial = data_root.join("tutorial");
-    match profile.filter(|name| crate::config::validate_profile_name(name).is_ok()) {
-        Some(name) => tutorial.join("profiles").join(name),
-        None => tutorial.join("default"),
-    }
+pub fn base_dir(data_root: &Path, profile: &str) -> PathBuf {
+    data_root.join("tutorial").join("profiles").join(profile)
 }
 
 pub fn materialize(base: &Path) -> Result<PathBuf> {
@@ -96,34 +92,10 @@ mod tests {
     fn law_base_dir_uses_only_a_valid_profile_name() {
         let tmp = tempfile::tempdir().unwrap();
         let root = tmp.path();
-        let rows: [(Option<&str>, &[&str]); 9] = [
-            (None, &["tutorial", "default"]),
-            (Some("timmy"), &["tutorial", "profiles", "timmy"]),
-            (Some("Default"), &["tutorial", "profiles", "Default"]),
-            (Some("default"), &["tutorial", "default"]),
-            (Some(".."), &["tutorial", "default"]),
-            (Some("."), &["tutorial", "default"]),
-            (Some(""), &["tutorial", "default"]),
-            (Some("a/b"), &["tutorial", "default"]),
-            (Some("a\\b"), &["tutorial", "default"]),
-        ];
-        for (profile, expected) in rows {
-            let expected = expected
-                .iter()
-                .fold(root.to_path_buf(), |path, part| path.join(part));
-            let base = base_dir(root, profile);
-            assert_eq!(
-                expected,
-                base,
-                "profile {profile:?} must use {}",
-                expected.display()
-            );
-            assert!(
-                base.starts_with(root.join("tutorial")),
-                "profile {profile:?} left tutorial/: {}",
-                base.display()
-            );
-        }
+        assert_eq!(
+            root.join("tutorial/profiles/timmy"),
+            base_dir(root, "timmy")
+        );
     }
 
     #[test]

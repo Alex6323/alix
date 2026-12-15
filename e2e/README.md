@@ -92,8 +92,9 @@ where it is rather than fixed:
   on the page to check colours.
 - **`prefers-reduced-motion`** behavior is never exercised (no test emulates
   that media feature).
-- **The pairing-token gate** (a 401 under `alix --lan`) never fires — neither
-  fixture server runs with `--lan`, so no token is required.
+- **The pairing-token gate** (a 401 on a LAN launch) never fires. Every
+  fixture server uses `--local` with no token so the browser can exercise the
+  API without putting a credential in the committed test configuration.
 - Anything AI-backed beyond the tutor (the exam, `augment`, `generate`) is
   adult-only and out of scope for kids v1 regardless, and no real call is
   made here either, for the same non-determinism reason as Ask Alix. The
@@ -148,10 +149,10 @@ where it is rather than fixed:
       regenerate the matching augmentation document with the command above
       and commit it.
 - `fixtures/kids.toml` / `fixtures/adult.toml` each set `[serve] audience`
-  explicitly (`"kids"` / `"adult"`) — one server config per client, both
-  pointed at their own copy of the same decks fixture. `--config` is always
-  passed explicitly (never omitted): without it, `alix` would read the
-  developer's real platform config — their real decks dir and AI backend.
+  explicitly (`"kids"` / `"adult"`). `prepare-fixtures.cjs` combines each
+  fixture with that client's scratch `decks_root`, writes an isolated named
+  profile under its scratch `XDG_CONFIG_HOME`, and the server launches that
+  profile. It can never read the developer's real profiles or decks root.
 - **No `progress/` or `recent.json` under `fixtures/`, ever.**
   `.gitignore` blocks progress documents under `fixtures/decks/**/`, and
   `prepare-fixtures.cjs` leaves out a `progress` directory or a

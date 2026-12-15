@@ -19,7 +19,7 @@ use crate::{
 };
 
 pub(super) struct CatalogConfig {
-    pub(super) config_path: Option<PathBuf>,
+    pub(super) profile: String,
     pub(super) review_cfg: ReviewConfig,
 }
 
@@ -74,7 +74,7 @@ pub(super) enum BuildWait {
 pub(super) struct SyncRootSnapshot {
     pub(super) path: PathBuf,
     pub(super) root_id: String,
-    pub(super) profile: Option<String>,
+    pub(super) profile: String,
 }
 
 #[derive(Clone, Debug)]
@@ -108,11 +108,10 @@ impl CatalogState {
     fn sync_root(&mut self) -> Result<SyncRootSnapshot, crate::sync::SyncFailure> {
         let path = self.decks_dir.clone();
         let root_id = crate::sync::root_id(&path)?;
-        let profile = crate::config::profile_name_for(self.config.config_path.as_deref());
         Ok(SyncRootSnapshot {
             path,
             root_id,
-            profile,
+            profile: self.config.profile.clone(),
         })
     }
 
@@ -560,7 +559,7 @@ mod tests {
     fn state_over(dir: &Path) -> CatalogState {
         CatalogState::new(
             CatalogConfig {
-                config_path: None,
+                profile: "test".to_string(),
                 review_cfg: ReviewConfig::default(),
             },
             dir.to_path_buf(),
@@ -720,18 +719,15 @@ mod tests {
         std::fs::create_dir(&second).unwrap();
         write_deck(&first.join("alpha.md"), "alpha");
         write_deck(&second.join("beta.md"), "beta");
-        let config_path = dir.path().join("config.toml");
-        std::fs::write(&config_path, format!("decks_dir = {:?}\n", first)).unwrap();
         let mut state = CatalogState::new(
             CatalogConfig {
-                config_path: Some(config_path.clone()),
+                profile: "test".to_string(),
                 review_cfg: ReviewConfig::default(),
             },
             first.clone(),
             RecentDecks::load(dir.path().join("recent.json")),
         );
 
-        std::fs::write(&config_path, format!("decks_dir = {:?}\n", second)).unwrap();
         let snapshot = state.sync_snapshot().unwrap();
 
         assert_eq!(first, snapshot.root.path);

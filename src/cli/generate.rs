@@ -1,6 +1,10 @@
 use std::path::{Path, PathBuf};
 
-use alix::{config::Config, deck::Deck, generate, library, math, parser};
+use alix::{
+    config::{Config, ProfileSelection},
+    deck::Deck,
+    generate, library, math, parser,
+};
 use anyhow::{Context, Result, bail};
 
 use crate::{
@@ -8,8 +12,11 @@ use crate::{
     common::{confirm, deck_out_dir, preflight_source, store_for},
 };
 
-fn prepare(common: &GenerateCommonArgs) -> Result<(Config, generate::GenerationSpec)> {
-    let mut config = Config::load(common.config.as_deref())?;
+fn prepare(
+    common: &GenerateCommonArgs,
+    selected: &Config,
+) -> Result<(Config, generate::GenerationSpec)> {
+    let mut config = selected.clone();
     config.ask.progress = true;
     config.ask.idle_timeout_secs = config.generate.idle_timeout();
     if let Some(link) = common.links.iter().find(|link| !alix::deck::is_url(link)) {
@@ -37,8 +44,8 @@ fn prepare(common: &GenerateCommonArgs) -> Result<(Config, generate::GenerationS
     Ok((config, spec))
 }
 
-pub(crate) fn deck_cmd(args: GenerateDeckArgs) -> Result<()> {
-    let (config, spec) = prepare(&args.common)?;
+pub(crate) fn deck_cmd(args: GenerateDeckArgs, selection: &ProfileSelection) -> Result<()> {
+    let (config, spec) = prepare(&args.common, &selection.config)?;
     let src_path = PathBuf::from(&args.source);
 
     if src_path.is_file()
@@ -61,14 +68,17 @@ pub(crate) fn deck_cmd(args: GenerateDeckArgs) -> Result<()> {
         if args.plan {
             return trace_suggest(&args.source, args.common.yes, &config);
         }
-        return generate_trace(&args, &config, &spec);
+        return generate_trace(&args, &config, &spec, &selection.decks_root);
     }
 
-    generate_single_deck(&args, &config, &spec)
+    generate_single_deck(&args, &config, &spec, &selection.decks_root)
 }
 
-pub(crate) fn workspace_cmd(args: GenerateWorkspaceArgs) -> Result<()> {
-    let (config, spec) = prepare(&args.common)?;
+pub(crate) fn workspace_cmd(
+    args: GenerateWorkspaceArgs,
+    selection: &ProfileSelection,
+) -> Result<()> {
+    let (config, spec) = prepare(&args.common, &selection.config)?;
     if !Path::new(&args.source).is_dir() {
         bail!(
             "a workspace is built from a directory of sources; for a single page or file run \
@@ -80,7 +90,7 @@ pub(crate) fn workspace_cmd(args: GenerateWorkspaceArgs) -> Result<()> {
     // Confirm before any exploration call, so a decline never spends a
     // paid backend request.
     if !args.plan {
-        let staging = staging_dir_for(&workspace_dest(&args, &config, &source)?);
+        let staging = staging_dir_for(&workspace_dest(&args, &selection.decks_root, &source)?);
         if !confirm_stale_staging(&staging, args.common.yes)? {
             println!("Cancelled.");
             return Ok(());
@@ -99,7 +109,7 @@ pub(crate) fn workspace_cmd(args: GenerateWorkspaceArgs) -> Result<()> {
     if args.plan {
         return Ok(());
     }
-    build_workspace(&args, &config, &source, &spec, items)
+    build_workspace(&args, &config, &selection.decks_root, &source, &spec, items)
 }
 
 // Resolved before any backend call so a missing workspace or an existing deck
@@ -107,10 +117,10 @@ pub(crate) fn workspace_cmd(args: GenerateWorkspaceArgs) -> Result<()> {
 fn resolve_destination(
     into: Option<&Path>,
     force: bool,
-    config: &Config,
+    decks_root: &Path,
     name: &str,
 ) -> Result<(PathBuf, PathBuf)> {
-    let dir = deck_out_dir(into, config)?;
+    let dir = deck_out_dir(into, decks_root)?;
     let target = dir.join(name);
     if target.exists() && !force {
         bail!(
@@ -132,7 +142,11 @@ fn canonical_source(source: &str) -> String {
     }
 }
 
-fn workspace_dest(args: &GenerateWorkspaceArgs, config: &Config, source: &str) -> Result<PathBuf> {
+fn workspace_dest(
+    args: &GenerateWorkspaceArgs,
+    decks_root: &Path,
+    source: &str,
+) -> Result<PathBuf> {
     Ok(match &args.into {
         Some(dir) => dir.clone(),
         None => {
@@ -140,10 +154,7 @@ fn workspace_dest(args: &GenerateWorkspaceArgs, config: &Config, source: &str) -
                 .file_name()
                 .and_then(|n| n.to_str())
                 .unwrap_or("workspace");
-            config
-                .decks_dir()
-                .context("cannot determine the decks directory")?
-                .join(name)
+            decks_root.join(name)
         }
     })
 }
@@ -177,11 +188,12 @@ fn confirm_stale_staging(staging: &Path, yes: bool) -> Result<bool> {
 fn build_workspace(
     args: &GenerateWorkspaceArgs,
     config: &Config,
+    decks_root: &Path,
     source: &str,
     spec: &generate::GenerationSpec,
     items: usize,
 ) -> Result<()> {
-    let dir = workspace_dest(args, config, source)?;
+    let dir = workspace_dest(args, decks_root, source)?;
     if !confirm(
         &format!(
             "Build {items} items into {} (several AI calls, a few minutes)?",
@@ -290,6 +302,7 @@ fn generate_single_deck(
     args: &GenerateDeckArgs,
     config: &Config,
     spec: &generate::GenerationSpec,
+    decks_root: &Path,
 ) -> Result<()> {
     let mut gen_cfg = config.generate.clone();
     if let Some(cards) = args.cards {
@@ -319,7 +332,7 @@ fn generate_single_deck(
         Some(resolve_destination(
             args.into.as_deref(),
             args.common.force,
-            config,
+            decks_root,
             &name,
         )?)
     };
@@ -610,9 +623,10 @@ fn generate_trace(
     args: &GenerateDeckArgs,
     config: &Config,
     spec: &generate::GenerationSpec,
+    decks_root: &Path,
 ) -> Result<()> {
     let source = canonical_source(&args.source);
-    let dir = deck_out_dir(args.into.as_deref(), config)?;
+    let dir = deck_out_dir(args.into.as_deref(), decks_root)?;
     let raw = PathBuf::from(args.output.clone().unwrap_or_else(|| "explore.md".into()));
     let out = if args.into.is_some() {
         dir.join(&raw)
@@ -696,24 +710,20 @@ mod tests {
     #[test]
     fn a_fresh_destination_resolves_and_an_existing_one_demands_force() {
         let dir = TempDir::new().unwrap();
-        let config = Config {
-            decks_dir: Some(dir.path().to_path_buf()),
-            ..Config::default()
-        };
 
-        let (out_dir, target) = resolve_destination(None, false, &config, "d.md").unwrap();
+        let (out_dir, target) = resolve_destination(None, false, dir.path(), "d.md").unwrap();
         assert_eq!(dir.path(), out_dir, "the decks dir is the destination");
         assert_eq!(dir.path().join("d.md"), target);
 
         std::fs::write(&target, "existing deck").unwrap();
-        let err = resolve_destination(None, false, &config, "d.md").unwrap_err();
+        let err = resolve_destination(None, false, dir.path(), "d.md").unwrap_err();
         assert!(
             format!("{err:#}").contains("already exists"),
             "an existing target without --force must refuse: {err:#}"
         );
 
         assert!(
-            resolve_destination(None, true, &config, "d.md").is_ok(),
+            resolve_destination(None, true, dir.path(), "d.md").is_ok(),
             "--force must allow overwriting the existing target"
         );
     }

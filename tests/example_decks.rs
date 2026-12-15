@@ -15,12 +15,14 @@ use std::{path::Path, process::Command};
 
 fn doctor_example(relative_path: &str) -> String {
     let deck = Path::new(env!("CARGO_MANIFEST_DIR")).join(relative_path);
+    let config_home = tempfile::tempdir().expect("temporary config home");
     assert!(
         deck.is_file(),
         "shipped example deck is missing: {}",
         deck.display()
     );
     let run = Command::new(env!("CARGO_BIN_EXE_alix"))
+        .env("XDG_CONFIG_HOME", config_home.path())
         .args(["doctor"])
         .arg(&deck)
         .output()

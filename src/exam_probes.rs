@@ -2,7 +2,7 @@ use serde::Deserialize;
 
 use crate::{
     ask::{parse_json, run},
-    config::{AskConfig, Config, ExamConfig, Strictness},
+    config::{AskConfig, ExamConfig, Strictness},
     deck::Deck,
     exam::{self, ExamQuestion, ExamTopic},
 };
@@ -21,7 +21,7 @@ fn probe_decks() -> Vec<Deck> {
 }
 
 fn configs() -> (ExamConfig, AskConfig) {
-    let config = Config::load(None).unwrap();
+    let config = crate::config::select_profile(None, None).unwrap().config;
     let exam = ExamConfig {
         model: std::env::var("ALIX_EXAM_PROBE_MODEL")
             .ok()

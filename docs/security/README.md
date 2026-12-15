@@ -41,7 +41,7 @@ constrains them. Known Rust advisories are covered separately by `make audit`.
 Alix supports:
 
 - one user controlling the local OS account and deck directories;
-- a server bound to loopback by default;
+- a server bound to the LAN by default and guarded by its profile token;
 - optional pairing across a network the user trusts;
 - one active writer for each per-deck progress document;
 - optional external AI provider CLIs selected and authenticated by the user;
@@ -426,19 +426,17 @@ failure row and opens the archive.
 Opening the tutorial writes the bundled tutorial deck and its sample file
 into a folder outside every decks folder, and keeps the tutorial's progress
 in that folder's `.alix/` directory. On the desktop the folder is
-`tutorial/default/` or `tutorial/profiles/<name>/` under the same platform
+`tutorial/profiles/<name>/` under the same platform
 root as the server log; on the phone it is `tutorial/` in the app's support
 directory. Each open rewrites a file only when its bytes differ from the
 bundled ones, so edits made there are overwritten. A profile name selects
 the folder only after the profile-name validation. Profile names containing
-path separators, `.`, or `:` are rejected, and a `--config` file stem such as
-`..` falls back to `tutorial/default/` instead of leaving `tutorial/`. A
+path separators, `.`, or `:` are rejected. A
 tutorial walk refuses tutor notes and tutor-made cards (server
 `403`, bridge error), so no learner-authored content is written there.
 `alix profile remove <name>` deletes that profile's tutorial folder. Named
-and unhandled: two servers sharing `tutorial/default/` can overwrite each
-other's tutorial progress (`src/tutorial.rs`, `src/walk.rs`, `tests/api.rs`,
-ADR 0062).
+profile folders keep different servers' tutorial progress separate
+(`src/tutorial.rs`, `src/walk.rs`, `tests/api.rs`, ADR 0062).
 
 ### Bug-report archive
 
@@ -726,7 +724,7 @@ safe or accurate.
 
 | Scenario | Existing mitigation | Residual risk / operator action |
 | --- | --- | --- |
-| Another LAN device discovers Alix | Loopback default; LAN is explicit; `/api/*` needs a random token. | Use only a trusted LAN or put Alix behind a VPN/TLS reverse proxy. Replace a disclosed configured token and restart. |
+| Another LAN device discovers Alix | LAN is the default; `/api/*` needs the profile's random token. `--local` binds only loopback. | Use only a trusted LAN or put Alix behind a VPN/TLS reverse proxy. Replace a disclosed configured token and restart. |
 | A page on another site sends requests to the local server from the learner's browser | Every `/api/*` request with an `Origin` that is not the request's own `Host` is refused with 403 before routing; no CORS headers are sent, so a preflight fails. | DNS rebinding is not refused on a tokenless server: the rebound page's `Origin` and `Host` agree. Launch with `--token` to require a token on loopback as well. The page shell and `/img/<key>` are not checked. |
 | Pairing token leaks through a URL | API accepts a bearer header after bootstrap. | Treat the URL as a credential; do not publish screenshots, history, logs, or bookmarks containing it. |
 | A paired sync client targets the wrong library or stale progress | The root header is checked before body and document reads; the per-deck revision is compared on the Study owner thread; conflicts write nothing and return the current revision. | A valid token still authorizes bulk entry export and progress replacement for its root. Review the explicit conflict choice and keep independent backups. |
@@ -749,7 +747,7 @@ safe or accurate.
 - The public shell and image route are outside pairing-token authentication
   and outside the `Origin` check.
 - A server without a token does not check the `Host` header, so DNS rebinding
-  is open on the default launch: a hostile domain that re-resolves to
+  is open on a tokenless `--local` launch: a hostile domain that re-resolves to
   `127.0.0.1` is served as the server's own page and can read every API
   response and remove decks. Which `Host` names a tokenless server should
   answer to is undecided (an Android emulator reaches it as `10.0.2.2`).

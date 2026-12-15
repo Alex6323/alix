@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use alix::{
-    config::Config,
+    config::ProfileSelection,
     share::{SourcesPolicy, Staged},
     workspace,
 };
@@ -60,8 +60,7 @@ pub(crate) fn share_cmd(args: ShareArgs) -> Result<()> {
     alix::share::wormhole(&["send", &to_send.to_string_lossy()], None)
 }
 
-pub(crate) fn receive_cmd(args: ReceiveArgs) -> Result<()> {
-    let config = Config::load(None)?;
+pub(crate) fn receive_cmd(args: ReceiveArgs, selection: &ProfileSelection) -> Result<()> {
     let tmp = tempfile::tempdir().context("cannot create a receiving directory")?;
     let zip_path = Path::new(&args.code);
     if args.code.ends_with(".zip") && zip_path.is_file() {
@@ -94,10 +93,7 @@ pub(crate) fn receive_cmd(args: ReceiveArgs) -> Result<()> {
         for r in &removed {
             println!("stripped a leaked personal file: {r}");
         }
-        let dest = config
-            .decks_dir()
-            .context("cannot determine the decks directory")?
-            .join(&name);
+        let dest = selection.decks_root.join(&name);
         if dest.exists() {
             bail!(
                 "{} already exists — move it aside first (folders are never overwritten)",
@@ -111,7 +107,7 @@ pub(crate) fn receive_cmd(args: ReceiveArgs) -> Result<()> {
             dest.display()
         );
     } else {
-        let dest_dir = deck_out_dir(args.workspace.as_deref(), &config)?;
+        let dest_dir = deck_out_dir(args.workspace.as_deref(), &selection.decks_root)?;
         if alix::share::is_deck_bundle(&got) {
             let scratch = tempfile::tempdir().context("cannot stage the received deck")?;
             let staged = scratch.path().join(&name);

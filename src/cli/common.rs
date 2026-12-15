@@ -1,10 +1,10 @@
 use std::{
     collections::BTreeMap,
-    io::{IsTerminal, Write},
+    io::{BufRead, IsTerminal, Write},
     path::{Path, PathBuf},
 };
 
-use alix::{assemble::store_path_for, config::Config, state, store::Store, workspace};
+use alix::{assemble::store_path_for, state, store::Store, workspace};
 use anyhow::{Context, Result, bail};
 
 pub(crate) struct Target {
@@ -69,6 +69,48 @@ pub(crate) fn confirm(prompt: &str, yes: bool) -> Result<bool> {
     std::io::stdin().read_line(&mut line)?;
     let answer = line.trim().to_lowercase();
     Ok(answer == "y" || answer == "yes")
+}
+
+pub(crate) fn ask_profile_name(input: &mut dyn BufRead, output: &mut dyn Write) -> Result<String> {
+    write!(output, "Profile name: ")?;
+    output.flush()?;
+    let mut line = String::new();
+    if input.read_line(&mut line)? == 0 {
+        bail!("a profile name is required");
+    }
+    let name = line.trim();
+    alix::config::validate_profile_name(name)?;
+    Ok(name.to_string())
+}
+
+pub(crate) fn ask_decks_root(
+    input: &mut dyn BufRead,
+    output: &mut dyn Write,
+    offered: Option<&Path>,
+) -> Result<PathBuf> {
+    match offered {
+        Some(path) => write!(output, "Decks root [{}]: ", path.display())?,
+        None => write!(output, "Decks root: ")?,
+    }
+    output.flush()?;
+    let mut line = String::new();
+    if input.read_line(&mut line)? == 0 {
+        bail!("a decks root is required");
+    }
+    let answer = line.trim();
+    if answer.is_empty() {
+        return offered
+            .map(Path::to_path_buf)
+            .context("a decks root is required");
+    }
+    let path = PathBuf::from(answer);
+    if path.is_absolute() {
+        Ok(path)
+    } else {
+        Ok(std::env::current_dir()
+            .context("cannot determine the current directory")?
+            .join(path))
+    }
 }
 
 fn is_url(source: &str) -> bool {
@@ -168,7 +210,7 @@ pub(crate) fn preflight_source(source: &str, threshold: u64, yes: bool) -> Resul
     Ok(())
 }
 
-pub(crate) fn deck_out_dir(workspace: Option<&Path>, config: &Config) -> Result<PathBuf> {
+pub(crate) fn deck_out_dir(workspace: Option<&Path>, decks_root: &Path) -> Result<PathBuf> {
     match workspace {
         Some(dir) => {
             if !dir.is_dir() {
@@ -187,9 +229,7 @@ pub(crate) fn deck_out_dir(workspace: Option<&Path>, config: &Config) -> Result<
             }
             Ok(workspace::member_dir(dir))
         }
-        None => config
-            .decks_dir()
-            .context("cannot determine the decks directory"),
+        None => Ok(decks_root.to_path_buf()),
     }
 }
 
@@ -214,6 +254,35 @@ mod tests {
     use tempfile::TempDir;
 
     use super::*;
+
+    #[test]
+    fn profile_questions_use_only_a_supplied_answer_or_offer() {
+        let mut output = Vec::new();
+        let name = ask_profile_name(&mut "main\n".as_bytes(), &mut output).unwrap();
+        assert_eq!("main", name);
+        assert!(
+            String::from_utf8(output)
+                .unwrap()
+                .starts_with("Profile name:")
+        );
+
+        let mut output = Vec::new();
+        let offered = Path::new("/home/alex/decks");
+        let root = ask_decks_root(&mut "\n".as_bytes(), &mut output, Some(offered)).unwrap();
+        assert_eq!(offered, root);
+        assert!(
+            String::from_utf8(output)
+                .unwrap()
+                .contains("/home/alex/decks")
+        );
+    }
+
+    #[test]
+    fn a_question_without_a_usable_answer_fails() {
+        let mut output = Vec::new();
+        assert!(ask_profile_name(&mut "\n".as_bytes(), &mut output).is_err());
+        assert!(ask_decks_root(&mut "".as_bytes(), &mut output, None).is_err());
+    }
 
     #[cfg(target_os = "linux")]
     fn run_terminal_child(test: &str, answer: &str, env: &[(&str, &str)]) {
