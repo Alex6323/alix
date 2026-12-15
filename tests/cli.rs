@@ -548,6 +548,39 @@ fn profile_add_list_and_remove_are_hermetic() {
     );
 }
 
+#[test]
+fn profile_add_does_not_single_out_kids_with_a_lan_message() {
+    let home = TempDir::new().unwrap();
+    let adult = home.path().join("adult-decks");
+    let kids = home.path().join("kids-decks");
+
+    for args in [
+        vec![
+            "profile",
+            "add",
+            "adult",
+            "--decks-root",
+            adult.to_str().unwrap(),
+        ],
+        vec![
+            "profile",
+            "add",
+            "kids",
+            "--decks-root",
+            kids.to_str().unwrap(),
+            "--kids",
+        ],
+    ] {
+        let out = raw_alix_env(&args, home.path(), &[]);
+        assert!(out.status.success(), "{args:?}: {}", stderr(&out));
+        assert!(
+            !stdout(&out).contains("launches on your LAN"),
+            "{args:?}: {}",
+            stdout(&out)
+        );
+    }
+}
+
 #[cfg(unix)]
 #[test]
 fn the_renamed_profile_serves_and_the_old_name_is_unknown() {
@@ -5017,8 +5050,7 @@ fn a_corrupt_progress_document_fails_without_overwriting_it() {
 /// (so the prompt write never races into a broken pipe) then prints `reply`
 /// verbatim, and returns its path. Mirrors `testutil::fake_reply`, but the CLI
 /// suite drives the built binary as a subprocess so it can't reach that crate
-/// helper — the fake is wired in via a `--config` TOML pointing `[ask] command`
-/// at this script.
+/// helper — the selected profile's `[ask] command` points at this script.
 fn fake_claude(dir: &Path, reply: &str) -> String {
     use std::os::unix::fs::PermissionsExt;
     let reply_path = dir.join("fake-reply.txt");
@@ -6492,7 +6524,8 @@ fn receive_a_zip_deck_lands_in_the_profile_root() {
     assert!(out.status.success(), "stderr: {}", stderr(&out));
     assert!(decks_root.join("math.md").is_file());
     assert!(
-        stdout(&out).contains("shows up in the picker"),
+        stdout(&out).contains("shows up in the picker (`alix profile main`)")
+            && !stdout(&out).contains("picker (`alix`)"),
         "{}",
         stdout(&out)
     );
@@ -6732,6 +6765,11 @@ fn generate_builds_checkpoints_into_an_existing_trace_stub() {
     assert!(out.status.success(), "stderr: {}", stderr(&out));
     assert!(
         stdout(&out).contains("Wrote 1 checkpoints"),
+        "{}",
+        stdout(&out)
+    );
+    assert!(
+        stdout(&out).contains("run `alix profile main`") && !stdout(&out).contains("run `alix`"),
         "{}",
         stdout(&out)
     );
@@ -7253,6 +7291,11 @@ fn generate_trace_writes_an_explore_deck() {
         ],
     );
     assert!(out.status.success(), "stderr: {}", stderr(&out));
+    assert!(
+        stdout(&out).contains("run `alix profile main`") && !stdout(&out).contains("run `alix`"),
+        "{}",
+        stdout(&out)
+    );
     let text = std::fs::read_to_string(&out_path).unwrap();
     assert!(text.contains("trace: \"exploring"), "{text}");
     assert!(text.contains("what it is"), "{text}");

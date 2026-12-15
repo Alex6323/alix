@@ -55,9 +55,6 @@ fn add(args: ProfileAddArgs) -> Result<()> {
     create_profile_in(&config_folder, &name, &decks_root, args.kids, args.port)?;
     let path = config_path_in(&config_folder.join("profiles"), &name);
     println!("wrote profile `{name}` to {}", path.display());
-    if args.kids {
-        println!("this profile launches on your LAN with a stable token; bookmark its printed URL");
-    }
     Ok(())
 }
 
@@ -138,7 +135,7 @@ fn create_profile_at_profiles_dir(
         .find(|conflict| conflict.second.name == name)
     {
         bail!(
-            "profile `{}` already serves `{}`, which overlaps this decks folder",
+            "profile `{}` already serves `{}`, which overlaps this decks root",
             conflict.first.name,
             conflict.first.folder.display()
         );
@@ -872,7 +869,7 @@ mod tests {
                     "a decks root cannot contain `..`".to_string()
                 } else {
                     format!(
-                        "profile `anna` already serves `{}`, which overlaps this decks folder",
+                        "profile `anna` already serves `{}`, which overlaps this decks root",
                         existing.display()
                     )
                 };
@@ -1009,7 +1006,7 @@ mod tests {
 
             assert_eq!(
                 format!(
-                    "profile `anna` already serves `{}`, which overlaps this decks folder",
+                    "profile `anna` already serves `{}`, which overlaps this decks root",
                     real.display()
                 ),
                 add_in(&profiles, &args, &Config::default())

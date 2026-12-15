@@ -118,8 +118,9 @@ pub(crate) fn receive_cmd(args: ReceiveArgs, selection: &ProfileSelection) -> Re
                 println!("stripped a leaked personal file: {item}");
             }
             println!(
-                "Received {}; it shows up in the picker (`alix`).",
-                dest_dir.join(landed).display()
+                "Received {}; it shows up in the picker (`alix profile {}`).",
+                dest_dir.join(landed).display(),
+                selection.name,
             );
             return Ok(());
         }
@@ -134,8 +135,9 @@ pub(crate) fn receive_cmd(args: ReceiveArgs, selection: &ProfileSelection) -> Re
         }
         alix::share::land_into(&got, &dest)?;
         println!(
-            "Received {} — it shows up in the picker (`alix`).",
-            dest.display()
+            "Received {} — it shows up in the picker (`alix profile {}`).",
+            dest.display(),
+            selection.name,
         );
     }
     Ok(())

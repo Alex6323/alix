@@ -56,6 +56,7 @@ pub(crate) fn deck_cmd(args: GenerateDeckArgs, selection: &ProfileSelection) -> 
             args.common.yes,
             args.common.force,
             &config,
+            &selection.name,
         );
     }
 
@@ -63,7 +64,13 @@ pub(crate) fn deck_cmd(args: GenerateDeckArgs, selection: &ProfileSelection) -> 
         if args.plan {
             return trace_suggest(&args.source, args.common.yes, &config);
         }
-        return generate_trace(&args, &config, &spec, &selection.decks_root);
+        return generate_trace(
+            &args,
+            &config,
+            &spec,
+            &selection.decks_root,
+            &selection.name,
+        );
     }
 
     generate_single_deck(&args, &config, &spec, &selection.decks_root)
@@ -542,6 +549,7 @@ fn trace_build(
     yes: bool,
     force: bool,
     config: &Config,
+    profile: &str,
 ) -> Result<()> {
     if !deck.is_trace() {
         bail!(
@@ -610,7 +618,7 @@ fn trace_build(
         .unwrap_or(0);
     println!(
         "Wrote {n} checkpoints to {}. Review them and their `at:` locators, \
-         then trace it from the picker: run `alix` and pick it.",
+         then trace it from the picker: run `alix profile {profile}` and pick it.",
         deck_path.display()
     );
     Ok(())
@@ -636,6 +644,7 @@ fn generate_trace(
     config: &Config,
     spec: &generate::GenerationSpec,
     decks_root: &Path,
+    profile: &str,
 ) -> Result<()> {
     let source = canonical_source(&args.source);
     let dir = deck_out_dir(args.into.as_deref(), decks_root)?;
@@ -702,7 +711,7 @@ fn generate_trace(
         built.write_passages(&placed.path)?;
     }
     println!(
-        "Wrote the explore trace to {} — trace it from the picker: run `alix` and \
+        "Wrote the explore trace to {} — trace it from the picker: run `alix profile {profile}` and \
          pick it.",
         placed.path.display()
     );

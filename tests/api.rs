@@ -311,7 +311,7 @@ fn spawn_test_server() -> (String, Guard) {
 }
 
 /// Like [`spawn_test_server`], but requires `token` (when `Some`) on `/api/*`,
-/// exactly like a real `--lan`/`--token` launch — for exercising the 401 path
+/// exactly like a token-guarded profile launch — for exercising the 401 path
 /// over real HTTP.
 fn spawn_test_server_with(token: Option<&str>) -> (String, Guard) {
     spawn_test_server_fixture(token, |_dir| {})
@@ -3876,7 +3876,7 @@ fn get_api_pair_returns_200_with_the_pairing_url() {
         resp.header("Content-Type")
     );
     let body: serde_json::Value = serde_json::from_slice(&resp.body).unwrap();
-    // The test harness's `review_options` builds a localhost, non-`--lan`
+    // The test harness's `review_options` builds a localhost, tokenless
     // `PairInfo` — no other device could reach it, so no QR is rendered.
     assert_eq!(base, body["url"], "body: {body}");
     assert_eq!(false, body["lan"], "body: {body}");

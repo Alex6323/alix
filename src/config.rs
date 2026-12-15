@@ -2386,34 +2386,27 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(
+        windows,
+        ignore = "Windows symlink creation requires Developer Mode or elevation"
+    )]
     fn ownership_holds_through_symbolic_links_and_missing_descendants() {
         let dir = tempfile::tempdir().unwrap();
-        fn link_dir(target: &Path, link: &Path) -> bool {
+        fn link_dir(target: &Path, link: &Path) {
             #[cfg(unix)]
             {
                 std::os::unix::fs::symlink(target, link).unwrap();
-                true
             }
             #[cfg(windows)]
             {
-                if let Err(error) = std::os::windows::fs::symlink_dir(target, link) {
-                    if error.kind() == std::io::ErrorKind::PermissionDenied {
-                        // Windows runners without Developer Mode or elevation
-                        // cannot create the links this ownership law exercises.
-                        return false;
-                    }
-                    panic!("cannot create test directory symlink: {error}");
-                }
-                true
+                std::os::windows::fs::symlink_dir(target, link).unwrap();
             }
         }
 
         let real_parent = dir.path().join("real-parent");
         let linked_parent = dir.path().join("linked-parent");
         std::fs::create_dir_all(real_parent.join("decks/workspace")).unwrap();
-        if !link_dir(&real_parent, &linked_parent) {
-            return;
-        }
+        link_dir(&real_parent, &linked_parent);
         write_profile_fixture(
             dir.path(),
             None,
@@ -2425,9 +2418,7 @@ mod tests {
         let workspace = root.join("workspace");
         let linked_workspace = dir.path().join("linked-workspace");
         std::fs::create_dir_all(&workspace).unwrap();
-        if !link_dir(&workspace, &linked_workspace) {
-            return;
-        }
+        link_dir(&workspace, &linked_workspace);
         write_profile_fixture(dir.path(), None, "workspace", &profile_text(&root, None));
 
         for (expected, path) in [

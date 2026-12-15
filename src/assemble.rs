@@ -540,6 +540,16 @@ fn review_scheduler(review: &ReviewConfig, now: u64) -> Fsrs {
     )
 }
 
+fn folder_selection_message(path: &Path, profile: Option<&str>) -> String {
+    match profile {
+        Some(profile) => format!(
+            "`{}` is a folder; serve its owning profile (`alix profile {profile}`) and pick a deck inside it",
+            path.display()
+        ),
+        None => format!("`{}` is a folder; pick a deck inside it", path.display()),
+    }
+}
+
 pub fn select(
     paths: Vec<PathBuf>,
     store: &mut Store,
@@ -573,11 +583,7 @@ pub fn select(
         bail!("review one deck at a time");
     };
     if !selectable(deck) {
-        bail!(
-            "`{}` is a folder; serve its owning profile (`alix profile {}`) and pick a deck inside it",
-            deck.display(),
-            cfg.profile.as_deref().unwrap_or("<name>"),
-        );
+        bail!(folder_selection_message(deck, cfg.profile.as_deref()));
     }
     let TutorDeck {
         mut cards,
@@ -755,11 +761,7 @@ pub fn walk(
     cram: bool,
 ) -> Result<WalkBuild> {
     if !selectable(path) {
-        bail!(
-            "`{}` is a folder; serve its owning profile (`alix profile {}`) and pick a deck inside it",
-            path.display(),
-            cfg.profile.as_deref().unwrap_or("<name>"),
-        );
+        bail!(folder_selection_message(path, cfg.profile.as_deref()));
     }
     if lone_trace_deck(&[path.to_path_buf()]).is_some() {
         bail!("a trace deck has its own session; select it to trace");
@@ -2213,7 +2215,7 @@ it reads line two\n\
         let mut store = store_for(std::slice::from_ref(&member), None).unwrap();
 
         let err = select(
-            vec![ws],
+            vec![ws.clone()],
             &mut store,
             &test_config(),
             &SelectOptions::default(),
@@ -2221,7 +2223,17 @@ it reads line two\n\
         .err()
         .expect("a folder of decks is not a reviewable deck");
 
-        assert!(format!("{err}").contains("is a folder"), "{err}");
+        let message = format!("{err}");
+        assert!(message.contains("is a folder"), "{message}");
+        assert!(!message.contains("alix"), "{message}");
+        assert!(!message.contains("<name>"), "{message}");
+
+        let mut named = test_config();
+        named.profile = Some("main".to_string());
+        let err = select(vec![ws], &mut store, &named, &SelectOptions::default())
+            .err()
+            .expect("a named profile still cannot select a folder");
+        assert!(err.to_string().contains("`alix profile main`"), "{err}");
     }
 
     #[test]
