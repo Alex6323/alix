@@ -69,9 +69,18 @@ pub fn write_bundle_with(options: &BundleOptions<'_>) -> Result<Bundle> {
         .iter()
         .filter_map(|path| {
             let name = path.file_name()?.to_str()?.to_string();
+            let staged = if path
+                .parent()
+                .and_then(Path::file_name)
+                .is_some_and(|parent| parent == "profiles")
+            {
+                PathBuf::from("profiles").join(name)
+            } else {
+                PathBuf::from(name)
+            };
             Some(
                 read_safe_config(path, &mut tokens)
-                    .map(|config| config.map(|config| (name, config))),
+                    .map(|config| config.map(|config| (staged, config))),
             )
         })
         .collect::<Result<Vec<_>>>()?
@@ -116,8 +125,12 @@ pub fn write_bundle_with(options: &BundleOptions<'_>) -> Result<Bundle> {
         &tokens,
     )?;
 
-    for (name, config) in safe_configs {
-        write_redacted(&stage.path().join(name), &config, options.home, &tokens)?;
+    for (path, config) in safe_configs {
+        let path = stage.path().join(path);
+        if let Some(parent) = path.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        write_redacted(&path, &config, options.home, &tokens)?;
     }
 
     let decks = deck_inventory
@@ -461,6 +474,7 @@ fn zip_contents<W: Write + Seek>(root: &Path, output: W) -> Result<usize> {
             "report.md" => 0,
             name if name.starts_with("log/") => 1,
             "config.toml" => 2,
+            name if name.starts_with("profiles/") => 2,
             "decks.txt" => 3,
             _ => 4,
         };
@@ -631,6 +645,39 @@ mod tests {
         assert!(text.contains("decks_root = \"~/decks\""), "{text}");
         assert!(!text.contains("token ="), "{text}");
         assert!(text.contains("cards=1"), "{text}");
+    }
+
+    #[test]
+    fn a_profile_named_config_cannot_overwrite_the_shared_config() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("decks");
+        let out = dir.path().join("out");
+        let profiles = dir.path().join("profiles");
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::create_dir_all(&profiles).unwrap();
+        let shared = dir.path().join("config.toml");
+        let profile = profiles.join("config.toml");
+        std::fs::write(&shared, "[review]\nretention = 0.8\n").unwrap();
+        std::fs::write(&profile, "decks_root = \"/decks\"\n").unwrap();
+
+        let bundle = write_bundle_with(&BundleOptions {
+            root: &root,
+            out_dir: &out,
+            config_files: &[shared, profile],
+            log_paths: &[],
+            include_deck: None,
+            home: Path::new("/home/alex"),
+            tokens: &[],
+            now_ms: 1_786_377_600_000,
+        })
+        .unwrap();
+
+        let (names, _) = archive_text(&bundle.path);
+        assert!(names.contains(&"config.toml".to_string()), "{names:?}");
+        assert!(
+            names.contains(&"profiles/config.toml".to_string()),
+            "{names:?}"
+        );
     }
 
     #[test]

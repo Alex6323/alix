@@ -4549,7 +4549,10 @@ fn bug_report_writes_a_local_archive_from_the_configured_decks() {
     let bytes = std::fs::read(&archives[0]).unwrap();
     let mut zip = zip::ZipArchive::new(std::io::Cursor::new(&bytes)).unwrap();
     assert!(zip.by_name("config.toml").is_ok(), "shared config missing");
-    assert!(zip.by_name("main.toml").is_ok(), "profile config missing");
+    assert!(
+        zip.by_name("profiles/main.toml").is_ok(),
+        "profile config missing"
+    );
     for private in [
         "live-token-123456",
         "private-name",
