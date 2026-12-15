@@ -416,16 +416,16 @@ shape-eval:
 run:
 	cargo run -- $(ARGS)
 
-# Run the web frontend: the in-browser deck picker. ARGS may select a profile
-# and add launcher flags, e.g. `make web ARGS="--local profile study"`.
+# Run the web frontend: the in-browser deck picker. PROFILE selects a named
+# profile; empty means the default, e.g. `PROFILE=study make web`.
 web:
-	cargo run -- --port 7780 --local $(ARGS)
+	cargo run -- --port 7780 --local profile $(PROFILE)
 
 # `web` with per-request timings mirrored to stderr, the diagnostic net for
 # {#server-subresource-stall}: when a page load hangs, the timing decides
 # whether the stuck request ever left tiny_http's connection reader.
 web-debug:
-	cargo run -- --port 7780 --local --log http $(ARGS)
+	cargo run -- --port 7780 --local --log http profile $(PROFILE)
 
 # The mobile siblings of `web`: run the alix mobile app (mobile/alix) on a
 # phone or tablet emulator (booting that AVD first if needed; the script

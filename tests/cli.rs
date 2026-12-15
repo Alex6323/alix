@@ -253,6 +253,23 @@ fn version_prints_the_version_and_the_build_commit() {
     );
 }
 
+#[test]
+fn make_web_launches_the_selected_or_default_profile() {
+    let makefile = include_str!("../Makefile");
+    assert!(
+        makefile.contains("cargo run -- --port 7780 --local profile $(PROFILE)"),
+        "the web target must launch PROFILE, or the default when it is empty"
+    );
+    assert!(
+        makefile.contains("cargo run -- --port 7780 --local --log http profile $(PROFILE)"),
+        "the web-debug target must launch PROFILE, or the default when it is empty"
+    );
+    assert!(
+        makefile.contains("PROFILE=study make web") && !makefile.contains("make web ARGS="),
+        "the web target's example must document PROFILE rather than duplicate launch flags"
+    );
+}
+
 fn write(dir: &Path, name: &str, contents: &str) -> String {
     let path = dir.join(name);
     std::fs::write(&path, contents).unwrap();
