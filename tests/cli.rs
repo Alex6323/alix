@@ -1758,6 +1758,55 @@ fn an_unexpanded_decks_root_argument_uses_home() {
 }
 
 #[test]
+fn tilde_expansion_is_shared_by_flags_and_profile_files() {
+    let profile_home = TempDir::new().unwrap();
+    let profiles = test_config_dir(profile_home.path()).join("profiles");
+    std::fs::create_dir_all(&profiles).unwrap();
+    std::fs::write(profiles.join("main.toml"), "decks_root = \"~\"\n").unwrap();
+    std::fs::write(profiles.join("default"), "main\n").unwrap();
+
+    let loaded = raw_alix_env(&["config"], profile_home.path(), &[]);
+    assert!(loaded.status.success(), "{}", stderr(&loaded));
+    assert!(
+        stdout(&loaded).contains(profile_home.path().to_str().unwrap()),
+        "{}",
+        stdout(&loaded)
+    );
+
+    let flag_home = TempDir::new().unwrap();
+    let rejected = alix_in(
+        flag_home.path(),
+        flag_home.path(),
+        &["profile", "add", "main", "--decks-root", "~someone/decks"],
+    );
+    assert!(!rejected.status.success());
+    assert_eq!(
+        "Error: `~<user>` is not supported; give the full path\n",
+        stderr(&rejected)
+    );
+    assert!(!flag_home.path().join("~someone").exists());
+
+    let invalid_home = TempDir::new().unwrap();
+    let invalid_profiles = test_config_dir(invalid_home.path()).join("profiles");
+    std::fs::create_dir_all(&invalid_profiles).unwrap();
+    std::fs::write(
+        invalid_profiles.join("main.toml"),
+        "decks_root = \"~someone/decks\"\n",
+    )
+    .unwrap();
+    std::fs::write(invalid_profiles.join("default"), "main\n").unwrap();
+
+    let invalid = raw_alix_env(&["config"], invalid_home.path(), &[]);
+    assert!(!invalid.status.success());
+    assert!(
+        stderr(&invalid).contains("`~<user>` is not supported; give the full path"),
+        "{}",
+        stderr(&invalid)
+    );
+    assert!(!invalid_home.path().join("~someone").exists());
+}
+
+#[test]
 fn a_launch_flag_on_another_command_is_refused_after_parsing() {
     let home = TempDir::new().unwrap();
     let rows = [

@@ -106,29 +106,19 @@ pub(crate) fn ask_decks_root(
     absolute_decks_root(Path::new(answer))
 }
 
-fn resolve_decks_root(path: &Path, current: &Path, home: Option<&Path>) -> PathBuf {
-    let text = path.to_string_lossy();
-    if text == "~" {
-        return home
-            .map(Path::to_path_buf)
-            .unwrap_or_else(|| path.to_path_buf());
-    }
-    if let Some(rest) = text.strip_prefix("~/")
-        && let Some(home) = home
-    {
-        return home.join(rest);
-    }
+fn resolve_decks_root(path: &Path, current: &Path, home: Option<&Path>) -> Result<PathBuf> {
+    let path = alix::config::expand_decks_root_tilde(path, home)?;
     if path.is_absolute() {
-        path.to_path_buf()
+        Ok(path)
     } else {
-        current.join(path)
+        Ok(current.join(path))
     }
 }
 
 pub(crate) fn absolute_decks_root(path: &Path) -> Result<PathBuf> {
     let current = std::env::current_dir().context("cannot determine the current directory")?;
     let home = directories::BaseDirs::new().map(|dirs| dirs.home_dir().to_path_buf());
-    Ok(resolve_decks_root(path, &current, home.as_deref()))
+    resolve_decks_root(path, &current, home.as_deref())
 }
 
 fn is_url(source: &str) -> bool {
@@ -342,12 +332,23 @@ mod tests {
         let home = Path::new("/home/alex");
         assert_eq!(
             home.join("decks"),
-            resolve_decks_root(Path::new("~/decks"), current, Some(home))
+            resolve_decks_root(Path::new("~/decks"), current, Some(home)).unwrap()
         );
         assert_eq!(
             current.join("decks"),
-            resolve_decks_root(Path::new("decks"), current, Some(home))
+            resolve_decks_root(Path::new("decks"), current, Some(home)).unwrap()
         );
+    }
+
+    #[test]
+    fn a_tilde_user_answer_is_refused() {
+        let mut output = Vec::new();
+        let error = ask_decks_root(&mut "~someone/decks\n".as_bytes(), &mut output, None)
+            .unwrap_err()
+            .to_string();
+
+        assert_eq!("`~<user>` is not supported; give the full path", error);
+        assert_eq!("Decks root: ", String::from_utf8(output).unwrap());
     }
 
     #[test]

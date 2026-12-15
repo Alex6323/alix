@@ -1223,7 +1223,7 @@ impl Config {
         let decks_root = raw_profile
             .decks_root
             .with_context(|| format!("profile `{name}` has no `decks_root`"))?;
-        let decks_root = expand_tilde(&decks_root);
+        let decks_root = expand_profile_decks_root(&decks_root)?;
         if !decks_root.is_absolute() {
             bail!("profile `{name}`: `decks_root` must be an absolute path");
         }
@@ -1263,7 +1263,7 @@ pub fn profile_decks_root_in(config_folder: &Path, name: &str) -> Result<PathBuf
     let decks_root = raw
         .decks_root
         .with_context(|| format!("profile `{name}` has no `decks_root`"))?;
-    let decks_root = expand_tilde(&decks_root);
+    let decks_root = expand_profile_decks_root(&decks_root)?;
     if !decks_root.is_absolute() {
         bail!("profile `{name}`: `decks_root` must be an absolute path");
     }
@@ -1596,8 +1596,8 @@ pub fn select_profile_for_diagnosis_in(
     let decks_root = table
         .get("decks_root")
         .and_then(toml::Value::as_str)
-        .map(expand_tilde)
         .with_context(|| format!("profile `{name}` has no `decks_root`"))?;
+    let decks_root = expand_profile_decks_root(decks_root)?;
     if !decks_root.is_absolute() {
         bail!("profile `{name}`: `decks_root` must be an absolute path");
     }
@@ -1682,13 +1682,29 @@ pub fn default_decks_root() -> Option<PathBuf> {
     directories::BaseDirs::new().map(|dirs| dirs.home_dir().join("decks"))
 }
 
-fn expand_tilde(path: &str) -> PathBuf {
-    if let Some(rest) = path.strip_prefix("~/")
-        && let Some(dirs) = directories::BaseDirs::new()
-    {
-        return dirs.home_dir().join(rest);
+pub fn expand_decks_root_tilde(path: &Path, home: Option<&Path>) -> Result<PathBuf> {
+    let Some(text) = path.to_str() else {
+        return Ok(path.to_path_buf());
+    };
+    if text == "~" {
+        return home
+            .map(Path::to_path_buf)
+            .context("cannot expand `~`: the home folder is unavailable");
     }
-    PathBuf::from(path)
+    if let Some(rest) = text.strip_prefix("~/") {
+        return home
+            .map(|home| home.join(rest))
+            .context("cannot expand `~`: the home folder is unavailable");
+    }
+    if text.starts_with('~') {
+        bail!("`~<user>` is not supported; give the full path");
+    }
+    Ok(path.to_path_buf())
+}
+
+fn expand_profile_decks_root(path: &str) -> Result<PathBuf> {
+    let home = directories::BaseDirs::new().map(|dirs| dirs.home_dir().to_path_buf());
+    expand_decks_root_tilde(Path::new(path), home.as_deref())
 }
 
 /// Retention is clamped to a sane FSRS band; outside it the schedule degenerates.
