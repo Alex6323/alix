@@ -6389,6 +6389,30 @@ fn a_bug_report_holds_both_config_files() {
     assert_eq!(bytes, std::fs::read(direct.path).unwrap());
 }
 
+#[test]
+fn bug_report_calls_its_profile_boundary_a_decks_root() {
+    let home = TempDir::new().unwrap();
+    let decks_root = home.path().join("not-a-folder");
+    add_profile(home.path(), "main", &decks_root);
+    std::fs::remove_dir(&decks_root).unwrap();
+    std::fs::write(&decks_root, "not a directory\n").unwrap();
+    let reports = home.path().join("reports");
+
+    let out = raw_alix_env(
+        &["bug-report", "--out", reports.to_str().unwrap()],
+        home.path(),
+        &[],
+    );
+
+    assert!(!out.status.success());
+    assert!(
+        stderr(&out).contains("is not a decks root"),
+        "{}",
+        stderr(&out)
+    );
+    assert!(!stderr(&out).contains("decks folder"), "{}", stderr(&out));
+}
+
 // ── `alix doctor` ────────────────────────────────────────────────────────────
 
 #[test]

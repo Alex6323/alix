@@ -283,7 +283,7 @@ pub(crate) fn deck_output_target_in_root(
     let resolved = canonical_missing_path(&target)?;
     if !resolved.starts_with(&root) {
         bail!(
-            "output `{name}` escapes the selected decks root `{}`",
+            "output `{name}` escapes its profile's decks root `{}`",
             decks_root.display()
         );
     }

@@ -807,13 +807,11 @@ fn main() -> Result<()> {
                 Ok(std::io::stdout().lock().write_all(guide.as_bytes())?)
             }
             DeckAction::Copy(args) => {
-                select_or_create_profile(None, Some(&args.deck))?;
-                select_or_create_profile(None, Some(&args.workspace))?;
+                select_or_create_profiles(&[&args.deck, &args.workspace])?;
                 deck::copy_cmd(args)
             }
             DeckAction::Move(args) => {
-                select_or_create_profile(None, Some(&args.deck))?;
-                select_or_create_profile(None, Some(&args.workspace))?;
+                select_or_create_profiles(&[&args.deck, &args.workspace])?;
                 deck::move_cmd(args)
             }
             DeckAction::Augment(args) => {
@@ -919,22 +917,34 @@ fn select_or_create_profile(
     {
         return config::select_profile_in(&folder, flag, path);
     }
-    if !config::profiles_exist_in(&folder)? {
-        if !std::io::stdin().is_terminal() || !std::io::stderr().is_terminal() {
-            bail!("no profile yet; create one with `alix profile add`");
-        }
-        let offered = config::default_decks_root();
-        let mut input = std::io::BufReader::new(std::io::stdin().lock());
-        let mut output = std::io::stderr().lock();
-        let decks_root = common::ask_decks_root(&mut input, &mut output, offered.as_deref())?;
-        profile::create_profile_in(&folder, "main", &decks_root, false, None)?;
-        writeln!(
-            output,
-            "created profile `main` for `{}`",
-            decks_root.display()
-        )?;
-    }
+    create_first_profile_if_needed(&folder)?;
     config::select_profile_in(&folder, flag, path)
+}
+
+fn select_or_create_profiles(paths: &[&Path]) -> Result<Vec<config::ProfileSelection>> {
+    let folder = config_folder()?;
+    create_first_profile_if_needed(&folder)?;
+    config::select_profiles_for_paths_in(&folder, paths)
+}
+
+fn create_first_profile_if_needed(folder: &Path) -> Result<()> {
+    if config::profiles_exist_in(folder)? {
+        return Ok(());
+    }
+    if !std::io::stdin().is_terminal() || !std::io::stderr().is_terminal() {
+        bail!("no profile yet; create one with `alix profile add`");
+    }
+    let offered = config::default_decks_root();
+    let mut input = std::io::BufReader::new(std::io::stdin().lock());
+    let mut output = std::io::stderr().lock();
+    let decks_root = common::ask_decks_root(&mut input, &mut output, offered.as_deref())?;
+    profile::create_profile_in(folder, "main", &decks_root, false, None)?;
+    writeln!(
+        output,
+        "created profile `main` for `{}`",
+        decks_root.display()
+    )?;
+    Ok(())
 }
 
 fn deck_generate_path(args: &GenerateDeckArgs) -> Result<Option<PathBuf>> {
@@ -954,19 +964,8 @@ fn deck_generate_path(args: &GenerateDeckArgs) -> Result<Option<PathBuf>> {
 fn doctor_command(args: DoctorArgs) -> Result<()> {
     if let Some(path) = args.dir.as_deref().filter(|path| path.is_file()) {
         let folder = config_folder()?;
-        let selection = match config::owning_profile_in(&folder, path)? {
-            Some(_) => Some(config::select_profile_in(
-                &folder,
-                args.profile.as_deref(),
-                Some(path),
-            )?),
-            None if args.profile.is_some() => Some(config::select_profile_in(
-                &folder,
-                args.profile.as_deref(),
-                None,
-            )?),
-            None => None,
-        };
+        let selection =
+            config::select_profile_for_doctor_file_in(&folder, args.profile.as_deref(), path)?;
         return doctor::doctor_cmd(args, selection.as_ref());
     }
     let selection = match select_or_create_profile(args.profile.as_deref(), args.dir.as_deref()) {

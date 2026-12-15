@@ -1816,7 +1816,7 @@ pub(crate) fn profile_folder_errors(profiles_dir: &Path) -> Result<Vec<String>> 
             .into_iter()
             .map(|conflict| {
                 format!(
-                    "profiles `{}` and `{}` serve overlapping decks folders `{}` and `{}`",
+                    "profiles `{}` and `{}` serve overlapping decks roots `{}` and `{}`",
                     conflict.first.name,
                     conflict.second.name,
                     conflict.first.folder.display(),

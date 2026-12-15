@@ -1501,7 +1501,7 @@ fn resolve_ownership_path(path: &Path) -> Result<ResolvedOwnershipPath> {
 fn resolved_path_is_in_decks_root(path: &ResolvedOwnershipPath, decks_root: &Path) -> Result<bool> {
     let root_written = normalize_written_path(&absolute_path(decks_root)?);
     let root_canonical = canonical_profile_folder(decks_root)
-        .with_context(|| format!("cannot resolve decks folder `{}`", decks_root.display()))?;
+        .with_context(|| format!("cannot resolve decks root `{}`", decks_root.display()))?;
     Ok(path.written.starts_with(root_written) || path.canonical.starts_with(root_canonical))
 }
 
@@ -1522,7 +1522,7 @@ fn owning_profile_index(selections: &[ProfileSelection], path: &Path) -> Result<
         let name = &selection.name;
         if resolved_path_is_in_decks_root(&resolved, &selection.decks_root).with_context(|| {
             format!(
-                "cannot compare decks folder for profile `{name}` with `{}`",
+                "cannot compare decks root for profile `{name}` with `{}`",
                 path.display()
             )
         })? {
@@ -1546,6 +1546,53 @@ fn owning_profile_index(selections: &[ProfileSelection], path: &Path) -> Result<
 pub fn owning_profile_in(config_folder: &Path, path: &Path) -> Result<Option<String>> {
     let selections = profile_selections_in(config_folder)?;
     Ok(owning_profile_index(&selections, path)?.map(|index| selections[index].name.clone()))
+}
+
+pub fn select_profiles_for_paths_in(
+    config_folder: &Path,
+    paths: &[&Path],
+) -> Result<Vec<ProfileSelection>> {
+    let selections = profile_selections_in(config_folder)?;
+    paths
+        .iter()
+        .map(|path| {
+            let Some(owner) = owning_profile_index(&selections, path)? else {
+                bail!(
+                    "`{}` is not inside any profile's decks root",
+                    path.display()
+                );
+            };
+            Ok(selections[owner].clone())
+        })
+        .collect()
+}
+
+pub fn select_profile_for_doctor_file_in(
+    config_folder: &Path,
+    flag: Option<&str>,
+    path: &Path,
+) -> Result<Option<ProfileSelection>> {
+    if let Some(name) = flag {
+        let profile_file = profile_file_in(config_folder, name);
+        if !profile_file.exists() {
+            bail!("no profile `{name}` (looked in {})", profile_file.display());
+        }
+    }
+    let selections = profile_selections_in(config_folder)?;
+    if let Some(owner) = owning_profile_index(&selections, path)? {
+        let owner_name = &selections[owner].name;
+        if let Some(flag) = flag
+            && flag != owner_name
+        {
+            bail!("`{}` belongs to profile `{owner_name}`", path.display());
+        }
+        return Ok(Some(selections[owner].clone()));
+    }
+    Ok(flag.and_then(|name| {
+        selections
+            .into_iter()
+            .find(|selection| selection.name == name)
+    }))
 }
 
 pub fn select_profile_in(
@@ -1732,7 +1779,7 @@ pub fn profile_folder_conflicts(profiles: &[ProfileFolder]) -> Result<Vec<Profil
     for profile in profiles {
         let folder = canonical_profile_folder(&profile.folder).with_context(|| {
             format!(
-                "cannot resolve decks folder `{}` for profile `{}`",
+                "cannot resolve decks root `{}` for profile `{}`",
                 profile.folder.display(),
                 profile.name
             )
@@ -2397,6 +2444,48 @@ mod tests {
             take_path_resolution_counts().get(&target),
             "the target path must be resolved once, regardless of profile count"
         );
+    }
+
+    #[test]
+    fn doctor_and_two_path_commands_read_each_config_file_once() {
+        let dir = tempfile::tempdir().unwrap();
+        let first = dir.path().join("first");
+        let second = dir.path().join("second");
+        std::fs::create_dir_all(&first).unwrap();
+        std::fs::create_dir_all(&second).unwrap();
+        write_profile_fixture(
+            dir.path(),
+            Some("[review]\nmax_session = 17\n"),
+            "first",
+            &profile_text(&first, None),
+        );
+        write_profile_fixture(dir.path(), None, "second", &profile_text(&second, None));
+        let expected = std::collections::BTreeMap::from([
+            (shared_file_in(dir.path()), 1),
+            (profile_file_in(dir.path(), "first"), 1),
+            (profile_file_in(dir.path(), "second"), 1),
+        ]);
+
+        let first_path = first.join("deck.md");
+        take_config_read_counts();
+        assert_eq!(
+            "first",
+            select_profile_for_doctor_file_in(dir.path(), None, &first_path)
+                .unwrap()
+                .unwrap()
+                .name
+        );
+        assert_eq!(expected, take_config_read_counts(), "doctor selection");
+
+        let second_path = second.join("workspace");
+        take_config_read_counts();
+        let selected =
+            select_profiles_for_paths_in(dir.path(), &[&first_path, &second_path]).unwrap();
+        assert_eq!(
+            ["first", "second"],
+            [selected[0].name.as_str(), selected[1].name.as_str()]
+        );
+        assert_eq!(expected, take_config_read_counts(), "two-path selection");
     }
 
     #[test]

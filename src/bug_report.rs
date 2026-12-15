@@ -42,7 +42,7 @@ pub fn write_bundle(root: &Path, out_dir: &Path, now_ms: u64) -> Result<Bundle> 
 
 pub fn write_bundle_with(options: &BundleOptions<'_>) -> Result<Bundle> {
     if !options.root.is_dir() {
-        bail!("{} is not a decks folder", options.root.display());
+        bail!("{} is not a decks root", options.root.display());
     }
     let included_deck = options.include_deck.map(read_included_deck).transpose()?;
     fs::create_dir_all(options.out_dir)
