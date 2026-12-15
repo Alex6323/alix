@@ -23,10 +23,8 @@ use tempfile::TempDir;
 /// developer's real `~/.config/alix` or platform data dir — it's hermetic.
 fn alix(args: &[&str]) -> Output {
     let home = TempDir::new().unwrap();
-    let cwd = std::env::current_dir().unwrap();
-    let args = profile_args(args, home.path(), &cwd, false);
     Command::new(env!("CARGO_BIN_EXE_alix"))
-        .args(&args)
+        .args(args)
         .env("HOME", home.path())
         .env("XDG_CONFIG_HOME", home.path())
         .env("XDG_DATA_HOME", home.path())
@@ -39,9 +37,8 @@ fn alix(args: &[&str]) -> Output {
 /// is caller-supplied so two spellings can be compared without the per-run
 /// temp home leaking into the output.
 fn alix_in(cwd: &Path, home: &Path, args: &[&str]) -> Output {
-    let args = profile_args(args, home, cwd, true);
     Command::new(env!("CARGO_BIN_EXE_alix"))
-        .args(&args)
+        .args(args)
         .current_dir(cwd)
         .env("HOME", home)
         .env("XDG_CONFIG_HOME", home)
@@ -58,10 +55,8 @@ fn alix_in(cwd: &Path, home: &Path, args: &[&str]) -> Output {
 /// dependency (e.g. `wormhole`) deterministically absent via a stripped `PATH`,
 /// without touching this test process's own environment.
 fn alix_env(args: &[&str], home: &Path, extra_env: &[(&str, &str)]) -> Output {
-    let cwd = std::env::current_dir().unwrap();
-    let args = profile_args(args, home, &cwd, false);
     let mut cmd = Command::new(env!("CARGO_BIN_EXE_alix"));
-    cmd.args(&args)
+    cmd.args(args)
         .env("HOME", home)
         .env("XDG_CONFIG_HOME", home)
         .env("XDG_DATA_HOME", home)
@@ -86,6 +81,18 @@ fn raw_alix_env(args: &[&str], home: &Path, extra_env: &[(&str, &str)]) -> Outpu
         cmd.env(key, value);
     }
     cmd.output().expect("failed to run the alix binary")
+}
+
+/// Runs one command with an explicit, public-CLI-created default profile.
+fn alix_for(decks_root: &Path, args: &[&str]) -> Output {
+    alix_for_with_settings(decks_root, "", args)
+}
+
+/// Runs one command with an explicit root and explicit profile settings.
+fn alix_for_with_settings(decks_root: &Path, settings: &str, args: &[&str]) -> Output {
+    let home = TempDir::new().unwrap();
+    install_profile_fixture(home.path(), "main", decks_root, settings);
+    raw_alix_env(args, home.path(), &[])
 }
 
 /// Creates the profile fixture through the public CLI and returns its name.
@@ -140,129 +147,6 @@ fn install_profile_fixture(home: &Path, name: &str, decks_root: &Path, settings:
         ),
     )
     .unwrap();
-}
-
-/// Moves pre-profiles test invocations onto a real profile. The parser still
-/// sees only the new CLI: legacy `--config` bytes are installed into the
-/// profile created by `profile add`, then the removed flag is stripped.
-fn profile_args(args: &[&str], home: &Path, cwd: &Path, prefer_cwd: bool) -> Vec<String> {
-    let skip = args.first() == Some(&"profile")
-        || args.starts_with(&["config", "--init"])
-        || args.first() == Some(&"--version")
-        || args == ["--launch-all"]
-        || args.starts_with(&["deck", "guide"])
-        || (args.starts_with(&["deck", "import"]) && args.contains(&"--print"));
-    if skip {
-        return args.iter().map(|arg| (*arg).to_string()).collect();
-    }
-
-    let config_index = args.iter().position(|arg| *arg == "--config");
-    let shared_config = test_config_dir(home).join("config.toml");
-    let explicit_config = config_index
-        .and_then(|index| args.get(index + 1))
-        .map(PathBuf::from);
-    let shared_is_legacy = std::fs::read_to_string(&shared_config)
-        .ok()
-        .and_then(|text| toml::from_str::<toml::Table>(&text).ok())
-        .is_some_and(|table| table.contains_key("decks_dir"));
-    let legacy_config = explicit_config
-        .clone()
-        .or_else(|| shared_is_legacy.then_some(shared_config.clone()));
-    let mut profile = legacy_config
-        .as_ref()
-        .and_then(|path| std::fs::read_to_string(path).ok())
-        .and_then(|text| toml::from_str::<toml::Table>(&text).ok());
-    let configured_root = profile
-        .as_ref()
-        .and_then(|table| table.get("decks_dir"))
-        .and_then(toml::Value::as_str)
-        .map(PathBuf::from)
-        .map(|root| {
-            if root.is_absolute() {
-                root
-            } else {
-                legacy_config
-                    .as_deref()
-                    .and_then(Path::parent)
-                    .unwrap_or(cwd)
-                    .join(root)
-            }
-        });
-    let path_roots = args.iter().enumerate().filter_map(|(index, arg)| {
-        if config_index.is_some_and(|config| index == config + 1) {
-            return None;
-        }
-        let path = Path::new(arg);
-        if !path.is_absolute() {
-            return None;
-        }
-        if !path.is_dir() {
-            path.parent().map(Path::to_path_buf)
-        } else {
-            Some(path.to_path_buf())
-        }
-    });
-    let path_root = path_roots.reduce(common_path_prefix);
-    let root = configured_root
-        .or_else(|| {
-            (args.first() == Some(&"receive") && !args.contains(&"--workspace"))
-                .then(|| home.join("decks"))
-        })
-        .or_else(|| {
-            (args.starts_with(&["deck", "generate"])
-                && args.contains(&"--trace")
-                && !args.contains(&"--into"))
-            .then(|| cwd.to_path_buf())
-        })
-        .or(path_root)
-        .or_else(|| prefer_cwd.then(|| cwd.to_path_buf()))
-        .unwrap_or_else(|| home.join("decks"));
-    let profiles = test_config_dir(home).join("profiles");
-    let profile_path = profiles.join("main.toml");
-    if !profile_path.exists() {
-        add_profile(home, "main", &root);
-    }
-    if let Some(table) = profile.as_mut() {
-        table.remove("decks_dir");
-        table.insert(
-            "decks_root".to_string(),
-            toml::Value::String(root.to_string_lossy().into_owned()),
-        );
-        std::fs::write(&profile_path, toml::to_string(table).unwrap()).unwrap();
-        if explicit_config.is_none() {
-            let mut shared = table.clone();
-            shared.remove("decks_root");
-            shared.remove("serve");
-            std::fs::write(&shared_config, toml::to_string(&shared).unwrap()).unwrap();
-        }
-    }
-
-    let mut moved = Vec::new();
-    let mut index = 0;
-    while index < args.len() {
-        if args[index] == "--config" {
-            index += 2;
-            continue;
-        }
-        if args[index] == "--lan" {
-            index += 1;
-            continue;
-        }
-        moved.push(args[index].to_string());
-        index += 1;
-    }
-    moved
-}
-
-fn common_path_prefix(first: PathBuf, second: PathBuf) -> PathBuf {
-    let mut prefix = PathBuf::new();
-    for (left, right) in first.components().zip(second.components()) {
-        if left != right {
-            break;
-        }
-        prefix.push(left.as_os_str());
-    }
-    prefix
 }
 
 fn test_config_dir(home: &Path) -> PathBuf {
@@ -418,14 +302,6 @@ fn write_progress_document(
     )
     .unwrap();
     path
-}
-
-fn decks_config(dir: &Path) -> String {
-    write(
-        dir,
-        "config.toml",
-        &format!("decks_dir = {:?}\n", dir.as_os_str()),
-    )
 }
 
 fn stdout(out: &Output) -> String {
@@ -844,7 +720,10 @@ fn deck_copy_lands_the_public_deck_and_reports_the_boundary() {
         "---\nformat-version: 1\nid: deck-deck1\n---\n## q\nanswer\n<!-- id: card-card1 -->\n",
     );
 
-    let out = alix(&["deck", "copy", &deck, destination.to_str().unwrap()]);
+    let out = alix_for(
+        dir.path(),
+        &["deck", "copy", &deck, destination.to_str().unwrap()],
+    );
 
     assert!(out.status.success(), "stderr: {}", stderr(&out));
     assert!(
@@ -872,7 +751,10 @@ fn deck_copy_refuses_a_cited_key_that_resolves_to_another_root_in_the_destinatio
         "---\nformat-version: 1\nid: deck-deck1\n---\n## q\nanswer\n<!-- at: code:x.txt:1 -->\n<!-- id: card-card1 -->\n",
     );
 
-    let out = alix(&["deck", "copy", &deck, destination.to_str().unwrap()]);
+    let out = alix_for(
+        dir.path(),
+        &["deck", "copy", &deck, destination.to_str().unwrap()],
+    );
 
     assert!(!out.status.success(), "stdout: {}", stdout(&out));
     let from = source.canonicalize().unwrap().join("crates");
@@ -905,7 +787,10 @@ fn deck_move_requires_confirmation_and_reports_progress() {
     );
     write_progress_document(&source, "deck-deck1", "facts.md", "");
 
-    let refused = alix(&["deck", "move", &deck, destination.to_str().unwrap()]);
+    let refused = alix_for(
+        dir.path(),
+        &["deck", "move", &deck, destination.to_str().unwrap()],
+    );
 
     assert!(!refused.status.success());
     assert!(
@@ -915,13 +800,16 @@ fn deck_move_requires_confirmation_and_reports_progress() {
     );
     assert!(Path::new(&deck).is_file());
 
-    let moved = alix(&[
-        "deck",
-        "move",
-        &deck,
-        destination.to_str().unwrap(),
-        "--yes",
-    ]);
+    let moved = alix_for(
+        dir.path(),
+        &[
+            "deck",
+            "move",
+            &deck,
+            destination.to_str().unwrap(),
+            "--yes",
+        ],
+    );
 
     assert!(moved.status.success(), "stderr: {}", stderr(&moved));
     assert!(
@@ -968,7 +856,7 @@ fn doctor_warns_about_a_malformed_deadline_without_failing() {
     .unwrap();
     std::fs::create_dir(ws.join("decks")).unwrap();
     write(&ws.join("decks"), "cards.md", VALID_DECK);
-    let out = alix(&["doctor", ws.to_str().unwrap()]);
+    let out = alix_for(ws, &["doctor", ws.to_str().unwrap()]);
     assert!(
         out.status.success(),
         "warnings should not fail the doctor check"
@@ -1008,7 +896,7 @@ fn doctor_reports_every_way_a_personal_file_can_be_wrong() {
     )
     .unwrap();
 
-    let out = alix(&["doctor", ws.to_str().unwrap()]);
+    let out = alix_for(ws, &["doctor", ws.to_str().unwrap()]);
     assert!(
         out.status.success(),
         "warnings should not fail the doctor check; stderr: {}",
@@ -1082,7 +970,7 @@ fn a_sidecar_card_without_a_topic_line_is_skipped_alone_with_a_load_warning_and_
         "load: the warning names the card's id line"
     );
 
-    let out = alix(&["doctor", dir.path().to_str().unwrap()]);
+    let out = alix_for(dir.path(), &["doctor", dir.path().to_str().unwrap()]);
     let err = stderr(&out);
     assert!(
         !out.status.success(),
@@ -1127,7 +1015,7 @@ fn a_sidecar_card_naming_an_unknown_topic_joins_the_leading_topic_and_doctor_war
         "bind: {warning}"
     );
 
-    let out = alix(&["doctor", dir.path().to_str().unwrap()]);
+    let out = alix_for(dir.path(), &["doctor", dir.path().to_str().unwrap()]);
     let err = stderr(&out);
     assert!(out.status.success(), "doctor: a warning never fails: {err}");
     assert!(
@@ -1153,7 +1041,7 @@ fn reset_orphans_removes_an_orphaned_topic_result_and_keeps_live_ones() {
     record_topic_result(&mut store, "deck-d", "topic-gone", false);
     store.save().unwrap();
 
-    let out = alix(&["reset", "--orphans", ws.to_str().unwrap(), "--yes"]);
+    let out = alix_for(ws, &["reset", "--orphans", ws.to_str().unwrap(), "--yes"]);
 
     assert!(out.status.success(), "stderr: {}", stderr(&out));
     assert!(
@@ -1180,13 +1068,16 @@ fn a_personal_card_without_a_topic_line_keeps_its_progress_through_reset_orphans
     store.get_or_insert("card-bbbbbbbbbbbbbbbbbbbbbbbbbb");
     store.save().unwrap();
 
-    let doctor = alix(&["doctor", dir.path().to_str().unwrap()]);
+    let doctor = alix_for(dir.path(), &["doctor", dir.path().to_str().unwrap()]);
     assert!(
         !stderr(&doctor).contains("orphaned store key (card) `card-bbbb"),
         "doctor: a key held by a card in the file is no orphan: {}",
         stderr(&doctor)
     );
-    let reset = alix(&["reset", "--orphans", dir.path().to_str().unwrap(), "--yes"]);
+    let reset = alix_for(
+        dir.path(),
+        &["reset", "--orphans", dir.path().to_str().unwrap(), "--yes"],
+    );
     assert!(
         stdout(&reset).contains("No orphaned progress to reset."),
         "reset: nothing to reset: {}",
@@ -1215,7 +1106,7 @@ fn a_topic_line_outside_any_personal_card_is_a_load_warning_and_a_doctor_error()
     assert_eq!(vec![expected.clone()], personal.warnings, "load");
     assert_eq!(1, personal.cards.len(), "load: the card below still loads");
 
-    let out = alix(&["doctor", dir.path().to_str().unwrap()]);
+    let out = alix_for(dir.path(), &["doctor", dir.path().to_str().unwrap()]);
     let err = stderr(&out);
     assert!(
         err.lines().any(|line| line == format!("error: {expected}")),
@@ -1244,7 +1135,7 @@ fn doctor_reports_a_personal_note_that_opens_with_no_badge_line() {
     )
     .unwrap();
 
-    let out = alix(&["doctor", ws.to_str().unwrap()]);
+    let out = alix_for(ws, &["doctor", ws.to_str().unwrap()]);
     assert!(out.status.success(), "a warning never fails doctor");
     let err = stderr(&out);
     assert!(
@@ -1270,7 +1161,7 @@ fn doctor_does_not_report_a_personal_cards_progress_as_orphaned() {
     store.get_or_insert(&id);
     store.save().unwrap();
 
-    let out = alix(&["doctor", ws.to_str().unwrap()]);
+    let out = alix_for(ws, &["doctor", ws.to_str().unwrap()]);
 
     assert!(out.status.success(), "stderr: {}", stderr(&out));
     assert!(
@@ -1303,7 +1194,7 @@ fn doctor_reports_a_moved_excerpt_only_on_request_and_repair_rebases_it_without_
         "---\nformat-version: 1\ncite:\n  - src: .\n---\n## q\na\n<!-- at: src:notes.md:1 -->\n",
     )
     .unwrap();
-    let alix_bin = |args: &[&str]| alix(args);
+    let alix_bin = |args: &[&str]| alix_for(ws, args);
     assert!(
         alix_bin(&["deck", "init", deck.to_str().unwrap()])
             .status
@@ -1388,7 +1279,7 @@ fn doctor_drift_flag_reports_a_frozen_range_whose_length_no_longer_matches_its_a
          ## q\na\n<!-- at: src:notes.md:1-2 -->\n",
     )
     .unwrap();
-    let initialized = alix(&["deck", "init", deck.to_str().unwrap()]);
+    let initialized = alix_for(ws, &["deck", "init", deck.to_str().unwrap()]);
     assert!(
         initialized.status.success(),
         "stderr: {}",
@@ -1402,11 +1293,14 @@ fn doctor_drift_flag_reports_a_frozen_range_whose_length_no_longer_matches_its_a
     )
     .unwrap();
 
-    let out = alix(&[
-        "doctor",
-        ws.to_str().unwrap(),
-        "--warn-on-cite-locator-drift",
-    ]);
+    let out = alix_for(
+        ws,
+        &[
+            "doctor",
+            ws.to_str().unwrap(),
+            "--warn-on-cite-locator-drift",
+        ],
+    );
     assert!(
         out.status.success() && stderr(&out).contains("frozen excerpt"),
         "the frozen object has two lines but its locator now claims three: {}",
@@ -1419,7 +1313,7 @@ fn deck_init_mints_topic_ids_and_doctor_is_then_quiet_about_them() {
     let dir = TempDir::new().unwrap();
     let deck = dir.path().join("d.md");
     std::fs::write(&deck, "# A\nprose\n## q\na\n# B\n## r\nb\n").unwrap();
-    let initialized = alix(&["deck", "init", deck.to_str().unwrap()]);
+    let initialized = alix_for(dir.path(), &["deck", "init", deck.to_str().unwrap()]);
     assert!(
         initialized.status.success(),
         "init: {}",
@@ -1436,7 +1330,7 @@ fn deck_init_mints_topic_ids_and_doctor_is_then_quiet_about_them() {
         text.matches("<!-- id: topic-").count(),
         "init: one marker per topic: {text}"
     );
-    let out = alix(&["doctor", dir.path().to_str().unwrap()]);
+    let out = alix_for(dir.path(), &["doctor", dir.path().to_str().unwrap()]);
     let report = stderr(&out);
     assert!(out.status.success(), "doctor: {report}");
     assert!(
@@ -1460,7 +1354,7 @@ fn doctor_repair_restores_the_frozen_width_for_an_all_blank_range() {
              ## q\na\n<!-- at: src:notes.md:2-3 -->\n",
         )
         .unwrap();
-        let initialized = alix(&["deck", "init", deck.to_str().unwrap()]);
+        let initialized = alix_for(ws, &["deck", "init", deck.to_str().unwrap()]);
         assert!(
             initialized.status.success(),
             "stderr: {}",
@@ -1477,7 +1371,10 @@ fn doctor_repair_restores_the_frozen_width_for_an_all_blank_range() {
         )
         .unwrap();
 
-        let repaired = alix(&["doctor", ws.to_str().unwrap(), "--repair-cite-locators"]);
+        let repaired = alix_for(
+            ws,
+            &["doctor", ws.to_str().unwrap(), "--repair-cite-locators"],
+        );
         assert!(repaired.status.success(), "stderr: {}", stderr(&repaired));
         assert!(
             std::fs::read_to_string(&deck)
@@ -1486,11 +1383,14 @@ fn doctor_repair_restores_the_frozen_width_for_an_all_blank_range() {
             "repair must restore the two-line frozen width"
         );
 
-        let checked = alix(&[
-            "doctor",
-            ws.to_str().unwrap(),
-            "--warn-on-cite-locator-drift",
-        ]);
+        let checked = alix_for(
+            ws,
+            &[
+                "doctor",
+                ws.to_str().unwrap(),
+                "--warn-on-cite-locator-drift",
+            ],
+        );
         assert!(
             checked.status.success() && !stderr(&checked).contains("frozen excerpt"),
             "the repaired valid range must be drift-clean: {}",
@@ -1514,7 +1414,7 @@ fn doctor_repair_does_not_hide_an_all_blank_range_that_runs_past_eof() {
          ## q\na\n<!-- at: src:notes.md:2-3 -->\n",
     )
     .unwrap();
-    let initialized = alix(&["deck", "init", deck.to_str().unwrap()]);
+    let initialized = alix_for(ws, &["deck", "init", deck.to_str().unwrap()]);
     assert!(
         initialized.status.success(),
         "stderr: {}",
@@ -1525,7 +1425,10 @@ fn doctor_repair_does_not_hide_an_all_blank_range_that_runs_past_eof() {
     std::fs::write(&deck, frozen.replace("src:notes.md:2-3", "src:notes.md:2")).unwrap();
     std::fs::write(&source, "heading\n\n").unwrap();
 
-    let repaired = alix(&["doctor", ws.to_str().unwrap(), "--repair-cite-locators"]);
+    let repaired = alix_for(
+        ws,
+        &["doctor", ws.to_str().unwrap(), "--repair-cite-locators"],
+    );
     assert!(repaired.status.success(), "stderr: {}", stderr(&repaired));
     assert!(
         !std::fs::read_to_string(&deck)
@@ -1540,8 +1443,10 @@ fn the_sekien_on_path_freezes_a_diagram_at_init_and_refreezes_a_stale_one_on_rep
     use std::os::unix::fs::PermissionsExt;
 
     let dir = TempDir::new().unwrap();
+    let home = TempDir::new().unwrap();
     let ws = dir.path().join("ws");
     std::fs::create_dir_all(ws.join("decks")).unwrap();
+    add_profile(home.path(), "main", &ws);
     std::fs::write(ws.join("alix.toml"), "").unwrap();
     let bin = dir.path().join("bin");
     std::fs::create_dir_all(&bin).unwrap();
@@ -1575,7 +1480,7 @@ fn the_sekien_on_path_freezes_a_diagram_at_init_and_refreezes_a_stale_one_on_rep
 
     let out = alix_env(
         &["deck", "init", graph.to_str().unwrap()],
-        dir.path(),
+        home.path(),
         &[("PATH", &path)],
     );
     assert!(out.status.success(), "graph init stderr: {}", stderr(&out));
@@ -1593,7 +1498,7 @@ fn the_sekien_on_path_freezes_a_diagram_at_init_and_refreezes_a_stale_one_on_rep
 
     let out = alix_env(
         &["deck", "init", plain.to_str().unwrap()],
-        dir.path(),
+        home.path(),
         &[("PATH", &path)],
     );
     assert!(out.status.success(), "plain init stderr: {}", stderr(&out));
@@ -1610,7 +1515,7 @@ fn the_sekien_on_path_freezes_a_diagram_at_init_and_refreezes_a_stale_one_on_rep
     let repair = || {
         alix_env(
             &["doctor", "--repair-diagrams", graph.to_str().unwrap()],
-            dir.path(),
+            home.path(),
             &[("PATH", &path)],
         )
     };
@@ -1659,7 +1564,10 @@ fn each_order_repair_alone_runs_on_a_workspace_path() {
     )
     .unwrap();
 
-    let out = alix(&["doctor", ws.to_str().unwrap(), "--repair-frontmatter-order"]);
+    let out = alix_for(
+        ws,
+        &["doctor", ws.to_str().unwrap(), "--repair-frontmatter-order"],
+    );
     assert_eq!(
         1,
         stderr(&out).matches("frontmatter left as-is").count(),
@@ -1679,7 +1587,10 @@ fn each_order_repair_alone_runs_on_a_workspace_path() {
         "frontmatter flag alone: the deck is written"
     );
 
-    let out = alix(&["doctor", ws.to_str().unwrap(), "--repair-comment-order"]);
+    let out = alix_for(
+        ws,
+        &["doctor", ws.to_str().unwrap(), "--repair-comment-order"],
+    );
     assert!(
         stdout(&out).contains("reordered comment machinery"),
         "comment flag alone: {}{}",
@@ -1698,7 +1609,10 @@ fn each_order_repair_alone_runs_on_a_workspace_path() {
 fn workspace_init_writes_both_documented_manifests() {
     let dir = TempDir::new().unwrap();
     let ws = dir.path().join("fresh");
-    let out = alix(&["workspace", "init", ws.to_str().unwrap(), "--title", "T"]);
+    let out = alix_for(
+        dir.path(),
+        &["workspace", "init", ws.to_str().unwrap(), "--title", "T"],
+    );
     assert!(out.status.success(), "stderr: {}", stderr(&out));
     let manifest = std::fs::read_to_string(ws.join("alix.toml")).unwrap();
     assert!(manifest.contains("title = \"T\""), "{manifest}");
@@ -1726,7 +1640,7 @@ fn workspace_deadline_shows_sets_and_clears() {
     )
     .unwrap();
 
-    let out = alix(&["workspace", "deadline", ws.to_str().unwrap()]);
+    let out = alix_for(&ws, &["workspace", "deadline", ws.to_str().unwrap()]);
     assert!(out.status.success(), "stderr: {}", stderr(&out));
     assert!(
         stdout(&out).contains("no deadline"),
@@ -1734,7 +1648,10 @@ fn workspace_deadline_shows_sets_and_clears() {
         stdout(&out)
     );
 
-    let out = alix(&["workspace", "deadline", ws.to_str().unwrap(), "2099-01-02"]);
+    let out = alix_for(
+        &ws,
+        &["workspace", "deadline", ws.to_str().unwrap(), "2099-01-02"],
+    );
     assert!(out.status.success(), "stderr: {}", stderr(&out));
     assert!(
         std::fs::read_to_string(ws.join("alix.local.toml"))
@@ -1742,13 +1659,16 @@ fn workspace_deadline_shows_sets_and_clears() {
             .contains("2099-01-02")
     );
 
-    let out = alix(&["workspace", "deadline", ws.to_str().unwrap()]);
+    let out = alix_for(&ws, &["workspace", "deadline", ws.to_str().unwrap()]);
     assert!(out.status.success(), "stderr: {}", stderr(&out));
     let show_output = stdout(&out);
     assert!(show_output.contains("2099-01-02"), "stdout: {show_output}");
     assert!(show_output.contains("days"), "stdout: {show_output}");
 
-    let out = alix(&["workspace", "deadline", ws.to_str().unwrap(), "clear"]);
+    let out = alix_for(
+        &ws,
+        &["workspace", "deadline", ws.to_str().unwrap(), "clear"],
+    );
     assert!(out.status.success(), "stderr: {}", stderr(&out));
     assert!(
         !std::fs::read_to_string(ws.join("alix.local.toml"))
@@ -1756,7 +1676,10 @@ fn workspace_deadline_shows_sets_and_clears() {
             .contains("deadline")
     );
 
-    let out = alix(&["workspace", "deadline", ws.to_str().unwrap(), "not-a-date"]);
+    let out = alix_for(
+        &ws,
+        &["workspace", "deadline", ws.to_str().unwrap(), "not-a-date"],
+    );
     assert!(!out.status.success(), "stderr: {}", stderr(&out));
 }
 
@@ -1771,10 +1694,10 @@ fn workspace_deadline_labels_today_and_past_day_boundaries_exactly() {
 
     for (date, expected) in [(yesterday, "(was due 1 day ago)"), (today, "(0 days left)")] {
         let date = date.format("%Y-%m-%d").to_string();
-        let set = alix(&["workspace", "deadline", ws.to_str().unwrap(), &date]);
+        let set = alix_for(&ws, &["workspace", "deadline", ws.to_str().unwrap(), &date]);
         assert!(set.status.success(), "{date}: {}", stderr(&set));
 
-        let show = alix(&["workspace", "deadline", ws.to_str().unwrap()]);
+        let show = alix_for(&ws, &["workspace", "deadline", ws.to_str().unwrap()]);
         assert!(show.status.success(), "{date}: {}", stderr(&show));
         assert!(
             stdout(&show).contains(expected),
@@ -1785,12 +1708,15 @@ fn workspace_deadline_labels_today_and_past_day_boundaries_exactly() {
 }
 
 #[test]
-fn workspace_deadline_rejects_non_workspace_non_decks_dir() {
+fn workspace_deadline_rejects_a_non_workspace_folder() {
     let dir = TempDir::new().unwrap();
     let empty_dir = dir.path().join("empty");
     std::fs::create_dir(&empty_dir).unwrap();
 
-    let out = alix(&["workspace", "deadline", empty_dir.to_str().unwrap()]);
+    let out = alix_for(
+        dir.path(),
+        &["workspace", "deadline", empty_dir.to_str().unwrap()],
+    );
     assert!(!out.status.success(), "stderr: {}", stderr(&out));
     let err = stderr(&out);
     assert!(
@@ -1810,7 +1736,10 @@ fn workspace_deadline_rejects_a_decks_folder_without_a_manifest() {
     std::fs::create_dir(&plain).unwrap();
     write(&plain, "cards.md", "## Q?\nA\n");
 
-    let out = alix(&["workspace", "deadline", plain.to_str().unwrap()]);
+    let out = alix_for(
+        dir.path(),
+        &["workspace", "deadline", plain.to_str().unwrap()],
+    );
     assert!(!out.status.success(), "stderr: {}", stderr(&out));
     let err = stderr(&out);
     assert!(err.contains("workspace init"), "stderr: {err}");
@@ -1829,7 +1758,7 @@ fn stats_on_a_folder_reports_every_deck_inside() {
         "beta.md",
         "---\nformat-version: 1\nid: deck-beta\n---\n## b?\nb\n<!-- id: card-b1 -->\n",
     );
-    let out = alix(&["stats", dir.path().to_str().unwrap()]);
+    let out = alix_for(dir.path(), &["stats", dir.path().to_str().unwrap()]);
     assert!(out.status.success(), "stderr: {}", stderr(&out));
     let text = stdout(&out);
     assert!(text.contains("alpha"), "stdout: {text}");
@@ -1859,9 +1788,12 @@ fn folder_progress_commands_reach_decks_inside_nested_workspaces() {
         store.save().unwrap();
     }
 
-    let stats = alix(&["stats", dir.path().to_str().unwrap()]);
-    let list = alix(&["list", dir.path().to_str().unwrap()]);
-    let reset = alix(&["reset", dir.path().to_str().unwrap(), "--yes"]);
+    let stats = alix_for(dir.path(), &["stats", dir.path().to_str().unwrap()]);
+    let list = alix_for(dir.path(), &["list", dir.path().to_str().unwrap()]);
+    let reset = alix_for(
+        dir.path(),
+        &["reset", dir.path().to_str().unwrap(), "--yes"],
+    );
     let loose_progress = deck_store(&loose).len();
     let nested_progress = deck_store(&nested).len();
     let mut failures = Vec::new();
@@ -1924,7 +1856,7 @@ fn reset_on_a_workspace_clears_every_member_in_its_own_store() {
     store.set_deck_passed("deck-decka", 0, &alix::store::ExamStamp::default());
     store.save().unwrap();
 
-    let out = alix(&["reset", ws.to_str().unwrap(), "--yes"]);
+    let out = alix_for(&ws, &["reset", ws.to_str().unwrap(), "--yes"]);
     assert!(out.status.success(), "stderr: {}", stderr(&out));
     assert!(
         stdout(&out).contains("Reset 2 card(s)."),
@@ -1987,10 +1919,13 @@ fn reset_exam_clears_exam_state_only_and_lists_never_examined_dependents() {
     store.set_deck_passed("deck-exa", 1, &alix::store::ExamStamp::default());
     store.save().unwrap();
 
-    let refused = alix(&["reset", &a, "--exam", "--card", "qa", "--yes"]);
+    let refused = alix_for(
+        dir.path(),
+        &["reset", &a, "--exam", "--card", "qa", "--yes"],
+    );
     assert!(!refused.status.success(), "--exam with --card is refused");
 
-    let out = alix(&["reset", &a, "--exam", "--yes"]);
+    let out = alix_for(dir.path(), &["reset", &a, "--exam", "--yes"]);
     assert!(out.status.success(), "stderr: {}", stderr(&out));
     assert!(
         stdout(&out).contains("These decks' exams will lock: Beta"),
@@ -2026,14 +1961,13 @@ fn reset_exam_all_reaches_decks_inside_configured_workspaces() {
         "---\nformat-version: 1\nid: deck-a\n---\n\
          ## q\na\n<!-- id: card-a -->\n",
     );
-    let config = decks_config(&root);
     let mut store = decks_store(&[&deck]);
     store.get_or_insert("card-a");
     record_topic_result(&mut store, "deck-a", "deck-a", true);
     store.set_deck_passed("deck-a", 1, &alix::store::ExamStamp::default());
     store.save().unwrap();
 
-    let out = alix(&["reset", "--exam", "--all", "--yes", "--config", &config]);
+    let out = alix_for(&root, &["reset", "--exam", "--all", "--yes"]);
 
     assert!(out.status.success(), "stderr: {}", stderr(&out));
     let reloaded = decks_store(&[&deck]);
@@ -2053,14 +1987,13 @@ fn reset_exam_all_reaches_decks_inside_plain_folders() {
         "---\nformat-version: 1\nid: deck-a\n---\n\
          ## q\na\n<!-- id: card-a -->\n",
     );
-    let config = decks_config(&root);
     let mut store = decks_store(&[&deck]);
     store.get_or_insert("card-a");
     record_topic_result(&mut store, "deck-a", "deck-a", true);
     store.set_deck_passed("deck-a", 1, &alix::store::ExamStamp::default());
     store.save().unwrap();
 
-    let out = alix(&["reset", "--exam", "--all", "--yes", "--config", &config]);
+    let out = alix_for(&root, &["reset", "--exam", "--all", "--yes"]);
 
     assert!(out.status.success(), "stderr: {}", stderr(&out));
     let reloaded = decks_store(&[&deck]);
@@ -2083,14 +2016,13 @@ fn reset_exam_all_does_not_follow_directory_symlinks_outside_configured_root() {
          ## q\na\n<!-- id: card-a -->\n",
     );
     std::os::unix::fs::symlink(&outside, root.join("linked-outside")).unwrap();
-    let config = decks_config(&root);
     let mut store = decks_store(&[&deck]);
     store.get_or_insert("card-a");
     record_topic_result(&mut store, "deck-a", "deck-a", true);
     store.set_deck_passed("deck-a", 1, &alix::store::ExamStamp::default());
     store.save().unwrap();
 
-    let out = alix(&["reset", "--exam", "--all", "--yes", "--config", &config]);
+    let out = alix_for(&root, &["reset", "--exam", "--all", "--yes"]);
 
     assert!(out.status.success(), "stderr: {}", stderr(&out));
     let reloaded = decks_store(&[&deck]);
@@ -2106,19 +2038,13 @@ fn reset_exam_all_does_not_follow_directory_symlinks_outside_configured_root() {
 
 #[test]
 fn a_target_reset_ignores_an_unreadable_default_store() {
-    // The configured decks dir's store is NOT the target's store: a garbage
+    // The profile root's store is NOT the target's store: a garbage
     // progress document there must not gate resetting a workspace that
     // carries its own store.
     let dir = TempDir::new().unwrap();
     let global = dir.path().join("global");
     std::fs::create_dir_all(global.join(".alix/progress")).unwrap();
     std::fs::write(global.join(".alix/progress/deck-junk.json"), "{ not json").unwrap();
-    let config = write(
-        dir.path(),
-        "config.toml",
-        &format!("decks_dir = {:?}\n", dir.path()),
-    );
-
     let ws = dir.path().join("ws");
     let members = ws.join("decks");
     std::fs::create_dir_all(&members).unwrap();
@@ -2133,7 +2059,7 @@ fn a_target_reset_ignores_an_unreadable_default_store() {
     store.get_or_insert(&cards[0].id().unwrap());
     store.save().unwrap();
 
-    let out = alix(&["reset", ws.to_str().unwrap(), "--yes", "--config", &config]);
+    let out = alix_for(dir.path(), &["reset", ws.to_str().unwrap(), "--yes"]);
     assert!(
         out.status.success(),
         "an unrelated store's health must not gate a workspace reset; stderr: {}",
@@ -2172,7 +2098,7 @@ fn a_corrupt_progress_document_cannot_block_its_own_reset() {
     let garbage = ws.join(".alix/progress/deck-deckb.json");
     std::fs::write(&garbage, "{ not json").unwrap();
 
-    let out = alix(&["reset", ws.to_str().unwrap(), "--yes"]);
+    let out = alix_for(dir.path(), &["reset", ws.to_str().unwrap(), "--yes"]);
     assert!(
         out.status.success(),
         "a member's unreadable progress must not block the workspace reset; stderr: {}",
@@ -2211,7 +2137,7 @@ fn a_corrupt_sibling_outside_the_target_is_never_parsed_or_touched() {
     let sibling = ws.join(".alix/progress/deck-unrelated.json");
     std::fs::write(&sibling, "{ not json").unwrap();
 
-    let out = alix(&["reset", &a, "--yes"]);
+    let out = alix_for(dir.path(), &["reset", &a, "--yes"]);
     assert!(
         out.status.success(),
         "a sibling outside the target must never gate the reset; stderr: {}",
@@ -2401,11 +2327,7 @@ fn unrelated_damage_never_changes_a_targeted_commands_outcome() {
         let global = dir.path().join("global");
         std::fs::create_dir_all(global.join(".alix/progress")).unwrap();
         std::fs::write(global.join(".alix/progress/deck-junk.json"), "{ not json").unwrap();
-        std::fs::write(
-            test_config_dir(&home).join("config.toml"),
-            format!("decks_dir = {:?}\n", dir.path()),
-        )
-        .unwrap();
+        add_profile(&home, "main", dir.path());
         let ws = dir.path().join("ws");
         let members = ws.join("decks");
         std::fs::create_dir_all(&members).unwrap();
@@ -2460,7 +2382,7 @@ fn unrelated_damage_never_changes_a_targeted_commands_outcome() {
 fn stats_reports_a_fresh_deck_against_an_empty_store() {
     let dir = TempDir::new().unwrap();
     let deck = write(dir.path(), "math.md", VALID_DECK);
-    let out = alix(&["stats", &deck]);
+    let out = alix_for(dir.path(), &["stats", &deck]);
     assert!(out.status.success(), "stderr: {}", stderr(&out));
     assert!(
         stdout(&out).contains("not started"),
@@ -2525,7 +2447,7 @@ fn stats_aggregates_authored_and_personal_due_windows_and_review_totals() {
     }
     store.save().unwrap();
 
-    let out = alix(&["stats", &deck]);
+    let out = alix_for(dir.path(), &["stats", &deck]);
     assert!(out.status.success(), "stderr: {}", stderr(&out));
     let result = stdout(&out);
     for exact in [
@@ -2566,7 +2488,7 @@ fn stats_never_counts_an_introduced_or_walked_but_ungraded_card_as_due() {
     }
     store.save().unwrap();
 
-    let out = alix(&["stats", &deck]);
+    let out = alix_for(dir.path(), &["stats", &deck]);
     assert!(out.status.success(), "stderr: {}", stderr(&out));
     let result = stdout(&out);
     for exact in [
@@ -2616,7 +2538,7 @@ fn stats_says_passed_for_a_pass_and_reserves_mastered_for_full_marks() {
         }
         store.save().unwrap();
 
-        let out = alix(&["stats", &deck]);
+        let out = alix_for(dir.path(), &["stats", &deck]);
         assert!(out.status.success(), "{label}: stderr: {}", stderr(&out));
         assert!(
             stdout(&out).contains(expected),
@@ -2630,6 +2552,7 @@ fn stats_says_passed_for_a_pass_and_reserves_mastered_for_full_marks() {
 fn stats_says_material_changed_after_a_source_update() {
     let root = source_workspace();
     let home = TempDir::new().unwrap();
+    add_profile(home.path(), "main", root.path());
     let run = |args: &[&str]| alix_in(root.path(), home.path(), args);
     let deck_path = root.path().join("decks").join("d.md");
     let deck_arg = deck_path.to_str().unwrap().to_string();
@@ -2695,7 +2618,7 @@ fn stats_says_sources_changed_once_the_material_a_pass_was_earned_on_changes() {
     store.set_deck_passed("deck-mathdeck", now, &stamp);
     store.save().unwrap();
 
-    let out = alix(&["stats", &deck]);
+    let out = alix_for(dir.path(), &["stats", &deck]);
     assert!(out.status.success(), "control: stderr: {}", stderr(&out));
     assert!(
         stdout(&out).contains("  state:   passed ✓"),
@@ -2707,7 +2630,7 @@ fn stats_says_sources_changed_once_the_material_a_pass_was_earned_on_changes() {
     text.push_str("\n## a card added later\nanswer\n<!-- id: card-added1 -->\n");
     std::fs::write(&deck, text).unwrap();
 
-    let out = alix(&["stats", &deck]);
+    let out = alix_for(dir.path(), &["stats", &deck]);
     assert!(out.status.success(), "changed: stderr: {}", stderr(&out));
     assert!(
         stdout(&out).contains("  state:   passed (sources changed)"),
@@ -2723,8 +2646,7 @@ fn reset_all_clears_a_seeded_store() {
     let mut store = deck_store(&deck);
     store.get_or_insert("card-math1");
     store.save().unwrap();
-    let config = decks_config(dir.path());
-    let out = alix(&["reset", "--all", "--yes", "--config", &config]);
+    let out = alix_for(dir.path(), &["reset", "--all", "--yes"]);
     assert!(out.status.success(), "stderr: {}", stderr(&out));
     assert!(
         stdout(&out).contains("Reset 1 card(s)."),
@@ -2976,8 +2898,7 @@ fn reset_all_clears_a_personal_only_store() {
     store.get_or_insert(&id);
     store.save().unwrap();
 
-    let config = decks_config(dir.path());
-    let out = alix(&["reset", "--all", "--yes", "--config", &config]);
+    let out = alix_for(dir.path(), &["reset", "--all", "--yes"]);
     assert!(out.status.success(), "stderr: {}", stderr(&out));
     assert!(
         !stdout(&out).contains("No stored progress"),
@@ -3027,7 +2948,7 @@ fn orphans_are_never_auto_pruned_and_reset_orphans_clears_them() {
 
     // A normal full-deck reset clears the live card but leaves the orphans,
     // proof they are never auto-pruned.
-    let out = alix(&["reset", &deck, "--yes"]);
+    let out = alix_for(dir.path(), &["reset", &deck, "--yes"]);
     assert!(out.status.success(), "stderr: {}", stderr(&out));
     let after = std::fs::read_to_string(store.path()).unwrap();
     assert!(
@@ -3046,7 +2967,10 @@ fn orphans_are_never_auto_pruned_and_reset_orphans_clears_them() {
     );
 
     // `reset --orphans` over the folder clears exactly the orphaned keys.
-    let out = alix(&["reset", "--orphans", dir.path().to_str().unwrap(), "--yes"]);
+    let out = alix_for(
+        dir.path(),
+        &["reset", "--orphans", dir.path().to_str().unwrap(), "--yes"],
+    );
     assert!(out.status.success(), "stderr: {}", stderr(&out));
     assert!(
         stdout(&out).contains("Reset 2 orphaned key(s)."),
@@ -3081,7 +3005,10 @@ fn a_dormant_template_base_id_survives_reset_orphans() {
     store.get_or_insert("card-parent1"); // history from before the blank existed
     store.save().unwrap();
 
-    let out = alix(&["reset", "--orphans", dir.path().to_str().unwrap(), "--yes"]);
+    let out = alix_for(
+        dir.path(),
+        &["reset", "--orphans", dir.path().to_str().unwrap(), "--yes"],
+    );
     assert!(out.status.success(), "stderr: {}", stderr(&out));
     assert!(
         stdout(&out).contains("No orphaned progress to reset."),
@@ -3108,7 +3035,10 @@ fn ignored_cards_keep_every_preexisting_family_history_key_out_of_the_orphan_swe
     store.get_or_insert("card-template1");
     store.save().unwrap();
 
-    let out = alix(&["reset", "--orphans", dir.path().to_str().unwrap(), "--yes"]);
+    let out = alix_for(
+        dir.path(),
+        &["reset", "--orphans", dir.path().to_str().unwrap(), "--yes"],
+    );
 
     assert!(out.status.success(), "stderr: {}", stderr(&out));
     let after = std::fs::read_to_string(store.path()).unwrap();
@@ -3132,7 +3062,10 @@ fn a_full_deck_reset_clears_dormant_template_base_history() {
     store.get_or_insert("card-parent1");
     store.save().unwrap();
 
-    let out = alix(&["reset", dir.path().to_str().unwrap(), "--yes"]);
+    let out = alix_for(
+        dir.path(),
+        &["reset", dir.path().to_str().unwrap(), "--yes"],
+    );
 
     assert!(out.status.success(), "stderr: {}", stderr(&out));
     let after = std::fs::read_to_string(store.path()).unwrap();
@@ -3212,7 +3145,10 @@ fn a_personal_templates_dormant_base_id_survives_reset_orphans() {
     store.get_or_insert("card-personalbase");
     store.save().unwrap();
 
-    let out = alix(&["reset", "--orphans", dir.path().to_str().unwrap(), "--yes"]);
+    let out = alix_for(
+        dir.path(),
+        &["reset", "--orphans", dir.path().to_str().unwrap(), "--yes"],
+    );
 
     assert!(out.status.success(), "stderr: {}", stderr(&out));
     assert!(
@@ -3258,7 +3194,7 @@ fn reset_orphans_clears_an_orphaned_document_whatever_the_live_deck_count() {
         ghost.save().unwrap();
 
         let reset = &["reset", "--orphans", dir.path().to_str().unwrap(), "--yes"];
-        let out = alix(reset);
+        let out = alix_for(dir.path(), reset);
 
         assert!(
             out.status.success(),
@@ -3284,7 +3220,7 @@ fn reset_orphans_clears_an_orphaned_document_whatever_the_live_deck_count() {
             );
         }
 
-        let out = alix(reset);
+        let out = alix_for(dir.path(), reset);
         assert!(
             stdout(&out).contains("No orphaned progress to reset."),
             "{live_decks} live deck(s): a swept target still reported orphans: {}",
@@ -3329,7 +3265,10 @@ fn reset_orphans_refuses_while_any_deck_like_file_in_the_target_cannot_be_read()
             std::fs::read_to_string(&ghost_path).unwrap(),
         );
 
-        let out = alix(&["reset", "--orphans", dir.path().to_str().unwrap(), "--yes"]);
+        let out = alix_for(
+            dir.path(),
+            &["reset", "--orphans", dir.path().to_str().unwrap(), "--yes"],
+        );
 
         assert!(
             !out.status.success(),
@@ -3370,7 +3309,10 @@ fn reset_orphans_spares_the_cards_of_a_deck_that_lost_its_frontmatter_id() {
         "## What is 2 + 2?\n4\n<!-- id: card-math1 -->\n",
     );
 
-    let out = alix(&["reset", "--orphans", dir.path().to_str().unwrap(), "--yes"]);
+    let out = alix_for(
+        dir.path(),
+        &["reset", "--orphans", dir.path().to_str().unwrap(), "--yes"],
+    );
 
     assert!(out.status.success(), "stderr: {}", stderr(&out));
     assert!(
@@ -3403,7 +3345,7 @@ fn reset_orphans_on_a_deck_file_spares_a_neighbours_live_progress() {
     neighbour_store.get_or_insert("card-other1");
     neighbour_store.save().unwrap();
 
-    let out = alix(&["reset", "--orphans", &target, "--yes"]);
+    let out = alix_for(dir.path(), &["reset", "--orphans", &target, "--yes"]);
 
     assert!(out.status.success(), "stderr: {}", stderr(&out));
     assert!(
@@ -3434,7 +3376,10 @@ fn reset_orphans_names_a_target_that_is_neither_a_deck_file_nor_a_folder() {
         ("a path that does not exist", dir.path().join("missing.md")),
         ("a symlink to a deleted deck", dangling),
     ] {
-        let out = alix(&["reset", "--orphans", target.to_str().unwrap(), "--yes"]);
+        let out = alix_for(
+            dir.path(),
+            &["reset", "--orphans", target.to_str().unwrap(), "--yes"],
+        );
 
         assert!(
             !out.status.success(),
@@ -3468,7 +3413,7 @@ fn deck_reset_drops_that_decks_personal_schedules() {
     other_store.get_or_insert(&other_id);
     other_store.save().unwrap();
 
-    let out = alix(&["reset", &deck, "--yes"]);
+    let out = alix_for(dir.path(), &["reset", &deck, "--yes"]);
     assert!(out.status.success(), "stderr: {}", stderr(&out));
 
     let reloaded = deck_store(&deck);
@@ -3502,7 +3447,7 @@ fn deck_reset_without_yes_leaves_store_unchanged() {
     let before = std::fs::read_to_string(store.path()).unwrap();
 
     // No `--yes` and no TTY in the test subprocess: the command must error.
-    let out = alix(&["reset", &deck]);
+    let out = alix_for(dir.path(), &["reset", &deck]);
     assert!(
         !out.status.success(),
         "a no-TTY reset without --yes should error"
@@ -3534,7 +3479,7 @@ fn deck_reset_clears_a_mastery_only_store() {
     );
     store.save().unwrap();
 
-    let out = alix(&["reset", &deck, "--yes"]);
+    let out = alix_for(dir.path(), &["reset", &deck, "--yes"]);
     assert!(out.status.success(), "stderr: {}", stderr(&out));
     assert!(
         stdout(&out).contains("Reset 0 card(s)."),
@@ -3555,7 +3500,7 @@ fn targeted_reset_without_confirmation_names_the_card_and_preserves_it() {
     store.get_or_insert("card-math1");
     store.save().unwrap();
 
-    let out = alix(&["reset", &deck, "--card", "2 + 2"]);
+    let out = alix_for(dir.path(), &["reset", &deck, "--card", "2 + 2"]);
     assert!(!out.status.success(), "stdout: {}", stdout(&out));
     assert!(
         stderr(&out).contains("Reset progress for What is 2 + 2?"),
@@ -3580,7 +3525,7 @@ fn a_confirmed_personal_only_deck_reset_clears_the_schedule() {
     store.get_or_insert(&personal_id);
     store.save().unwrap();
 
-    let out = alix(&["reset", &deck, "--yes"]);
+    let out = alix_for(dir.path(), &["reset", &deck, "--yes"]);
     assert!(out.status.success(), "stderr: {}", stderr(&out));
 
     let reloaded = deck_store(&deck);
@@ -3717,14 +3662,12 @@ fn augment_target_format_caches_a_reshape() {
         dir.path(),
         r#"{"0": {"back": ["A", "B", "C"], "mode": "line"}}"#,
     );
-    let config = write(
+    let settings = format!("[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n");
+    let out = alix_for_with_settings(
         dir.path(),
-        "config.toml",
-        &format!("[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n"),
+        &settings,
+        &["deck", "augment", &deck, "--target", "format"],
     );
-    let out = alix(&[
-        "deck", "augment", &deck, "--target", "format", "--config", &config,
-    ]);
     assert!(out.status.success(), "stderr: {}", stderr(&out));
 
     // The reshape is cached in the state root, not written back into the deck.
@@ -3761,14 +3704,12 @@ fn augment_target_format_also_covers_a_decks_personal_card() {
     // The deck's one plain card is warmed at index 0; the deck's one personal
     // card follows it at index 1.
     let cli = fake_claude(dir.path(), r#"{"1": {"back": ["X", "Y"], "mode": "line"}}"#);
-    let config = write(
+    let settings = format!("[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n");
+    let out = alix_for_with_settings(
         dir.path(),
-        "config.toml",
-        &format!("[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n"),
+        &settings,
+        &["deck", "augment", &deck, "--target", "format"],
     );
-    let out = alix(&[
-        "deck", "augment", &deck, "--target", "format", "--config", &config,
-    ]);
     assert!(out.status.success(), "stderr: {}", stderr(&out));
 
     let cached = augmentation_text(&deck);
@@ -3805,14 +3746,12 @@ fn augment_target_format_skips_a_personal_card_colliding_with_a_real_deck_card()
         dir.path(),
         r#"{"0": {"back": ["A", "B", "C"], "mode": "line"}}"#,
     );
-    let config = write(
+    let settings = format!("[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n");
+    let out = alix_for_with_settings(
         dir.path(),
-        "config.toml",
-        &format!("[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n"),
+        &settings,
+        &["deck", "augment", &deck, "--target", "format"],
     );
-    let out = alix(&[
-        "deck", "augment", &deck, "--target", "format", "--config", &config,
-    ]);
     assert!(out.status.success(), "stderr: {}", stderr(&out));
     assert!(
         stdout(&out).contains("augmented 1 of 1 cards"),
@@ -3826,19 +3765,11 @@ fn missing_backend_reports_install_hint() {
     // Pointing `[ask] command` at a nonexistent binary yields the install hint,
     // not a raw OS error. Uses `deck generate` (no TTY needed) to reach the runner.
     let dir = TempDir::new().unwrap();
-    let config = write(
+    let out = alix_for_with_settings(
         dir.path(),
-        "config.toml",
         "[ask]\ncommand = \"/nonexistent/claude-xyz\"\ntimeout_secs = 5\n",
+        &["deck", "generate", "https://example.org/page", "--print"],
     );
-    let out = alix(&[
-        "deck",
-        "generate",
-        "https://example.org/page",
-        "--config",
-        &config,
-        "--print",
-    ]);
     let err = stderr(&out);
     assert!(!out.status.success(), "a missing backend must fail: {err}");
     assert!(
@@ -3862,14 +3793,13 @@ fn oversized_local_source_without_yes_bails_with_guidance() {
     let dir = TempDir::new().unwrap();
     // Write enough bytes to exceed the 5 MB default threshold.
     make_large_tree(dir.path(), 10, 600_000); // 6 MB total
-    let config = write(
+    let src = dir.path().to_str().unwrap();
+    let out = alix_for_with_settings(
         dir.path(),
-        "config.toml",
         // A nonexistent backend: we never reach the model, but we need the guard to fire.
         "[ask]\ncommand = \"/nonexistent/claude-xyz\"\ntimeout_secs = 5\n",
+        &["deck", "generate", src, "--print"],
     );
-    let src = dir.path().to_str().unwrap();
-    let out = alix(&["deck", "generate", src, "--config", &config, "--print"]);
     let err = stderr(&out);
     assert!(!out.status.success(), "should fail without --yes: {err}");
     // The error must name the guard condition and point at the fix.
@@ -3887,15 +3817,12 @@ fn oversized_local_source_with_yes_proceeds_past_the_guard() {
     // past the size check).
     let dir = TempDir::new().unwrap();
     make_large_tree(dir.path(), 10, 600_000); // 6 MB total
-    let config = write(
-        dir.path(),
-        "config.toml",
-        "[ask]\ncommand = \"/nonexistent/claude-xyz\"\ntimeout_secs = 5\n",
-    );
     let src = dir.path().to_str().unwrap();
-    let out = alix(&[
-        "deck", "generate", src, "--yes", "--config", &config, "--print",
-    ]);
+    let out = alix_for_with_settings(
+        dir.path(),
+        "[ask]\ncommand = \"/nonexistent/claude-xyz\"\ntimeout_secs = 5\n",
+        &["deck", "generate", src, "--yes", "--print"],
+    );
     let err = stderr(&out);
     // The error must NOT be the guard refusal — it should be the missing-binary
     // hint (or something from the model runner).
@@ -3915,19 +3842,16 @@ fn undersized_local_source_proceeds_without_yes() {
     // A source tree under the threshold passes the guard silently without --yes.
     let dir = TempDir::new().unwrap();
     write(dir.path(), "small.txt", "hello world\n");
-    let config = write(
+    let out = alix_for_with_settings(
         dir.path(),
-        "config.toml",
         "[ask]\ncommand = \"/nonexistent/claude-xyz\"\ntimeout_secs = 5\n",
+        &[
+            "workspace",
+            "generate",
+            dir.path().to_str().unwrap(),
+            "--yes",
+        ],
     );
-    let out = alix(&[
-        "workspace",
-        "generate",
-        dir.path().to_str().unwrap(),
-        "--config",
-        &config,
-        "--yes",
-    ]);
     let err = stderr(&out);
     // Must not hit the guard — passes through to the backend.
     assert!(
@@ -3951,20 +3875,17 @@ fn a_populated_workspace_does_not_block_the_build() {
     let ws = dir.path().join("ws");
     std::fs::create_dir_all(&ws).unwrap();
     write(&ws, "existing.md", "## q\na\n");
-    let config = write(
+    let out = alix_for_with_settings(
         dir.path(),
-        "config.toml",
         "[ask]\ncommand = \"/nonexistent/claude-xyz\"\ntimeout_secs = 5\n",
+        &[
+            "workspace",
+            "generate",
+            src.to_str().unwrap(),
+            "--into",
+            ws.to_str().unwrap(),
+        ],
     );
-    let out = alix(&[
-        "workspace",
-        "generate",
-        src.to_str().unwrap(),
-        "--into",
-        ws.to_str().unwrap(),
-        "--config",
-        &config,
-    ]);
     let err = stderr(&out);
     assert!(
         !err.contains("already has files"),
@@ -3990,22 +3911,19 @@ fn a_leftover_staging_dir_blocks_a_headless_rebuild_until_confirmed() {
     let staging = dir.path().join(".ws.building");
     std::fs::create_dir_all(&staging).unwrap();
     write(&staging, "orphan.md", "## q\na\n");
-    let config = write(
-        dir.path(),
-        "config.toml",
-        "[ask]\ncommand = \"/nonexistent/claude-xyz\"\ntimeout_secs = 5\n",
-    );
-
     // Without --yes: headless (no TTY) — confirm bails before any exploration.
-    let out = alix(&[
-        "workspace",
-        "generate",
-        src.to_str().unwrap(),
-        "--into",
-        ws.to_str().unwrap(),
-        "--config",
-        &config,
-    ]);
+    let settings = "[ask]\ncommand = \"/nonexistent/claude-xyz\"\ntimeout_secs = 5\n";
+    let out = alix_for_with_settings(
+        dir.path(),
+        settings,
+        &[
+            "workspace",
+            "generate",
+            src.to_str().unwrap(),
+            "--into",
+            ws.to_str().unwrap(),
+        ],
+    );
     assert!(!out.status.success(), "should fail without confirmation");
     let err = stderr(&out);
     assert!(
@@ -4024,16 +3942,18 @@ fn a_leftover_staging_dir_blocks_a_headless_rebuild_until_confirmed() {
 
     // With --yes: the staging confirm is skipped, so the run reaches the
     // (fake) backend failure.
-    let out = alix(&[
-        "workspace",
-        "generate",
-        src.to_str().unwrap(),
-        "--into",
-        ws.to_str().unwrap(),
-        "--config",
-        &config,
-        "--yes",
-    ]);
+    let out = alix_for_with_settings(
+        dir.path(),
+        settings,
+        &[
+            "workspace",
+            "generate",
+            src.to_str().unwrap(),
+            "--into",
+            ws.to_str().unwrap(),
+            "--yes",
+        ],
+    );
     let err = stderr(&out);
     assert!(
         err.contains("is it installed") || err.contains("nonexistent"),
@@ -4066,12 +3986,11 @@ fn doctor_backends_reports_a_missing_backend() {
     // Pointing `[ask] command` at a nonexistent binary → the health probe
     // reports a not-installed message and the command exits with failure.
     let dir = TempDir::new().unwrap();
-    let config = write(
+    let out = alix_for_with_settings(
         dir.path(),
-        "config.toml",
         "[ask]\ncommand = \"/nonexistent/no-such-cli\"\ntimeout_secs = 5\n",
+        &["doctor", "--backends"],
     );
-    let out = alix(&["doctor", "--backends", "--config", &config]);
     assert!(
         !out.status.success(),
         "a missing backend must exit with failure"
@@ -4088,12 +4007,8 @@ fn doctor_backends_reports_a_working_backend() {
     // A fake CLI that drains stdin and prints a reply → the probe reports ✓.
     let dir = TempDir::new().unwrap();
     let cli = fake_claude(dir.path(), "OK");
-    let config = write(
-        dir.path(),
-        "config.toml",
-        &format!("[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n"),
-    );
-    let out = alix(&["doctor", "--backends", "--config", &config]);
+    let settings = format!("[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n");
+    let out = alix_for_with_settings(dir.path(), &settings, &["doctor", "--backends"]);
     assert!(out.status.success(), "stderr: {}", stderr(&out));
     let combined = format!("{}{}", stdout(&out), stderr(&out));
     assert!(
@@ -4107,8 +4022,11 @@ fn doctor_all_backends_probes_each() {
     // `--all` probes all four backends and prints a line per backend.  All
     // will fail (none are installed in CI), but there must be output for each.
     let dir = TempDir::new().unwrap();
-    let config = write(dir.path(), "config.toml", "[ask]\ntimeout_secs = 5\n");
-    let out = alix(&["doctor", "--all-backends", "--config", &config]);
+    let out = alix_for_with_settings(
+        dir.path(),
+        "[ask]\ntimeout_secs = 5\n",
+        &["doctor", "--all-backends"],
+    );
     // --all always exits with the overall status but must produce output for
     // each of the four backends.
     let combined = format!("{}{}", stdout(&out), stderr(&out));
@@ -4134,7 +4052,7 @@ fn list_shows_a_blank_cards_masked_question_on_one_line() {
     let dir = TempDir::new().unwrap();
     let deck_text = "---\nformat-version: 1\nid: deck-cardsdeck\n---\n## anatomy\nthe lunate sits beside the hamate\n<!-- blank: span hidden=\"lunate\" b:a1b2c3 -->\n<!-- blank: span hidden=\"hamate\" b:d4e5f6 -->\n<!-- id: card-q1 -->\n";
     let deck = write(dir.path(), "cards.md", deck_text);
-    let out = alix(&["list", &deck]);
+    let out = alix_for(dir.path(), &["list", &deck]);
     assert!(out.status.success(), "stderr: {}", stderr(&out));
     let result = stdout(&out);
     assert!(
@@ -4172,7 +4090,7 @@ fn list_shows_three_per_depth_cells_shallow_to_deep() {
         "cards.md",
         &format!("{card1},{card2}"),
     );
-    let out = alix(&["list", &deck]);
+    let out = alix_for(dir.path(), &["list", &deck]);
     assert!(out.status.success(), "stderr: {}", stderr(&out));
     let result = stdout(&out);
     // Cell order is recognize|recall|reconstruct, shallow to deep, each cell
@@ -4200,7 +4118,7 @@ fn stats_shows_per_depth_due_counts() {
     let card = both_depths_due_card(&card_id);
     let state_root = dir.path().to_path_buf();
     write_progress_document(&state_root, "deck-statsdeck", "stats.md", &card);
-    let out = alix(&["stats", &deck]);
+    let out = alix_for(dir.path(), &["stats", &deck]);
     assert!(out.status.success(), "stderr: {}", stderr(&out));
     let result = stdout(&out);
     assert!(
@@ -4223,7 +4141,7 @@ fn stats_shows_per_depth_due_counts() {
 fn a_nonexistent_target_errors_neither_deck_nor_folder() {
     let dir = TempDir::new().unwrap();
     let ghost = dir.path().join("ghost");
-    let out = alix(&["stats", ghost.to_str().unwrap()]);
+    let out = alix_for(dir.path(), &["stats", ghost.to_str().unwrap()]);
     assert!(!out.status.success());
     assert!(
         stderr(&out).contains("neither a deck file nor a folder"),
@@ -4237,7 +4155,7 @@ fn an_empty_folder_target_errors_no_decks() {
     let dir = TempDir::new().unwrap();
     let empty = dir.path().join("empty");
     std::fs::create_dir(&empty).unwrap();
-    let out = alix(&["stats", empty.to_str().unwrap()]);
+    let out = alix_for(dir.path(), &["stats", empty.to_str().unwrap()]);
     assert!(!out.status.success());
     assert!(
         stderr(&out).contains("no decks in"),
@@ -4251,13 +4169,16 @@ fn importing_into_a_nonexistent_workspace_errors() {
     let dir = TempDir::new().unwrap();
     let tsv = write(dir.path(), "cards.tsv", "Q1\tA1\n");
     let ghost_ws = dir.path().join("ghost-ws");
-    let out = alix(&[
-        "deck",
-        "import",
-        &tsv,
-        "--workspace",
-        ghost_ws.to_str().unwrap(),
-    ]);
+    let out = alix_for(
+        dir.path(),
+        &[
+            "deck",
+            "import",
+            &tsv,
+            "--workspace",
+            ghost_ws.to_str().unwrap(),
+        ],
+    );
     assert!(!out.status.success());
     assert!(
         stderr(&out).contains("no folder at"),
@@ -4270,7 +4191,8 @@ fn importing_into_a_nonexistent_workspace_errors() {
 
 #[test]
 fn config_bare_shows_key_bindings_and_ask_settings() {
-    let out = alix(&["config"]);
+    let dir = TempDir::new().unwrap();
+    let out = alix_for(dir.path(), &["config"]);
     assert!(out.status.success(), "stderr: {}", stderr(&out));
     let text = stdout(&out);
     assert!(text.contains("key bindings:"), "{text}");
@@ -4303,12 +4225,7 @@ fn bug_report_collects_the_log_of_the_instance_the_user_actually_ran() {
     let decks = home.path().join("decks");
     let reports = home.path().join("reports");
     std::fs::create_dir_all(&decks).unwrap();
-    std::fs::create_dir_all(test_config_dir(home.path())).unwrap();
-    std::fs::write(
-        test_config_dir(home.path()).join("config.toml"),
-        format!("decks_dir = {:?}\n", decks),
-    )
-    .unwrap();
+    add_profile(home.path(), "main", &decks);
     let state = test_state_dir(home.path());
     std::fs::create_dir_all(&state).unwrap();
     std::fs::write(
@@ -4350,12 +4267,7 @@ fn bug_report_archive_names_the_version_it_came_from() {
     let decks = home.path().join("decks");
     let reports = home.path().join("reports");
     std::fs::create_dir_all(&decks).unwrap();
-    std::fs::create_dir_all(test_config_dir(home.path())).unwrap();
-    std::fs::write(
-        test_config_dir(home.path()).join("config.toml"),
-        format!("decks_dir = {:?}\n", decks),
-    )
-    .unwrap();
+    add_profile(home.path(), "main", &decks);
 
     let output = alix_env(
         &["bug-report", "--out", reports.to_str().unwrap()],
@@ -4381,12 +4293,7 @@ fn bug_report_include_deck_adds_exactly_the_requested_deck_verbatim() {
     let decks = home.path().join("decks");
     let reports = home.path().join("reports");
     std::fs::create_dir_all(&decks).unwrap();
-    std::fs::create_dir_all(test_config_dir(home.path())).unwrap();
-    std::fs::write(
-        test_config_dir(home.path()).join("config.toml"),
-        format!("decks_dir = {:?}\n", decks),
-    )
-    .unwrap();
+    add_profile(home.path(), "main", &decks);
     let requested = decks.join("requested-private-name.md");
     let requested_bytes = b"---\nformat-version: 1\nid: deck-requested123\n---\n## requested-front\nrequested-back\n> [!NOTE]\n> requested-authored-note\n<!-- id: card-requested123 -->\n";
     std::fs::write(&requested, requested_bytes).unwrap();
@@ -4462,12 +4369,7 @@ fn bug_report_include_deck_can_never_attach_a_personal_sidecar() {
     let decks = home.path().join("decks");
     let reports = home.path().join("reports");
     std::fs::create_dir_all(&decks).unwrap();
-    std::fs::create_dir_all(test_config_dir(home.path())).unwrap();
-    std::fs::write(
-        test_config_dir(home.path()).join("config.toml"),
-        format!("decks_dir = {:?}\n", decks),
-    )
-    .unwrap();
+    add_profile(home.path(), "main", &decks);
     let sidecar = decks.join("private.local.md");
     std::fs::write(&sidecar, "personal-sidecar-sentinel").unwrap();
 
@@ -4505,14 +4407,13 @@ fn bug_report_writes_a_local_archive_from_the_configured_decks() {
     )
     .unwrap();
     let config_path = test_config_dir(home.path()).join("config.toml");
-    std::fs::write(
-        &config_path,
-        format!(
-            "decks_dir = {:?}\n[serve]\ntoken = \"live-token-123456\"\n",
-            decks
-        ),
-    )
-    .unwrap();
+    install_profile_fixture(
+        home.path(),
+        "main",
+        &decks,
+        "[serve]\ntoken = \"live-token-123456\"\n",
+    );
+    std::fs::write(&config_path, "# shared settings\n").unwrap();
 
     let output = alix_env(
         &["bug-report", "--out", reports.to_str().unwrap()],
@@ -4576,7 +4477,8 @@ fn bug_report_writes_a_local_archive_from_the_configured_decks() {
 
 #[test]
 fn doctor_bare_reports_config_store_and_decks_sections() {
-    let out = alix(&["doctor"]);
+    let dir = TempDir::new().unwrap();
+    let out = alix_for(dir.path(), &["doctor"]);
     assert!(out.status.success(), "stderr: {}", stderr(&out));
     let text = format!("{}{}", stdout(&out), stderr(&out));
     assert!(text.contains("config"), "{text}");
@@ -4594,6 +4496,8 @@ fn doctor_bare_reports_config_store_and_decks_sections() {
 #[test]
 fn every_optional_external_tool_warns_with_its_remedy_when_absent() {
     let home = tempfile::tempdir().unwrap();
+    let decks = tempfile::tempdir().unwrap();
+    add_profile(home.path(), "main", decks.path());
     // An empty PATH makes every external dependency deterministically absent
     // without touching this process's environment.
     let out = alix_env(&["doctor"], home.path(), &[("PATH", "")]);
@@ -4625,26 +4529,20 @@ fn every_optional_external_tool_warns_with_its_remedy_when_absent() {
 #[test]
 fn bare_and_rooted_doctor_share_the_in_folder_store() {
     let decks = tempfile::tempdir().unwrap();
+    let home = tempfile::tempdir().unwrap();
     std::fs::write(decks.path().join("q.md"), VALID_DECK).unwrap();
-
-    // A config pointing decks_dir at our temp folder.
-    let cfg = decks.path().join("config.toml");
-    std::fs::write(
-        &cfg,
-        format!("decks_dir = \"{}\"\n", decks.path().display()),
-    )
-    .unwrap();
-    let cfg = cfg.to_str().unwrap();
+    add_profile(home.path(), "main", decks.path());
     let dir = decks.path().to_str().unwrap();
     let in_folder = decks.path().display().to_string();
 
-    // No DIR: the "configured setup" branch uses the in-folder store.
-    let bare = String::from_utf8_lossy(&alix(&["doctor", "--config", cfg]).stdout).into_owned();
+    // No DIR: the selected profile branch uses the in-folder store.
+    let bare =
+        String::from_utf8_lossy(&alix_env(&["doctor"], home.path(), &[]).stdout).into_owned();
     assert!(bare.contains(&in_folder), "bare doctor store, got:\n{bare}");
 
     // Explicit root resolves to the SAME store (no divergence between the two).
     let rooted =
-        String::from_utf8_lossy(&alix(&["doctor", dir, "--config", cfg]).stdout).into_owned();
+        String::from_utf8_lossy(&alix_env(&["doctor", dir], home.path(), &[]).stdout).into_owned();
     assert!(
         rooted.contains(&in_folder),
         "rooted doctor store, got:\n{rooted}"
@@ -4655,7 +4553,7 @@ fn bare_and_rooted_doctor_share_the_in_folder_store() {
 fn doctor_on_a_folder_target_scopes_to_its_own_store() {
     let dir = TempDir::new().unwrap();
     write(dir.path(), "a.md", VALID_DECK);
-    let out = alix(&["doctor", dir.path().to_str().unwrap()]);
+    let out = alix_for(dir.path(), &["doctor", dir.path().to_str().unwrap()]);
     assert!(out.status.success(), "stderr: {}", stderr(&out));
     assert!(stdout(&out).contains("1 deck across"), "{}", stdout(&out));
 }
@@ -4663,8 +4561,7 @@ fn doctor_on_a_folder_target_scopes_to_its_own_store() {
 #[test]
 fn doctor_reports_a_broken_config_as_a_failing_finding() {
     let dir = TempDir::new().unwrap();
-    let config = write(dir.path(), "config.toml", "[review]\nfrobnicate = 1\n");
-    let out = alix(&["doctor", "--config", &config]);
+    let out = alix_for_with_settings(dir.path(), "[review]\nfrobnicate = 1\n", &["doctor"]);
     assert!(!out.status.success(), "a broken config should fail doctor");
     let text = format!("{}{}", stdout(&out), stderr(&out));
     assert!(text.contains("config"), "{text}");
@@ -4700,7 +4597,7 @@ fn doctor_warns_on_a_missing_image_referenced_by_the_embed() {
 // ── `stats`/`list`/`reset` agree with the served root's store ───────────────
 
 #[test]
-fn stats_on_an_unrelated_loose_deck_ignores_the_configured_decks_dir() {
+fn stats_on_an_unrelated_loose_deck_is_refused_by_the_profile_root() {
     let root = tempfile::tempdir().unwrap();
     let configured = root.path().join("configured");
     let unrelated = root.path().join("unrelated");
@@ -4708,44 +4605,32 @@ fn stats_on_an_unrelated_loose_deck_ignores_the_configured_decks_dir() {
     std::fs::create_dir(&unrelated).unwrap();
     let deck = write(&unrelated, "math.md", VALID_DECK);
 
-    let cfg = root.path().join("config.toml");
-    std::fs::write(&cfg, format!("decks_dir = \"{}\"\n", configured.display())).unwrap();
-    let cfg = cfg.to_str().unwrap();
-
     let garbage = "{ this is not valid json";
     let progress = alix::state::UserFiles::new(&unrelated).progress_for("deck-mathdeck");
     std::fs::create_dir_all(progress.parent().unwrap()).unwrap();
     std::fs::write(&progress, garbage).unwrap();
 
-    let out = alix(&["stats", &deck, "--config", cfg]);
+    let out = alix_for(&configured, &["stats", &deck]);
     assert!(
         !out.status.success(),
-        "an explicit loose deck must read its containing folder, not the configured decks_dir: \
+        "an unowned loose deck must be refused by the selected profile: \
          stdout:\n{}",
         stdout(&out)
     );
 }
 
 #[test]
-fn reset_all_reads_the_decks_dir_root_store() {
+fn reset_all_reads_the_profile_root_store() {
     // Same discriminator as above, against `reset --all`.
     let decks = tempfile::tempdir().unwrap();
     write(decks.path(), "math.md", VALID_DECK);
-
-    let cfg = decks.path().join("config.toml");
-    std::fs::write(
-        &cfg,
-        format!("decks_dir = \"{}\"\n", decks.path().display()),
-    )
-    .unwrap();
-    let cfg = cfg.to_str().unwrap();
 
     let garbage = "{ this is not valid json";
     let progress = alix::state::UserFiles::new(decks.path()).progress_for("deck-mathdeck");
     std::fs::create_dir_all(progress.parent().unwrap()).unwrap();
     std::fs::write(&progress, garbage).unwrap();
 
-    let out = alix(&["reset", "--all", "--yes", "--config", cfg]);
+    let out = alix_for(decks.path(), &["reset", "--all", "--yes"]);
     assert!(
         !out.status.success(),
         "reset --all must read the decks directory state root: stdout:\n{}",
@@ -4759,7 +4644,7 @@ fn reset_all_reads_the_decks_dir_root_store() {
 fn share_on_a_nonexistent_path_errors() {
     let dir = TempDir::new().unwrap();
     let ghost = dir.path().join("ghost.md");
-    let out = alix(&["share", ghost.to_str().unwrap()]);
+    let out = alix_for(dir.path(), &["share", ghost.to_str().unwrap()]);
     assert!(!out.status.success());
     assert!(
         stderr(&out).contains("neither a deck file nor a folder"),
@@ -4773,6 +4658,7 @@ fn share_on_a_folder_with_no_decks_errors() {
     let dir = TempDir::new().unwrap();
     let empty = dir.path().join("empty");
     std::fs::create_dir(&empty).unwrap();
+    add_profile(dir.path(), "main", dir.path());
     let out = alix_env(
         &["share", empty.to_str().unwrap()],
         dir.path(),
@@ -4792,13 +4678,16 @@ fn share_zip_writes_an_archive_of_a_single_deck() {
     let deck = write(dir.path(), "math.md", VALID_DECK);
     let out_dir = dir.path().join("out");
     std::fs::create_dir(&out_dir).unwrap();
-    let out = alix(&[
-        "share",
-        &deck,
-        "--zip",
-        "--output",
-        out_dir.to_str().unwrap(),
-    ]);
+    let out = alix_for(
+        dir.path(),
+        &[
+            "share",
+            &deck,
+            "--zip",
+            "--output",
+            out_dir.to_str().unwrap(),
+        ],
+    );
     assert!(out.status.success(), "stderr: {}", stderr(&out));
     assert!(out_dir.join("math.zip").is_file());
     assert!(stdout(&out).contains("Wrote"), "{}", stdout(&out));
@@ -4810,13 +4699,16 @@ fn share_zip_honors_an_explicit_output_file() {
     let deck = write(dir.path(), "math.md", VALID_DECK);
     let output = dir.path().join("named-export.zip");
 
-    let out = alix(&[
-        "share",
-        &deck,
-        "--zip",
-        "--output",
-        output.to_str().unwrap(),
-    ]);
+    let out = alix_for(
+        dir.path(),
+        &[
+            "share",
+            &deck,
+            "--zip",
+            "--output",
+            output.to_str().unwrap(),
+        ],
+    );
 
     assert!(out.status.success(), "stderr: {}", stderr(&out));
     assert!(output.is_file(), "{} was not written", output.display());
@@ -4848,6 +4740,8 @@ fn zip_with_symlink(path: &Path, entries: &[(&str, &str)], link: (&str, &str)) {
 #[test]
 fn receiving_refuses_an_archive_whose_payload_is_a_link() {
     let receiver = TempDir::new().unwrap();
+    let receiver_root = receiver.path().join("decks");
+    add_profile(receiver.path(), "main", &receiver_root);
     let elsewhere = receiver.path().join("elsewhere");
     std::fs::create_dir(&elsewhere).unwrap();
     let archive = receiver.path().join("payload.zip");
@@ -4879,6 +4773,8 @@ fn receiving_refuses_an_archive_whose_payload_is_a_link() {
 #[test]
 fn receiving_refuses_an_archive_carrying_a_link_inside_the_folder() {
     let receiver = TempDir::new().unwrap();
+    let receiver_root = receiver.path().join("decks");
+    add_profile(receiver.path(), "main", &receiver_root);
     let elsewhere = receiver.path().join("elsewhere");
     std::fs::create_dir(&elsewhere).unwrap();
     let archive = receiver.path().join("payload.zip");
@@ -4927,6 +4823,7 @@ fn a_single_deck_share_zip_restores_augmentation_without_progress_and_force_repl
     augmentation.save().unwrap();
     let out_dir = sender.path().join("out");
     std::fs::create_dir(&out_dir).unwrap();
+    add_profile(sender.path(), "main", &sender_decks);
 
     let shared = alix_env(
         &[
@@ -4942,11 +4839,13 @@ fn a_single_deck_share_zip_restores_augmentation_without_progress_and_force_repl
     assert!(shared.status.success(), "stderr: {}", stderr(&shared));
 
     let receiver = TempDir::new().unwrap();
+    let receiver_root = receiver.path().join("decks");
+    add_profile(receiver.path(), "main", &receiver_root);
     let zip = out_dir.join("math.zip");
     let received = alix_env(&["receive", zip.to_str().unwrap()], receiver.path(), &[]);
     assert!(received.status.success(), "stderr: {}", stderr(&received));
-    let received_deck = receiver.path().join("decks/math.md");
-    let received_state = receiver.path().join("decks");
+    let received_deck = receiver_root.join("math.md");
+    let received_state = receiver_root;
     let received_progress = alix::state::open_store(&received_deck, &received_state).unwrap();
     assert!(received_progress.get("card-math1").is_none());
     let received_augmentation = alix::augment::AugmentCache::open_for_deck(
@@ -5003,13 +4902,16 @@ fn share_zip_of_a_workspace_folder_strips_personal_state() {
     write(&ws.join(".alix/progress"), "a.json", "{}");
     let out_dir = dir.path().join("out");
     std::fs::create_dir(&out_dir).unwrap();
-    let out = alix(&[
-        "share",
-        ws.to_str().unwrap(),
-        "--zip",
-        "--output",
-        out_dir.to_str().unwrap(),
-    ]);
+    let out = alix_for(
+        dir.path(),
+        &[
+            "share",
+            ws.to_str().unwrap(),
+            "--zip",
+            "--output",
+            out_dir.to_str().unwrap(),
+        ],
+    );
     assert!(out.status.success(), "stderr: {}", stderr(&out));
     let zip_path = out_dir.join("eng.zip");
     assert!(zip_path.is_file());
@@ -5037,6 +4939,7 @@ fn receiving_an_ordinarily_shared_plain_tree_normalizes_nested_decks() {
     );
     let out_dir = sender.path().join("out");
     std::fs::create_dir(&out_dir).unwrap();
+    add_profile(sender.path(), "main", sender.path());
     let shared = alix_env(
         &[
             "share",
@@ -5051,6 +4954,8 @@ fn receiving_an_ordinarily_shared_plain_tree_normalizes_nested_decks() {
     assert!(shared.status.success(), "stderr: {}", stderr(&shared));
 
     let receiver = TempDir::new().unwrap();
+    let receiver_root = receiver.path().join("decks");
+    add_profile(receiver.path(), "main", &receiver_root);
     let archive = out_dir.join("shared.zip");
     let received = alix_env(
         &["receive", archive.to_str().unwrap()],
@@ -5059,8 +4964,7 @@ fn receiving_an_ordinarily_shared_plain_tree_normalizes_nested_decks() {
     );
 
     assert!(received.status.success(), "stderr: {}", stderr(&received));
-    let written =
-        std::fs::read_to_string(receiver.path().join("decks/shared/topic/facts.md")).unwrap();
+    let written = std::fs::read_to_string(receiver_root.join("shared/topic/facts.md")).unwrap();
     assert_eq!(
         alix::parser::normalize(&written),
         written,
@@ -5072,6 +4976,7 @@ fn receiving_an_ordinarily_shared_plain_tree_normalizes_nested_decks() {
 fn share_without_wormhole_installed_reports_the_install_hint() {
     let dir = TempDir::new().unwrap();
     let deck = write(dir.path(), "math.md", VALID_DECK);
+    add_profile(dir.path(), "main", dir.path());
     let out = alix_env(
         &["share", &deck],
         dir.path(),
@@ -5088,6 +4993,8 @@ fn share_without_wormhole_installed_reports_the_install_hint() {
 #[test]
 fn receive_without_wormhole_installed_reports_the_install_hint() {
     let dir = TempDir::new().unwrap();
+    let decks_root = dir.path().join("decks");
+    add_profile(dir.path(), "main", &decks_root);
     let out = alix_env(
         &["receive", "7-fake-code-xyz"],
         dir.path(),
@@ -5104,6 +5011,8 @@ fn receive_without_wormhole_installed_reports_the_install_hint() {
 #[test]
 fn a_missing_zip_named_code_still_uses_the_wormhole_receive_path() {
     let dir = TempDir::new().unwrap();
+    let decks_root = dir.path().join("decks");
+    add_profile(dir.path(), "main", &decks_root);
     let missing = dir.path().join("7-fake-code.zip");
 
     let out = alix_env(
@@ -5121,8 +5030,10 @@ fn a_missing_zip_named_code_still_uses_the_wormhole_receive_path() {
 }
 
 #[test]
-fn receive_a_zip_deck_lands_in_the_decks_dir() {
+fn receive_a_zip_deck_lands_in_the_profile_root() {
     let home = TempDir::new().unwrap();
+    let decks_root = home.path().join("decks");
+    add_profile(home.path(), "main", &decks_root);
     let src = TempDir::new().unwrap();
     let deck = write(src.path(), "math.md", VALID_DECK);
     let zip_path = src.path().join("math.zip");
@@ -5130,7 +5041,7 @@ fn receive_a_zip_deck_lands_in_the_decks_dir() {
 
     let out = alix_env(&["receive", zip_path.to_str().unwrap()], home.path(), &[]);
     assert!(out.status.success(), "stderr: {}", stderr(&out));
-    assert!(home.path().join("decks/math.md").is_file());
+    assert!(decks_root.join("math.md").is_file());
     assert!(
         stdout(&out).contains("shows up in the picker"),
         "{}",
@@ -5141,6 +5052,8 @@ fn receive_a_zip_deck_lands_in_the_decks_dir() {
 #[test]
 fn receive_a_zip_deck_normalizes_the_written_bytes() {
     let home = TempDir::new().unwrap();
+    let decks_root = home.path().join("decks");
+    add_profile(home.path(), "main", &decks_root);
     let source = TempDir::new().unwrap();
     let deck = write(
         source.path(),
@@ -5153,7 +5066,7 @@ fn receive_a_zip_deck_normalizes_the_written_bytes() {
     let out = alix_env(&["receive", zip.to_str().unwrap()], home.path(), &[]);
 
     assert!(out.status.success(), "stderr: {}", stderr(&out));
-    let written = std::fs::read_to_string(home.path().join("decks/facts.md")).unwrap();
+    let written = std::fs::read_to_string(decks_root.join("facts.md")).unwrap();
     assert_eq!(
         alix::parser::normalize(&written),
         written,
@@ -5164,6 +5077,8 @@ fn receive_a_zip_deck_normalizes_the_written_bytes() {
 #[test]
 fn receive_an_existing_deck_without_force_errors_then_force_overwrites() {
     let home = TempDir::new().unwrap();
+    let decks_root = home.path().join("decks");
+    add_profile(home.path(), "main", &decks_root);
     let src = TempDir::new().unwrap();
     let deck = write(src.path(), "math.md", VALID_DECK);
     let zip_path = src.path().join("math.zip");
@@ -5195,6 +5110,8 @@ fn receive_an_existing_deck_without_force_errors_then_force_overwrites() {
 #[test]
 fn receive_a_zip_folder_strips_leaked_personal_files() {
     let home = TempDir::new().unwrap();
+    let decks_root = home.path().join("decks");
+    add_profile(home.path(), "main", &decks_root);
     let src = TempDir::new().unwrap();
     let ws = src.path().join("eng");
     std::fs::create_dir(&ws).unwrap();
@@ -5211,13 +5128,18 @@ fn receive_a_zip_folder_strips_leaked_personal_files() {
         "{}",
         stdout(&out)
     );
-    assert!(home.path().join("decks/eng/a.md").is_file());
-    assert!(!home.path().join("decks/eng/.alix").exists());
+    assert!(decks_root.join("eng/a.md").is_file());
+    assert!(!decks_root.join("eng/.alix").exists());
 }
 
 #[test]
 fn receive_a_zip_folder_rejects_the_workspace_flag() {
     let home = TempDir::new().unwrap();
+    let decks_root = home.path().join("decks");
+    add_profile(home.path(), "main", &decks_root);
+    let destination = decks_root.join("destination");
+    std::fs::create_dir_all(destination.join("decks")).unwrap();
+    std::fs::write(destination.join("alix.toml"), "").unwrap();
     let src = TempDir::new().unwrap();
     let ws = src.path().join("eng");
     std::fs::create_dir(&ws).unwrap();
@@ -5230,7 +5152,7 @@ fn receive_a_zip_folder_rejects_the_workspace_flag() {
             "receive",
             zip_path.to_str().unwrap(),
             "--workspace",
-            "/tmp/nonexistent-ws-for-alix-tests",
+            destination.to_str().unwrap(),
         ],
         home.path(),
         &[],
@@ -5246,6 +5168,8 @@ fn receive_a_zip_folder_rejects_the_workspace_flag() {
 #[test]
 fn receive_a_zip_folder_refuses_to_clobber_an_existing_dest() {
     let home = TempDir::new().unwrap();
+    let decks_root = home.path().join("decks");
+    add_profile(home.path(), "main", &decks_root);
     let src = TempDir::new().unwrap();
     let ws = src.path().join("eng");
     std::fs::create_dir(&ws).unwrap();
@@ -5254,7 +5178,7 @@ fn receive_a_zip_folder_refuses_to_clobber_an_existing_dest() {
     alix::share::zip_to(&ws, &zip_path).unwrap();
     let first = alix_env(&["receive", zip_path.to_str().unwrap()], home.path(), &[]);
     assert!(first.status.success(), "stderr: {}", stderr(&first));
-    let local = write(&home.path().join("decks/eng"), "a.md", "receiver-local\n");
+    let local = write(&decks_root.join("eng"), "a.md", "receiver-local\n");
     let second = alix_env(&["receive", zip_path.to_str().unwrap()], home.path(), &[]);
     assert!(!second.status.success());
     assert!(
@@ -5280,12 +5204,8 @@ fn generate_builds_checkpoints_into_an_existing_trace_stub() {
         dir.path(),
         "## checkpoint one\nsome point\n<!-- at: src:notes.md:1 -->\n",
     );
-    let config = write(
-        dir.path(),
-        "config.toml",
-        &format!("[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n"),
-    );
-    let out = alix(&["deck", "generate", &stub, "--config", &config, "--yes"]);
+    let settings = format!("[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n");
+    let out = alix_for_with_settings(dir.path(), &settings, &["deck", "generate", &stub, "--yes"]);
     assert!(out.status.success(), "stderr: {}", stderr(&out));
     assert!(
         stdout(&out).contains("Wrote 1 checkpoints"),
@@ -5315,21 +5235,19 @@ fn a_generated_deck_ending_in_a_code_block_keeps_its_closing_fence_and_initializ
         dir.path(),
         "## Which line binds x?\nThis one:\n```rust\nlet x = 1;\n```\n",
     );
-    let config = write(
-        dir.path(),
-        "config.toml",
-        &format!("decks_dir = {decks:?}\n[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n"),
+    let settings = format!("[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n");
+    let out = alix_for_with_settings(
+        &decks,
+        &settings,
+        &[
+            "deck",
+            "generate",
+            "https://example.invalid/page",
+            "--output",
+            "fenced",
+            "--yes",
+        ],
     );
-    let out = alix(&[
-        "deck",
-        "generate",
-        "https://example.invalid/page",
-        "--output",
-        "fenced",
-        "--yes",
-        "--config",
-        &config,
-    ]);
     assert!(out.status.success(), "generate: {}", stderr(&out));
     let deck = std::fs::read_to_string(decks.join("fenced.md")).unwrap();
     assert!(
@@ -5356,14 +5274,10 @@ fn a_trace_build_without_a_cite_root_is_refused_before_the_backend() {
         use std::os::unix::fs::PermissionsExt;
         std::fs::set_permissions(&cli, std::fs::Permissions::from_mode(0o755)).unwrap();
     }
-    let config = write(
-        dir.path(),
-        "config.toml",
-        &format!("[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n"),
-    );
     let original = std::fs::read_to_string(&stub).unwrap();
 
-    let out = alix(&["deck", "generate", &stub, "--config", &config, "--yes"]);
+    let settings = format!("[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n");
+    let out = alix_for_with_settings(dir.path(), &settings, &["deck", "generate", &stub, "--yes"]);
 
     assert!(!out.status.success());
     assert!(
@@ -5402,13 +5316,8 @@ fn a_member_trace_build_takes_the_first_local_root_from_the_manifest() {
         use std::os::unix::fs::PermissionsExt;
         std::fs::set_permissions(&cli, std::fs::Permissions::from_mode(0o755)).unwrap();
     }
-    let config = write(
-        dir.path(),
-        "config.toml",
-        &format!("[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n"),
-    );
-
-    let out = alix(&["deck", "generate", &stub, "--config", &config, "--yes"]);
+    let settings = format!("[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n");
+    let out = alix_for_with_settings(dir.path(), &settings, &["deck", "generate", &stub, "--yes"]);
 
     assert!(out.status.success(), "{}", stderr(&out));
     let built = std::fs::read_to_string(&stub).unwrap();
@@ -5463,13 +5372,8 @@ fn a_url_trace_build_freezes_each_passage_verbatim_under_the_src_root() {
             "Here is the trace:\n## What happens before the body runs?\nthe guard is checked first\n<!-- at: src -->\nPASSAGE TOKEN\n{first}END PASSAGE TOKEN\n> [!NOTE]\n> guards come first\n\n## And after the guard passes?\nthe body runs\n<!-- at: src -->\nPASSAGE TOKEN\n{second}END PASSAGE TOKEN\n"
         ),
     );
-    let config = write(
-        dir.path(),
-        "config.toml",
-        &format!("[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n"),
-    );
-
-    let out = alix(&["deck", "generate", &stub, "--config", &config, "--yes"]);
+    let settings = format!("[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n");
+    let out = alix_for_with_settings(dir.path(), &settings, &["deck", "generate", &stub, "--yes"]);
     let built = std::fs::read_to_string(&stub).unwrap();
     assert!(
         out.status.success(),
@@ -5519,9 +5423,11 @@ fn a_url_trace_build_freezes_each_passage_verbatim_under_the_src_root() {
     );
 
     std::fs::remove_dir_all(ws.join("assets")).unwrap();
-    let out = alix(&[
-        "deck", "generate", &stub, "--config", &config, "--yes", "--force",
-    ]);
+    let out = alix_for_with_settings(
+        dir.path(),
+        &settings,
+        &["deck", "generate", &stub, "--yes", "--force"],
+    );
     let rebuilt = std::fs::read_to_string(&stub).unwrap();
     assert!(
         out.status.success(),
@@ -5555,13 +5461,8 @@ fn a_url_trace_build_with_an_altered_passage_token_fails_naming_the_card_and_wri
         dir.path(),
         "## What happens before the body runs?\nthe guard is checked first\n<!-- at: src -->\nPASSAGE TOKEN\nThe guard runs first.\nEND PASSAGE TOKEN\n\n## And after the guard passes?\nthe body runs\n<!-- at: src -->\nPASSAGE TOKEN\nThe body runs.\nEND PASSAGE TOKEX\n",
     );
-    let config = write(
-        dir.path(),
-        "config.toml",
-        &format!("[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n"),
-    );
-
-    let out = alix(&["deck", "generate", &stub, "--config", &config, "--yes"]);
+    let settings = format!("[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n");
+    let out = alix_for_with_settings(dir.path(), &settings, &["deck", "generate", &stub, "--yes"]);
 
     assert!(!out.status.success(), "the build fails");
     assert!(
@@ -5591,13 +5492,8 @@ fn a_url_trace_build_outside_a_workspace_is_refused_before_the_backend() {
         use std::os::unix::fs::PermissionsExt;
         std::fs::set_permissions(&cli, std::fs::Permissions::from_mode(0o755)).unwrap();
     }
-    let config = write(
-        dir.path(),
-        "config.toml",
-        &format!("[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n"),
-    );
-
-    let out = alix(&["deck", "generate", &stub, "--config", &config, "--yes"]);
+    let settings = format!("[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n");
+    let out = alix_for_with_settings(dir.path(), &settings, &["deck", "generate", &stub, "--yes"]);
 
     assert!(!out.status.success());
     assert!(
@@ -5623,23 +5519,17 @@ fn a_local_facts_deck_declares_its_input_folder_as_the_src_root_and_its_locator_
         dir.path(),
         "---\nchoices: single\n---\n## What is the second line?\nsecond line\n<!-- at: src:notes.md:2 -->\n",
     );
-    let config = write(
-        dir.path(),
-        "config.toml",
-        &format!(
-            "decks_dir = {:?}\n[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n",
-            decks.as_os_str()
-        ),
+    let settings = format!("[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n");
+    let out = alix_for_with_settings(
+        &decks,
+        &settings,
+        &[
+            "deck",
+            "generate",
+            docs.join("notes.md").to_str().unwrap(),
+            "--yes",
+        ],
     );
-
-    let out = alix(&[
-        "deck",
-        "generate",
-        docs.join("notes.md").to_str().unwrap(),
-        "--config",
-        &config,
-        "--yes",
-    ]);
 
     let deck = std::fs::read_to_string(decks.join("notes.md")).unwrap_or_default();
     assert!(
@@ -5676,24 +5566,21 @@ fn a_member_facts_deck_reuses_the_manifest_key_holding_its_input_and_quotes_a_sp
         dir.path(),
         "---\nchoices: single\n---\n# Lib\n\n## What does lib.rs define?\none\n<!-- at: code:\"my dir/lib.rs\":1 -->\n=== sources ===\n[{\"topic\": \"Lib\", \"sources\": [{\"path\": \"lib.rs\"}]}]\n",
     );
-    let config = write(
-        dir.path(),
-        "config.toml",
-        &format!("[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n"),
+    let settings = format!("[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n");
+    let out = alix_for_with_settings(
+        &ws,
+        &settings,
+        &[
+            "deck",
+            "generate",
+            ws.join("repo/my dir").to_str().unwrap(),
+            "--into",
+            ws.to_str().unwrap(),
+            "--output",
+            "gen",
+            "--yes",
+        ],
     );
-
-    let out = alix(&[
-        "deck",
-        "generate",
-        ws.join("repo/my dir").to_str().unwrap(),
-        "--config",
-        &config,
-        "--into",
-        ws.to_str().unwrap(),
-        "--output",
-        "gen",
-        "--yes",
-    ]);
 
     let deck = std::fs::read_to_string(ws.join("decks/gen.md")).unwrap_or_default();
     assert!(
@@ -5742,22 +5629,19 @@ fn a_member_facts_deck_refuses_an_input_outside_every_root_while_src_is_taken() 
         use std::os::unix::fs::PermissionsExt;
         std::fs::set_permissions(&cli, std::fs::Permissions::from_mode(0o755)).unwrap();
     }
-    let config = write(
-        dir.path(),
-        "config.toml",
-        &format!("[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n"),
+    let settings = format!("[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n");
+    let out = alix_for_with_settings(
+        &ws,
+        &settings,
+        &[
+            "deck",
+            "generate",
+            ws.join("input").to_str().unwrap(),
+            "--into",
+            ws.to_str().unwrap(),
+            "--yes",
+        ],
     );
-
-    let out = alix(&[
-        "deck",
-        "generate",
-        ws.join("input").to_str().unwrap(),
-        "--config",
-        &config,
-        "--into",
-        ws.to_str().unwrap(),
-        "--yes",
-    ]);
 
     assert!(!out.status.success());
     assert!(
@@ -5781,7 +5665,7 @@ fn generate_refuses_to_rebuild_trace_checkpoints_without_force() {
     );
     let original = std::fs::read_to_string(&stub).unwrap();
 
-    let out = alix(&["deck", "generate", &stub]);
+    let out = alix_for(dir.path(), &["deck", "generate", &stub]);
 
     assert!(!out.status.success());
     assert!(
@@ -5796,22 +5680,22 @@ fn generate_refuses_to_rebuild_trace_checkpoints_without_force() {
 #[test]
 fn generate_trace_plan_prints_the_suggestion_menu() {
     let dir = TempDir::new().unwrap();
+    let home = TempDir::new().unwrap();
     write(dir.path(), "notes.md", "some source material\n");
     let cli = fake_claude(dir.path(), "1. [trace] how X becomes Y\n   source: .\n");
-    let config = write(
+    let settings = format!("[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n");
+    install_profile_fixture(home.path(), "main", dir.path(), &settings);
+    let out = alix_in(
         dir.path(),
-        "config.toml",
-        &format!("[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n"),
+        home.path(),
+        &[
+            "deck",
+            "generate",
+            dir.path().to_str().unwrap(),
+            "--trace",
+            "--plan",
+        ],
     );
-    let out = alix(&[
-        "deck",
-        "generate",
-        dir.path().to_str().unwrap(),
-        "--trace",
-        "--plan",
-        "--config",
-        &config,
-    ]);
     assert!(out.status.success(), "stderr: {}", stderr(&out));
     assert!(stdout(&out).contains("how X becomes Y"), "{}", stdout(&out));
     assert!(
@@ -5824,27 +5708,27 @@ fn generate_trace_plan_prints_the_suggestion_menu() {
 #[test]
 fn generate_trace_writes_an_explore_deck() {
     let dir = TempDir::new().unwrap();
+    let home = TempDir::new().unwrap();
     write(dir.path(), "notes.md", "some source material\n");
     let cli = fake_claude(
         dir.path(),
         "## what it is\nsome point\n<!-- at: src:notes.md:1 -->\n",
     );
-    let config = write(
-        dir.path(),
-        "config.toml",
-        &format!("[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n"),
-    );
+    let settings = format!("[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n");
+    install_profile_fixture(home.path(), "main", dir.path(), &settings);
     let out_path = dir.path().join("trace.md");
-    let out = alix(&[
-        "deck",
-        "generate",
-        dir.path().to_str().unwrap(),
-        "--trace",
-        "--config",
-        &config,
-        "--output",
-        out_path.to_str().unwrap(),
-    ]);
+    let out = alix_in(
+        dir.path(),
+        home.path(),
+        &[
+            "deck",
+            "generate",
+            dir.path().to_str().unwrap(),
+            "--trace",
+            "--output",
+            out_path.to_str().unwrap(),
+        ],
+    );
     assert!(out.status.success(), "stderr: {}", stderr(&out));
     let text = std::fs::read_to_string(&out_path).unwrap();
     assert!(text.contains("trace: \"exploring"), "{text}");
@@ -5864,28 +5748,28 @@ fn generate_trace_writes_an_explore_deck() {
 #[test]
 fn generate_trace_refuses_to_clobber_an_existing_output() {
     let dir = TempDir::new().unwrap();
+    let home = TempDir::new().unwrap();
     write(dir.path(), "notes.md", "some source material\n");
     let cli = fake_claude(
         dir.path(),
         "## what it is\nsome point\n<!-- at: src:notes.md:1 -->\n",
     );
-    let config = write(
-        dir.path(),
-        "config.toml",
-        &format!("[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n"),
-    );
+    let settings = format!("[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n");
+    install_profile_fixture(home.path(), "main", dir.path(), &settings);
     let out_path = dir.path().join("trace.md");
     write(dir.path(), "trace.md", "already here\n");
-    let out = alix(&[
-        "deck",
-        "generate",
-        dir.path().to_str().unwrap(),
-        "--trace",
-        "--config",
-        &config,
-        "--output",
-        out_path.to_str().unwrap(),
-    ]);
+    let out = alix_in(
+        dir.path(),
+        home.path(),
+        &[
+            "deck",
+            "generate",
+            dir.path().to_str().unwrap(),
+            "--trace",
+            "--output",
+            out_path.to_str().unwrap(),
+        ],
+    );
     assert!(!out.status.success());
     assert!(
         stderr(&out).contains("already exists; pass --force to overwrite"),
@@ -5906,13 +5790,12 @@ fn ordinary_text_and_markdown_files_never_enter_trace_building() {
         let dir = TempDir::new().unwrap();
         let source = write(dir.path(), name, source_text);
         let cli = fake_claude(dir.path(), "## Generated question\nGenerated answer\n");
-        let config = write(
+        let settings = format!("[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n");
+        let out = alix_for_with_settings(
             dir.path(),
-            "config.toml",
-            &format!("[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n"),
+            &settings,
+            &["deck", "generate", &source, "--print"],
         );
-
-        let out = alix(&["deck", "generate", &source, "--config", &config, "--print"]);
 
         assert!(out.status.success(), "{name}: {}", stderr(&out));
         let root = dir.path().canonicalize().unwrap();
@@ -5934,22 +5817,19 @@ fn ordinary_text_and_markdown_files_never_enter_trace_building() {
 fn generate_rejects_an_invalid_link_before_the_backend() {
     let dir = TempDir::new().unwrap();
     let cli = fake_claude(dir.path(), "## Generated Q\nGenerated A\n");
-    let config = write(
+    let settings = format!("[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n");
+    let out = alix_for_with_settings(
         dir.path(),
-        "config.toml",
-        &format!("[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n"),
+        &settings,
+        &[
+            "deck",
+            "generate",
+            "https://example.org/page",
+            "--link",
+            "not-a-url",
+            "--print",
+        ],
     );
-
-    let out = alix(&[
-        "deck",
-        "generate",
-        "https://example.org/page",
-        "--link",
-        "not-a-url",
-        "--config",
-        &config,
-        "--print",
-    ]);
 
     assert!(!out.status.success(), "stdout: {}", stdout(&out));
     assert!(
@@ -5963,25 +5843,23 @@ fn generate_rejects_an_invalid_link_before_the_backend() {
 fn generate_single_deck_writes_a_deck_file() {
     let dir = TempDir::new().unwrap();
     let cli = fake_claude(dir.path(), "## Generated Q\nGenerated A\n");
-    let config = write(
-        dir.path(),
-        "config.toml",
-        &format!("[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n"),
-    );
     let ws = dir.path().join("ws");
     std::fs::create_dir_all(ws.join("decks")).unwrap();
     std::fs::write(ws.join("alix.toml"), "").unwrap();
-    let out = alix(&[
-        "deck",
-        "generate",
-        "https://example.org/page",
-        "--config",
-        &config,
-        "--into",
-        ws.to_str().unwrap(),
-        "--output",
-        "gen",
-    ]);
+    let settings = format!("[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n");
+    let out = alix_for_with_settings(
+        &ws,
+        &settings,
+        &[
+            "deck",
+            "generate",
+            "https://example.org/page",
+            "--into",
+            ws.to_str().unwrap(),
+            "--output",
+            "gen",
+        ],
+    );
     assert!(out.status.success(), "stderr: {}", stderr(&out));
     assert!(
         stdout(&out).contains("Wrote 1 cards to"),
@@ -5995,25 +5873,24 @@ fn generate_single_deck_writes_a_deck_file() {
 fn generate_keeps_and_warns_about_a_deck_over_max_cards() {
     let dir = TempDir::new().unwrap();
     let cli = fake_claude(dir.path(), "## Q1\nA1\n\n## Q2\nA2\n");
-    let config = write(
-        dir.path(),
-        "config.toml",
-        &format!("[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n\n[generate]\nmax_cards = 1\n"),
-    );
     let ws = dir.path().join("ws");
     std::fs::create_dir_all(ws.join("decks")).unwrap();
     std::fs::write(ws.join("alix.toml"), "").unwrap();
-    let out = alix(&[
-        "deck",
-        "generate",
-        "https://example.org/page",
-        "--config",
-        &config,
-        "--into",
-        ws.to_str().unwrap(),
-        "--output",
-        "gen",
-    ]);
+    let settings =
+        format!("[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n\n[generate]\nmax_cards = 1\n");
+    let out = alix_for_with_settings(
+        &ws,
+        &settings,
+        &[
+            "deck",
+            "generate",
+            "https://example.org/page",
+            "--into",
+            ws.to_str().unwrap(),
+            "--output",
+            "gen",
+        ],
+    );
     assert!(out.status.success(), "stderr: {}", stderr(&out));
     assert!(
         stderr(&out).contains("above the configured max_cards = 1"),
@@ -6031,22 +5908,19 @@ fn generate_keeps_and_warns_about_a_deck_over_max_cards() {
 fn generate_does_not_warn_when_card_count_equals_the_soft_maximum() {
     let dir = TempDir::new().unwrap();
     let cli = fake_claude(dir.path(), "## Generated Q\nGenerated A\n");
-    let config = write(
+    let settings = format!("[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n");
+    let out = alix_for_with_settings(
         dir.path(),
-        "config.toml",
-        &format!("[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n"),
+        &settings,
+        &[
+            "deck",
+            "generate",
+            "https://example.org/page",
+            "--cards",
+            "1",
+            "--print",
+        ],
     );
-
-    let out = alix(&[
-        "deck",
-        "generate",
-        "https://example.org/page",
-        "--config",
-        &config,
-        "--cards",
-        "1",
-        "--print",
-    ]);
 
     assert!(out.status.success(), "stderr: {}", stderr(&out));
     assert!(
@@ -6061,27 +5935,16 @@ fn either_review_switch_independently_runs_the_second_generation_pass() {
     for (cli_review, config_review) in [(true, false), (false, true)] {
         let dir = TempDir::new().unwrap();
         let (cli, calls) = fake_reviewing_claude(dir.path());
-        let config = write(
-            dir.path(),
-            "config.toml",
-            &format!(
-                "[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n\
-                 [generate]\nreview = {config_review}\n"
-            ),
+        let settings = format!(
+            "[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n\
+             [generate]\nreview = {config_review}\n"
         );
-        let mut args = vec![
-            "deck",
-            "generate",
-            "https://example.org/page",
-            "--config",
-            &config,
-            "--print",
-        ];
+        let mut args = vec!["deck", "generate", "https://example.org/page", "--print"];
         if cli_review {
             args.push("--review");
         }
 
-        let out = alix(&args);
+        let out = alix_for_with_settings(dir.path(), &settings, &args);
 
         assert!(
             out.status.success(),
@@ -6110,26 +5973,24 @@ fn folder_generation_refuses_when_the_model_omits_a_deck_topic_from_its_sources_
     write(&source, "b.md", "beta evidence\n");
     let reply = "# Alpha\n\n## Alpha?\nAlpha.\n\n# Beta\n\n## Beta?\nBeta.\n\n=== sources ===\n[{\"topic\":\"Alpha\",\"sources\":[{\"path\":\"a.md\"}]}]\n";
     let cli = fake_claude(dir.path(), reply);
-    let config = write(
-        dir.path(),
-        "config.toml",
-        &format!("[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n"),
-    );
     let workspace = dir.path().join("workspace");
     std::fs::create_dir_all(workspace.join("decks")).unwrap();
     std::fs::write(workspace.join("alix.toml"), "").unwrap();
 
-    let out = alix(&[
-        "deck",
-        "generate",
-        source.to_str().unwrap(),
-        "--config",
-        &config,
-        "--into",
-        workspace.to_str().unwrap(),
-        "--output",
-        "partial",
-    ]);
+    let settings = format!("[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n");
+    let out = alix_for_with_settings(
+        &workspace,
+        &settings,
+        &[
+            "deck",
+            "generate",
+            source.to_str().unwrap(),
+            "--into",
+            workspace.to_str().unwrap(),
+            "--output",
+            "partial",
+        ],
+    );
 
     assert!(
         !out.status.success(),
@@ -6151,15 +6012,12 @@ fn a_single_file_given_relative_binds_when_the_reply_names_it_relative_or_with_a
     write(&source, "notes.md", "first line\nsecond line\n");
     let reply = "# Notes\n\n## First?\nFirst line.\n\n=== sources ===\n[{\"topic\":\"Notes\",\"sources\":[{\"path\":\"./notes.md\",\"lines\":\"1\"}]}]\n";
     let cli = fake_claude(dir.path(), reply);
-    let config = write(
-        dir.path(),
-        "config.toml",
-        &format!("[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n"),
-    );
     let workspace = dir.path().join("workspace");
     std::fs::create_dir_all(workspace.join("decks")).unwrap();
     std::fs::write(workspace.join("alix.toml"), "").unwrap();
     let home = TempDir::new().unwrap();
+    let settings = format!("[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n");
+    install_profile_fixture(home.path(), "main", &workspace, &settings);
 
     let out = alix_in(
         &source,
@@ -6168,8 +6026,6 @@ fn a_single_file_given_relative_binds_when_the_reply_names_it_relative_or_with_a
             "deck",
             "generate",
             "notes.md",
-            "--config",
-            &config,
             "--into",
             workspace.to_str().unwrap(),
             "--output",
@@ -6207,27 +6063,25 @@ fn a_reviewed_folder_generation_whose_review_lists_no_sources_writes_nothing() {
     write(&source, "a.md", "alpha evidence\n");
     write(&source, "b.md", "beta evidence\n");
     let cli = fake_two_reply_claude(dir.path(), REVIEWED_DRAFT, REVIEWED_SWAP);
-    let config = write(
-        dir.path(),
-        "config.toml",
-        &format!("[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n"),
-    );
     let workspace = dir.path().join("workspace");
     std::fs::create_dir_all(workspace.join("decks")).unwrap();
     std::fs::write(workspace.join("alix.toml"), "").unwrap();
 
-    let out = alix(&[
-        "deck",
-        "generate",
-        source.to_str().unwrap(),
-        "--review",
-        "--config",
-        &config,
-        "--into",
-        workspace.to_str().unwrap(),
-        "--output",
-        "reviewed",
-    ]);
+    let settings = format!("[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n");
+    let out = alix_for_with_settings(
+        &workspace,
+        &settings,
+        &[
+            "deck",
+            "generate",
+            source.to_str().unwrap(),
+            "--review",
+            "--into",
+            workspace.to_str().unwrap(),
+            "--output",
+            "reviewed",
+        ],
+    );
 
     assert!(!out.status.success(), "stderr: {}", stderr(&out));
     assert!(
@@ -6250,27 +6104,25 @@ fn reviewed_folder_generation_binds_sources_to_the_final_card_topics() {
         "{REVIEWED_SWAP}=== sources ===\n[{{\"topic\":\"Alpha\",\"sources\":[{{\"path\":\"b.md\"}}]}},{{\"topic\":\"Beta\",\"sources\":[{{\"path\":\"a.md\"}}]}}]\n"
     );
     let cli = fake_two_reply_claude(dir.path(), REVIEWED_DRAFT, &reviewed);
-    let config = write(
-        dir.path(),
-        "config.toml",
-        &format!("[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n"),
-    );
     let workspace = dir.path().join("workspace");
     std::fs::create_dir_all(workspace.join("decks")).unwrap();
     std::fs::write(workspace.join("alix.toml"), "").unwrap();
 
-    let out = alix(&[
-        "deck",
-        "generate",
-        source.to_str().unwrap(),
-        "--review",
-        "--config",
-        &config,
-        "--into",
-        workspace.to_str().unwrap(),
-        "--output",
-        "reviewed",
-    ]);
+    let settings = format!("[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n");
+    let out = alix_for_with_settings(
+        &workspace,
+        &settings,
+        &[
+            "deck",
+            "generate",
+            source.to_str().unwrap(),
+            "--review",
+            "--into",
+            workspace.to_str().unwrap(),
+            "--output",
+            "reviewed",
+        ],
+    );
     assert!(out.status.success(), "stderr: {}", stderr(&out));
 
     let deck = alix::deck::Deck::load(workspace.join("decks/reviewed.md")).unwrap();
@@ -6318,21 +6170,16 @@ fn a_forced_generation_keeps_the_replaced_decks_sources_while_its_backup_exists(
         write(&source, "a.md", "alpha evidence\n");
         let reply = "# Alpha\n\n## Alpha?\nAlpha.\n\n=== sources ===\n[{\"topic\":\"Alpha\",\"sources\":[{\"path\":\"a.md\"}]}]\n";
         let cli = fake_claude(dir.path(), reply);
-        let config = write(
-            dir.path(),
-            "config.toml",
-            &format!("[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n"),
-        );
         let workspace = dir.path().join("workspace");
         std::fs::create_dir_all(workspace.join("decks")).unwrap();
         std::fs::write(workspace.join("alix.toml"), "").unwrap();
         let deck = workspace.join("decks/forced.md");
+        let settings = format!("[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n");
+        let run = |args: &[&str]| alix_for_with_settings(&workspace, &settings, args);
         let args = [
             "deck",
             "generate",
             source.to_str().unwrap(),
-            "--config",
-            &config,
             "--into",
             workspace.to_str().unwrap(),
             "--output",
@@ -6345,11 +6192,11 @@ fn a_forced_generation_keeps_the_replaced_decks_sources_while_its_backup_exists(
         forced.push("--force");
         let deck_id = || alix::deck::Deck::load(&deck).unwrap().deck_token.unwrap();
         let restore = |step: &str| {
-            let out = alix(&["deck", "restore", deck.to_str().unwrap()]);
+            let out = run(&["deck", "restore", deck.to_str().unwrap()]);
             assert!(out.status.success(), "{row} / {step}: {}", stderr(&out));
         };
 
-        let first = alix(&args);
+        let first = run(&args);
         assert!(first.status.success(), "{row} / first: {}", stderr(&first));
         let original = deck_id();
         let original_sources = workspace.join("sources").join(&original);
@@ -6358,7 +6205,7 @@ fn a_forced_generation_keeps_the_replaced_decks_sources_while_its_backup_exists(
             "{row}: fixture: the first deck is sourced"
         );
 
-        let second = alix(&forced);
+        let second = run(&forced);
         assert!(
             second.status.success(),
             "{row} / second: {}",
@@ -6402,7 +6249,7 @@ fn a_forced_generation_keeps_the_replaced_decks_sources_while_its_backup_exists(
             deck_id(),
             "{row} / restore back: the replacement is live again"
         );
-        let third = alix(&forced);
+        let third = run(&forced);
         assert!(third.status.success(), "{row} / third: {}", stderr(&third));
         assert!(
             !original_sources.exists(),
@@ -6425,20 +6272,12 @@ fn generate_print_normalizes_exactly_one_trailing_newline() {
     ] {
         let dir = TempDir::new().unwrap();
         let cli = fake_claude(dir.path(), reply);
-        let config = write(
+        let settings = format!("[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n");
+        let out = alix_for_with_settings(
             dir.path(),
-            "config.toml",
-            &format!("[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n"),
+            &settings,
+            &["deck", "generate", "https://example.org/page", "--print"],
         );
-
-        let out = alix(&[
-            "deck",
-            "generate",
-            "https://example.org/page",
-            "--config",
-            &config,
-            "--print",
-        ]);
 
         assert!(out.status.success(), "stderr: {}", stderr(&out));
         assert_eq!("## Generated Q\nGenerated A\n", stdout(&out));
@@ -6449,21 +6288,15 @@ fn generate_print_normalizes_exactly_one_trailing_newline() {
 fn generate_over_an_existing_deck_replaces_it_instead_of_writing_a_new_one() {
     let dir = TempDir::new().unwrap();
     let cli = fake_claude(dir.path(), "## Generated Q\nGenerated A\n");
-    let config = write(
-        dir.path(),
-        "config.toml",
-        &format!("[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n"),
-    );
     let ws = dir.path().join("ws");
     std::fs::create_dir_all(ws.join("decks")).unwrap();
     std::fs::write(ws.join("alix.toml"), "").unwrap();
+    let settings = format!("[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n");
     let args = |extra: &[&str]| {
         let mut a = vec![
             "deck".to_string(),
             "generate".to_string(),
             "https://example.org/page".to_string(),
-            "--config".to_string(),
-            config.clone(),
             "--into".to_string(),
             ws.to_str().unwrap().to_string(),
             "--output".to_string(),
@@ -6473,14 +6306,20 @@ fn generate_over_an_existing_deck_replaces_it_instead_of_writing_a_new_one() {
         a
     };
 
-    let first = alix(&args(&[]).iter().map(String::as_str).collect::<Vec<_>>());
+    let first = alix_for_with_settings(
+        &ws,
+        &settings,
+        &args(&[]).iter().map(String::as_str).collect::<Vec<_>>(),
+    );
     assert!(first.status.success(), "stderr: {}", stderr(&first));
     assert!(stdout(&first).contains("Wrote"), "{}", stdout(&first));
 
     // The destination now exists, so the second run takes the replace path:
     // it rewrites the deck in place and reports wiped progress, rather than
     // placing a fresh one.
-    let second = alix(
+    let second = alix_for_with_settings(
+        &ws,
+        &settings,
         &args(&["--force"])
             .iter()
             .map(String::as_str)
@@ -6513,20 +6352,12 @@ printf '%s\n' '{"type":"result","subtype":"success","result":"## Generated Q\nGe
     )
     .unwrap();
     std::fs::set_permissions(&cli, std::fs::Permissions::from_mode(0o755)).unwrap();
-    let config = write(
+    let settings = format!("[ask]\ncommand = \"{}\"\n", cli.display());
+    let out = alix_for_with_settings(
         dir.path(),
-        "config.toml",
-        &format!("[ask]\ncommand = \"{}\"\n", cli.display()),
+        &settings,
+        &["deck", "generate", "https://example.org/page", "--print"],
     );
-
-    let out = alix(&[
-        "deck",
-        "generate",
-        "https://example.org/page",
-        "--config",
-        &config,
-        "--print",
-    ]);
 
     assert!(out.status.success(), "stderr: {}", stderr(&out));
     assert!(
@@ -6561,31 +6392,28 @@ fn generate_single_deck_passes_goal_language_and_card_style_to_the_model() {
     )
     .unwrap();
     std::fs::set_permissions(&cli, std::fs::Permissions::from_mode(0o755)).unwrap();
-    let config = write(
-        dir.path(),
-        "config.toml",
-        &format!(
-            "[ask]\ncommand = \"{}\"\ntimeout_secs = 10\n",
-            cli.display()
-        ),
+    let settings = format!(
+        "[ask]\ncommand = \"{}\"\ntimeout_secs = 10\n",
+        cli.display()
     );
-
-    let out = alix(&[
-        "deck",
-        "generate",
-        "https://example.org/page",
-        "--config",
-        &config,
-        "--goal",
-        "recognize Germany's institutions",
-        "--language",
-        "German",
-        "--audience",
-        "new voters",
-        "--card-style",
-        "authored-choices",
-        "--print",
-    ]);
+    let out = alix_for_with_settings(
+        dir.path(),
+        &settings,
+        &[
+            "deck",
+            "generate",
+            "https://example.org/page",
+            "--goal",
+            "recognize Germany's institutions",
+            "--language",
+            "German",
+            "--audience",
+            "new voters",
+            "--card-style",
+            "authored-choices",
+            "--print",
+        ],
+    );
 
     assert!(out.status.success(), "stderr: {}", stderr(&out));
     let prompt = std::fs::read_to_string(prompt).unwrap();
@@ -6657,13 +6485,9 @@ fn generate_workspace_applies_goal_language_audience_and_card_style() {
     )
     .unwrap();
     std::fs::set_permissions(&cli, std::fs::Permissions::from_mode(0o755)).unwrap();
-    let config = write(
-        dir.path(),
-        "config.toml",
-        &format!(
-            "[ask]\ncommand = \"{}\"\ntimeout_secs = 10\n",
-            cli.display()
-        ),
+    let settings = format!(
+        "[ask]\ncommand = \"{}\"\ntimeout_secs = 10\n",
+        cli.display()
     );
     let icon = write(
         dir.path(),
@@ -6672,26 +6496,28 @@ fn generate_workspace_applies_goal_language_audience_and_card_style() {
     );
     let workspace = dir.path().join("workspace");
 
-    let out = alix(&[
-        "workspace",
-        "generate",
-        source.to_str().unwrap(),
-        "--config",
-        &config,
-        "--into",
-        workspace.to_str().unwrap(),
-        "--icon",
-        &icon,
-        "--goal",
-        "recognize Germany's institutions",
-        "--language",
-        "German",
-        "--audience",
-        "new voters",
-        "--card-style",
-        "authored-choices",
-        "--yes",
-    ]);
+    let out = alix_for_with_settings(
+        &workspace,
+        &settings,
+        &[
+            "workspace",
+            "generate",
+            source.to_str().unwrap(),
+            "--into",
+            workspace.to_str().unwrap(),
+            "--icon",
+            &icon,
+            "--goal",
+            "recognize Germany's institutions",
+            "--language",
+            "German",
+            "--audience",
+            "new voters",
+            "--card-style",
+            "authored-choices",
+            "--yes",
+        ],
+    );
 
     assert!(out.status.success(), "stderr: {}", stderr(&out));
     assert!(
@@ -6774,13 +6600,9 @@ fn generated_workspace_reports_one_stub_and_stays_silent_at_zero_frozen_assets()
     )
     .unwrap();
     std::fs::set_permissions(&cli, std::fs::Permissions::from_mode(0o755)).unwrap();
-    let config = write(
-        dir.path(),
-        "config.toml",
-        &format!(
-            "[ask]\ncommand = \"{}\"\ntimeout_secs = 10\n",
-            cli.display()
-        ),
+    let settings = format!(
+        "[ask]\ncommand = \"{}\"\ntimeout_secs = 10\n",
+        cli.display()
     );
     let icon = write(
         dir.path(),
@@ -6789,18 +6611,20 @@ fn generated_workspace_reports_one_stub_and_stays_silent_at_zero_frozen_assets()
     );
     let workspace = dir.path().join("workspace");
 
-    let out = alix(&[
-        "workspace",
-        "generate",
-        source.to_str().unwrap(),
-        "--config",
-        &config,
-        "--into",
-        workspace.to_str().unwrap(),
-        "--icon",
-        &icon,
-        "--yes",
-    ]);
+    let out = alix_for_with_settings(
+        &workspace,
+        &settings,
+        &[
+            "workspace",
+            "generate",
+            source.to_str().unwrap(),
+            "--into",
+            workspace.to_str().unwrap(),
+            "--icon",
+            &icon,
+            "--yes",
+        ],
+    );
 
     assert!(out.status.success(), "stderr: {}", stderr(&out));
     assert!(
@@ -6827,30 +6651,28 @@ fn two_link_flags_write_two_link_entries() {
         dir.path(),
         "---\nlink: https://mirror.example/page\n---\n\n## Generated Q\nGenerated A\n",
     );
-    let config = write(
-        dir.path(),
-        "config.toml",
-        &format!("[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n"),
-    );
     let ws = dir.path().join("ws");
     std::fs::create_dir_all(ws.join("decks")).unwrap();
     std::fs::write(ws.join("alix.toml"), "").unwrap();
 
-    let out = alix(&[
-        "deck",
-        "generate",
-        "https://mirror.example/page",
-        "--link",
-        "https://a.example/page",
-        "--link",
-        "https://b.example/page",
-        "--config",
-        &config,
-        "--into",
-        ws.to_str().unwrap(),
-        "--output",
-        "gen",
-    ]);
+    let settings = format!("[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n");
+    let out = alix_for_with_settings(
+        &ws,
+        &settings,
+        &[
+            "deck",
+            "generate",
+            "https://mirror.example/page",
+            "--link",
+            "https://a.example/page",
+            "--link",
+            "https://b.example/page",
+            "--into",
+            ws.to_str().unwrap(),
+            "--output",
+            "gen",
+        ],
+    );
 
     assert!(out.status.success(), "stderr: {}", stderr(&out));
     let deck = std::fs::read_to_string(ws.join("decks/gen.md")).unwrap();
@@ -6876,19 +6698,12 @@ fn two_link_flags_write_two_link_entries() {
 fn generate_single_deck_print_flag_prints_without_writing() {
     let dir = TempDir::new().unwrap();
     let cli = fake_claude(dir.path(), "## Generated Q\nGenerated A\n");
-    let config = write(
+    let settings = format!("[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n");
+    let out = alix_for_with_settings(
         dir.path(),
-        "config.toml",
-        &format!("[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n"),
+        &settings,
+        &["deck", "generate", "https://example.org/page", "--print"],
     );
-    let out = alix(&[
-        "deck",
-        "generate",
-        "https://example.org/page",
-        "--config",
-        &config,
-        "--print",
-    ]);
     assert!(out.status.success(), "stderr: {}", stderr(&out));
     assert!(stdout(&out).contains("Generated Q"), "{}", stdout(&out));
     assert!(
@@ -6902,29 +6717,23 @@ fn generate_single_deck_print_flag_prints_without_writing() {
 fn generate_single_deck_refuses_to_clobber_without_force_then_force_overwrites() {
     let dir = TempDir::new().unwrap();
     let cli = fake_claude(dir.path(), "## Generated Q\nGenerated A\n");
-    let config = write(
-        dir.path(),
-        "config.toml",
-        &format!("[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n"),
-    );
     let ws = dir.path().join("ws");
     std::fs::create_dir_all(ws.join("decks")).unwrap();
     std::fs::write(ws.join("alix.toml"), "").unwrap();
+    let settings = format!("[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n");
     let args = [
         "deck",
         "generate",
         "https://example.org/page",
-        "--config",
-        &config,
         "--into",
         ws.to_str().unwrap(),
         "--output",
         "gen",
     ];
-    let first = alix(&args);
+    let first = alix_for_with_settings(&ws, &settings, &args);
     assert!(first.status.success(), "stderr: {}", stderr(&first));
 
-    let second = alix(&args);
+    let second = alix_for_with_settings(&ws, &settings, &args);
     assert!(!second.status.success());
     assert!(
         stderr(&second).contains("already exists; pass --force to overwrite"),
@@ -6934,7 +6743,7 @@ fn generate_single_deck_refuses_to_clobber_without_force_then_force_overwrites()
 
     let mut forced = args.to_vec();
     forced.push("--force");
-    let third = alix(&forced);
+    let third = alix_for_with_settings(&ws, &settings, &forced);
     assert!(third.status.success(), "stderr: {}", stderr(&third));
 }
 
@@ -6942,27 +6751,25 @@ fn generate_single_deck_refuses_to_clobber_without_force_then_force_overwrites()
 fn generate_single_deck_rejects_invalid_math_without_touching_the_destination() {
     let dir = TempDir::new().unwrap();
     let cli = fake_claude(dir.path(), "## Generated Q\n$\\frac{1$\n");
-    let config = write(
-        dir.path(),
-        "config.toml",
-        &format!("[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n"),
-    );
     let ws = dir.path().join("ws");
     std::fs::create_dir_all(ws.join("decks")).unwrap();
     std::fs::write(ws.join("alix.toml"), "").unwrap();
     let target = write(&ws.join("decks"), "gen.md", "original bytes\n");
-    let out = alix(&[
-        "deck",
-        "generate",
-        "https://example.org/page",
-        "--config",
-        &config,
-        "--into",
-        ws.to_str().unwrap(),
-        "--output",
-        "gen",
-        "--force",
-    ]);
+    let settings = format!("[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n");
+    let out = alix_for_with_settings(
+        &ws,
+        &settings,
+        &[
+            "deck",
+            "generate",
+            "https://example.org/page",
+            "--into",
+            ws.to_str().unwrap(),
+            "--output",
+            "gen",
+            "--force",
+        ],
+    );
 
     assert!(!out.status.success());
     assert!(
@@ -6978,25 +6785,23 @@ fn generate_single_deck_rejects_invalid_math_without_touching_the_destination() 
 fn generate_single_deck_invalid_math_creates_no_new_destination() {
     let dir = TempDir::new().unwrap();
     let cli = fake_claude(dir.path(), "## Generated Q\n$\\frac{1$\n");
-    let config = write(
-        dir.path(),
-        "config.toml",
-        &format!("[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n"),
-    );
     let ws = dir.path().join("ws");
     std::fs::create_dir_all(ws.join("decks")).unwrap();
     std::fs::write(ws.join("alix.toml"), "").unwrap();
-    let out = alix(&[
-        "deck",
-        "generate",
-        "https://example.org/page",
-        "--config",
-        &config,
-        "--into",
-        ws.to_str().unwrap(),
-        "--output",
-        "gen",
-    ]);
+    let settings = format!("[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n");
+    let out = alix_for_with_settings(
+        &ws,
+        &settings,
+        &[
+            "deck",
+            "generate",
+            "https://example.org/page",
+            "--into",
+            ws.to_str().unwrap(),
+            "--output",
+            "gen",
+        ],
+    );
 
     assert!(!out.status.success());
     assert!(!ws.join("decks/gen.md").exists());
@@ -7006,19 +6811,12 @@ fn generate_single_deck_invalid_math_creates_no_new_destination() {
 fn generate_single_deck_prints_invalid_math_with_a_warning_without_writing() {
     let dir = TempDir::new().unwrap();
     let cli = fake_claude(dir.path(), "## Generated Q\n$\\frac{1$\n");
-    let config = write(
+    let settings = format!("[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n");
+    let out = alix_for_with_settings(
         dir.path(),
-        "config.toml",
-        &format!("[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n"),
+        &settings,
+        &["deck", "generate", "https://example.org/page", "--print"],
     );
-    let out = alix(&[
-        "deck",
-        "generate",
-        "https://example.org/page",
-        "--config",
-        &config,
-        "--print",
-    ]);
 
     assert!(out.status.success(), "stderr: {}", stderr(&out));
     assert!(stdout(&out).contains("$\\frac{1$"));
@@ -7033,25 +6831,23 @@ fn generate_single_deck_prints_invalid_math_with_a_warning_without_writing() {
 fn generate_single_deck_still_saves_text_that_does_not_parse() {
     let dir = TempDir::new().unwrap();
     let cli = fake_claude(dir.path(), "## missing answer\n");
-    let config = write(
-        dir.path(),
-        "config.toml",
-        &format!("[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n"),
-    );
     let ws = dir.path().join("ws");
     std::fs::create_dir_all(ws.join("decks")).unwrap();
     std::fs::write(ws.join("alix.toml"), "").unwrap();
-    let out = alix(&[
-        "deck",
-        "generate",
-        "https://example.org/page",
-        "--config",
-        &config,
-        "--into",
-        ws.to_str().unwrap(),
-        "--output",
-        "draft",
-    ]);
+    let settings = format!("[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n");
+    let out = alix_for_with_settings(
+        &ws,
+        &settings,
+        &[
+            "deck",
+            "generate",
+            "https://example.org/page",
+            "--into",
+            ws.to_str().unwrap(),
+            "--output",
+            "draft",
+        ],
+    );
 
     assert!(!out.status.success());
     assert!(ws.join("decks/draft.md").exists());
@@ -7069,20 +6865,12 @@ fn generate_deck_takes_a_directory_whole_and_never_explores_it() {
     std::fs::create_dir_all(&src).unwrap();
     write(&src, "notes.md", "some source material\n");
     let cli = fake_claude(dir.path(), "## Q\nA\n");
-    let config = write(
+    let settings = format!("[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n");
+    let out = alix_for_with_settings(
         dir.path(),
-        "config.toml",
-        &format!("[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n"),
+        &settings,
+        &["deck", "generate", src.to_str().unwrap(), "--print"],
     );
-
-    let out = alix(&[
-        "deck",
-        "generate",
-        src.to_str().unwrap(),
-        "--config",
-        &config,
-        "--print",
-    ]);
 
     assert!(out.status.success(), "stderr: {}", stderr(&out));
     assert!(
@@ -7100,19 +6888,11 @@ fn generate_deck_takes_a_directory_whole_and_never_explores_it() {
 #[test]
 fn generate_workspace_refuses_a_source_that_is_not_a_directory() {
     let dir = TempDir::new().unwrap();
-    let config = write(
+    let out = alix_for_with_settings(
         dir.path(),
-        "config.toml",
         "[ask]\ncommand = \"/nonexistent/claude-xyz\"\ntimeout_secs = 5\n",
+        &["workspace", "generate", "https://example.org/page"],
     );
-
-    let out = alix(&[
-        "workspace",
-        "generate",
-        "https://example.org/page",
-        "--config",
-        &config,
-    ]);
 
     assert!(!out.status.success(), "stdout: {}", stdout(&out));
     let err = stderr(&out);
@@ -7154,27 +6934,25 @@ fn generate_workspace_with_a_one_item_plan_still_builds_a_workspace() {
     )
     .unwrap();
     std::fs::set_permissions(&cli, std::fs::Permissions::from_mode(0o755)).unwrap();
-    let config = write(
-        dir.path(),
-        "config.toml",
-        &format!(
-            "[ask]\ncommand = \"{}\"\ntimeout_secs = 10\n",
-            cli.display()
-        ),
-    );
     let ws = dir.path().join("ws");
     std::fs::create_dir_all(ws.join("decks")).unwrap();
     std::fs::write(ws.join("alix.toml"), "").unwrap();
-    let out = alix(&[
-        "workspace",
-        "generate",
-        src.to_str().unwrap(),
-        "--config",
-        &config,
-        "--into",
-        ws.to_str().unwrap(),
-        "--yes",
-    ]);
+    let settings = format!(
+        "[ask]\ncommand = \"{}\"\ntimeout_secs = 10\n",
+        cli.display()
+    );
+    let out = alix_for_with_settings(
+        &ws,
+        &settings,
+        &[
+            "workspace",
+            "generate",
+            src.to_str().unwrap(),
+            "--into",
+            ws.to_str().unwrap(),
+            "--yes",
+        ],
+    );
     assert!(out.status.success(), "stderr: {}", stderr(&out));
     assert!(
         stderr(&out).contains("Exploring"),
@@ -7209,14 +6987,12 @@ fn augment_choices_caches_distractors_for_two_cards() {
         "---\nformat-version: 1\nid: \"deck-quiz\"\n---\n## Q1\nA1\n<!-- id: card-q1 -->\n\n## Q2\nA2\n<!-- id: card-q2 -->\n",
     );
     let cli = fake_claude(dir.path(), r#"{"0": ["W1", "W2"], "1": ["W3", "W4"]}"#);
-    let config = write(
+    let settings = format!("[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n");
+    let out = alix_for_with_settings(
         dir.path(),
-        "config.toml",
-        &format!("[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n"),
+        &settings,
+        &["deck", "augment", &deck, "--target", "choices"],
     );
-    let out = alix(&[
-        "deck", "augment", &deck, "--target", "choices", "--config", &config,
-    ]);
     assert!(out.status.success(), "stderr: {}", stderr(&out));
     assert!(
         stdout(&out).contains("augmented 2 of 2 cards"),
@@ -7265,15 +7041,12 @@ fn workspace_augmentation_stays_in_the_content_root() {
         "---\nformat-version: 1\nid: \"deck-quiz\"\n---\n## Q1\nA1\n<!-- id: card-q1 -->\n",
     );
     let cli = fake_claude(dir.path(), r#"{"0": ["W1", "W2"]}"#);
-    let config = write(
-        dir.path(),
-        "config.toml",
-        &format!("[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n"),
+    let settings = format!("[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n");
+    let out = alix_for_with_settings(
+        &workspace,
+        &settings,
+        &["deck", "augment", &deck, "--target", "choices"],
     );
-
-    let out = alix(&[
-        "deck", "augment", &deck, "--target", "choices", "--config", &config,
-    ]);
 
     assert!(out.status.success(), "stderr: {}", stderr(&out));
     assert!(workspace.join("augment/deck-quiz.json").is_file());
@@ -7297,21 +7070,18 @@ fn workspace_augment_batches_every_member_deck_into_one_call() {
         "---\nformat-version: 1\nid: \"deck-two\"\n---\n## Q2\nA2\n<!-- id: card-q2 -->\n",
     );
     let cli = fake_claude(dir.path(), r#"{"0": ["W1", "W2"], "1": ["W3", "W4"]}"#);
-    let config = write(
-        dir.path(),
-        "config.toml",
-        &format!("[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n"),
+    let settings = format!("[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n");
+    let out = alix_for_with_settings(
+        &workspace,
+        &settings,
+        &[
+            "workspace",
+            "augment",
+            workspace.to_str().unwrap(),
+            "--target",
+            "choices",
+        ],
     );
-
-    let out = alix(&[
-        "workspace",
-        "augment",
-        workspace.to_str().unwrap(),
-        "--target",
-        "choices",
-        "--config",
-        &config,
-    ]);
 
     assert!(out.status.success(), "stderr: {}", stderr(&out));
     assert!(
@@ -7349,21 +7119,18 @@ fn workspace_augment_refuses_an_unparseable_manifest_before_writing() {
         "---\nformat-version: 1\nid: \"deck-one\"\n---\n## Q1\nA1\n<!-- id: card-q1 -->\n",
     );
     let cli = fake_claude(dir.path(), r#"{"0": ["W1", "W2"]}"#);
-    let config = write(
-        dir.path(),
-        "config.toml",
-        &format!("[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n"),
+    let settings = format!("[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n");
+    let out = alix_for_with_settings(
+        &workspace,
+        &settings,
+        &[
+            "workspace",
+            "augment",
+            workspace.to_str().unwrap(),
+            "--target",
+            "choices",
+        ],
     );
-
-    let out = alix(&[
-        "workspace",
-        "augment",
-        workspace.to_str().unwrap(),
-        "--target",
-        "choices",
-        "--config",
-        &config,
-    ]);
 
     assert!(
         !out.status.success(),
@@ -7392,21 +7159,18 @@ fn workspace_augment_format_reshapes_a_member_decks_card() {
         dir.path(),
         r#"{"0": {"back": ["A", "B", "C"], "mode": "line"}}"#,
     );
-    let config = write(
-        dir.path(),
-        "config.toml",
-        &format!("[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n"),
+    let settings = format!("[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n");
+    let out = alix_for_with_settings(
+        &workspace,
+        &settings,
+        &[
+            "workspace",
+            "augment",
+            workspace.to_str().unwrap(),
+            "--target",
+            "format",
+        ],
     );
-
-    let out = alix(&[
-        "workspace",
-        "augment",
-        workspace.to_str().unwrap(),
-        "--target",
-        "format",
-        "--config",
-        &config,
-    ]);
 
     assert!(out.status.success(), "stderr: {}", stderr(&out));
     let cached = std::fs::read_to_string(workspace.join("augment/deck-parts.json")).unwrap();
@@ -7448,13 +7212,16 @@ fn workspace_augment_refuses_a_plain_folder() {
     let folder = dir.path().join("decks");
     std::fs::create_dir_all(&folder).unwrap();
 
-    let out = alix(&[
-        "workspace",
-        "augment",
-        folder.to_str().unwrap(),
-        "--target",
-        "choices",
-    ]);
+    let out = alix_for(
+        dir.path(),
+        &[
+            "workspace",
+            "augment",
+            folder.to_str().unwrap(),
+            "--target",
+            "choices",
+        ],
+    );
 
     assert!(!out.status.success(), "stdout: {}", stdout(&out));
     assert!(
@@ -7473,14 +7240,12 @@ fn augment_notes_caches_a_trivia_note() {
         "---\nformat-version: 1\nid: \"deck-quiz\"\n---\n## Q1\nA1\n<!-- id: card-q1 -->\n",
     );
     let cli = fake_claude(dir.path(), r#"{"0": "a fun fact"}"#);
-    let config = write(
+    let settings = format!("[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n");
+    let out = alix_for_with_settings(
         dir.path(),
-        "config.toml",
-        &format!("[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n"),
+        &settings,
+        &["deck", "augment", &deck, "--target", "notes"],
     );
-    let out = alix(&[
-        "deck", "augment", &deck, "--target", "notes", "--config", &config,
-    ]);
     assert!(out.status.success(), "stderr: {}", stderr(&out));
     let cached = augmentation_text(&deck);
     assert!(cached.contains("a fun fact"), "{cached}");
@@ -7496,20 +7261,12 @@ fn augment_caches_beside_the_loose_deck() {
     );
     let cli = fake_claude(decks.path(), r#"{"0": "a fun fact"}"#);
 
-    let cfg = decks.path().join("config.toml");
-    std::fs::write(
-        &cfg,
-        format!(
-            "decks_dir = \"{}\"\n[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n",
-            decks.path().display()
-        ),
-    )
-    .unwrap();
-    let cfg = cfg.to_str().unwrap();
-
-    let out = alix(&[
-        "deck", "augment", &deck, "--target", "notes", "--config", cfg,
-    ]);
+    let settings = format!("[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n");
+    let out = alix_for_with_settings(
+        decks.path(),
+        &settings,
+        &["deck", "augment", &deck, "--target", "notes"],
+    );
     assert!(out.status.success(), "stderr: {}", stderr(&out));
 
     let cached = augmentation_text(&deck);
@@ -7525,20 +7282,12 @@ fn augment_questions_caches_a_reworded_variant() {
         "---\nformat-version: 1\nid: \"deck-quiz\"\n---\n## Q1\nA1\n<!-- id: card-q1 -->\n",
     );
     let cli = fake_claude(dir.path(), r#"{"0": ["Rephrased Q1?"]}"#);
-    let config = write(
+    let settings = format!("[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n");
+    let out = alix_for_with_settings(
         dir.path(),
-        "config.toml",
-        &format!("[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n"),
+        &settings,
+        &["deck", "augment", &deck, "--target", "questions"],
     );
-    let out = alix(&[
-        "deck",
-        "augment",
-        &deck,
-        "--target",
-        "questions",
-        "--config",
-        &config,
-    ]);
     assert!(out.status.success(), "stderr: {}", stderr(&out));
     let cached = augmentation_text(&deck);
     assert!(cached.contains("Rephrased Q1?"), "{cached}");
@@ -7552,20 +7301,11 @@ fn augment_questions_on_a_cloze_only_deck_errors() {
         "c.md",
         "---\nformat-version: 1\nid: \"deck-cloze\"\n---\n## Complete\nThe capital of France is Paris.\n<!-- blank: span hidden=\"Paris\" b:a1b2c3 -->\n<!-- id: card-c1 -->\n",
     );
-    let config = write(
+    let out = alix_for_with_settings(
         dir.path(),
-        "config.toml",
         "[ask]\ncommand = \"/nonexistent/x\"\n",
+        &["deck", "augment", &deck, "--target", "questions"],
     );
-    let out = alix(&[
-        "deck",
-        "augment",
-        &deck,
-        "--target",
-        "questions",
-        "--config",
-        &config,
-    ]);
     assert!(!out.status.success());
     assert!(
         stderr(&out).contains("no plain (non-cloze) cards to add question variants to"),
@@ -7583,20 +7323,12 @@ fn augment_keypoints_caches_decomposed_claims() {
         "---\nformat-version: 1\nid: \"deck-quiz\"\n---\n## Q1\nA1\n<!-- id: card-q1 -->\n",
     );
     let cli = fake_claude(dir.path(), r#"{"0": ["point one", "point two"]}"#);
-    let config = write(
+    let settings = format!("[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n");
+    let out = alix_for_with_settings(
         dir.path(),
-        "config.toml",
-        &format!("[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n"),
+        &settings,
+        &["deck", "augment", &deck, "--target", "keypoints"],
     );
-    let out = alix(&[
-        "deck",
-        "augment",
-        &deck,
-        "--target",
-        "keypoints",
-        "--config",
-        &config,
-    ]);
     assert!(out.status.success(), "stderr: {}", stderr(&out));
     let cached = augmentation_text(&deck);
     assert!(cached.contains("point one"), "{cached}");
@@ -7615,14 +7347,12 @@ fn augment_order_prints_and_caches_the_walk() {
         dir.path(),
         r#"{"principle": "by difficulty", "edges": [{"from": 0, "to": 1, "label": "builds on"}], "walk": [0, 1], "regions": []}"#,
     );
-    let config = write(
+    let settings = format!("[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n");
+    let out = alix_for_with_settings(
         dir.path(),
-        "config.toml",
-        &format!("[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n"),
+        &settings,
+        &["deck", "augment", &deck, "--target", "order"],
     );
-    let out = alix(&[
-        "deck", "augment", &deck, "--target", "order", "--config", &config,
-    ]);
     assert!(out.status.success(), "stderr: {}", stderr(&out));
     let text = stdout(&out);
     assert!(text.contains("order 'pedagogical order'"), "{text}");
@@ -7638,14 +7368,11 @@ fn augment_on_an_empty_deck_errors_without_calling_the_backend() {
         "empty.md",
         "---\nformat-version: 1\nid: deck-emptydeck\n---\n# Nothing\n",
     );
-    let config = write(
+    let out = alix_for_with_settings(
         dir.path(),
-        "config.toml",
         "[ask]\ncommand = \"/nonexistent/x\"\n",
+        &["deck", "augment", &deck, "--target", "choices"],
     );
-    let out = alix(&[
-        "deck", "augment", &deck, "--target", "choices", "--config", &config,
-    ]);
     assert!(!out.status.success());
     assert!(
         stderr(&out).contains("there are no cards to augment"),
@@ -7661,7 +7388,7 @@ fn deck_init_stamps_an_intended_markdown_deck() {
     let dir = TempDir::new().unwrap();
     let deck = write(dir.path(), "notes.md", "## Question\nAnswer\n");
 
-    let out = alix(&["deck", "init", &deck]);
+    let out = alix_for(dir.path(), &["deck", "init", &deck]);
 
     assert!(out.status.success(), "stderr: {}", stderr(&out));
     assert!(
@@ -7683,7 +7410,7 @@ fn deck_init_keeps_a_display_table_span_above_the_card_id() {
         "## Capitals\n| Country | Capital |\n| --- | --- |\n| France | Paris |\n| Italy | Rome |\n<!-- blank: span hidden=\"Paris\" b:a1b2c3 -->\n",
     );
 
-    let out = alix(&["deck", "init", &deck]);
+    let out = alix_for(dir.path(), &["deck", "init", &deck]);
 
     assert!(out.status.success(), "stderr: {}", stderr(&out));
     let stamped = std::fs::read_to_string(&deck).unwrap();
@@ -7701,7 +7428,7 @@ fn deck_init_refuses_plain_prose_without_changing_it() {
     let original = "# Notes\n\nordinary prose\n";
     let path = write(dir.path(), "notes.md", original);
 
-    let out = alix(&["deck", "init", &path]);
+    let out = alix_for(dir.path(), &["deck", "init", &path]);
 
     assert!(!out.status.success());
     assert!(
@@ -7757,7 +7484,7 @@ fn a_relative_deck_path_resolves_the_same_workspace_as_an_absolute_one() {
 /// The same law for a folder argument. It is a separate test because `doctor`
 /// echoes the path it was handed, so only the resolved lines can be compared.
 #[test]
-fn a_relative_decks_dir_resolves_the_same_store_as_an_absolute_one() {
+fn a_relative_profile_root_resolves_the_same_store_as_an_absolute_one() {
     let temp_root = TempDir::new().unwrap();
     let poisoned_root = temp_root.path().join("store-in-path");
     std::fs::create_dir(&poisoned_root).unwrap();
@@ -7782,6 +7509,7 @@ A1
 ",
     );
     let home = TempDir::new_in(&poisoned_root).unwrap();
+    add_profile(home.path(), "main", ws);
 
     let store_line = |out: &Output| {
         String::from_utf8_lossy(&out.stdout)
@@ -7828,6 +7556,7 @@ fn deck_init_freezes_its_excerpts_when_named_by_a_relative_path() {
 
     // The obvious way to do it: from inside the folder, by bare file name.
     let home = TempDir::new().unwrap();
+    add_profile(home.path(), "main", ws);
     let out = alix_in(&decks, home.path(), &["deck", "init", "d.md"]);
 
     assert!(out.status.success(), "stderr: {}", stderr(&out));
@@ -7875,7 +7604,7 @@ fn doctor_quotes_the_personal_key_the_parser_actually_accepts() {
         "---\nfor: deck-spanishspanishspanishspa\n---\n\nordinary prose\n",
     );
 
-    let err = stderr(&alix(&["doctor", ws.to_str().unwrap()]));
+    let err = stderr(&alix_for(dir.path(), &["doctor", ws.to_str().unwrap()]));
 
     assert!(
         err.contains(
@@ -7897,7 +7626,7 @@ fn deck_init_refuses_a_personal_file_without_changing_it() {
                     <!-- note: card-onetwothreefourfivesixsev -->\n> [!NOTE]\n> mine\n";
     let path = write(dir.path(), "spanish.local.md", original);
 
-    let out = alix(&["deck", "init", &path]);
+    let out = alix_for(dir.path(), &["deck", "init", &path]);
 
     assert!(!out.status.success());
     assert!(
@@ -7918,7 +7647,7 @@ fn deck_init_refuses_a_generic_frontmatter_id_without_changing_it() {
     let original = "---\nid: \"article\"\n---\n## Question\nAnswer\n";
     let path = write(dir.path(), "notes.md", original);
 
-    let out = alix(&["deck", "init", &path]);
+    let out = alix_for(dir.path(), &["deck", "init", &path]);
 
     assert!(!out.status.success());
     assert!(
@@ -7965,7 +7694,7 @@ fn doctor_reports_an_undefined_manifest_key_as_an_unknown_field_and_the_picker_s
         "---\nexam: notes.md\n---\n## q\na\n",
     );
 
-    let out = alix(&["doctor", ws.to_str().unwrap()]);
+    let out = alix_for(dir.path(), &["doctor", ws.to_str().unwrap()]);
     assert!(!out.status.success(), "stdout: {}", stdout(&out));
     let report = format!("{}{}", stdout(&out), stderr(&out));
     assert!(
@@ -7973,7 +7702,7 @@ fn doctor_reports_an_undefined_manifest_key_as_an_unknown_field_and_the_picker_s
         "the manifest key is an ordinary unknown field: {report}"
     );
 
-    let out = alix(&["doctor", &loose]);
+    let out = alix_for(dir.path(), &["doctor", &loose]);
     let report = format!("{}{}", stdout(&out), stderr(&out));
     assert!(
         report.contains("unknown key `exam` (ignored)"),
@@ -8056,7 +7785,7 @@ fn deck_import_writes_a_deck_from_tsv() {
         "cards.tsv",
         "Capital of Japan?\tTokyo\nCapital of Italy?\tRome\n",
     );
-    let out = alix(&["deck", "import", &tsv, "--output", "geo"]);
+    let out = alix_for(dir.path(), &["deck", "import", &tsv, "--output", "geo"]);
     assert!(out.status.success(), "stderr: {}", stderr(&out));
     assert!(
         stdout(&out).contains("Imported 2 cards into"),
@@ -8086,15 +7815,18 @@ fn deck_import_into_a_workspace_lands_there() {
     let ws = dir.path().join("ws");
     std::fs::create_dir_all(ws.join("decks")).unwrap();
     std::fs::write(ws.join("alix.toml"), "").unwrap();
-    let out = alix(&[
-        "deck",
-        "import",
-        &tsv,
-        "--workspace",
-        ws.to_str().unwrap(),
-        "--output",
-        "geo",
-    ]);
+    let out = alix_for(
+        dir.path(),
+        &[
+            "deck",
+            "import",
+            &tsv,
+            "--workspace",
+            ws.to_str().unwrap(),
+            "--output",
+            "geo",
+        ],
+    );
     assert!(out.status.success(), "stderr: {}", stderr(&out));
     assert!(ws.join("decks/geo.md").is_file());
 }
@@ -8115,11 +7847,11 @@ fn deck_import_refuses_to_clobber_without_force_then_force_overwrites() {
         "--output",
         "geo",
     ];
-    let first = alix(&args);
+    let first = alix_for(dir.path(), &args);
     assert!(first.status.success(), "stderr: {}", stderr(&first));
     let placed = std::fs::read_to_string(ws.join("decks/geo.md")).unwrap();
 
-    let second = alix(&args);
+    let second = alix_for(dir.path(), &args);
     assert!(!second.status.success());
     assert!(
         stderr(&second).contains("already exists; pass --force to overwrite"),
@@ -8137,7 +7869,7 @@ fn deck_import_refuses_to_clobber_without_force_then_force_overwrites() {
     // leaves none.
     let mut forced = args.to_vec();
     forced.push("--force");
-    let third = alix(&forced);
+    let third = alix_for(dir.path(), &forced);
     assert!(third.status.success(), "stderr: {}", stderr(&third));
     assert_eq!(
         placed,
@@ -8153,25 +7885,23 @@ fn a_second_forced_import_retires_the_overwritten_backups_sources() {
     write(&source, "a.md", "alpha evidence\n");
     let reply = "# Alpha\n\n## Alpha?\nAlpha.\n\n=== sources ===\n[{\"topic\":\"Alpha\",\"sources\":[{\"path\":\"a.md\"}]}]\n";
     let cli = fake_claude(dir.path(), reply);
-    let config = write(
-        dir.path(),
-        "config.toml",
-        &format!("[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n"),
-    );
     let workspace = dir.path().join("workspace");
     std::fs::create_dir_all(workspace.join("decks")).unwrap();
     std::fs::write(workspace.join("alix.toml"), "").unwrap();
-    let generated = alix(&[
-        "deck",
-        "generate",
-        source.to_str().unwrap(),
-        "--config",
-        &config,
-        "--into",
-        workspace.to_str().unwrap(),
-        "--output",
-        "geo",
-    ]);
+    let settings = format!("[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n");
+    let generated = alix_for_with_settings(
+        &workspace,
+        &settings,
+        &[
+            "deck",
+            "generate",
+            source.to_str().unwrap(),
+            "--into",
+            workspace.to_str().unwrap(),
+            "--output",
+            "geo",
+        ],
+    );
     assert!(
         generated.status.success(),
         "fixture generation: {}",
@@ -8187,16 +7917,19 @@ fn a_second_forced_import_retires_the_overwritten_backups_sources() {
 
     for (step, cards) in [("first", "Q1\tA1\n"), ("second", "Q2\tA2\n")] {
         let tsv = write(dir.path(), &format!("{step}.tsv"), cards);
-        let imported = alix(&[
-            "deck",
-            "import",
-            &tsv,
-            "--workspace",
-            workspace.to_str().unwrap(),
-            "--output",
-            "geo",
-            "--force",
-        ]);
+        let imported = alix_for(
+            &workspace,
+            &[
+                "deck",
+                "import",
+                &tsv,
+                "--workspace",
+                workspace.to_str().unwrap(),
+                "--output",
+                "geo",
+                "--force",
+            ],
+        );
         assert!(
             imported.status.success(),
             "{step} forced import: {}",
@@ -8223,15 +7956,18 @@ fn imported_workspace_deck(dir: &Path) -> (std::path::PathBuf, std::path::PathBu
     let ws = dir.join("ws");
     std::fs::create_dir_all(ws.join("decks")).unwrap();
     std::fs::write(ws.join("alix.toml"), "").unwrap();
-    let imported = alix(&[
-        "deck",
-        "import",
-        &tsv,
-        "--workspace",
-        ws.to_str().unwrap(),
-        "--output",
-        "geo",
-    ]);
+    let imported = alix_for(
+        dir,
+        &[
+            "deck",
+            "import",
+            &tsv,
+            "--workspace",
+            ws.to_str().unwrap(),
+            "--output",
+            "geo",
+        ],
+    );
     assert!(imported.status.success(), "stderr: {}", stderr(&imported));
     let deck = ws.join("decks/geo.md");
     (ws, deck)
@@ -8240,9 +7976,9 @@ fn imported_workspace_deck(dir: &Path) -> (std::path::PathBuf, std::path::PathBu
 #[test]
 fn deck_remove_without_yes_refuses_headless_and_touches_nothing() {
     let dir = TempDir::new().unwrap();
-    let (_ws, deck) = imported_workspace_deck(dir.path());
+    let (ws, deck) = imported_workspace_deck(dir.path());
 
-    let out = alix(&["deck", "remove", deck.to_str().unwrap()]);
+    let out = alix_for(&ws, &["deck", "remove", deck.to_str().unwrap()]);
 
     assert!(!out.status.success());
     assert!(
@@ -8263,23 +7999,26 @@ fn deck_remove_with_yes_deletes_the_deck_and_its_backups() {
     let dir = TempDir::new().unwrap();
     let (ws, deck) = imported_workspace_deck(dir.path());
     let tsv2 = write(dir.path(), "cards2.tsv", "Q2\tA2\n");
-    let replaced = alix(&[
-        "deck",
-        "import",
-        &tsv2,
-        "--workspace",
-        ws.to_str().unwrap(),
-        "--output",
-        "geo",
-        "--force",
-    ]);
+    let replaced = alix_for(
+        &ws,
+        &[
+            "deck",
+            "import",
+            &tsv2,
+            "--workspace",
+            ws.to_str().unwrap(),
+            "--output",
+            "geo",
+            "--force",
+        ],
+    );
     assert!(replaced.status.success(), "stderr: {}", stderr(&replaced));
     assert!(
         ws.join("decks/geo.md.bak").exists(),
         "fixture: a bak exists"
     );
 
-    let out = alix(&["deck", "remove", deck.to_str().unwrap(), "--yes"]);
+    let out = alix_for(&ws, &["deck", "remove", deck.to_str().unwrap(), "--yes"]);
 
     assert!(out.status.success(), "stderr: {}", stderr(&out));
     assert!(
@@ -8297,16 +8036,19 @@ fn deck_restore_round_trips_a_forced_import() {
     let (ws, deck) = imported_workspace_deck(dir.path());
     let original = std::fs::read_to_string(&deck).unwrap();
     let tsv2 = write(dir.path(), "cards2.tsv", "Q2\tA2\n");
-    let replaced = alix(&[
-        "deck",
-        "import",
-        &tsv2,
-        "--workspace",
-        ws.to_str().unwrap(),
-        "--output",
-        "geo",
-        "--force",
-    ]);
+    let replaced = alix_for(
+        &ws,
+        &[
+            "deck",
+            "import",
+            &tsv2,
+            "--workspace",
+            ws.to_str().unwrap(),
+            "--output",
+            "geo",
+            "--force",
+        ],
+    );
     assert!(replaced.status.success(), "stderr: {}", stderr(&replaced));
     let replacement = std::fs::read_to_string(&deck).unwrap();
     assert_ne!(
@@ -8314,7 +8056,7 @@ fn deck_restore_round_trips_a_forced_import() {
         "fixture: the replace changed the deck"
     );
 
-    let restored = alix(&["deck", "restore", deck.to_str().unwrap()]);
+    let restored = alix_for(&ws, &["deck", "restore", deck.to_str().unwrap()]);
     assert!(restored.status.success(), "stderr: {}", stderr(&restored));
     assert!(
         stdout(&restored).contains("deck: swapped"),
@@ -8332,7 +8074,7 @@ fn deck_restore_round_trips_a_forced_import() {
         "the replacement is preserved as the new backup"
     );
 
-    let again = alix(&["deck", "restore", deck.to_str().unwrap()]);
+    let again = alix_for(&ws, &["deck", "restore", deck.to_str().unwrap()]);
     assert!(again.status.success(), "stderr: {}", stderr(&again));
     assert_eq!(
         replacement,
@@ -8346,22 +8088,25 @@ fn doctor_reports_backup_files_and_the_flag_deletes_them_after_confirmation() {
     let dir = TempDir::new().unwrap();
     let (ws, _deck) = imported_workspace_deck(dir.path());
     let tsv2 = write(dir.path(), "cards2.tsv", "Q2\tA2\n");
-    let replaced = alix(&[
-        "deck",
-        "import",
-        &tsv2,
-        "--workspace",
-        ws.to_str().unwrap(),
-        "--output",
-        "geo",
-        "--force",
-    ]);
+    let replaced = alix_for(
+        &ws,
+        &[
+            "deck",
+            "import",
+            &tsv2,
+            "--workspace",
+            ws.to_str().unwrap(),
+            "--output",
+            "geo",
+            "--force",
+        ],
+    );
     assert!(replaced.status.success(), "stderr: {}", stderr(&replaced));
     let bak = ws.join("decks/geo.md.bak");
     assert!(bak.exists(), "fixture: a backup exists");
 
     // The report: a warning-grade finding naming both remedies, exit still 0.
-    let report = alix(&["doctor", ws.to_str().unwrap()]);
+    let report = alix_for(&ws, &["doctor", ws.to_str().unwrap()]);
     assert!(
         report.status.success(),
         "backups warn, never fail: stderr: {}",
@@ -8373,7 +8118,10 @@ fn doctor_reports_backup_files_and_the_flag_deletes_them_after_confirmation() {
     assert!(out.contains("--remove-backup-files"), "stdout: {out}");
 
     // The flag without --yes refuses headless and deletes nothing.
-    let refused = alix(&["doctor", ws.to_str().unwrap(), "--remove-backup-files"]);
+    let refused = alix_for(
+        &ws,
+        &["doctor", ws.to_str().unwrap(), "--remove-backup-files"],
+    );
     assert!(!refused.status.success());
     assert!(
         stderr(&refused).contains("refusing without a terminal"),
@@ -8383,12 +8131,15 @@ fn doctor_reports_backup_files_and_the_flag_deletes_them_after_confirmation() {
     assert!(bak.exists(), "nothing deleted without confirmation");
 
     // With --yes it deletes and says so; a rerun reports a clean tree.
-    let cleaned = alix(&[
-        "doctor",
-        ws.to_str().unwrap(),
-        "--remove-backup-files",
-        "--yes",
-    ]);
+    let cleaned = alix_for(
+        &ws,
+        &[
+            "doctor",
+            ws.to_str().unwrap(),
+            "--remove-backup-files",
+            "--yes",
+        ],
+    );
     assert!(cleaned.status.success(), "stderr: {}", stderr(&cleaned));
     assert!(
         stdout(&cleaned).contains("Deleted 1 backup file(s)."),
@@ -8396,12 +8147,15 @@ fn doctor_reports_backup_files_and_the_flag_deletes_them_after_confirmation() {
         stdout(&cleaned)
     );
     assert!(!bak.exists(), "the backup is gone");
-    let again = alix(&[
-        "doctor",
-        ws.to_str().unwrap(),
-        "--remove-backup-files",
-        "--yes",
-    ]);
+    let again = alix_for(
+        &ws,
+        &[
+            "doctor",
+            ws.to_str().unwrap(),
+            "--remove-backup-files",
+            "--yes",
+        ],
+    );
     assert!(
         stdout(&again).contains("No backup files"),
         "stdout: {}",
@@ -8412,11 +8166,11 @@ fn doctor_reports_backup_files_and_the_flag_deletes_them_after_confirmation() {
 #[test]
 fn deck_remove_then_restore_is_a_clean_error() {
     let dir = TempDir::new().unwrap();
-    let (_ws, deck) = imported_workspace_deck(dir.path());
-    let removed = alix(&["deck", "remove", deck.to_str().unwrap(), "--yes"]);
+    let (ws, deck) = imported_workspace_deck(dir.path());
+    let removed = alix_for(&ws, &["deck", "remove", deck.to_str().unwrap(), "--yes"]);
     assert!(removed.status.success(), "stderr: {}", stderr(&removed));
 
-    let out = alix(&["deck", "restore", deck.to_str().unwrap()]);
+    let out = alix_for(&ws, &["deck", "restore", deck.to_str().unwrap()]);
 
     assert!(
         !out.status.success(),
@@ -8435,16 +8189,16 @@ fn deck_remove_then_restore_is_a_clean_error() {
 fn workspace_init_on_an_existing_workspace_errors() {
     let dir = TempDir::new().unwrap();
     let ws = dir.path().join("fresh");
-    let first = alix(&["workspace", "init", ws.to_str().unwrap()]);
+    let first = alix_for(dir.path(), &["workspace", "init", ws.to_str().unwrap()]);
     assert!(first.status.success(), "stderr: {}", stderr(&first));
     let deck = write(&ws, "a.md", "## q\na\n");
-    let initialized = alix(&["deck", "init", &deck]);
+    let initialized = alix_for(dir.path(), &["deck", "init", &deck]);
     assert!(
         initialized.status.success(),
         "stderr: {}",
         stderr(&initialized)
     );
-    let second = alix(&["workspace", "init", ws.to_str().unwrap()]);
+    let second = alix_for(dir.path(), &["workspace", "init", ws.to_str().unwrap()]);
     assert!(!second.status.success());
     assert!(
         stderr(&second).contains("is already a workspace"),
@@ -8481,19 +8235,12 @@ fn workspace_update_previews_then_applies_without_a_second_backend_call() {
         alix::parser::yaml_quote(source.to_str().unwrap())
     );
     let cli = fake_claude(dir.path(), &proposal);
-    let config = write(
-        dir.path(),
-        "config.toml",
-        &format!("[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n"),
+    let settings = format!("[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n");
+    let preview = alix_for_with_settings(
+        &workspace,
+        &settings,
+        &["workspace", "update", workspace.to_str().unwrap()],
     );
-
-    let preview = alix(&[
-        "workspace",
-        "update",
-        workspace.to_str().unwrap(),
-        "--config",
-        &config,
-    ]);
 
     assert!(preview.status.success(), "stderr: {}", stderr(&preview));
     assert!(
@@ -8510,12 +8257,15 @@ fn workspace_update_previews_then_applies_without_a_second_backend_call() {
     );
     std::fs::remove_file(&cli).unwrap();
 
-    let applied = alix(&[
-        "workspace",
-        "update",
-        workspace.to_str().unwrap(),
-        "--apply",
-    ]);
+    let applied = alix_for(
+        &workspace,
+        &[
+            "workspace",
+            "update",
+            workspace.to_str().unwrap(),
+            "--apply",
+        ],
+    );
 
     assert!(applied.status.success(), "stderr: {}", stderr(&applied));
     let updated = alix::deck::Deck::load(&deck).unwrap();
@@ -8534,12 +8284,15 @@ fn workspace_update_discard_leaves_the_workspace_untouched() {
     std::fs::create_dir(&staging).unwrap();
     std::fs::write(staging.join("proposal"), "candidate").unwrap();
 
-    let out = alix(&[
-        "workspace",
-        "update",
-        workspace.to_str().unwrap(),
-        "--discard",
-    ]);
+    let out = alix_for(
+        &workspace,
+        &[
+            "workspace",
+            "update",
+            workspace.to_str().unwrap(),
+            "--discard",
+        ],
+    );
 
     assert!(out.status.success(), "stderr: {}", stderr(&out));
     assert!(!staging.exists());
@@ -8550,7 +8303,8 @@ fn workspace_update_discard_leaves_the_workspace_untouched() {
 
 #[test]
 fn reset_without_target_or_flags_errors() {
-    let out = alix(&["reset"]);
+    let dir = TempDir::new().unwrap();
+    let out = alix_for(dir.path(), &["reset"]);
     assert!(!out.status.success());
     assert!(
         stderr(&out).contains("name a deck, folder, or workspace to reset"),
@@ -8562,8 +8316,7 @@ fn reset_without_target_or_flags_errors() {
 #[test]
 fn reset_all_on_an_empty_store_reports_nothing_to_reset() {
     let dir = TempDir::new().unwrap();
-    let config = decks_config(dir.path());
-    let out = alix(&["reset", "--all", "--yes", "--config", &config]);
+    let out = alix_for(dir.path(), &["reset", "--all", "--yes"]);
     assert!(out.status.success(), "stderr: {}", stderr(&out));
     assert!(
         stdout(&out).contains("No stored progress to reset."),
@@ -8583,8 +8336,7 @@ fn reset_by_token_card_id_without_a_target() {
     store.get_or_insert(&card_id);
     store.save().unwrap();
 
-    let config = decks_config(dir.path());
-    let out = alix(&["reset", "--card", &card_id, "--yes", "--config", &config]);
+    let out = alix_for(dir.path(), &["reset", "--card", &card_id, "--yes"]);
     assert!(out.status.success(), "stderr: {}", stderr(&out));
     assert!(
         stdout(&out).contains("Reset 1 card(s)."),
@@ -8605,7 +8357,7 @@ fn reset_by_text_query_within_a_target_resets_only_matching_cards() {
     }
     store.save().unwrap();
 
-    let out = alix(&["reset", &deck, "--card", "japan", "--yes"]);
+    let out = alix_for(dir.path(), &["reset", &deck, "--card", "japan", "--yes"]);
     assert!(out.status.success(), "stderr: {}", stderr(&out));
     assert!(
         stdout(&out).contains("Reset 1 card(s)."),
@@ -8632,7 +8384,10 @@ fn reset_by_text_query_with_no_match_reports_nothing() {
         "geo.md",
         "---\nformat-version: 1\nid: deck-geography\n---\n## Capital of Japan?\nTokyo\n<!-- id: card-gj1 -->\n",
     );
-    let out = alix(&["reset", &deck, "--card", "nonexistent-query", "--yes"]);
+    let out = alix_for(
+        dir.path(),
+        &["reset", &deck, "--card", "nonexistent-query", "--yes"],
+    );
     assert!(out.status.success(), "stderr: {}", stderr(&out));
     assert!(
         stdout(&out).contains("No stored progress matching"),
@@ -8651,7 +8406,11 @@ fn sigterm_flushes_and_exits_the_server_cleanly() {
         "d.md",
         "---\nformat-version: 1\nid: deck-sigdeck\n---\n## q\na\n<!-- id: card-sig1 -->\n",
     );
-    assert!(alix(&["deck", "init", &deck]).status.success());
+    assert!(
+        alix_for(dir.path(), &["deck", "init", &deck])
+            .status
+            .success()
+    );
 
     let mut child = RunningServer(
         profile_server_command(home.path(), "main", dir.path(), "", &[])
@@ -8982,12 +8741,6 @@ fn the_verbose_log_contains_ids_but_no_learning_content_names_titles_or_paths() 
     }
 
     let reports = home.path().join("reports");
-    std::fs::create_dir_all(test_config_dir(home.path())).unwrap();
-    std::fs::write(
-        test_config_dir(home.path()).join("config.toml"),
-        format!("decks_dir = {:?}\n", dir.path()),
-    )
-    .unwrap();
     let output = alix_env(
         &["bug-report", "--out", reports.to_str().unwrap()],
         home.path(),
@@ -9123,7 +8876,11 @@ fn the_http_log_prints_a_timing_line_for_a_served_request() {
         "d.md",
         "---\nformat-version: 1\nid: deck-httplog\n---\n## q\na\n<!-- id: card-hl1 -->\n",
     );
-    assert!(alix(&["deck", "init", &deck]).status.success());
+    assert!(
+        alix_for(dir.path(), &["deck", "init", &deck])
+            .status
+            .success()
+    );
 
     let mut child = RunningServer(
         profile_server_command(home.path(), "main", dir.path(), "", &["--log", "http"])
@@ -9171,6 +8928,7 @@ fn generate_trace_keeps_a_silent_backends_full_trace_budget() {
     use std::os::unix::fs::PermissionsExt;
 
     let dir = TempDir::new().unwrap();
+    let home = TempDir::new().unwrap();
     write(dir.path(), "notes.md", "some source material\n");
     let reply = dir.path().join("reply.txt");
     std::fs::write(
@@ -9188,28 +8946,27 @@ fn generate_trace_keeps_a_silent_backends_full_trace_budget() {
     )
     .unwrap();
     std::fs::set_permissions(&cli, std::fs::Permissions::from_mode(0o755)).unwrap();
-    let config = write(
-        dir.path(),
-        "config.toml",
-        &format!(
-            "[ask]\nbackend = \"gemini\"\ncommand = \"{}\"\n\
-             [trace]\ntimeout_secs = 20\n\
-             [generate]\nidle_timeout_secs = 1\n",
-            cli.display()
-        ),
+    let settings = format!(
+        "[ask]\nbackend = \"gemini\"\ncommand = \"{}\"\n\
+         [trace]\ntimeout_secs = 20\n\
+         [generate]\nidle_timeout_secs = 1\n",
+        cli.display()
     );
+    install_profile_fixture(home.path(), "main", dir.path(), &settings);
     let out_path = dir.path().join("trace.md");
 
-    let out = alix(&[
-        "deck",
-        "generate",
-        dir.path().to_str().unwrap(),
-        "--trace",
-        "--config",
-        &config,
-        "--output",
-        out_path.to_str().unwrap(),
-    ]);
+    let out = alix_in(
+        dir.path(),
+        home.path(),
+        &[
+            "deck",
+            "generate",
+            dir.path().to_str().unwrap(),
+            "--trace",
+            "--output",
+            out_path.to_str().unwrap(),
+        ],
+    );
 
     assert!(
         out.status.success(),
@@ -9248,22 +9005,15 @@ fn workspace_update_stops_a_wedged_provider_at_the_inactivity_limit() {
     )
     .unwrap();
     std::fs::set_permissions(&cli, std::fs::Permissions::from_mode(0o755)).unwrap();
-    let config = write(
-        dir.path(),
-        "config.toml",
-        &format!(
-            "[ask]\ncommand = \"{}\"\n[generate]\ntimeout_secs = 3\nidle_timeout_secs = 1\n",
-            cli.display()
-        ),
+    let settings = format!(
+        "[ask]\ncommand = \"{}\"\n[generate]\ntimeout_secs = 3\nidle_timeout_secs = 1\n",
+        cli.display()
     );
-
-    let out = alix(&[
-        "workspace",
-        "update",
-        workspace.to_str().unwrap(),
-        "--config",
-        &config,
-    ]);
+    let out = alix_for_with_settings(
+        &workspace,
+        &settings,
+        &["workspace", "update", workspace.to_str().unwrap()],
+    );
 
     assert!(!out.status.success());
     assert!(
@@ -9301,20 +9051,12 @@ fn generate_reports_the_providers_own_error_not_the_raw_event_stream() {
     )
     .unwrap();
     std::fs::set_permissions(&cli, std::fs::Permissions::from_mode(0o755)).unwrap();
-    let config = write(
+    let settings = format!("[ask]\ncommand = \"{}\"\n", cli.display());
+    let out = alix_for_with_settings(
         dir.path(),
-        "config.toml",
-        &format!("[ask]\ncommand = \"{}\"\n", cli.display()),
+        &settings,
+        &["deck", "generate", "https://example.org/page", "--print"],
     );
-
-    let out = alix(&[
-        "deck",
-        "generate",
-        "https://example.org/page",
-        "--config",
-        &config,
-        "--print",
-    ]);
 
     assert!(!out.status.success(), "the run must fail");
     assert!(
@@ -9333,20 +9075,12 @@ fn generate_reports_the_providers_own_error_not_the_raw_event_stream() {
 fn a_zero_inactivity_limit_does_not_break_every_generation() {
     let dir = TempDir::new().unwrap();
     let cli = fake_claude(dir.path(), "## Generated Q\nGenerated A\n");
-    let config = write(
+    let settings = format!("[ask]\ncommand = \"{cli}\"\n[generate]\nidle_timeout_secs = 0\n");
+    let out = alix_for_with_settings(
         dir.path(),
-        "config.toml",
-        &format!("[ask]\ncommand = \"{cli}\"\n[generate]\nidle_timeout_secs = 0\n"),
+        &settings,
+        &["deck", "generate", "https://example.org/page", "--print"],
     );
-
-    let out = alix(&[
-        "deck",
-        "generate",
-        "https://example.org/page",
-        "--config",
-        &config,
-        "--print",
-    ]);
 
     assert!(out.status.success(), "stderr: {}", stderr(&out));
     assert!(stdout(&out).contains("## Generated Q"), "{}", stdout(&out));
@@ -9364,27 +9098,25 @@ fn a_wedged_unstructured_backend_still_stops_at_the_inactivity_limit() {
     )
     .unwrap();
     std::fs::set_permissions(&cli, std::fs::Permissions::from_mode(0o755)).unwrap();
-    let config = write(
-        dir.path(),
-        "config.toml",
-        &format!(
-            "[ask]\nbackend = \"gemini\"\ncommand = \"{}\"\n\
-             [generate]\ntimeout_secs = 6\nidle_timeout_secs = 1\n",
-            cli.display()
-        ),
+    let settings = format!(
+        "[ask]\nbackend = \"gemini\"\ncommand = \"{}\"\n\
+         [generate]\ntimeout_secs = 6\nidle_timeout_secs = 1\n",
+        cli.display()
     );
     let out_path = dir.path().join("deck.md");
 
     let started = std::time::Instant::now();
-    let out = alix(&[
-        "deck",
-        "generate",
-        "https://example.org/page",
-        "--config",
-        &config,
-        "--output",
-        out_path.to_str().unwrap(),
-    ]);
+    let out = alix_for_with_settings(
+        dir.path(),
+        &settings,
+        &[
+            "deck",
+            "generate",
+            "https://example.org/page",
+            "--output",
+            out_path.to_str().unwrap(),
+        ],
+    );
     let elapsed = started.elapsed();
 
     assert!(!out.status.success(), "the wedged run somehow succeeded");
@@ -9419,13 +9151,9 @@ fn a_failed_prerequisite_never_reaches_the_backend() {
     )
     .unwrap();
     std::fs::set_permissions(&cli, std::fs::Permissions::from_mode(0o755)).unwrap();
-    let config = write(
-        dir.path(),
-        "config.toml",
-        &format!(
-            "[ask]\nbackend = \"claude\"\ncommand = \"{}\"\n",
-            cli.display()
-        ),
+    let settings = format!(
+        "[ask]\nbackend = \"claude\"\ncommand = \"{}\"\n",
+        cli.display()
     );
 
     let existing = dir.path().join("taken.md");
@@ -9449,11 +9177,13 @@ fn a_failed_prerequisite_never_reaches_the_backend() {
             "generate".to_string(),
             "deck".to_string(),
             "https://example.org/page".to_string(),
-            "--config".to_string(),
-            config.clone(),
         ];
         argv.extend(extra);
-        let out = alix(&argv.iter().map(String::as_str).collect::<Vec<_>>());
+        let out = alix_for_with_settings(
+            dir.path(),
+            &settings,
+            &argv.iter().map(String::as_str).collect::<Vec<_>>(),
+        );
 
         assert!(
             !out.status.success(),
@@ -9608,7 +9338,7 @@ fn doctor_reports_every_diagram_inconsistency() {
         std::fs::write(owned.join(&range_geometry), &range_geometry_bytes).unwrap();
     }
 
-    let out = alix(&["doctor", ws.to_str().unwrap()]);
+    let out = alix_for(ws, &["doctor", ws.to_str().unwrap()]);
     let err = stderr(&out);
     for (name, _, fragment) in &rows {
         let deck = format!("{name}.md");
@@ -9726,7 +9456,7 @@ fn doctor_rejects_corrupt_diagram_objects_in_a_sourceless_deck() {
     std::fs::write(owned.join(&png), b"corrupt-png").unwrap();
     std::fs::write(owned.join(&geometry), &geometry_bytes).unwrap();
 
-    let out = alix(&["doctor", ws.to_str().unwrap()]);
+    let out = alix_for(ws, &["doctor", ws.to_str().unwrap()]);
 
     assert!(
         !out.status.success(),
@@ -9979,18 +9709,21 @@ fn doctor_repairs_the_uninitialized_nested_deck_it_diagnoses() {
     )
     .unwrap();
 
-    let check = alix(&["doctor", root.path().to_str().unwrap()]);
+    let check = alix_for(root.path(), &["doctor", root.path().to_str().unwrap()]);
     assert!(
         stderr(&check).contains("--repair-positions"),
         "the check must diagnose this exact deck first: {}",
         stderr(&check)
     );
 
-    let repair = alix(&[
-        "doctor",
-        root.path().to_str().unwrap(),
-        "--repair-positions",
-    ]);
+    let repair = alix_for(
+        root.path(),
+        &[
+            "doctor",
+            root.path().to_str().unwrap(),
+            "--repair-positions",
+        ],
+    );
     assert!(repair.status.success(), "stderr: {}", stderr(&repair));
     let text = std::fs::read_to_string(&deck).unwrap();
     assert!(
@@ -10016,7 +9749,7 @@ fn doctor_reports_a_symlinked_workspace_cycle_only_once() {
     .unwrap();
     std::os::unix::fs::symlink(&workspace, workspace.join("loop")).unwrap();
 
-    let out = alix(&["doctor", root.path().to_str().unwrap()]);
+    let out = alix_for(root.path(), &["doctor", root.path().to_str().unwrap()]);
     let occurrences = stderr(&out).matches("--repair-positions").count();
     assert_eq!(
         1, occurrences,
@@ -10026,7 +9759,7 @@ fn doctor_reports_a_symlinked_workspace_cycle_only_once() {
 
 #[cfg(unix)]
 #[test]
-fn doctor_does_not_report_an_unreadable_decks_directory_as_empty_and_healthy() {
+fn doctor_does_not_report_an_unreadable_profile_root_as_empty_and_healthy() {
     use std::os::unix::fs::PermissionsExt;
 
     let root = TempDir::new().unwrap();
@@ -10052,7 +9785,7 @@ fn doctor_names_a_deck_folder_it_cannot_read() {
     let locked = root.path().join("locked");
     std::fs::create_dir(&locked).unwrap();
     std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o000)).unwrap();
-    let out = alix(&["doctor", root.path().to_str().unwrap()]);
+    let out = alix_for(root.path(), &["doctor", root.path().to_str().unwrap()]);
     std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o700)).unwrap();
 
     let text = format!("{}{}", stdout(&out), stderr(&out));
@@ -10091,14 +9824,14 @@ fn stats_and_list_report_ignored_cards_beside_the_live_ones() {
         "drafts.md",
         "---\nformat-version: 1\nid: \"deck-draftdeck\"\n---\n## live\na\n<!-- id: card-live1 -->\n## draft\nb\n<!-- ignore -->\n<!-- id: card-draft1 -->\n",
     );
-    let stats = alix(&["stats", &deck]);
+    let stats = alix_for(dir.path(), &["stats", &deck]);
     assert!(stats.status.success(), "stderr: {}", stderr(&stats));
     assert!(
         stdout(&stats).contains("(1 cards, 1 ignored)"),
         "stdout: {}",
         stdout(&stats)
     );
-    let list = alix(&["list", &deck]);
+    let list = alix_for(dir.path(), &["list", &deck]);
     assert!(list.status.success(), "stderr: {}", stderr(&list));
     assert!(
         stdout(&list).contains("[ignored] draft"),
@@ -10224,7 +9957,7 @@ fn doctor_on_a_workspace_reports_a_deck_root_nested_in_a_manifest_root_as_an_err
     )
     .unwrap();
 
-    let out = alix(&["doctor", workspace.to_str().unwrap()]);
+    let out = alix_for(workspace, &["doctor", workspace.to_str().unwrap()]);
     let text = stderr(&out);
     assert!(
         !out.status.success(),
@@ -10262,6 +9995,7 @@ fn source_workspace() -> TempDir {
 fn deck_source_add_list_bind_unbind_remove_round_trip_by_id_prefix() {
     let root = source_workspace();
     let home = TempDir::new().unwrap();
+    add_profile(home.path(), "main", root.path());
     let run = |args: &[&str]| alix_in(root.path(), home.path(), args);
     let live = root.path().join("live");
     let id = alix::sources::source_id(b"fn main() {}\n");
@@ -10360,6 +10094,7 @@ fn deck_source_add_list_bind_unbind_remove_round_trip_by_id_prefix() {
 fn deck_source_add_warns_on_a_topic_over_a_backends_limit_and_list_and_doctor_show_it() {
     let root = source_workspace();
     let home = TempDir::new().unwrap();
+    add_profile(home.path(), "main", root.path());
     let run = |args: &[&str]| alix_in(root.path(), home.path(), args);
     write(
         &root.path().join("live"),
@@ -10426,6 +10161,7 @@ fn deck_source_add_warns_on_a_topic_over_a_backends_limit_and_list_and_doctor_sh
 fn doctor_without_a_path_measures_topics_with_the_global_exam_extra_like_the_path_route() {
     let root = source_workspace();
     let home = TempDir::new().unwrap();
+    add_profile(home.path(), "main", root.path());
     let run = |args: &[&str]| alix_in(root.path(), home.path(), args);
     let root_arg = format!("sdk={}", root.path().join("live").display());
     let out = run(&[
@@ -10440,15 +10176,11 @@ fn doctor_without_a_path_measures_topics_with_the_global_exam_extra_like_the_pat
         "topic-al",
     ]);
     assert!(out.status.success(), "add: {}", stderr(&out));
-    let config = write(
-        home.path(),
-        "config.toml",
-        &format!(
-            "decks_dir = {:?}\n\n[exam]\nextra = \"{}\"\n",
-            root.path().as_os_str(),
-            "x".repeat(330_000)
-        ),
-    );
+    std::fs::write(
+        test_config_dir(home.path()).join("config.toml"),
+        format!("[exam]\nextra = \"{}\"\n", "x".repeat(330_000)),
+    )
+    .unwrap();
     let warning_of = |report: &str| {
         report
             .lines()
@@ -10459,7 +10191,7 @@ fn doctor_without_a_path_measures_topics_with_the_global_exam_extra_like_the_pat
             })
     };
 
-    let by_path = stderr(&run(&["doctor", "--config", &config, "decks/d.md"]));
+    let by_path = stderr(&run(&["doctor", "decks/d.md"]));
     let expected = warning_of(&by_path);
     assert!(
         expected
@@ -10468,7 +10200,7 @@ fn doctor_without_a_path_measures_topics_with_the_global_exam_extra_like_the_pat
         "explicit path: the global extra pushes the topic over copilot's limit: {by_path}"
     );
 
-    let without_path = stderr(&run(&["doctor", "--config", &config]));
+    let without_path = stderr(&run(&["doctor"]));
     assert_eq!(
         expected,
         warning_of(&without_path),
@@ -10480,6 +10212,7 @@ fn doctor_without_a_path_measures_topics_with_the_global_exam_extra_like_the_pat
 fn doctor_repair_sources_refreezes_a_drifted_source_only_when_asked() {
     let root = source_workspace();
     let home = TempDir::new().unwrap();
+    add_profile(home.path(), "main", root.path());
     let run = |args: &[&str]| alix_in(root.path(), home.path(), args);
     let ws = root.path().to_str().unwrap();
     let root_arg = format!("sdk={}", root.path().join("live").display());
@@ -10553,6 +10286,7 @@ fn doctor_repair_sources_refreezes_a_drifted_source_only_when_asked() {
 fn doctor_keep_results_requires_repair_sources() {
     let root = source_workspace();
     let home = TempDir::new().unwrap();
+    add_profile(home.path(), "main", root.path());
     let run = |args: &[&str]| alix_in(root.path(), home.path(), args);
     let ws = root.path().to_str().unwrap();
 
@@ -10580,6 +10314,7 @@ fn doctor_keep_results_requires_repair_sources() {
 fn deck_source_add_refuses_a_url_and_points_at_saving_the_page() {
     let root = source_workspace();
     let home = TempDir::new().unwrap();
+    add_profile(home.path(), "main", root.path());
     let out = alix_in(
         root.path(),
         home.path(),
@@ -10611,6 +10346,7 @@ fn deck_source_commands_resolve_the_deck_by_unique_id_prefix_and_refuse_an_ambig
         &SOURCE_DECK.replace("deck-sourced", "deck-sourcer"),
     );
     let home = TempDir::new().unwrap();
+    add_profile(home.path(), "main", root.path());
 
     let out = alix_in(
         root.path(),
@@ -10804,7 +10540,7 @@ fn every_deck_example_in_the_guide_parses_as_its_declared_kind_and_doctor_finds_
         let row = index + 1;
         let first_line = example.lines().next().unwrap_or_default();
         let file = write(dir.path(), &format!("example-{row}.md"), example);
-        let initialized = alix(&["deck", "init", &file]);
+        let initialized = alix_for(dir.path(), &["deck", "init", &file]);
         assert!(
             initialized.status.success(),
             "row {row} ({first_line}): init failed: {}",
@@ -10817,7 +10553,7 @@ fn every_deck_example_in_the_guide_parses_as_its_declared_kind_and_doctor_finds_
             expected, &actual,
             "row {row} ({first_line}): kinds per card"
         );
-        let doctor = alix(&["doctor", &file]);
+        let doctor = alix_for(dir.path(), &["doctor", &file]);
         let report = stderr(&doctor);
         assert!(
             doctor.status.success(),
@@ -10837,26 +10573,24 @@ fn a_url_generation_whose_reply_has_sections_initializes() {
         dir.path(),
         "---\nlink: https://example.org/page\n---\n\n# Ownership\n\nWho frees a value.\n\n## What frees a value?\nIts owner going out of scope.\n",
     );
-    let config = write(
-        dir.path(),
-        "config.toml",
-        &format!("[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n"),
-    );
     let ws = dir.path().join("ws");
     std::fs::create_dir_all(ws.join("decks")).unwrap();
     std::fs::write(ws.join("alix.toml"), "").unwrap();
 
-    let out = alix(&[
-        "deck",
-        "generate",
-        "https://example.org/page",
-        "--config",
-        &config,
-        "--into",
-        ws.to_str().unwrap(),
-        "--output",
-        "sectioned",
-    ]);
+    let settings = format!("[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n");
+    let out = alix_for_with_settings(
+        &ws,
+        &settings,
+        &[
+            "deck",
+            "generate",
+            "https://example.org/page",
+            "--into",
+            ws.to_str().unwrap(),
+            "--output",
+            "sectioned",
+        ],
+    );
 
     let deck = std::fs::read_to_string(ws.join("decks/sectioned.md")).unwrap_or_default();
     assert!(
@@ -10888,15 +10622,10 @@ fn generation_prompt_for(target: GenerationTarget, with_sekien: bool) -> String 
     use std::os::unix::fs::PermissionsExt;
 
     let dir = TempDir::new().unwrap();
+    let home = TempDir::new().unwrap();
     let (cli, request) = passage_echoing_claude(dir.path(), "## Q\nA\n");
-    let config = write(
-        dir.path(),
-        "config.toml",
-        &format!(
-            "decks_dir = {:?}\n[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n",
-            dir.path().as_os_str()
-        ),
-    );
+    let settings = format!("[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n");
+    install_profile_fixture(home.path(), "main", dir.path(), &settings);
     let ws = dir.path().join("ws");
     std::fs::create_dir_all(ws.join("decks")).unwrap();
     std::fs::write(ws.join("alix.toml"), "").unwrap();
@@ -10915,8 +10644,6 @@ fn generation_prompt_for(target: GenerationTarget, with_sekien: bool) -> String 
         "deck",
         "generate",
         "https://example.org/page",
-        "--config",
-        &config,
         "--output",
         "drawn",
     ];
@@ -10925,7 +10652,7 @@ fn generation_prompt_for(target: GenerationTarget, with_sekien: bool) -> String 
         GenerationTarget::Printed => args.push("--print"),
         GenerationTarget::Standalone => {}
     }
-    let out = alix_env(&args, dir.path(), &[("PATH", &path)]);
+    let out = alix_env(&args, home.path(), &[("PATH", &path)]);
     assert!(out.status.success(), "stderr: {}", stderr(&out));
     std::fs::read_to_string(&request).unwrap()
 }

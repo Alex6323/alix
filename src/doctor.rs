@@ -113,23 +113,23 @@ pub fn check_log(path: Option<PathBuf>) -> Finding {
 }
 
 /// A broken deck only warns, it breaks itself, not the whole setup.
-pub fn check_decks(decks_dir: &Path) -> Finding {
-    if !decks_dir.is_dir() {
+pub fn check_decks(decks_root: &Path) -> Finding {
+    if !decks_root.is_dir() {
         // A fresh install: warn with a fix, not a failure (nothing is broken yet).
         return Finding::bad(
             "decks",
             Status::Warn,
-            format!("{} does not exist", decks_dir.display()),
+            format!("{} does not exist", decks_root.display()),
             "create it, or update the profile's `decks_root` with `alix profile remove` and `alix profile add`",
         );
     }
-    let found = match workspace::classify_deck_files(decks_dir) {
+    let found = match workspace::classify_deck_files(decks_root) {
         Ok(found) => found,
         Err(source) => {
             return Finding::bad(
                 "decks",
                 Status::Fail,
-                format!("cannot read {}: {source}", decks_dir.display()),
+                format!("cannot read {}: {source}", decks_root.display()),
                 "check the folder's permissions, or update the profile's `decks_root`",
             );
         }
@@ -141,10 +141,10 @@ pub fn check_decks(decks_dir: &Path) -> Finding {
         .iter()
         .map(|(path, source)| format!("{}: {source}", path.display()))
         .collect();
-    let direct_workspace = workspace::is_workspace(decks_dir);
+    let direct_workspace = workspace::is_workspace(decks_root);
     let mut dirs = usize::from(direct_workspace);
     if !direct_workspace {
-        let mut children: Vec<PathBuf> = std::fs::read_dir(decks_dir)
+        let mut children: Vec<PathBuf> = std::fs::read_dir(decks_root)
             .into_iter()
             .flatten()
             .flatten()
@@ -210,7 +210,7 @@ pub fn check_decks(decks_dir: &Path) -> Finding {
         } else {
             "folders/workspaces"
         },
-        decks_dir.display()
+        decks_root.display()
     );
     if broken.is_empty()
         && malformed_math.is_empty()
@@ -242,7 +242,7 @@ pub fn check_decks(decks_dir: &Path) -> Finding {
                 .iter()
                 .take(3)
                 .map(|path| {
-                    path.strip_prefix(decks_dir)
+                    path.strip_prefix(decks_root)
                         .unwrap_or(path)
                         .display()
                         .to_string()
@@ -678,7 +678,7 @@ mod tests {
     }
 
     #[test]
-    fn a_missing_decks_dir_warns_with_the_fix() {
+    fn a_missing_decks_root_warns_with_the_fix() {
         let dir = tempfile::tempdir().unwrap();
         let finding = check_decks(&dir.path().join("absent"));
         assert_eq!(Status::Warn, finding.status);

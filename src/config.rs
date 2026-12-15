@@ -1572,7 +1572,7 @@ pub fn profile_folder_conflicts(profiles: &[ProfileFolder]) -> Result<Vec<Profil
     Ok(conflicts)
 }
 
-pub fn default_decks_dir() -> Option<PathBuf> {
+pub fn default_decks_root() -> Option<PathBuf> {
     directories::BaseDirs::new().map(|dirs| dirs.home_dir().join("decks"))
 }
 
@@ -2970,15 +2970,15 @@ mod tests {
         assert_eq!(Config::default(), config);
     }
 
-    // Excludes decks_dir/max_session/new_cards_percent: their template values
-    // are effective defaults, not the struct's actual `None`.
+    // Excludes max_session/new_cards_percent: their template values are
+    // effective defaults, not the struct's actual `None`.
     fn is_setting_line(s: &str) -> bool {
         let Some((key, _)) = s.split_once('=') else {
             return false;
         };
         let key = key.trim();
         !key.is_empty()
-            && !matches!(key, "decks_dir" | "max_session" | "new_cards_percent")
+            && !matches!(key, "max_session" | "new_cards_percent")
             && key.chars().all(|c| c.is_ascii_lowercase() || c == '_')
     }
 

@@ -163,7 +163,7 @@ struct Guard {
 
 impl Guard {
     /// The fixture's decks dir — the same path passed to the server as
-    /// `decks_dir`, so a test can locate files it wrote there (or that a
+    /// `decks_root`, so a test can locate files it wrote there (or that a
     /// session wrote, like a workspace's own store).
     fn dir(&self) -> &Path {
         self.dir.path()
@@ -355,7 +355,7 @@ fn spawn_test_server_impl_with(
     let store_path = state_root(dir.path());
     let store = open(dir.path());
     let recent = RecentDecks::load(recent_path(dir.path()));
-    let decks_dir = dir.path().to_path_buf();
+    let decks_root = dir.path().to_path_buf();
 
     let addr: SocketAddr = "127.0.0.1:0".parse().unwrap();
     let server = Arc::new(serve::bind(addr).unwrap());
@@ -384,7 +384,7 @@ fn spawn_test_server_impl_with(
 
     let stop_handle = Arc::clone(&server);
     let handle = thread::spawn(move || {
-        let _ = serve::run_review(store, recent, decks_dir, server, opts);
+        let _ = serve::run_review(store, recent, decks_root, server, opts);
     });
 
     (
@@ -551,7 +551,7 @@ fn launch_full_server(
 ) -> (String, Arc<Server>, thread::JoinHandle<()>) {
     let store = open_instance_store(dir);
     let recent = RecentDecks::load(recent_path(dir));
-    let decks_dir = dir.to_path_buf();
+    let decks_root = dir.to_path_buf();
 
     let addr: SocketAddr = "127.0.0.1:0".parse().unwrap();
     let server = Arc::new(serve::bind(addr).unwrap());
@@ -582,7 +582,7 @@ fn launch_full_server(
 
     let stop_handle = Arc::clone(&server);
     let handle = thread::spawn(move || {
-        let _ = serve::run_review(store, recent, decks_dir, server, opts);
+        let _ = serve::run_review(store, recent, decks_root, server, opts);
     });
     (base, stop_handle, handle)
 }
@@ -9570,7 +9570,7 @@ fn spawn_kids_server() -> (String, Guard) {
     let store_path = state_root(dir.path());
     let store = open_instance_store(dir.path());
     let recent = RecentDecks::load(recent_path(dir.path()));
-    let decks_dir = dir.path().to_path_buf();
+    let decks_root = dir.path().to_path_buf();
 
     let addr: SocketAddr = "127.0.0.1:0".parse().unwrap();
     let server = Arc::new(serve::bind(addr).unwrap());
@@ -9596,7 +9596,7 @@ fn spawn_kids_server() -> (String, Guard) {
 
     let stop_handle = Arc::clone(&server);
     let handle = thread::spawn(move || {
-        let _ = serve::run_review(store, recent, decks_dir, server, opts);
+        let _ = serve::run_review(store, recent, decks_root, server, opts);
     });
 
     (

@@ -140,8 +140,8 @@ fn parse_root(text: &str) -> Result<(String, PathBuf), String> {
 
 fn resolve(deck: &str, decks_root: &Path) -> Result<PathBuf> {
     let cwd = std::env::current_dir()?;
-    let decks_dir = (!cwd.join(deck).is_file()).then_some(decks_root);
-    commands::resolve_deck(deck, &cwd, decks_dir)
+    let decks_root = (!cwd.join(deck).is_file()).then_some(decks_root);
+    commands::resolve_deck(deck, &cwd, decks_root)
 }
 
 fn exam_for(deck: &Path, config: &Config) -> ExamConfig {

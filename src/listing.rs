@@ -556,7 +556,7 @@ fn deck_summary(
     activity: &Activity,
     health: &ProgressHealth,
     augment: Option<&AugmentCache>,
-    decks_dir: &Path,
+    decks_root: &Path,
     review: &ReviewConfig,
     now_ms: u64,
     table: &mut deck::LoadedDecks,
@@ -598,7 +598,7 @@ fn deck_summary(
                     state == DeckState::Finished,
                     examable,
                 ),
-                deck::is_locked_with(d, Some(decks_dir), s, table),
+                deck::is_locked_with(d, Some(decks_root), s, table),
             )
         }
         _ => (false, false, false, false),
@@ -819,7 +819,7 @@ pub fn deck_status(
     deck: &Deck,
     store: &Store,
     augment: &AugmentCache,
-    decks_dir: Option<&Path>,
+    decks_root: Option<&Path>,
     enforce_locks: bool,
     review: ReviewConfig,
 ) -> DeckStatus {
@@ -852,7 +852,7 @@ pub fn deck_status(
             DeckState::NotStarted | DeckState::Started => String::new(),
         },
     };
-    let actually_locked = deck::is_locked(deck, decks_dir, store);
+    let actually_locked = deck::is_locked(deck, decks_root, store);
     let locked = enforce_locks && actually_locked;
     // examable_now doesn't require drilling first: you can test out early. The
     // exam re-sit cooldown is enforced at the launch sites, not here.
@@ -951,14 +951,14 @@ pub fn deck_status(
 
 pub fn member_parents(
     members: &[(PathBuf, Option<Arc<Deck>>)],
-    decks_dir: &Path,
+    decks_root: &Path,
 ) -> Vec<Option<usize>> {
-    member_parents_with(members, decks_dir, &mut deck::LoadedDecks::default())
+    member_parents_with(members, decks_root, &mut deck::LoadedDecks::default())
 }
 
 fn member_parents_with(
     members: &[(PathBuf, Option<Arc<Deck>>)],
-    decks_dir: &Path,
+    decks_root: &Path,
     table: &mut deck::LoadedDecks,
 ) -> Vec<Option<usize>> {
     let canonical: Vec<PathBuf> = members.iter().map(|(m, _)| table.canonical(m)).collect();
@@ -973,7 +973,7 @@ fn member_parents_with(
         .map(|(i, (m, deck))| {
             let deck = deck.as_ref()?;
             deck.requires.iter().find_map(|req| {
-                let dep = table.canonical(&deck::resolve_dep(req, Some(decks_dir), m.parent())?);
+                let dep = table.canonical(&deck::resolve_dep(req, Some(decks_root), m.parent())?);
                 position.get(dep.as_path()).copied().filter(|&j| j != i)
             })
         })

@@ -439,7 +439,7 @@ impl DeclaredSources {
 
 pub fn resolve_dep(
     req: &str,
-    decks_dir: Option<&Path>,
+    decks_root: Option<&Path>,
     requiring_dir: Option<&Path>,
 ) -> Option<PathBuf> {
     let stem = Path::new(req)
@@ -448,7 +448,7 @@ pub fn resolve_dep(
         .into_owned();
     let with_md = |p: &Path| -> PathBuf { p.with_extension("md") };
     let mut candidates = vec![PathBuf::from(req), with_md(Path::new(&stem))];
-    for dir in [requiring_dir, decks_dir].into_iter().flatten() {
+    for dir in [requiring_dir, decks_root].into_iter().flatten() {
         candidates.push(dir.join(req));
         candidates.push(with_md(&dir.join(&stem)));
     }
@@ -485,12 +485,12 @@ pub fn classify_require(value: &str) -> RequiresMode {
 /// its file lives in the searched directories.
 pub fn resolve_dep_by_id(
     deck_id: &str,
-    decks_dir: Option<&Path>,
+    decks_root: Option<&Path>,
     requiring_dir: Option<&Path>,
 ) -> Option<PathBuf> {
     profile::hit(Counter::IdScans);
     let mut seen = HashSet::new();
-    for dir in [requiring_dir, decks_dir].into_iter().flatten() {
+    for dir in [requiring_dir, decks_root].into_iter().flatten() {
         if !seen.insert(dir.to_path_buf()) {
             continue;
         }
@@ -517,14 +517,14 @@ pub fn resolve_dep_by_id(
 
 fn resolve_require(
     req: &str,
-    decks_dir: Option<&Path>,
+    decks_root: Option<&Path>,
     requiring_dir: Option<&Path>,
 ) -> Option<PathBuf> {
     match classify_require(req) {
-        RequiresMode::DeckId => resolve_dep_by_id(req, decks_dir, requiring_dir),
+        RequiresMode::DeckId => resolve_dep_by_id(req, decks_root, requiring_dir),
         // A pasted card id is never a prerequisite; it resolves to nothing.
         RequiresMode::WrongTypeCardId => None,
-        RequiresMode::Filename => resolve_dep(req, decks_dir, requiring_dir),
+        RequiresMode::Filename => resolve_dep(req, decks_root, requiring_dir),
     }
 }
 
@@ -586,7 +586,7 @@ impl LoadedDecks {
     fn resolve(
         &mut self,
         req: &str,
-        decks_dir: Option<&Path>,
+        decks_root: Option<&Path>,
         requiring_dir: Option<&Path>,
     ) -> Option<PathBuf> {
         let memo_key = (
@@ -603,7 +603,7 @@ impl LoadedDecks {
         {
             self.by_id.get(req).cloned()
         } else {
-            resolve_require(req, decks_dir, requiring_dir)
+            resolve_require(req, decks_root, requiring_dir)
         };
         self.resolved.insert(memo_key, resolved.clone());
         resolved
@@ -614,11 +614,11 @@ impl LoadedDecks {
     fn edge_satisfied(
         &mut self,
         req: &str,
-        decks_dir: Option<&Path>,
+        decks_root: Option<&Path>,
         requiring_dir: Option<&Path>,
         store: &Store,
     ) -> (bool, bool) {
-        let Some(path) = self.resolve(req, decks_dir, requiring_dir) else {
+        let Some(path) = self.resolve(req, decks_root, requiring_dir) else {
             return (true, false);
         };
         let (key, deck) = self.get_or_load(&path);
@@ -640,7 +640,7 @@ impl LoadedDecks {
             satisfied = false;
         } else {
             for req in &deck.requires {
-                let (ok, assumed) = self.edge_satisfied(req, decks_dir, deck.path.parent(), store);
+                let (ok, assumed) = self.edge_satisfied(req, decks_root, deck.path.parent(), store);
                 provisional |= assumed;
                 if !ok {
                     satisfied = false;
@@ -662,13 +662,13 @@ impl LoadedDecks {
     }
 }
 
-pub fn is_locked(deck: &Deck, decks_dir: Option<&Path>, store: &Store) -> bool {
-    is_locked_with(deck, decks_dir, store, &mut LoadedDecks::default())
+pub fn is_locked(deck: &Deck, decks_root: Option<&Path>, store: &Store) -> bool {
+    is_locked_with(deck, decks_root, store, &mut LoadedDecks::default())
 }
 
 pub fn is_locked_with(
     deck: &Deck,
-    decks_dir: Option<&Path>,
+    decks_root: Option<&Path>,
     store: &Store,
     table: &mut LoadedDecks,
 ) -> bool {
@@ -677,7 +677,7 @@ pub fn is_locked_with(
     }
     !deck.requires.iter().all(|req| {
         table
-            .edge_satisfied(req, decks_dir, deck.path.parent(), store)
+            .edge_satisfied(req, decks_root, deck.path.parent(), store)
             .0
     })
 }

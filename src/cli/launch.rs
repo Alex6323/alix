@@ -71,7 +71,7 @@ fn log_settings(config: &Config, targets: &[alix::log::Target]) -> alix::log::Se
 pub(crate) fn launch(args: LaunchArgs, selection: ProfileSelection) -> Result<()> {
     let ProfileSelection {
         name,
-        decks_root: decks_dir,
+        decks_root,
         config,
         config_files,
     } = selection;
@@ -80,7 +80,7 @@ pub(crate) fn launch(args: LaunchArgs, selection: ProfileSelection) -> Result<()
         eprintln!("warning: could not open the server log: {error}");
     }
     let log_path = alix::log::log_path(&name);
-    let user_root = workspace::root_store_path(&decks_dir);
+    let user_root = workspace::root_store_path(&decks_root);
     let recent = RecentDecks::load(UserFiles::new(&user_root).recent());
     let instance_store = Some(user_root);
     let store = assemble::open_store_tolerant(instance_store.clone())?;
@@ -108,13 +108,13 @@ pub(crate) fn launch(args: LaunchArgs, selection: ProfileSelection) -> Result<()
             .unwrap_or(alix::session::DEFAULT_NEW_CARDS_PERCENT),
     };
 
-    alix::sync::root_id(&decks_dir).with_context(|| {
+    alix::sync::root_id(&decks_root).with_context(|| {
         format!(
             "cannot record the served folder's sync identity in {}: the folder must be writable",
-            decks_dir.join(".alix").display()
+            decks_root.join(".alix").display()
         )
     })?;
-    let pair = announce(addr, !args.local, token.as_deref(), &decks_dir);
+    let pair = announce(addr, !args.local, token.as_deref(), &decks_root);
     let tutorial_base =
         alix::tutorial::data_root().map(|root| alix::tutorial::base_dir(&root, &name));
 
@@ -139,7 +139,7 @@ pub(crate) fn launch(args: LaunchArgs, selection: ProfileSelection) -> Result<()
             instance_store: instance_store.clone(),
         },
     };
-    serve::run_review(store, recent, decks_dir, server, opts)
+    serve::run_review(store, recent, decks_root, server, opts)
 }
 
 // Lenient on purpose: std's `println!` panics on EPIPE, and a long-running

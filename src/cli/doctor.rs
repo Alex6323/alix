@@ -1929,7 +1929,7 @@ pub(crate) fn doctor_cmd(
     let mut findings = vec![config_finding];
     let instance = selection.map_or("default", |selection| selection.name.as_str());
     findings.push(doctor::check_log(alix::log::log_path(instance)));
-    let (decks_dir, store_path) = match &args.dir {
+    let (decks_root, store_path) = match &args.dir {
         Some(path) => (path.clone(), workspace::root_store_path(path)),
         None => {
             let dir = selection
@@ -1941,14 +1941,14 @@ pub(crate) fn doctor_cmd(
     };
     if repairs.any() && repair_after_explicit_path {
         repairs.run(
-            &alix::workspace::diagnosable_deck_files(&decks_dir),
+            &alix::workspace::diagnosable_deck_files(&decks_root),
             &config.exam,
         )?;
     }
     if args.remove_backup_files {
-        let baks = doctor::backup_files(&decks_dir);
+        let baks = doctor::backup_files(&decks_root);
         if baks.is_empty() {
-            println!("No backup files under {}.", decks_dir.display());
+            println!("No backup files under {}.", decks_root.display());
         } else {
             println!("{} backup file(s):", baks.len());
             for bak in &baks {
@@ -1969,8 +1969,8 @@ pub(crate) fn doctor_cmd(
         }
     }
     findings.push(doctor::check_store(store_path));
-    findings.push(doctor::check_decks(&decks_dir));
-    if let Some(finding) = doctor::check_backups(&decks_dir) {
+    findings.push(doctor::check_decks(&decks_root));
+    if let Some(finding) = doctor::check_backups(&decks_root) {
         findings.push(finding);
     }
     findings.push(doctor::check_binary(
@@ -2017,7 +2017,7 @@ pub(crate) fn doctor_cmd(
     }
     // A standalone deck-file target returned above and skips this: it stays
     // dedup-blind by design.
-    if workspace_findings(&decks_dir, drift, &config.exam).render() {
+    if workspace_findings(&decks_root, drift, &config.exam).render() {
         failed = true;
     }
     if args.backends || args.all_backends {
@@ -4042,8 +4042,8 @@ mod tests {
     fn inherited_header_settings_do_not_rescan_every_workspace_member_per_deck() {
         let dir = tempfile::tempdir().unwrap();
         let workspace = dir.path().join("workspace");
-        let decks_dir = workspace.join(alix::workspace::DECKS);
-        std::fs::create_dir_all(&decks_dir).unwrap();
+        let decks_root = workspace.join(alix::workspace::DECKS);
+        std::fs::create_dir_all(&decks_root).unwrap();
         w(
             &workspace,
             alix::workspace::MANIFEST,
@@ -4051,8 +4051,8 @@ mod tests {
         );
         let decks: Vec<PathBuf> = (0..4)
             .map(|index| {
-                w(&decks_dir, &format!("d{index}.md"), "## q\na\n");
-                decks_dir.join(format!("d{index}.md"))
+                w(&decks_root, &format!("d{index}.md"), "## q\na\n");
+                decks_root.join(format!("d{index}.md"))
             })
             .collect();
 

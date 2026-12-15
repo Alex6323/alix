@@ -266,7 +266,7 @@ fn library_target(name: String, resolved: Resolved) -> Option<LibraryTarget> {
 pub fn run_review(
     store: Store,
     recent: RecentDecks,
-    decks_dir: PathBuf,
+    decks_root: PathBuf,
     server: Arc<Server>,
     opts: ReviewOptions,
 ) -> Result<()> {
@@ -294,8 +294,8 @@ pub fn run_review(
     let browse_keys = BrowseKeys::from(&browse_bindings);
     let ask_info = AskInfoDto::from(&ask_cfg);
     let started_at = Instant::now();
-    crate::sync::root_id(&decks_dir)?;
-    let report_root = decks_dir.clone();
+    crate::sync::root_id(&decks_root)?;
+    let report_root = decks_root.clone();
 
     let failure = OwnerFailure::new(Arc::clone(&server));
 
@@ -332,7 +332,7 @@ pub fn run_review(
                 profile: profile.clone(),
                 review_cfg,
             },
-            decks_dir,
+            decks_root,
             recent,
         ),
     );

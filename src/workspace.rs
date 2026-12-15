@@ -1291,7 +1291,7 @@ mod tests {
     }
 
     #[test]
-    fn workspace_members_live_only_under_the_decks_directory() {
+    fn workspace_members_live_only_under_the_decks_folder() {
         let dir = tempfile::tempdir().unwrap();
         write(&dir.path().join(MANIFEST), "title = \"W\"\n");
         let members = dir.path().join(DECKS);

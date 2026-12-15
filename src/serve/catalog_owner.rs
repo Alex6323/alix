@@ -25,7 +25,7 @@ pub(super) struct CatalogConfig {
 
 pub(super) struct CatalogState {
     pub(super) config: CatalogConfig,
-    pub(super) decks_dir: PathBuf,
+    pub(super) decks_root: PathBuf,
     pub(super) cache: DeckCache,
     pub(super) launcher_icons: HashMap<String, PathBuf>,
     pub(super) recent: RecentDecks,
@@ -51,7 +51,7 @@ struct InFlightBuild {
 /// recent history and the root never write back from a build.
 pub(super) struct BuildInputs {
     pub(super) generation: u64,
-    pub(super) decks_dir: PathBuf,
+    pub(super) decks_root: PathBuf,
     pub(super) recent: RecentDecks,
     pub(super) cache: DeckCache,
     pub(super) launcher_icons: HashMap<String, PathBuf>,
@@ -90,10 +90,10 @@ pub(super) enum SyncSnapshotFor {
 }
 
 impl CatalogState {
-    pub(super) fn new(config: CatalogConfig, decks_dir: PathBuf, recent: RecentDecks) -> Self {
+    pub(super) fn new(config: CatalogConfig, decks_root: PathBuf, recent: RecentDecks) -> Self {
         CatalogState {
             config,
-            decks_dir,
+            decks_root,
             cache: DeckCache::default(),
             launcher_icons: HashMap::new(),
             recent,
@@ -106,7 +106,7 @@ impl CatalogState {
     }
 
     fn sync_root(&mut self) -> Result<SyncRootSnapshot, crate::sync::SyncFailure> {
-        let path = self.decks_dir.clone();
+        let path = self.decks_root.clone();
         let root_id = crate::sync::root_id(&path)?;
         Ok(SyncRootSnapshot {
             path,
@@ -151,9 +151,9 @@ fn stat(path: &Path) -> Option<(SystemTime, u64)> {
     Some((modified, size))
 }
 
-fn root_meta(decks_dir: &Path, recent: &RecentDecks) -> RootMeta {
-    let mut out: RootMeta = vec![(decks_dir.to_path_buf(), stat(decks_dir))];
-    if let Ok(entries) = std::fs::read_dir(decks_dir) {
+fn root_meta(decks_root: &Path, recent: &RecentDecks) -> RootMeta {
+    let mut out: RootMeta = vec![(decks_root.to_path_buf(), stat(decks_root))];
+    if let Ok(entries) = std::fs::read_dir(decks_root) {
         let mut children: Vec<PathBuf> = entries.filter_map(|e| e.ok().map(|e| e.path())).collect();
         children.sort();
         for child in children {
@@ -269,7 +269,7 @@ impl CatalogHandle {
                 BuildStart::Lead(inputs) => {
                     let mut inputs = *inputs;
                     let result = deck_catalog(
-                        &inputs.decks_dir,
+                        &inputs.decks_root,
                         &inputs.recent,
                         &projection.store,
                         &projection.retained,
@@ -278,7 +278,7 @@ impl CatalogHandle {
                         inputs.review_cfg,
                         &mut inputs.cache,
                     )
-                    .map_err(|e| format!("{}: {e}", inputs.decks_dir.display()));
+                    .map_err(|e| format!("{}: {e}", inputs.decks_root.display()));
                     match self.call(|reply| CatalogCommand::FinishList {
                         generation: inputs.generation,
                         writes,
@@ -404,7 +404,7 @@ impl CatalogState {
                 let _ = reply.send(self.launcher_icons.get(&key).cloned());
             }
             CatalogCommand::DecksRoot(reply) => {
-                let _ = reply.send(self.decks_dir.clone());
+                let _ = reply.send(self.decks_root.clone());
             }
         }
     }
@@ -422,7 +422,7 @@ impl CatalogState {
     }
 
     fn ensure_resolution(&mut self) {
-        let meta = root_meta(&self.decks_dir, &self.recent);
+        let meta = root_meta(&self.decks_root, &self.recent);
         if self
             .resolution
             .as_ref()
@@ -432,7 +432,7 @@ impl CatalogState {
         }
         // A root error resolves nothing and is never cached, so the next
         // request retries the filesystem instead of trusting a bad snapshot.
-        match resolution_maps(&self.decks_dir, &self.recent, &mut self.cache) {
+        match resolution_maps(&self.decks_root, &self.recent, &mut self.cache) {
             Ok(maps) => {
                 self.resolution = Some(CachedResolution {
                     map: maps.map,
@@ -455,7 +455,7 @@ impl CatalogState {
 
     fn resolve_dest(&mut self, name: Option<&str>) -> Option<PathBuf> {
         let Some(name) = name.filter(|d| !d.is_empty()) else {
-            return Some(workspace::member_dir(&self.decks_dir));
+            return Some(workspace::member_dir(&self.decks_root));
         };
         self.ensure_resolution();
         let dirs = self.resolution.as_ref()?.dirs.get(name)?;
@@ -483,7 +483,7 @@ impl CatalogState {
         });
         BuildStart::Lead(Box::new(BuildInputs {
             generation: self.build_generation,
-            decks_dir: self.decks_dir.clone(),
+            decks_root: self.decks_root.clone(),
             recent: self.recent.clone(),
             cache: self.cache.clone(),
             launcher_icons: self.launcher_icons.clone(),
@@ -615,7 +615,7 @@ mod tests {
             panic!("the first requester leads");
         };
         let first_result = deck_catalog(
-            &inputs.decks_dir,
+            &inputs.decks_root,
             &inputs.recent,
             &empty,
             &HashMap::new(),
@@ -653,7 +653,7 @@ mod tests {
         );
         assert!(matches!(done, BuildWait::Ready(Ok(_))));
         let second_result = deck_catalog(
-            &second_inputs.decks_dir,
+            &second_inputs.decks_root,
             &second_inputs.recent,
             &started,
             &HashMap::new(),

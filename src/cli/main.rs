@@ -912,7 +912,7 @@ fn select_or_create_profile(
         if !std::io::stdin().is_terminal() || !std::io::stderr().is_terminal() {
             bail!("no profile yet; create one with `alix profile add`");
         }
-        let offered = config::default_decks_dir();
+        let offered = config::default_decks_root();
         let mut input = std::io::BufReader::new(std::io::stdin().lock());
         let mut output = std::io::stderr().lock();
         let decks_root = common::ask_decks_root(&mut input, &mut output, offered.as_deref())?;

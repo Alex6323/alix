@@ -368,7 +368,7 @@ fn member_files(root: &Path) -> Vec<PathBuf> {
     files
 }
 
-pub fn resolve_deck(arg: &str, cwd: &Path, decks_dir: Option<&Path>) -> Result<PathBuf> {
+pub fn resolve_deck(arg: &str, cwd: &Path, decks_root: Option<&Path>) -> Result<PathBuf> {
     let direct = cwd.join(arg);
     if direct.is_file() {
         return Ok(direct);
@@ -377,7 +377,7 @@ pub fn resolve_deck(arg: &str, cwd: &Path, decks_dir: Option<&Path>) -> Result<P
     if let Some(root) = cwd.ancestors().find(|dir| workspace::has_manifest(dir)) {
         files.extend(member_files(root));
     }
-    if let Some(dir) = decks_dir {
+    if let Some(dir) = decks_root {
         for root in workspace::roots_under(dir) {
             files.extend(member_files(&root));
         }
@@ -2643,19 +2643,19 @@ mod tests {
 
     #[test]
     fn resolve_deck_refuses_a_full_id_held_by_two_workspaces_and_reads_only_the_frontmatter() {
-        let decks_dir = tempfile::tempdir().unwrap();
+        let decks_root = tempfile::tempdir().unwrap();
         let mut copies = Vec::new();
         for name in ["one", "two"] {
-            let members = decks_dir.path().join(name).join("decks");
+            let members = decks_root.path().join(name).join("decks");
             fs::create_dir_all(&members).unwrap();
-            fs::write(decks_dir.path().join(name).join("alix.toml"), "").unwrap();
+            fs::write(decks_root.path().join(name).join("alix.toml"), "").unwrap();
             let mut text = b"---\nid: \"deck-copied\"\n---\n## q\n".to_vec();
             text.extend_from_slice(&[0xff, 0xfe, b'\n']);
             fs::write(members.join("d.md"), text).unwrap();
             copies.push(members.join("d.md"));
         }
         let elsewhere = tempfile::tempdir().unwrap();
-        let error = resolve_deck("deck-copied", elsewhere.path(), Some(decks_dir.path()))
+        let error = resolve_deck("deck-copied", elsewhere.path(), Some(decks_root.path()))
             .unwrap_err()
             .to_string();
         assert!(
@@ -2673,7 +2673,7 @@ mod tests {
         fs::remove_file(&copies[1]).unwrap();
         assert_eq!(
             copies[0],
-            resolve_deck("deck-copied", elsewhere.path(), Some(decks_dir.path())).unwrap(),
+            resolve_deck("deck-copied", elsewhere.path(), Some(decks_root.path())).unwrap(),
             "a body that is not UTF-8 is never read"
         );
     }

@@ -13,18 +13,18 @@ struct Candidate {
 }
 
 fn dir_candidates(
-    decks_dir: &Path,
+    decks_root: &Path,
     cache: &mut DeckCache,
 ) -> Result<Vec<Candidate>, std::io::Error> {
-    if cache.is_workspace(decks_dir) {
+    if cache.is_workspace(decks_root) {
         return Ok(vec![Candidate {
-            name: file_name(decks_dir),
-            path: decks_dir.to_path_buf(),
+            name: file_name(decks_root),
+            path: decks_root.to_path_buf(),
             last_used_ms: None,
             is_workspace: true,
         }]);
     }
-    let mut cands: Vec<Candidate> = std::fs::read_dir(decks_dir)?
+    let mut cands: Vec<Candidate> = std::fs::read_dir(decks_root)?
         .filter_map(|r| r.ok().map(|d| d.path()))
         // Dot-prefixed entries are hidden: `alix workspace generate`'s
         // staging dir uses one and must not surface as a bogus workspace.
@@ -57,7 +57,7 @@ fn dir_candidates(
 }
 
 fn build_candidates(
-    decks_dir: &Path,
+    decks_root: &Path,
     recent: &RecentDecks,
     cache: &mut DeckCache,
 ) -> Result<Vec<Candidate>, std::io::Error> {
@@ -76,7 +76,7 @@ fn build_candidates(
         }
     }
 
-    for candidate in dir_candidates(decks_dir, cache)? {
+    for candidate in dir_candidates(decks_root, cache)? {
         if seen.first_visit(&candidate.path) {
             out.push(candidate);
         }
@@ -111,9 +111,9 @@ fn stem(name: &str) -> String {
     name.strip_suffix(".md").unwrap_or(name).to_string()
 }
 
-fn location_hint(path: &Path, decks_dir: &Path) -> Option<String> {
+fn location_hint(path: &Path, decks_root: &Path) -> Option<String> {
     let parent = path.parent()?;
-    if parent == decks_dir {
+    if parent == decks_root {
         return None;
     }
     Some(abbreviate_home(parent))
@@ -147,11 +147,11 @@ pub struct DeckEntry {
 }
 
 pub fn catalog(
-    decks_dir: &Path,
+    decks_root: &Path,
     recent: &RecentDecks,
     cache: &mut DeckCache,
 ) -> Result<Vec<DeckEntry>, std::io::Error> {
-    Ok(build_candidates(decks_dir, recent, cache)?
+    Ok(build_candidates(decks_root, recent, cache)?
         .into_iter()
         .map(|c| {
             if c.is_workspace {
@@ -160,7 +160,7 @@ pub fn catalog(
                     Err(error) => {
                         return DeckEntry {
                             label: c.name.clone(),
-                            path_hint: location_hint(&c.path, decks_dir),
+                            path_hint: location_hint(&c.path, decks_root),
                             name: c.name,
                             path: c.path,
                             last_used_ms: c.last_used_ms,
@@ -194,7 +194,7 @@ pub fn catalog(
                     })
                     .collect();
                 DeckEntry {
-                    path_hint: location_hint(&c.path, decks_dir),
+                    path_hint: location_hint(&c.path, decks_root),
                     name: c.name,
                     label: ws.display_name(),
                     path: c.path,
@@ -208,7 +208,7 @@ pub fn catalog(
             } else {
                 DeckEntry {
                     label: cache.label(&c.path).unwrap_or_else(|| stem(&c.name)),
-                    path_hint: location_hint(&c.path, decks_dir),
+                    path_hint: location_hint(&c.path, decks_root),
                     name: c.name,
                     path: c.path,
                     last_used_ms: c.last_used_ms,
@@ -426,7 +426,7 @@ mod tests {
     }
 
     #[test]
-    fn location_hint_only_for_entries_outside_the_decks_dir() {
+    fn location_hint_only_for_entries_outside_the_decks_root() {
         let home = directories::BaseDirs::new()
             .unwrap()
             .home_dir()

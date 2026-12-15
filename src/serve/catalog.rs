@@ -274,7 +274,7 @@ mod tests {
 pub(super) fn deck_item_dto(
     e: &picker::DeckEntry,
     store: &Store,
-    decks_dir: &Path,
+    decks_root: &Path,
     with_lock: bool,
     augment: &AugmentCache,
     review: ReviewConfig,
@@ -284,7 +284,7 @@ pub(super) fn deck_item_dto(
     let recent = e.last_used_ms.is_some();
     match cache.load(&e.path) {
         Ok(deck) => {
-            let s = picker::deck_status(&deck, store, augment, Some(decks_dir), with_lock, review);
+            let s = picker::deck_status(&deck, store, augment, Some(decks_root), with_lock, review);
             let deck_tokens: HashSet<String> = deck.deck_token.iter().cloned().collect();
             let last_launch = store
                 .last_launch(deck.deck_token.as_deref().unwrap_or_default())
@@ -391,7 +391,7 @@ pub(super) fn deck_item_dto(
 /// the workspace's own store (or the served root store for a plain folder).
 pub(super) fn workspace_members(
     e: &picker::DeckEntry,
-    decks_dir: &Path,
+    decks_root: &Path,
     with_lock: bool,
     review: ReviewConfig,
     instance_store: &Store,
@@ -475,7 +475,7 @@ pub(super) fn workspace_members(
                     d,
                     st,
                     a,
-                    Some(decks_dir),
+                    Some(decks_root),
                     with_lock,
                     review,
                 )),
@@ -528,7 +528,7 @@ pub(super) fn workspace_members(
         .cloned()
         .zip(loaded.iter().map(|(_, _, _, deck, _)| deck.clone()))
         .collect();
-    let parent = picker::member_parents(&members_loaded, decks_dir);
+    let parent = picker::member_parents(&members_loaded, decks_root);
     let key: Vec<(bool, String)> = e
         .members
         .iter()
@@ -666,7 +666,7 @@ pub(super) fn icon_field(
     reason = "the catalog entry point takes the whole build input set"
 )]
 pub(super) fn deck_catalog(
-    decks_dir: &Path,
+    decks_root: &Path,
     recent: &RecentDecks,
     store: &Store,
     retained: &HashMap<PathBuf, Arc<Store>>,
@@ -679,13 +679,13 @@ pub(super) fn deck_catalog(
     let mut recent_decks = Vec::new();
     let mut folders = Vec::new();
     let activity = store.last_activity_by_deck();
-    let augment = AugmentCache::open_for_workspace(decks_dir)
+    let augment = AugmentCache::open_for_workspace(decks_root)
         .unwrap_or_else(|_| AugmentCache::open(Path::new("")));
-    for e in picker::catalog(decks_dir, recent, cache)? {
+    for e in picker::catalog(decks_root, recent, cache)? {
         if e.is_workspace {
             let is_ws = cache.is_workspace(&e.path);
             let (members, readiness) =
-                workspace_members(&e, decks_dir, with_lock, review, store, retained, cache);
+                workspace_members(&e, decks_root, with_lock, review, store, retained, cache);
             // A deadline is a real workspace's own setting (`alix.local.toml`);
             // a plain folder never has one.
             let deadline = is_ws
@@ -777,7 +777,7 @@ pub(super) fn deck_catalog(
             continue;
         }
         recent_decks.push(deck_item_dto(
-            &e, store, decks_dir, with_lock, &augment, review, cache, &activity,
+            &e, store, decks_root, with_lock, &augment, review, cache, &activity,
         ));
     }
     Ok(DeckListDto {
@@ -861,14 +861,14 @@ pub(super) struct ResolutionMaps {
 }
 
 pub(super) fn resolution_maps(
-    decks_dir: &Path,
+    decks_root: &Path,
     recent: &RecentDecks,
     cache: &mut DeckCache,
 ) -> Result<ResolutionMaps, std::io::Error> {
     let mut map: HashMap<String, Resolved> = HashMap::new();
     let mut seen: HashSet<String> = HashSet::new();
     let mut dirs: HashMap<String, Vec<PathBuf>> = HashMap::new();
-    for e in picker::catalog(decks_dir, recent, cache)? {
+    for e in picker::catalog(decks_root, recent, cache)? {
         if e.path.is_dir() {
             dirs.entry(e.name.clone()).or_default().push(e.path.clone());
         }
@@ -903,11 +903,11 @@ pub(super) fn resolution_maps(
 #[cfg(test)]
 pub(super) fn resolve_row(
     name: &str,
-    decks_dir: &Path,
+    decks_root: &Path,
     recent: &RecentDecks,
     cache: &mut DeckCache,
 ) -> Resolved {
-    resolution_maps(decks_dir, recent, cache)
+    resolution_maps(decks_root, recent, cache)
         .ok()
         .and_then(|maps| maps.map.get(name).cloned())
         .unwrap_or(Resolved::Unknown)
@@ -928,14 +928,14 @@ pub(super) fn resolved_path(resolved: Resolved) -> Option<PathBuf> {
 #[cfg(test)]
 pub(super) fn resolve_dest(
     dest: Option<&str>,
-    decks_dir: &Path,
+    decks_root: &Path,
     recent: &RecentDecks,
     cache: &mut DeckCache,
 ) -> Option<PathBuf> {
     let Some(name) = dest.filter(|d| !d.is_empty()) else {
-        return Some(crate::workspace::member_dir(decks_dir));
+        return Some(crate::workspace::member_dir(decks_root));
     };
-    let maps = resolution_maps(decks_dir, recent, cache).ok()?;
+    let maps = resolution_maps(decks_root, recent, cache).ok()?;
     match maps.dirs.get(name)?.as_slice() {
         [only] => Some(crate::workspace::member_dir(only)),
         _ => None, // ambiguous: more than one dir row shares this name

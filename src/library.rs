@@ -1009,7 +1009,7 @@ pub fn decks_an_exam_reset_locks(
     scope: &[Deck],
     targets: &[Deck],
     store: &Store,
-    decks_dir: Option<&Path>,
+    decks_root: Option<&Path>,
 ) -> Vec<String> {
     let mut after = store.clone();
     for deck in targets {
@@ -1020,8 +1020,8 @@ pub fn decks_an_exam_reset_locks(
     scope
         .iter()
         .filter(|deck| {
-            !crate::deck::is_locked_with(deck, decks_dir, store, &mut before_table)
-                && crate::deck::is_locked_with(deck, decks_dir, &after, &mut after_table)
+            !crate::deck::is_locked_with(deck, decks_root, store, &mut before_table)
+                && crate::deck::is_locked_with(deck, decks_root, &after, &mut after_table)
         })
         .map(Deck::display_name)
         .collect()

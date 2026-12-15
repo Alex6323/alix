@@ -1064,11 +1064,11 @@ fn validate_images(deck: &Deck) -> Result<()> {
 fn validate_dependencies(staging: &Path) -> Result<()> {
     let workspace = Workspace::load(staging)
         .with_context(|| format!("cannot load staged workspace {}", staging.display()))?;
-    let decks_dir = WorkspaceFiles::new(staging).decks();
+    let decks_root = WorkspaceFiles::new(staging).decks();
     for path in &workspace.members {
         let deck = Deck::load_with_defaults(path, &workspace.settings)?;
         for required in &deck.requires {
-            if crate::deck::resolve_dep(required, Some(&decks_dir), path.parent()).is_none() {
+            if crate::deck::resolve_dep(required, Some(&decks_root), path.parent()).is_none() {
                 bail!(
                     "{} requires missing deck `{required}`",
                     path.strip_prefix(staging).unwrap_or(path).display()

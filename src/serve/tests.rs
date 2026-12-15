@@ -169,10 +169,10 @@ fn sync_push_handler_commits_once_on_the_study_owner_thread() {
         },
     };
     let stop = Arc::clone(&server);
-    let decks_dir = dir.path().to_path_buf();
+    let decks_root = dir.path().to_path_buf();
     let (done_tx, done_rx) = std::sync::mpsc::channel();
     let serve_thread = std::thread::spawn(move || {
-        let _ = done_tx.send(run_review(store, recent, decks_dir, server, opts));
+        let _ = done_tx.send(run_review(store, recent, decks_root, server, opts));
     });
     let body = br#"{"version":1,"deck_id":"deck-handlerowner","subject":"deck.md","revision":0,"cards":{},"writer":{"device":"phone","at_ms":7}}"#;
     let _ = study::take_sync_owner_threads(deck_id);
@@ -240,7 +240,7 @@ fn law_review_server_lives_until_it_is_unblocked() {
     let store_path = dir.path().join("progress.json");
     let store = Store::open(&store_path).unwrap();
     let recent = RecentDecks::load(dir.path().join("recent.json"));
-    let decks_dir = dir.path().to_path_buf();
+    let decks_root = dir.path().to_path_buf();
     let server = Arc::new(crate::serve::bind("127.0.0.1:0".parse().unwrap()).unwrap());
     let port = server
         .server_addr()
@@ -280,7 +280,7 @@ fn law_review_server_lives_until_it_is_unblocked() {
     let stop = Arc::clone(&server);
     let (tx, rx) = std::sync::mpsc::channel();
     let handle = std::thread::spawn(move || {
-        let _ = tx.send(run_review(store, recent, decks_dir, server, opts));
+        let _ = tx.send(run_review(store, recent, decks_root, server, opts));
     });
 
     assert!(
@@ -1097,7 +1097,7 @@ fn the_zip_upload_cap_accepts_the_boundary_and_rejects_one_past_it() {
 }
 
 #[test]
-fn resolve_dest_falls_back_to_decks_dir_and_rejects_unknown_names() {
+fn resolve_dest_falls_back_to_decks_root_and_rejects_unknown_names() {
     let dir = tempfile::tempdir().unwrap();
     let ws = dir.path().join("english");
     std::fs::create_dir(&ws).unwrap();

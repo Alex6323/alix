@@ -1263,9 +1263,9 @@ mod tests {
             "setup: a full 100% sitting masters"
         );
         let next_deck = Deck::load(&next).unwrap();
-        let decks_dir = ws.root().join("decks");
+        let decks_root = ws.root().join("decks");
         assert!(
-            !crate::deck::is_locked(&next_deck, Some(&decks_dir), &store),
+            !crate::deck::is_locked(&next_deck, Some(&decks_root), &store),
             "setup: the dependent is unlocked by the pass"
         );
 
@@ -1279,7 +1279,7 @@ mod tests {
         assert!(row.exam_changed, "a card added to an unsourced topic dots");
         assert_eq!(Some(now), row.mastered_at_ms, "mastered stays latched");
         assert!(
-            !crate::deck::is_locked(&next_deck, Some(&decks_dir), &store),
+            !crate::deck::is_locked(&next_deck, Some(&decks_root), &store),
             "a dotted standing never re-locks a dependent"
         );
     }

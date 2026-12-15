@@ -1747,7 +1747,7 @@ back a
     }
 
     #[test]
-    fn only_a_decks_directory_uses_member_merge_semantics() {
+    fn only_a_decks_folder_uses_member_merge_semantics() {
         let (staging, dest) = merge_test_dirs("decks-file");
         fs::write(staging.join(crate::workspace::DECKS), "ordinary file\n").unwrap();
         let mut store = Store::open(dest.join("deck1.json")).unwrap();
