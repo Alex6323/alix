@@ -639,12 +639,8 @@ fn generate_trace(
 ) -> Result<()> {
     let source = canonical_source(&args.source);
     let dir = deck_out_dir(args.into.as_deref(), decks_root)?;
-    let raw = PathBuf::from(args.output.clone().unwrap_or_else(|| "explore.md".into()));
-    let out = if args.into.is_some() {
-        dir.join(&raw)
-    } else {
-        raw
-    };
+    let name = args.output.as_deref().unwrap_or("explore.md");
+    let out = deck_output_target(&dir, name)?;
     if out.exists() && !args.common.force {
         bail!(
             "{} already exists; pass --force to overwrite",

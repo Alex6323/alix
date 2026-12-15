@@ -6639,6 +6639,61 @@ fn generate_trace_writes_an_explore_deck() {
 }
 
 #[test]
+fn generate_trace_output_cannot_escape_the_owned_folder() {
+    let dir = TempDir::new().unwrap();
+    let home = TempDir::new().unwrap();
+    let decks = dir.path().join("decks");
+    std::fs::create_dir_all(&decks).unwrap();
+    write(&decks, "notes.md", "some source material\n");
+    let cli = fake_claude(
+        dir.path(),
+        "## what it is\nsome point\n<!-- at: src:notes.md:1 -->\n",
+    );
+    let settings = format!("[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n");
+    install_profile_fixture(home.path(), "main", &decks, &settings);
+
+    let plain_escape = dir.path().join("plain-escaped.md");
+    let out = alix_in(
+        &decks,
+        home.path(),
+        &[
+            "deck",
+            "generate",
+            decks.to_str().unwrap(),
+            "--trace",
+            "-o",
+            "../plain-escaped.md",
+        ],
+    );
+    assert!(!out.status.success(), "plain escape unexpectedly succeeded");
+    assert!(!plain_escape.exists(), "plain escape wrote outside the root");
+
+    let workspace = decks.join("ws");
+    std::fs::create_dir_all(workspace.join("decks")).unwrap();
+    write(&workspace, "alix.toml", "");
+    let into_escape = dir.path().join("into-escaped.md");
+    let out = alix_in(
+        &decks,
+        home.path(),
+        &[
+            "deck",
+            "generate",
+            decks.to_str().unwrap(),
+            "--trace",
+            "--into",
+            workspace.to_str().unwrap(),
+            "-o",
+            "../../../into-escaped.md",
+        ],
+    );
+    assert!(!out.status.success(), "--into escape unexpectedly succeeded");
+    assert!(
+        !into_escape.exists(),
+        "--into escape wrote outside the root"
+    );
+}
+
+#[test]
 fn generate_trace_refuses_to_clobber_an_existing_output() {
     let dir = TempDir::new().unwrap();
     let home = TempDir::new().unwrap();
