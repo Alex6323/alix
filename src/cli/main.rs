@@ -927,14 +927,14 @@ fn select_or_create_profile(
 }
 
 fn deck_generate_path(args: &GenerateDeckArgs) -> Result<Option<PathBuf>> {
+    let source = PathBuf::from(&args.source);
+    if generate::existing_trace_deck(&source) {
+        return Ok(Some(source));
+    }
     if let Some(path) = &args.into {
         return Ok(Some(path.clone()));
     }
     if args.trace {
-        let source = PathBuf::from(&args.source);
-        if source.is_file() {
-            return Ok(Some(source));
-        }
         return Ok(Some(std::env::current_dir()?));
     }
     Ok(None)

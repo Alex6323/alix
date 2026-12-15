@@ -48,12 +48,7 @@ pub(crate) fn deck_cmd(args: GenerateDeckArgs, selection: &ProfileSelection) -> 
     let (config, spec) = prepare(&args.common, &selection.config)?;
     let src_path = PathBuf::from(&args.source);
 
-    if src_path.is_file()
-        && src_path.extension().is_some_and(|e| e == "md")
-        && std::fs::read_to_string(&src_path).is_ok_and(|t| {
-            alix::parser::parse("stub.md", &t).is_ok_and(|d| d.frontmatter.trace.is_some())
-        })
-    {
+    if existing_trace_deck(&src_path) {
         let deck = Deck::load(&src_path)?;
         return trace_build(
             &src_path,
@@ -72,6 +67,14 @@ pub(crate) fn deck_cmd(args: GenerateDeckArgs, selection: &ProfileSelection) -> 
     }
 
     generate_single_deck(&args, &config, &spec, &selection.decks_root)
+}
+
+pub(crate) fn existing_trace_deck(path: &Path) -> bool {
+    path.is_file()
+        && path.extension().is_some_and(|e| e == "md")
+        && std::fs::read_to_string(path).is_ok_and(|t| {
+            alix::parser::parse("stub.md", &t).is_ok_and(|d| d.frontmatter.trace.is_some())
+        })
 }
 
 pub(crate) fn workspace_cmd(

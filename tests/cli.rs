@@ -5272,6 +5272,75 @@ fn receive_a_zip_folder_refuses_to_clobber_an_existing_dest() {
 // ── `deck generate`: trace stub / suggest / explore trace with a fake backend
 
 #[test]
+fn an_unowned_trace_deck_is_refused_and_left_byte_identical() {
+    let home = TempDir::new().unwrap();
+    let owned = home.path().join("owned");
+    std::fs::create_dir(&owned).unwrap();
+    let outside = TempDir::new().unwrap();
+    write(outside.path(), "notes.md", "some source material\n");
+    let stub = write(
+        outside.path(),
+        "trace.md",
+        "---\ntrace: how it works\ncite:\n  - src: .\n---\n",
+    );
+    let original = std::fs::read_to_string(&stub).unwrap();
+    let cli = fake_claude(
+        home.path(),
+        "## checkpoint one\nsome point\n<!-- at: src:notes.md:1 -->\n",
+    );
+    install_profile_fixture(
+        home.path(),
+        "main",
+        &owned,
+        &format!("[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n"),
+    );
+
+    let out = raw_alix_env(&["deck", "generate", &stub, "--yes"], home.path(), &[]);
+
+    assert!(!out.status.success(), "stdout: {}", stdout(&out));
+    assert!(
+        stderr(&out).contains("is not inside any profile's decks root"),
+        "stderr: {}",
+        stderr(&out)
+    );
+    assert_eq!(original, std::fs::read_to_string(stub).unwrap());
+}
+
+#[test]
+fn generate_trace_accepts_an_outside_input_from_an_owned_current_folder() {
+    let home = TempDir::new().unwrap();
+    let owned = home.path().join("owned");
+    std::fs::create_dir(&owned).unwrap();
+    let outside = TempDir::new().unwrap();
+    let source = write(outside.path(), "notes.md", "some source material\n");
+    let cli = fake_claude(
+        home.path(),
+        "## what it is\nsome point\n<!-- at: src:notes.md:1 -->\n",
+    );
+    install_profile_fixture(
+        home.path(),
+        "main",
+        &owned,
+        &format!("[ask]\ncommand = \"{cli}\"\ntimeout_secs = 10\n"),
+    );
+    let out = alix_in(
+        &owned,
+        home.path(),
+        &[
+            "deck",
+            "generate",
+            &source,
+            "--trace",
+            "--output",
+            "trace.md",
+        ],
+    );
+
+    assert!(out.status.success(), "stderr: {}", stderr(&out));
+    assert!(owned.join("trace.md").is_file());
+}
+
+#[test]
 fn generate_builds_checkpoints_into_an_existing_trace_stub() {
     let dir = TempDir::new().unwrap();
     write(dir.path(), "notes.md", "some source material\n");
