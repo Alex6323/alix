@@ -1070,46 +1070,6 @@ fn law_a_path_no_profile_owns_is_refused_and_nothing_is_written() {
     }
     assert!(Path::new(&owned_movable).is_file());
 
-    let source_rows = [
-        vec!["deck", "source", "add", "deck-mathdeck", "source.txt"],
-        vec!["deck", "source", "remove", "deck-mathdeck", "source-dead"],
-        vec![
-            "deck",
-            "source",
-            "update",
-            "deck-mathdeck",
-            "source-dead",
-            "source.txt",
-        ],
-        vec![
-            "deck",
-            "source",
-            "bind",
-            "deck-mathdeck",
-            "source-dead",
-            "topic-dead",
-        ],
-        vec![
-            "deck",
-            "source",
-            "unbind",
-            "deck-mathdeck",
-            "source-dead",
-            "topic-dead",
-        ],
-        vec!["deck", "source", "root", "set", "deck-mathdeck", "src", "."],
-        vec!["deck", "source", "root", "unset", "deck-mathdeck", "src"],
-    ];
-    for args in source_rows {
-        let out = alix_in(outside.path(), home.path(), &args);
-        assert!(!out.status.success(), "{args:?} accepted an unowned cwd");
-        assert!(
-            stderr(&out).contains("is not inside any profile's decks root"),
-            "{args:?}: {}",
-            stderr(&out)
-        );
-    }
-
     let trace_out = alix_in(
         outside.path(),
         home.path(),
@@ -1154,6 +1114,30 @@ fn law_a_path_no_profile_owns_is_refused_and_nothing_is_written() {
         &[],
     );
     assert!(report.status.success(), "{}", stderr(&report));
+}
+
+#[test]
+fn deck_source_by_id_from_an_unowned_folder_uses_the_default_profile() {
+    let home = TempDir::new().unwrap();
+    let root = home.path().join("root");
+    let outside = home.path().join("outside");
+    std::fs::create_dir_all(root.join("workspace/decks")).unwrap();
+    std::fs::create_dir_all(&outside).unwrap();
+    std::fs::write(root.join("workspace/alix.toml"), "").unwrap();
+    std::fs::write(
+        root.join("workspace/decks/d.md"),
+        "---\nid: deck-defaultsource\n---\n## q\na\n",
+    )
+    .unwrap();
+    add_profile(home.path(), "main", &root);
+
+    let out = alix_in(
+        &outside,
+        home.path(),
+        &["deck", "source", "list", "deck-defaultsource"],
+    );
+
+    assert!(out.status.success(), "{}", stderr(&out));
 }
 
 #[test]

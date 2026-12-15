@@ -1591,6 +1591,49 @@ pub fn select_profile_in(
     bail!("no default profile; set one with `alix profile default <name>`")
 }
 
+pub fn select_profile_from_hint_in(
+    config_folder: &Path,
+    flag: Option<&str>,
+    hint: &Path,
+) -> Result<ProfileSelection> {
+    if let Some(name) = flag {
+        let profile_file = profile_file_in(config_folder, name);
+        if !profile_file.exists() {
+            bail!("no profile `{name}` (looked in {})", profile_file.display());
+        }
+    }
+    let mut selections = profile_selections_in(config_folder)?;
+    if let Some(owner) = owning_profile_index(&selections, hint)? {
+        let owner_name = &selections[owner].name;
+        if let Some(flag) = flag
+            && flag != owner_name
+        {
+            bail!("`{}` belongs to profile `{owner_name}`", hint.display());
+        }
+        return Ok(selections.remove(owner));
+    }
+    let name = match flag {
+        Some(name) => name.to_string(),
+        None => {
+            let marker = config_folder.join("profiles/default");
+            if !marker.exists() {
+                bail!("no default profile; set one with `alix profile default <name>`");
+            }
+            let name = std::fs::read_to_string(&marker)
+                .with_context(|| format!("cannot read {}", marker.display()))?;
+            let name = name.trim();
+            if name.is_empty() || !profile_file_in(config_folder, name).exists() {
+                bail!("no default profile; set one with `alix profile default <name>`");
+            }
+            name.to_string()
+        }
+    };
+    selections
+        .into_iter()
+        .find(|selection| selection.name == name)
+        .with_context(|| format!("no profile `{name}`"))
+}
+
 /// Selects enough of a profile for `doctor` to report a configuration error.
 /// Unlike normal selection, this deliberately falls back to default settings
 /// when layering fails; no other command may continue past an invalid config.

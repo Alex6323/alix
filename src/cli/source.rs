@@ -191,14 +191,13 @@ pub(crate) fn run(action: SourceAction, profile: Option<&str>) -> Result<()> {
     };
     let cwd = std::env::current_dir()?;
     let direct = cwd.join(deck_arg);
-    let path = if direct.is_file() {
-        Some(direct)
-    } else if profile.is_none() {
-        Some(cwd)
+    let selection = if direct.is_file() {
+        crate::select_or_create_profile(profile, Some(&direct))?
+    } else if !alix::config::profiles_exist_in(&crate::config_folder()?)? {
+        crate::select_or_create_profile(profile, None)?
     } else {
-        None
+        alix::config::select_profile_from_hint_in(&crate::config_folder()?, profile, &cwd)?
     };
-    let selection = crate::select_or_create_profile(profile, path.as_deref())?;
     let config = &selection.config;
     match action {
         SourceAction::Add(args) => {
