@@ -1284,11 +1284,18 @@ fn read_config_table(path: &Path) -> Result<toml::Table> {
 thread_local! {
     static CONFIG_READ_COUNTS: std::cell::RefCell<std::collections::BTreeMap<PathBuf, usize>> =
         const { std::cell::RefCell::new(std::collections::BTreeMap::new()) };
+    static PATH_RESOLUTION_COUNTS: std::cell::RefCell<std::collections::BTreeMap<PathBuf, usize>> =
+        const { std::cell::RefCell::new(std::collections::BTreeMap::new()) };
 }
 
 #[cfg(test)]
 fn take_config_read_counts() -> std::collections::BTreeMap<PathBuf, usize> {
     CONFIG_READ_COUNTS.with(|counts| std::mem::take(&mut *counts.borrow_mut()))
+}
+
+#[cfg(test)]
+fn take_path_resolution_counts() -> std::collections::BTreeMap<PathBuf, usize> {
+    PATH_RESOLUTION_COUNTS.with(|counts| std::mem::take(&mut *counts.borrow_mut()))
 }
 
 fn merge_tables(mut shared: toml::Table, profile: toml::Table) -> toml::Table {
@@ -1477,21 +1484,41 @@ fn normalize_written_path(path: &Path) -> PathBuf {
     normalized
 }
 
-pub fn path_is_in_decks_root(decks_root: &Path, path: &Path) -> Result<bool> {
-    let written = normalize_written_path(&absolute_path(path)?);
-    let canonical = canonical_profile_folder(path)
-        .with_context(|| format!("cannot resolve `{}`", path.display()))?;
+struct ResolvedOwnershipPath {
+    written: PathBuf,
+    canonical: PathBuf,
+}
+
+fn resolve_ownership_path(path: &Path) -> Result<ResolvedOwnershipPath> {
+    Ok(ResolvedOwnershipPath {
+        written: normalize_written_path(&absolute_path(path)?),
+        canonical: canonical_profile_folder(path)?,
+    })
+}
+
+fn resolved_path_is_in_decks_root(path: &ResolvedOwnershipPath, decks_root: &Path) -> Result<bool> {
     let root_written = normalize_written_path(&absolute_path(decks_root)?);
     let root_canonical = canonical_profile_folder(decks_root)
         .with_context(|| format!("cannot resolve decks folder `{}`", decks_root.display()))?;
-    Ok(written.starts_with(root_written) || canonical.starts_with(root_canonical))
+    Ok(path.written.starts_with(root_written) || path.canonical.starts_with(root_canonical))
+}
+
+pub fn path_is_in_decks_root(decks_root: &Path, path: &Path) -> Result<bool> {
+    let path = resolve_ownership_path(path)
+        .with_context(|| format!("cannot resolve `{}`", path.display()))?;
+    resolved_path_is_in_decks_root(&path, decks_root)
 }
 
 fn owning_profile_index(selections: &[ProfileSelection], path: &Path) -> Result<Option<usize>> {
+    if selections.is_empty() {
+        return Ok(None);
+    }
+    let resolved = resolve_ownership_path(path)
+        .with_context(|| format!("cannot resolve `{}`", path.display()))?;
     let mut owners = Vec::new();
     for (index, selection) in selections.iter().enumerate() {
         let name = &selection.name;
-        if path_is_in_decks_root(&selection.decks_root, path).with_context(|| {
+        if resolved_path_is_in_decks_root(&resolved, &selection.decks_root).with_context(|| {
             format!(
                 "cannot compare decks folder for profile `{name}` with `{}`",
                 path.display()
@@ -1625,6 +1652,10 @@ pub fn select_profile(flag: Option<&str>, path: Option<&Path>) -> Result<Profile
 }
 
 fn canonical_profile_folder(path: &Path) -> Result<PathBuf> {
+    #[cfg(test)]
+    PATH_RESOLUTION_COUNTS.with(|counts| {
+        *counts.borrow_mut().entry(path.to_path_buf()).or_default() += 1;
+    });
     let absolute = if path.is_absolute() {
         path.to_path_buf()
     } else {
@@ -2293,8 +2324,10 @@ mod tests {
         );
         write_profile_fixture(dir.path(), None, "second", &profile_text(&second, None));
 
+        let target = first.join("deck.md");
         take_config_read_counts();
-        let selection = select_profile_in(dir.path(), None, Some(&first.join("deck.md"))).unwrap();
+        take_path_resolution_counts();
+        let selection = select_profile_in(dir.path(), None, Some(&target)).unwrap();
         assert_eq!("first", selection.name);
         assert_eq!(
             std::collections::BTreeMap::from([
@@ -2303,6 +2336,11 @@ mod tests {
                 (profile_file_in(dir.path(), "second"), 1),
             ]),
             take_config_read_counts()
+        );
+        assert_eq!(
+            Some(&1),
+            take_path_resolution_counts().get(&target),
+            "the target path must be resolved once, regardless of profile count"
         );
     }
 
