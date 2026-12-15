@@ -106,10 +106,6 @@ fn create_profile_at_profiles_dir(
         None => free_port_in(config_folder)?,
     };
     let decks_root = absolute_decks_root(decks_root)?;
-    fs::create_dir_all(&decks_root)
-        .with_context(|| format!("cannot create {}", decks_root.display()))?;
-    let decks_root = fs::canonicalize(&decks_root)
-        .with_context(|| format!("cannot resolve {}", decks_root.display()))?;
     let mut folders = profile_folders_in(dir)?;
     folders.push(ProfileFolder {
         name: name.to_string(),
@@ -125,6 +121,10 @@ fn create_profile_at_profiles_dir(
             conflict.first.folder.display()
         );
     }
+    fs::create_dir_all(&decks_root)
+        .with_context(|| format!("cannot create {}", decks_root.display()))?;
+    let decks_root = fs::canonicalize(&decks_root)
+        .with_context(|| format!("cannot resolve {}", decks_root.display()))?;
     let decks = decks_root
         .to_str()
         .context("the decks path is not valid UTF-8")?;
@@ -677,6 +677,14 @@ mod tests {
                     existing.display(),
                     candidate.display()
                 );
+                if !case.create_candidate {
+                    assert!(
+                        !candidate.exists(),
+                        "{} must refuse before creating {}",
+                        case.name,
+                        candidate.display()
+                    );
+                }
                 fs::write(
                     config_path_in(&profiles, "bob"),
                     format!("decks_root = {:?}\n", candidate.to_str().unwrap()),
