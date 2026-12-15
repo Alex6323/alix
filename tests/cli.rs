@@ -226,6 +226,19 @@ fn take_server_url(child: &mut std::process::Child) -> String {
     line[start..].split_whitespace().next().unwrap().to_string()
 }
 
+fn take_printed_server_url(child: &mut std::process::Child) -> String {
+    use std::io::BufRead;
+
+    let stdout = child.stdout.take().expect("stdout was piped");
+    let line = std::io::BufReader::new(stdout)
+        .lines()
+        .map_while(Result::ok)
+        .find(|line| line.contains("http://"))
+        .expect("the server never printed its URL");
+    let start = line.find("http://").unwrap();
+    line[start..].split_whitespace().next().unwrap().to_string()
+}
+
 fn server_request(port: u16, method: &str, path: &str, body: &str) -> Vec<u8> {
     use std::io::{Read, Write};
 
@@ -251,7 +264,7 @@ fn free_local_port() -> u16 {
 }
 
 #[cfg(target_os = "linux")]
-fn bound_ipv4_address(child: &std::process::Child, port: u16) -> String {
+fn linux_listening_ipv4_address_for_port(child: &std::process::Child, port: u16) -> String {
     let sockets = std::fs::read_to_string(format!("/proc/{}/net/tcp", child.id())).unwrap();
     let port = format!(":{port:04X}");
     sockets
@@ -311,9 +324,10 @@ fn make_web_launches_the_selected_or_default_profile() {
     install_profile_fixture(home.path(), "main", &main_root, "");
     install_profile_fixture(home.path(), "study", &study_root, "");
 
-    for (profile, expected) in [
-        ("", vec!["--port", "7780", "--local"]),
+    for (profile, expected_profile, expected) in [
+        ("", "main", vec!["--port", "7780", "--local"]),
         (
+            "study",
             "study",
             vec!["--port", "7780", "--local", "profile", "study"],
         ),
@@ -333,8 +347,20 @@ fn make_web_launches_the_selected_or_default_profile() {
         let arguments = arguments.split_whitespace().collect::<Vec<_>>();
         assert_eq!(expected, arguments, "WEB_PROFILE={profile:?}");
 
+        let run_port = free_local_port();
+        let mut run_arguments = arguments
+            .iter()
+            .map(|arg| (*arg).to_string())
+            .collect::<Vec<_>>();
+        let port_index = run_arguments
+            .iter()
+            .position(|arg| arg == "--port")
+            .expect("the web command fixes its development port")
+            + 1;
+        run_arguments[port_index] = run_port.to_string();
+
         let child = Command::new(env!("CARGO_BIN_EXE_alix"))
-            .args(&arguments)
+            .args(&run_arguments)
             .env("HOME", home.path())
             .env("XDG_CONFIG_HOME", home.path())
             .env("XDG_DATA_HOME", home.path())
@@ -344,7 +370,16 @@ fn make_web_launches_the_selected_or_default_profile() {
             .spawn()
             .unwrap();
         let mut server = RunningServer(child);
-        assert_eq!(7780, take_server_port(&mut server));
+        let url = take_server_url(&mut server);
+        assert!(url.contains(&format!(":{run_port}/")), "{url}");
+        let response = server_request(run_port, "GET", "/api/version", "");
+        let body = response
+            .split(|byte| *byte == b'\n')
+            .skip_while(|line| *line != b"\r")
+            .nth(1)
+            .expect("the version response has a body");
+        let json: serde_json::Value = serde_json::from_slice(body).unwrap();
+        assert_eq!(expected_profile, json["profile"], "{json}");
     }
 }
 
@@ -653,6 +688,80 @@ fn the_renamed_profile_serves_and_the_old_name_is_unknown() {
     );
 }
 
+#[cfg(unix)]
+#[test]
+fn a_restart_serves_a_newly_configured_decks_root() {
+    let home = TempDir::new().unwrap();
+    let first = home.path().join("first");
+    let second = home.path().join("second");
+    std::fs::create_dir(&first).unwrap();
+    std::fs::create_dir(&second).unwrap();
+    write(&first, "first.md", VALID_DECK);
+    write(
+        &second,
+        "second.md",
+        &VALID_DECK.replace("deck-mathdeck", "deck-secondroot"),
+    );
+    add_profile(home.path(), "main", &first);
+
+    let start = || {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_alix"));
+        command
+            .args(["--port", "0", "--local", "profile", "main"])
+            .env("HOME", home.path())
+            .env("XDG_CONFIG_HOME", home.path())
+            .env("XDG_DATA_HOME", home.path())
+            .env("XDG_STATE_HOME", home.path())
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::piped());
+        RunningServer(command.spawn().expect("failed to spawn the profile"))
+    };
+    let endpoint = |server: &mut RunningServer| {
+        let url = take_server_url(server);
+        let (base, token) = url.split_once("?token=").expect("profile URL has a token");
+        let port = base
+            .strip_prefix("http://127.0.0.1:")
+            .and_then(|value| value.trim_end_matches('/').parse::<u16>().ok())
+            .expect("profile URL has a port");
+        (port, token.to_string())
+    };
+    let select = |port: u16, token: &str, deck: &str| {
+        server_request(
+            port,
+            "POST",
+            &format!("/api/select?token={token}"),
+            &format!(r#"{{"deck":"{deck}"}}"#),
+        )
+    };
+
+    let mut running = start();
+    let (port, token) = endpoint(&mut running);
+    let profile = test_config_dir(home.path()).join("profiles/main.toml");
+    let text = std::fs::read_to_string(&profile).unwrap();
+    let rewritten = text
+        .lines()
+        .map(|line| {
+            if line.starts_with("decks_root = ") {
+                format!("decks_root = {:?}", second)
+            } else {
+                line.to_string()
+            }
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+        + "\n";
+    std::fs::write(&profile, rewritten).unwrap();
+
+    assert!(select(port, &token, "first.md").starts_with(b"HTTP/1.1 200"));
+    assert!(!select(port, &token, "second.md").starts_with(b"HTTP/1.1 200"));
+    drop(running);
+
+    let mut restarted = start();
+    let (port, token) = endpoint(&mut restarted);
+    assert!(select(port, &token, "second.md").starts_with(b"HTTP/1.1 200"));
+    assert!(!select(port, &token, "first.md").starts_with(b"HTTP/1.1 200"));
+}
+
 #[test]
 fn profile_default_cli_sets_shows_and_clears_the_marker() {
     let home = TempDir::new().unwrap();
@@ -872,6 +981,7 @@ fn law_a_path_no_profile_owns_is_refused_and_nothing_is_written() {
     let source = write(outside.path(), "source.txt", "source\n");
     let fresh = outside.path().join("fresh-workspace");
     let owned_movable = write(&owned_workspace.join("decks"), "owned.md", VALID_DECK);
+    let working = TempDir::new().unwrap();
 
     let rows = vec![
         ("stats", vec!["stats".into(), deck.clone()]),
@@ -923,6 +1033,15 @@ fn law_a_path_no_profile_owns_is_refused_and_nothing_is_written() {
             ],
         ),
         (
+            "deck copy destination",
+            vec![
+                "deck".into(),
+                "copy".into(),
+                owned_movable.clone(),
+                workspace.display().to_string(),
+            ],
+        ),
+        (
             "deck move destination",
             vec![
                 "deck".into(),
@@ -945,6 +1064,82 @@ fn law_a_path_no_profile_owns_is_refused_and_nothing_is_written() {
             vec!["deck".into(), "source".into(), "list".into(), deck.clone()],
         ),
         (
+            "deck source add",
+            vec![
+                "deck".into(),
+                "source".into(),
+                "add".into(),
+                deck.clone(),
+                source.clone(),
+            ],
+        ),
+        (
+            "deck source remove",
+            vec![
+                "deck".into(),
+                "source".into(),
+                "remove".into(),
+                deck.clone(),
+                "source-dead".into(),
+            ],
+        ),
+        (
+            "deck source update",
+            vec![
+                "deck".into(),
+                "source".into(),
+                "update".into(),
+                deck.clone(),
+                "source-dead".into(),
+                source.clone(),
+            ],
+        ),
+        (
+            "deck source bind",
+            vec![
+                "deck".into(),
+                "source".into(),
+                "bind".into(),
+                deck.clone(),
+                "source-dead".into(),
+                "topic-dead".into(),
+            ],
+        ),
+        (
+            "deck source unbind",
+            vec![
+                "deck".into(),
+                "source".into(),
+                "unbind".into(),
+                deck.clone(),
+                "source-dead".into(),
+                "topic-dead".into(),
+            ],
+        ),
+        (
+            "deck source root set",
+            vec![
+                "deck".into(),
+                "source".into(),
+                "root".into(),
+                "set".into(),
+                deck.clone(),
+                "src".into(),
+                ".".into(),
+            ],
+        ),
+        (
+            "deck source root unset",
+            vec![
+                "deck".into(),
+                "source".into(),
+                "root".into(),
+                "unset".into(),
+                deck.clone(),
+                "src".into(),
+            ],
+        ),
+        (
             "trace rebuild",
             vec!["deck".into(), "generate".into(), trace],
         ),
@@ -954,6 +1149,17 @@ fn law_a_path_no_profile_owns_is_refused_and_nothing_is_written() {
                 "deck".into(),
                 "generate".into(),
                 source.clone(),
+                "--into".into(),
+                workspace.display().to_string(),
+            ],
+        ),
+        (
+            "deck generate trace into",
+            vec![
+                "deck".into(),
+                "generate".into(),
+                source.clone(),
+                "--trace".into(),
                 "--into".into(),
                 workspace.display().to_string(),
             ],
@@ -1052,10 +1258,13 @@ fn law_a_path_no_profile_owns_is_refused_and_nothing_is_written() {
         ),
     ];
 
-    let before = tree_bytes(outside.path());
+    let before_outside = tree_bytes(outside.path());
+    let before_owned = tree_bytes(&owned);
+    let before_config = tree_bytes(&test_config_dir(home.path()));
+    let before_working = tree_bytes(working.path());
     for (name, args) in rows {
         let args = args.iter().map(String::as_str).collect::<Vec<_>>();
-        let out = raw_alix_env(&args, home.path(), &[]);
+        let out = alix_in(working.path(), home.path(), &args);
         assert!(!out.status.success(), "{name} accepted an unowned path");
         assert!(
             stderr(&out).contains("is not inside any profile's decks root"),
@@ -1063,9 +1272,24 @@ fn law_a_path_no_profile_owns_is_refused_and_nothing_is_written() {
             stderr(&out)
         );
         assert_eq!(
-            before,
+            before_outside,
             tree_bytes(outside.path()),
             "{name} wrote outside its profile"
+        );
+        assert_eq!(
+            before_owned,
+            tree_bytes(&owned),
+            "{name} wrote in the profile"
+        );
+        assert_eq!(
+            before_config,
+            tree_bytes(&test_config_dir(home.path())),
+            "{name} changed the config folder"
+        );
+        assert_eq!(
+            before_working,
+            tree_bytes(working.path()),
+            "{name} wrote in the working folder"
         );
     }
     assert!(Path::new(&owned_movable).is_file());
@@ -1242,15 +1466,53 @@ fn law_every_profile_flag_command_selects_the_requested_or_default_profile() {
         "y\n",
     )
     .unwrap();
-    for (cwd, args) in [
+    let source_x = write(source_home.path(), "source-x.txt", "source x\n");
+    let source_y = write(source_home.path(), "source-y.txt", "source y\n");
+    let source_root = format!("src={}", source_home.path().display());
+    for (cwd, args, copy, other) in [
         (
             &x_root,
-            vec!["deck", "source", "list", "deck-profilex", "--profile", "x"],
+            vec![
+                "deck",
+                "source",
+                "add",
+                "deck-profilex",
+                &source_x,
+                "--root",
+                &source_root,
+                "--profile",
+                "x",
+            ],
+            x_root
+                .join("workspace/sources/deck-profilex")
+                .join(format!("{}.txt", alix::sources::source_id(b"source x\n"))),
+            y_root
+                .join("workspace/sources/deck-profilex")
+                .join(format!("{}.txt", alix::sources::source_id(b"source x\n"))),
         ),
-        (&y_root, vec!["deck", "source", "list", "deck-profiley"]),
+        (
+            &y_root,
+            vec![
+                "deck",
+                "source",
+                "add",
+                "deck-profiley",
+                &source_y,
+                "--root",
+                &source_root,
+            ],
+            y_root
+                .join("workspace/sources/deck-profiley")
+                .join(format!("{}.txt", alix::sources::source_id(b"source y\n"))),
+            x_root
+                .join("workspace/sources/deck-profiley")
+                .join(format!("{}.txt", alix::sources::source_id(b"source y\n"))),
+        ),
     ] {
         let out = alix_in(cwd, source_home.path(), &args);
         assert!(out.status.success(), "{args:?}: {}", stderr(&out));
+        assert!(copy.is_file(), "{args:?}: no {}", copy.display());
+        assert!(!other.exists(), "{args:?}: wrote {}", other.display());
     }
 
     let x_deck = x_root.join("workspace/decks/d.md");
@@ -1272,6 +1534,78 @@ fn law_every_profile_flag_command_selects_the_requested_or_default_profile() {
         "{}",
         stderr(&wrong_owner)
     );
+
+    let x_workspace = x_root.join("workspace");
+    let x_path_deck = x_workspace.join("decks/d.md");
+    let source = write(source_home.path(), "outside-source.txt", "source\n");
+    let tsv = write(source_home.path(), "outside.tsv", "front\tback\n");
+    let archive_source = write(
+        source_home.path(),
+        "received.md",
+        &VALID_DECK.replace("deck-mathdeck", "deck-wrongowner"),
+    );
+    let archive = source_home.path().join("received.zip");
+    alix::share::zip_to(Path::new(&archive_source), &archive).unwrap();
+    let wrong_owner_rows = [
+        vec![
+            "reset".to_string(),
+            x_path_deck.display().to_string(),
+            "--yes".to_string(),
+            "--profile".to_string(),
+            "y".to_string(),
+        ],
+        vec![
+            "deck".to_string(),
+            "generate".to_string(),
+            source.clone(),
+            "--into".to_string(),
+            x_workspace.display().to_string(),
+            "--profile".to_string(),
+            "y".to_string(),
+        ],
+        vec![
+            "deck".to_string(),
+            "import".to_string(),
+            tsv,
+            "--workspace".to_string(),
+            x_workspace.display().to_string(),
+            "--profile".to_string(),
+            "y".to_string(),
+        ],
+        vec![
+            "workspace".to_string(),
+            "generate".to_string(),
+            source,
+            "--into".to_string(),
+            x_workspace.display().to_string(),
+            "--profile".to_string(),
+            "y".to_string(),
+        ],
+        vec![
+            "receive".to_string(),
+            archive.display().to_string(),
+            "--workspace".to_string(),
+            x_workspace.display().to_string(),
+            "--profile".to_string(),
+            "y".to_string(),
+        ],
+        vec![
+            "doctor".to_string(),
+            x_workspace.display().to_string(),
+            "--profile".to_string(),
+            "y".to_string(),
+        ],
+    ];
+    for args in wrong_owner_rows {
+        let args = args.iter().map(String::as_str).collect::<Vec<_>>();
+        let out = raw_alix_env(&args, source_home.path(), &[]);
+        assert!(!out.status.success(), "{args:?}");
+        assert!(
+            stderr(&out).contains("belongs to profile `x`"),
+            "{args:?}: {}",
+            stderr(&out)
+        );
+    }
 
     std::fs::remove_file(
         test_config_dir(source_home.path())
@@ -1521,8 +1855,14 @@ fn law_every_profile_flag_command_changes_only_requested_or_default_profile() {
     assert!(flagged.status.success(), "{}", stderr(&flagged));
     assert_eq!(0, decks_store(&[&x_deck]).len());
     assert_eq!(1, decks_store(&[&y_deck]).len());
+    let parsed =
+        alix::parser::parse_str(&x_deck, &std::fs::read_to_string(&x_deck).unwrap()).unwrap();
+    let mut x_store = decks_store(&[&x_deck]);
+    x_store.get_or_insert(&parsed[0].id().unwrap());
+    x_store.save().unwrap();
     let defaulted = raw_alix_env(&["reset", "--all", "--yes"], home.path(), &[]);
     assert!(defaulted.status.success(), "{}", stderr(&defaulted));
+    assert_eq!(1, decks_store(&[&x_deck]).len());
     assert_eq!(0, decks_store(&[&y_deck]).len());
 }
 
@@ -1720,7 +2060,7 @@ fn no_question_writes_to_stdout() {
         .stderr(Stdio::piped())
         .spawn()
         .unwrap();
-    writeln!(child.stdin.take().unwrap(), "{}", decks_root.display()).unwrap();
+    writeln!(child.stdin.take().unwrap()).unwrap();
     let out = child.wait_with_output().unwrap();
 
     assert!(out.status.success(), "terminal output: {}", stdout(&out));
@@ -1756,13 +2096,31 @@ fn no_question_writes_to_stdout() {
     let added_profile =
         std::fs::read_to_string(test_config_dir(added_home.path()).join("profiles/main.toml"))
             .unwrap();
-    let stable_lines = |text: &str| {
-        text.lines()
-            .filter(|line| !line.starts_with("token = "))
+    let normalized_profile = |text: &str| {
+        let mut token_lines = 0;
+        let normalized = text
+            .lines()
+            .map(|line| {
+                let Some(token) = line
+                    .strip_prefix("token = \"")
+                    .and_then(|line| line.strip_suffix('"'))
+                else {
+                    return line.to_string();
+                };
+                token_lines += 1;
+                assert_eq!(32, token.len(), "{line}");
+                assert!(token.chars().all(|c| c.is_ascii_hexdigit()), "{line}");
+                "token = \"<32 hex>\"".to_string()
+            })
             .collect::<Vec<_>>()
-            .join("\n")
+            .join("\n");
+        assert_eq!(1, token_lines, "{text}");
+        normalized
     };
-    assert_eq!(stable_lines(&added_profile), stable_lines(&first_profile));
+    assert_eq!(
+        normalized_profile(&added_profile),
+        normalized_profile(&first_profile)
+    );
     assert_eq!(
         "main\n",
         std::fs::read_to_string(test_config_dir(home.path()).join("profiles/default")).unwrap()
@@ -2003,7 +2361,7 @@ fn launch_flags_take_effect_on_both_launch_forms() {
         #[cfg(target_os = "linux")]
         assert_eq!(
             "0100007F",
-            bound_ipv4_address(&child, port),
+            linux_listening_ipv4_address_for_port(&child, port),
             "{form}: --local did not bind the IPv4 loopback interface"
         );
 
@@ -2038,6 +2396,33 @@ fn launch_flags_take_effect_on_both_launch_forms() {
         child.kill().expect("failed to stop the server");
         let _ = child.wait();
     }
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn a_launch_without_local_binds_every_ipv4_interface() {
+    let home = TempDir::new().unwrap();
+    let decks = home.path().join("decks");
+    std::fs::create_dir(&decks).unwrap();
+    install_profile_fixture(home.path(), "main", &decks, "");
+    let port = free_local_port();
+    let mut command = Command::new(env!("CARGO_BIN_EXE_alix"));
+    command
+        .args(["--port", &port.to_string(), "profile", "main"])
+        .env("HOME", home.path())
+        .env("XDG_CONFIG_HOME", home.path())
+        .env("XDG_DATA_HOME", home.path())
+        .env("XDG_STATE_HOME", home.path())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped());
+    let mut child = RunningServer(command.spawn().expect("failed to spawn the LAN server"));
+    let url = take_printed_server_url(&mut child);
+    assert!(url.contains(&format!(":{port}")), "{url}");
+    assert_eq!(
+        "00000000",
+        linux_listening_ipv4_address_for_port(&child, port),
+        "a launch without --local did not bind the IPv4 unspecified address"
+    );
 }
 
 #[test]
