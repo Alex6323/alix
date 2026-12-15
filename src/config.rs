@@ -1223,7 +1223,8 @@ impl Config {
         let decks_root = raw_profile
             .decks_root
             .with_context(|| format!("profile `{name}` has no `decks_root`"))?;
-        let decks_root = expand_profile_decks_root(&decks_root)?;
+        let decks_root = expand_profile_decks_root(&decks_root)
+            .with_context(|| format!("profile `{name}` in {}", profile_path.display()))?;
         if !decks_root.is_absolute() {
             bail!("profile `{name}`: `decks_root` must be an absolute path");
         }
@@ -1263,7 +1264,8 @@ pub fn profile_decks_root_in(config_folder: &Path, name: &str) -> Result<PathBuf
     let decks_root = raw
         .decks_root
         .with_context(|| format!("profile `{name}` has no `decks_root`"))?;
-    let decks_root = expand_profile_decks_root(&decks_root)?;
+    let decks_root = expand_profile_decks_root(&decks_root)
+        .with_context(|| format!("profile `{name}` in {}", path.display()))?;
     if !decks_root.is_absolute() {
         bail!("profile `{name}`: `decks_root` must be an absolute path");
     }
@@ -1667,10 +1669,10 @@ pub fn select_profile_for_diagnosis_in(
         .get("decks_root")
         .and_then(toml::Value::as_str)
         .with_context(|| format!("profile `{name}` has no `decks_root`"))?;
-    let decks_root = expand_profile_decks_root(decks_root)?;
-    if !decks_root.is_absolute() {
-        bail!("profile `{name}`: `decks_root` must be an absolute path");
-    }
+    let decks_root = expand_profile_decks_root(decks_root)
+        .ok()
+        .filter(|root| root.is_absolute())
+        .unwrap_or_else(|| config_folder.join("profiles/.invalid-root"));
     let config = Config::load_profile_in(config_folder, &name).unwrap_or_default();
     let shared_file = shared_file_in(config_folder);
     let mut config_files = Vec::new();

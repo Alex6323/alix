@@ -1537,17 +1537,41 @@ fn a_profile_file_that_does_not_load_fails_a_path_command() {
     let other_file = test_config_dir(home.path()).join("profiles/other.toml");
     std::fs::write(
         &other_file,
-        format!("decks_root = {:?}\n[log]\nmax_bytes = 0\n", other_root),
+        format!("decks_root = {:?}\n", other_root.join("link/../decks")),
     )
     .unwrap();
 
-    let out = raw_alix_env(&["stats", &deck], home.path(), &[]);
+    let extra_root = home.path().join("extra-root");
+    for args in [
+        vec!["stats", &deck],
+        vec!["profile", "list"],
+        vec![
+            "profile",
+            "add",
+            "extra",
+            "--decks-root",
+            extra_root.to_str().unwrap(),
+        ],
+    ] {
+        let out = raw_alix_env(&args, home.path(), &[]);
+        assert!(!out.status.success(), "{args:?}");
+        assert!(
+            stderr(&out).contains(other_file.to_str().unwrap())
+                && stderr(&out).contains("profile `other`")
+                && stderr(&out).contains("a decks root cannot contain `..`"),
+            "{args:?}: {}",
+            stderr(&out)
+        );
+    }
 
-    assert!(!out.status.success());
+    let doctor = raw_alix_env(&["doctor"], home.path(), &[]);
+    let doctor_text = format!("{}{}", stdout(&doctor), stderr(&doctor));
+    assert!(!doctor.status.success(), "{doctor_text}");
     assert!(
-        stderr(&out).contains(other_file.to_str().unwrap()),
-        "{}",
-        stderr(&out)
+        doctor_text.contains(other_file.to_str().unwrap())
+            && doctor_text.contains("profile `other`")
+            && doctor_text.contains("a decks root cannot contain `..`"),
+        "{doctor_text}"
     );
 }
 
@@ -1816,7 +1840,9 @@ fn tilde_expansion_is_shared_by_flags_and_profile_files() {
     let invalid = raw_alix_env(&["config"], invalid_home.path(), &[]);
     assert!(!invalid.status.success());
     assert!(
-        stderr(&invalid).contains("`~<user>` is not supported; give the full path"),
+        stderr(&invalid).contains("`~<user>` is not supported; give the full path")
+            && stderr(&invalid).contains("profile `main`")
+            && stderr(&invalid).contains(invalid_profiles.join("main.toml").to_str().unwrap()),
         "{}",
         stderr(&invalid)
     );
@@ -1860,8 +1886,11 @@ fn parent_components_are_refused_in_flags_and_profile_files() {
 
     let invalid = raw_alix_env(&["config"], profile_home.path(), &[]);
     assert!(!invalid.status.success());
-    assert_eq!(
-        "Error: a decks root cannot contain `..`\n",
+    assert!(
+        stderr(&invalid).contains("a decks root cannot contain `..`")
+            && stderr(&invalid).contains("profile `main`")
+            && stderr(&invalid).contains(profiles.join("main.toml").to_str().unwrap()),
+        "{}",
         stderr(&invalid)
     );
     assert!(!profile_home.path().join("decks").exists());

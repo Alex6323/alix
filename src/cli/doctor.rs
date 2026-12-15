@@ -1810,19 +1810,20 @@ fn repair_after_explicit_path(path: Option<&Path>) -> bool {
 }
 
 pub(crate) fn profile_folder_errors(profiles_dir: &Path) -> Result<Vec<String>> {
-    let profiles = crate::profile::profile_folders_in(profiles_dir)?;
-    let mut errors: Vec<String> = alix::config::profile_folder_conflicts(&profiles)?
-        .into_iter()
-        .map(|conflict| {
-            format!(
-                "profiles `{}` and `{}` serve overlapping decks folders `{}` and `{}`",
-                conflict.first.name,
-                conflict.second.name,
-                conflict.first.folder.display(),
-                conflict.second.folder.display()
-            )
-        })
-        .collect();
+    let (profiles, mut errors) = crate::profile::profile_folders_for_diagnosis_in(profiles_dir)?;
+    errors.extend(
+        alix::config::profile_folder_conflicts(&profiles)?
+            .into_iter()
+            .map(|conflict| {
+                format!(
+                    "profiles `{}` and `{}` serve overlapping decks folders `{}` and `{}`",
+                    conflict.first.name,
+                    conflict.second.name,
+                    conflict.first.folder.display(),
+                    conflict.second.folder.display()
+                )
+            }),
+    );
 
     let mut roots: HashMap<String, Vec<&alix::config::ProfileFolder>> = HashMap::new();
     for profile in &profiles {
