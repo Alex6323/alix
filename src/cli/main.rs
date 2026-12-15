@@ -760,7 +760,7 @@ fn main() -> Result<()> {
                 {
                     bail!("per-server launch flags cannot be used with `--launch-all`");
                 }
-                profile::launch_all(&launch_args.log)
+                profile::launch_all(launch_args.local, &launch_args.log)
             } else {
                 let selection = select_or_create_profile(None, None)?;
                 launch::launch(launch_args, selection)

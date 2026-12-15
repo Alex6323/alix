@@ -396,7 +396,7 @@ pub(crate) fn launch_profile_with_args(name: &str, launch: LaunchArgs) -> Result
     crate::launch::launch(launch, selection)
 }
 
-pub(crate) fn launch_all(log: &[alix::log::Target]) -> Result<()> {
+pub(crate) fn launch_all(local: bool, log: &[alix::log::Target]) -> Result<()> {
     let dir = profiles_dir()?;
     let plan = plan_launch_all(&dir)?;
     if plan.is_empty() {
@@ -409,9 +409,13 @@ pub(crate) fn launch_all(log: &[alix::log::Target]) -> Result<()> {
         .map(|(name, _)| name.len())
         .max()
         .unwrap_or_default();
-    let host = crate::launch::local_lan_ip()
-        .map(|ip| ip.to_string())
-        .unwrap_or_else(|| "<this-machine's-IP>".to_string());
+    let host = if local {
+        "127.0.0.1".to_string()
+    } else {
+        crate::launch::local_lan_ip()
+            .map(|ip| ip.to_string())
+            .unwrap_or_else(|| "<this-machine's-IP>".to_string())
+    };
     let executable = env::current_exe().context("cannot determine the alix executable")?;
     let mut children = Vec::new();
     for (name, port) in plan {
@@ -420,7 +424,7 @@ pub(crate) fn launch_all(log: &[alix::log::Target]) -> Result<()> {
         // the test binary and `profile` reads as a name filter, so each child
         // re-runs the spawning test and the machine forks until it dies.
         match Command::new(&executable)
-            .args(launch_all_child_args(&name, log))
+            .args(launch_all_child_args(&name, local, log))
             .spawn()
         {
             Ok(child) => children.push((name, child)),
@@ -437,8 +441,11 @@ pub(crate) fn launch_all(log: &[alix::log::Target]) -> Result<()> {
     Ok(())
 }
 
-fn launch_all_child_args(name: &str, log: &[alix::log::Target]) -> Vec<String> {
+fn launch_all_child_args(name: &str, local: bool, log: &[alix::log::Target]) -> Vec<String> {
     let mut args = Vec::new();
+    if local {
+        args.push("--local".into());
+    }
     if !log.is_empty() {
         args.push("--log".into());
         args.push(
@@ -1156,17 +1163,18 @@ mod tests {
     }
 
     #[test]
-    fn launch_all_forwards_log_targets_before_the_profile_subcommand() {
+    fn launch_all_forwards_launch_flags_before_the_profile_subcommand() {
         assert_eq!(
-            vec!["--log", "http,select", "profile", "timmy"],
+            vec!["--local", "--log", "http,select", "profile", "timmy"],
             launch_all_child_args(
                 "timmy",
+                true,
                 &[alix::log::Target::Http, alix::log::Target::Select]
             )
         );
         assert_eq!(
             vec!["profile", "timmy"],
-            launch_all_child_args("timmy", &[])
+            launch_all_child_args("timmy", false, &[])
         );
     }
 
