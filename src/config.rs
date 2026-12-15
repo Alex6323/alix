@@ -1283,7 +1283,7 @@ fn read_config_table(path: &Path) -> Result<toml::Table> {
 #[cfg(test)]
 thread_local! {
     static CONFIG_READ_COUNTS: std::cell::RefCell<std::collections::BTreeMap<PathBuf, usize>> =
-        std::cell::RefCell::new(std::collections::BTreeMap::new());
+        const { std::cell::RefCell::new(std::collections::BTreeMap::new()) };
 }
 
 #[cfg(test)]
