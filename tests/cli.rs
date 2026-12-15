@@ -470,6 +470,67 @@ fn profile_add_list_and_remove_are_hermetic() {
     );
 }
 
+#[cfg(unix)]
+#[test]
+fn the_renamed_profile_serves_and_the_old_name_is_unknown() {
+    let home = TempDir::new().unwrap();
+    let decks = home.path().join("decks");
+    std::fs::create_dir_all(&decks).unwrap();
+    write(&decks, "d.md", VALID_DECK);
+    add_profile(home.path(), "main", &decks);
+
+    let renamed = raw_alix_env(&["profile", "rename", "main", "study"], home.path(), &[]);
+    assert!(renamed.status.success(), "{}", stderr(&renamed));
+
+    let old = raw_alix_env(
+        &["--port", "0", "--local", "profile", "main"],
+        home.path(),
+        &[],
+    );
+    assert!(!old.status.success());
+    assert!(
+        stderr(&old).contains("no profile `main`"),
+        "{}",
+        stderr(&old)
+    );
+
+    let mut command = Command::new(env!("CARGO_BIN_EXE_alix"));
+    command
+        .args(["--port", "0", "--local", "profile", "study"])
+        .env("HOME", home.path())
+        .env("XDG_CONFIG_HOME", home.path())
+        .env("XDG_DATA_HOME", home.path())
+        .env("XDG_STATE_HOME", home.path())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped());
+    let mut child = RunningServer(command.spawn().expect("failed to spawn renamed profile"));
+    let url = take_server_url(&mut child);
+    let port = url
+        .split("http://127.0.0.1:")
+        .nth(1)
+        .and_then(|rest| rest.split('/').next())
+        .and_then(|port| port.parse().ok())
+        .expect("the printed URL carries a port");
+    let token = url
+        .split("?token=")
+        .nth(1)
+        .expect("the renamed profile keeps its token");
+    let path = format!("/api/version?token={token}");
+    let response = server_request(port, "GET", &path, "");
+    let start = response
+        .iter()
+        .position(|byte| *byte == b'{')
+        .unwrap_or_else(|| panic!("HTTP response has a JSON object: {response:?}"));
+    let end = response
+        .iter()
+        .rposition(|byte| *byte == b'}')
+        .map(|index| index + 1)
+        .expect("HTTP response finishes its JSON object");
+    let body = &response[start..end];
+    let json: serde_json::Value = serde_json::from_slice(body).unwrap();
+    assert_eq!("study", json["profile"], "{json}");
+}
+
 #[test]
 fn profile_default_cli_sets_shows_and_clears_the_marker() {
     let home = TempDir::new().unwrap();

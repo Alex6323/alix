@@ -152,6 +152,8 @@ enum ProfileCommand {
     Add(ProfileAddArgs),
     /// List profiles (name, flavor, port, decks).
     List,
+    /// Rename a profile and its tutorial progress.
+    Rename(ProfileRenameArgs),
     /// Delete a profile's config.
     Remove(ProfileNameArgs),
     /// Set, show (no name), or clear (--clear) the default profile that bare `alix` launches.
@@ -163,17 +165,26 @@ enum ProfileCommand {
 
 #[derive(Args)]
 struct ProfileAddArgs {
-    /// The profile name (also the config filename). Not add/list/remove/default.
+    /// The profile name (also the config filename). Not add/list/rename/remove/default.
     name: Option<String>,
     /// The decks root this profile owns.
     #[arg(long)]
     decks_root: Option<PathBuf>,
-    /// The port this profile's server listens on. Default: the lowest port no other profile holds, starting at 7777.
+    /// The port this profile's server listens on. Default: the lowest port no other profile holds,
+    /// starting at 7777.
     #[arg(long)]
     port: Option<u16>,
     /// Serve the kids frontend for this profile (default: the adult frontend).
     #[arg(long)]
     kids: bool,
+}
+
+#[derive(Args)]
+struct ProfileRenameArgs {
+    /// Existing profile name.
+    old: String,
+    /// New profile name.
+    new: String,
 }
 
 #[derive(Args)]

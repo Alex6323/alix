@@ -30,6 +30,7 @@ pub(crate) fn run(cmd: ProfileCommand, launch: LaunchArgs) -> Result<()> {
     match cmd {
         ProfileCommand::Add(args) => add(args),
         ProfileCommand::List => list(),
+        ProfileCommand::Rename(args) => rename(&args.old, &args.new),
         ProfileCommand::Remove(args) => remove(&args.name, args.yes),
         ProfileCommand::Default(args) => default_cmd(args),
         ProfileCommand::Launch(args) => launch_named(args, launch),
@@ -304,6 +305,61 @@ fn remove(name: &str, yes: bool) -> Result<()> {
     let data_root =
         alix::tutorial::data_root().context("cannot determine the alix data directory")?;
     remove_in(&dir, &data_root, name, yes)
+}
+
+fn rename(old: &str, new: &str) -> Result<()> {
+    let profiles = profiles_dir()?;
+    let config_folder = profiles
+        .parent()
+        .context("cannot determine the alix config directory")?;
+    let state_folder =
+        alix::tutorial::data_root().context("cannot determine the alix data directory")?;
+    rename_in(config_folder, &state_folder, old, new)?;
+    println!("renamed profile `{old}` to `{new}`");
+    Ok(())
+}
+
+fn rename_in(config_folder: &Path, state_folder: &Path, old: &str, new: &str) -> Result<()> {
+    validate_profile_name(new)?;
+    let profiles = config_folder.join("profiles");
+    let source = profile_paths_in(&profiles)?
+        .into_iter()
+        .find(|path| path.file_stem().and_then(|name| name.to_str()) == Some(old))
+        .with_context(|| {
+            format!(
+                "no profile `{old}` (looked in {})",
+                config_path_in(&profiles, old).display()
+            )
+        })?;
+    let destination = config_path_in(&profiles, new);
+    if destination.exists() {
+        bail!("profile `{new}` already exists");
+    }
+
+    fs::rename(&source, &destination).with_context(|| {
+        format!(
+            "cannot rename {} to {}",
+            source.display(),
+            destination.display()
+        )
+    })?;
+
+    let tutorial = alix::tutorial::base_dir(state_folder, old);
+    if tutorial.exists() {
+        let renamed_tutorial = alix::tutorial::base_dir(state_folder, new);
+        fs::rename(&tutorial, &renamed_tutorial).with_context(|| {
+            format!(
+                "cannot rename {} to {}",
+                tutorial.display(),
+                renamed_tutorial.display()
+            )
+        })?;
+    }
+
+    if read_default_in(&profiles)?.as_deref() == Some(old) {
+        write_atomic(&default_marker_in(&profiles), &format!("{new}\n"))?;
+    }
+    Ok(())
 }
 
 fn remove_in(dir: &Path, data_root: &Path, name: &str, yes: bool) -> Result<()> {
@@ -1036,6 +1092,101 @@ mod tests {
         remove_in(&dir, &temp.path().join("state"), "anna", true).unwrap();
 
         assert_eq!(Some("timmy".to_string()), read_default_in(&dir).unwrap());
+    }
+
+    #[test]
+    fn rename_moves_the_file_the_tutorial_folder_and_the_marker() {
+        let temp = TempDir::new().unwrap();
+        let config_folder = temp.path().join("config");
+        let profiles = config_folder.join("profiles");
+        fs::create_dir_all(&profiles).unwrap();
+        fs::write(config_path_in(&profiles, "timmy"), "profile bytes\n").unwrap();
+        fs::write(default_marker_in(&profiles), "timmy\n").unwrap();
+        let state_folder = temp.path().join("state");
+        let tutorial = alix::tutorial::base_dir(&state_folder, "timmy");
+        fs::create_dir_all(&tutorial).unwrap();
+        fs::write(tutorial.join("tutorial.md"), "tutorial bytes\n").unwrap();
+
+        rename_in(&config_folder, &state_folder, "timmy", "study").unwrap();
+
+        assert!(!config_path_in(&profiles, "timmy").exists());
+        assert_eq!(
+            "profile bytes\n",
+            fs::read_to_string(config_path_in(&profiles, "study")).unwrap()
+        );
+        assert!(!tutorial.exists());
+        assert_eq!(
+            "tutorial bytes\n",
+            fs::read_to_string(
+                alix::tutorial::base_dir(&state_folder, "study").join("tutorial.md")
+            )
+            .unwrap()
+        );
+        assert_eq!(
+            Some("study".to_string()),
+            read_default_in(&profiles).unwrap()
+        );
+    }
+
+    #[test]
+    fn rename_onto_an_existing_name_is_refused() {
+        let temp = TempDir::new().unwrap();
+        let config_folder = temp.path().join("config");
+        let profiles = config_folder.join("profiles");
+        fs::create_dir_all(&profiles).unwrap();
+        fs::write(config_path_in(&profiles, "timmy"), "timmy\n").unwrap();
+        fs::write(config_path_in(&profiles, "study"), "study\n").unwrap();
+
+        let error = rename_in(&config_folder, &temp.path().join("state"), "timmy", "study")
+            .unwrap_err()
+            .to_string();
+
+        assert!(error.contains("profile `study` already exists"), "{error}");
+        assert_eq!(
+            ("timmy\n".to_string(), "study\n".to_string()),
+            (
+                fs::read_to_string(config_path_in(&profiles, "timmy")).unwrap(),
+                fs::read_to_string(config_path_in(&profiles, "study")).unwrap(),
+            )
+        );
+    }
+
+    #[test]
+    fn rename_to_an_invalid_or_reserved_name_is_refused() {
+        for name in ["bad/name", "rename"] {
+            let temp = TempDir::new().unwrap();
+            let config_folder = temp.path().join("config");
+            let profiles = config_folder.join("profiles");
+            fs::create_dir_all(&profiles).unwrap();
+            fs::write(config_path_in(&profiles, "timmy"), "timmy\n").unwrap();
+
+            let error = rename_in(&config_folder, &temp.path().join("state"), "timmy", name)
+                .unwrap_err()
+                .to_string();
+
+            assert!(!error.is_empty(), "{name}");
+            assert!(config_path_in(&profiles, "timmy").exists(), "{name}");
+        }
+    }
+
+    #[test]
+    fn rename_of_a_profile_that_is_not_the_default_keeps_the_marker() {
+        let temp = TempDir::new().unwrap();
+        let config_folder = temp.path().join("config");
+        let profiles = config_folder.join("profiles");
+        fs::create_dir_all(&profiles).unwrap();
+        fs::write(config_path_in(&profiles, "timmy"), "timmy\n").unwrap();
+        fs::write(config_path_in(&profiles, "anna"), "anna\n").unwrap();
+        fs::write(default_marker_in(&profiles), "timmy\n").unwrap();
+
+        rename_in(&config_folder, &temp.path().join("state"), "anna", "study").unwrap();
+
+        assert_eq!(
+            Some("timmy".to_string()),
+            read_default_in(&profiles).unwrap()
+        );
+        assert!(config_path_in(&profiles, "study").is_file());
+        assert!(!config_path_in(&profiles, "anna").exists());
     }
 
     #[test]
