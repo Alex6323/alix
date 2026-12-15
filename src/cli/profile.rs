@@ -950,17 +950,20 @@ mod tests {
                 .any(|component| component == std::path::Component::ParentDir)
             {
                 assert_eq!(
-                    "a decks root cannot contain `..`",
-                    crate::doctor::profile_folder_errors(&profiles)
-                        .unwrap_err()
-                        .to_string()
+                    vec![format!(
+                        "profile `bob` in {}: a decks root cannot contain `..`",
+                        config_path_in(&profiles, "bob").display()
+                    )],
+                    crate::doctor::profile_folder_errors(&profiles).unwrap(),
+                    "{} doctor result",
+                    case.name
                 );
                 continue;
             }
             let errors = crate::doctor::profile_folder_errors(&profiles).unwrap();
             let expected = case.overlaps.then(|| {
                 format!(
-                    "profiles `anna` and `bob` serve overlapping decks folders `{}` and `{}`",
+                    "profiles `anna` and `bob` serve overlapping decks roots `{}` and `{}`",
                     existing.display(),
                     candidate.display()
                 )
@@ -998,17 +1001,17 @@ mod tests {
         assert_eq!(
             vec![
                 format!(
-                    "profiles `anna` and `bob` serve overlapping decks folders `{}` and `{}`",
+                    "profiles `anna` and `bob` serve overlapping decks roots `{}` and `{}`",
                     root.display(),
                     child.display()
                 ),
                 format!(
-                    "profiles `anna` and `carol` serve overlapping decks folders `{}` and `{}`",
+                    "profiles `anna` and `carol` serve overlapping decks roots `{}` and `{}`",
                     root.display(),
                     child.display()
                 ),
                 format!(
-                    "profiles `bob` and `carol` serve overlapping decks folders `{}` and `{}`",
+                    "profiles `bob` and `carol` serve overlapping decks roots `{}` and `{}`",
                     child.display(),
                     child.display()
                 ),
@@ -1064,7 +1067,7 @@ mod tests {
             .unwrap();
             assert_eq!(
                 vec![format!(
-                    "profiles `anna` and `bob` serve overlapping decks folders `{}` and `{}`",
+                    "profiles `anna` and `bob` serve overlapping decks roots `{}` and `{}`",
                     real.display(),
                     alias.display()
                 )],
