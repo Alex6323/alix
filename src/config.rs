@@ -1468,7 +1468,7 @@ pub fn select_profile_in(
         let name = std::fs::read_to_string(&marker)
             .with_context(|| format!("cannot read {}", marker.display()))?;
         let name = name.trim();
-        if !name.is_empty() {
+        if !name.is_empty() && profile_file_in(config_folder, name).exists() {
             return selection_in(config_folder, name);
         }
     }
@@ -1498,6 +1498,9 @@ pub fn select_profile_for_diagnosis_in(
     validate_profile_name(&name)?;
     let profile_file = profile_file_in(config_folder, &name);
     if !profile_file.exists() {
+        if flag.is_none() {
+            bail!("no default profile; set one with `alix profile default <name>`");
+        }
         bail!("no profile `{name}` (looked in {})", profile_file.display());
     }
     let table = read_config_table(&profile_file)?;
@@ -2186,6 +2189,26 @@ mod tests {
             format!("{error:#}")
                 .contains("no default profile; set one with `alix profile default <name>`"),
             "{error:#}"
+        );
+    }
+
+    #[test]
+    fn a_default_marker_must_name_an_existing_profile() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("root");
+        std::fs::create_dir_all(&root).unwrap();
+        write_profile_fixture(dir.path(), None, "main", &profile_text(&root, None));
+        std::fs::write(dir.path().join("profiles/default"), "missing\n").unwrap();
+
+        let error = select_profile_in(dir.path(), None, None).unwrap_err();
+        assert_eq!(
+            "no default profile; set one with `alix profile default <name>`",
+            error.to_string()
+        );
+        let error = select_profile_for_diagnosis_in(dir.path(), None).unwrap_err();
+        assert_eq!(
+            "no default profile; set one with `alix profile default <name>`",
+            error.to_string()
         );
     }
 
