@@ -11,7 +11,7 @@ use anyhow::{Context, Result, bail};
 
 use crate::{
     LaunchArgs, ProfileAddArgs, ProfileCommand, ProfileDefaultArgs,
-    common::{ask_decks_root, ask_profile_name, confirm},
+    common::{absolute_decks_root, ask_decks_root, ask_profile_name, confirm},
 };
 
 pub(crate) fn profiles_dir() -> Result<PathBuf> {
@@ -105,13 +105,7 @@ fn create_profile_at_profiles_dir(
         }
         None => free_port_in(config_folder)?,
     };
-    let decks_root = if decks_root.is_absolute() {
-        decks_root.to_path_buf()
-    } else {
-        env::current_dir()
-            .context("cannot determine the current folder")?
-            .join(decks_root)
-    };
+    let decks_root = absolute_decks_root(decks_root)?;
     fs::create_dir_all(&decks_root)
         .with_context(|| format!("cannot create {}", decks_root.display()))?;
     let decks_root = fs::canonicalize(&decks_root)

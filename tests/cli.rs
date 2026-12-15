@@ -560,6 +560,30 @@ fn no_question_writes_to_stdout() {
 }
 
 #[test]
+fn an_unexpanded_decks_root_argument_uses_home() {
+    let home = TempDir::new().unwrap();
+    let out = alix_in(
+        home.path(),
+        home.path(),
+        &["profile", "add", "main", "--decks-root", "~/decks"],
+    );
+
+    assert!(out.status.success(), "stderr: {}", stderr(&out));
+    assert!(home.path().join("decks").is_dir());
+    assert!(!home.path().join("~/decks").exists());
+    let profile = std::fs::read_to_string(
+        test_config_dir(home.path())
+            .join("profiles")
+            .join("main.toml"),
+    )
+    .unwrap();
+    assert!(
+        profile.contains(home.path().join("decks").to_str().unwrap()),
+        "{profile}"
+    );
+}
+
+#[test]
 fn a_launch_flag_on_another_command_is_refused_after_parsing() {
     let home = TempDir::new().unwrap();
     let rows = [

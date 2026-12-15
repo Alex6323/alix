@@ -103,14 +103,30 @@ pub(crate) fn ask_decks_root(
             .map(Path::to_path_buf)
             .context("a decks root is required");
     }
-    let path = PathBuf::from(answer);
-    if path.is_absolute() {
-        Ok(path)
-    } else {
-        Ok(std::env::current_dir()
-            .context("cannot determine the current directory")?
-            .join(path))
+    absolute_decks_root(Path::new(answer))
+}
+
+fn resolve_decks_root(path: &Path, current: &Path, home: Option<&Path>) -> PathBuf {
+    let text = path.to_string_lossy();
+    if text == "~" {
+        return home.map(Path::to_path_buf).unwrap_or_else(|| path.to_path_buf());
     }
+    if let Some(rest) = text.strip_prefix("~/")
+        && let Some(home) = home
+    {
+        return home.join(rest);
+    }
+    if path.is_absolute() {
+        path.to_path_buf()
+    } else {
+        current.join(path)
+    }
+}
+
+pub(crate) fn absolute_decks_root(path: &Path) -> Result<PathBuf> {
+    let current = std::env::current_dir().context("cannot determine the current directory")?;
+    let home = directories::BaseDirs::new().map(|dirs| dirs.home_dir().to_path_buf());
+    Ok(resolve_decks_root(path, &current, home.as_deref()))
 }
 
 fn is_url(source: &str) -> bool {
@@ -274,6 +290,20 @@ mod tests {
             String::from_utf8(output)
                 .unwrap()
                 .contains("/home/alex/decks")
+        );
+    }
+
+    #[test]
+    fn a_tilde_answer_is_the_home_folder() {
+        let current = Path::new("/work/current");
+        let home = Path::new("/home/alex");
+        assert_eq!(
+            home.join("decks"),
+            resolve_decks_root(Path::new("~/decks"), current, Some(home))
+        );
+        assert_eq!(
+            current.join("decks"),
+            resolve_decks_root(Path::new("decks"), current, Some(home))
         );
     }
 
