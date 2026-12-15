@@ -1,6 +1,6 @@
 use std::{
     fmt,
-    path::{Path, PathBuf},
+    path::{Component, Path, PathBuf},
 };
 
 use anyhow::{Context, Result, bail};
@@ -1388,8 +1388,22 @@ fn absolute_path(path: &Path) -> Result<PathBuf> {
     }
 }
 
+fn normalize_written_path(path: &Path) -> PathBuf {
+    let mut normalized = PathBuf::new();
+    for component in path.components() {
+        match component {
+            Component::CurDir => {}
+            Component::ParentDir => {
+                normalized.pop();
+            }
+            _ => normalized.push(component.as_os_str()),
+        }
+    }
+    normalized
+}
+
 pub fn owning_profile_in(config_folder: &Path, path: &Path) -> Result<Option<String>> {
-    let written = absolute_path(path)?;
+    let written = normalize_written_path(&absolute_path(path)?);
     let canonical = canonical_profile_folder(path)
         .with_context(|| format!("cannot resolve `{}`", path.display()))?;
     let mut owners = Vec::new();
@@ -1399,7 +1413,7 @@ pub fn owning_profile_in(config_folder: &Path, path: &Path) -> Result<Option<Str
             .and_then(|name| name.to_str())
             .context("a profile filename is not valid UTF-8")?;
         let selection = selection_in(config_folder, name)?;
-        let root_written = absolute_path(&selection.decks_root)?;
+        let root_written = normalize_written_path(&absolute_path(&selection.decks_root)?);
         let root_canonical =
             canonical_profile_folder(&selection.decks_root).with_context(|| {
                 format!(
@@ -2190,6 +2204,26 @@ mod tests {
         assert_eq!(
             Some("main".to_string()),
             owning_profile_in(dir.path(), &real.join("new/child/deck.md")).unwrap()
+        );
+    }
+
+    #[test]
+    fn a_parent_dir_component_does_not_grant_ownership() {
+        let dir = tempfile::tempdir().unwrap();
+        let first = dir.path().join("first");
+        let second = dir.path().join("second");
+        std::fs::create_dir_all(&first).unwrap();
+        std::fs::create_dir_all(&second).unwrap();
+        write_profile_fixture(dir.path(), None, "first", &profile_text(&first, None));
+        write_profile_fixture(dir.path(), None, "second", &profile_text(&second, None));
+
+        assert_eq!(
+            Some("second".to_string()),
+            owning_profile_in(dir.path(), &first.join("../second/d.md")).unwrap()
+        );
+        assert_eq!(
+            None,
+            owning_profile_in(dir.path(), &first.join("../outside/d.md")).unwrap()
         );
     }
 
