@@ -285,6 +285,26 @@ fn profile_add_help_describes_the_lowest_unused_port() {
     );
 }
 
+#[test]
+fn profile_network_and_tutorial_docs_match_runtime() {
+    let security = include_str!("../docs/security/README.md");
+    let api = include_str!("../docs/API.md");
+    assert!(
+        security.contains("The server binds to `0.0.0.0` by default")
+            && security.contains("`--local` binds only to `127.0.0.1`"),
+        "the threat model must describe the default LAN bind and local override"
+    );
+    assert!(
+        api.contains("`tutorial/profiles/<name>/` under the platform data root")
+            && !api.contains("one shared by every other launch"),
+        "the API manual must describe one tutorial folder per profile"
+    );
+    assert!(
+        api.contains("a loopback URL that still includes `?token=<t>` when a token is active"),
+        "PairDto.url must document authentication on local launches"
+    );
+}
+
 fn write(dir: &Path, name: &str, contents: &str) -> String {
     let path = dir.join(name);
     std::fs::write(&path, contents).unwrap();

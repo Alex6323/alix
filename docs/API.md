@@ -703,9 +703,9 @@ only when no walk is open.
 `GET /api/state` does not report a walk; poll `GET /api/walk`.
 
 `POST /api/tutorial` (no body) opens the tutorial: the deck that ships with
-alix, written into a folder of its own outside the served decks folder (one
-per profile, one shared by every other launch), where its progress is kept
-too. It is a walk like any other,
+alix, written into `tutorial/profiles/<name>/` under the platform data root,
+outside the served decks folder, where that profile's progress is kept too. It
+is a walk like any other,
 served by the `/api/walk/*` routes, with three differences: its `WalkDto`
 carries `tutorial: true`, opening it adds nothing to the recent list, and
 nothing personal is written while it runs:
@@ -1496,7 +1496,7 @@ reach this instance, and a QR of it to scan.
 
 | Key | Type | Meaning |
 |---|---|---|
-| `url` | string | The pairing URL (`http://<lan-ip>:<port>/?token=<t>` when reachable off-device, else `http://127.0.0.1:<port>/`). |
+| `url` | string | The pairing URL (`http://<lan-ip>:<port>/?token=<t>` when reachable off-device, else a loopback URL that still includes `?token=<t>` when a token is active). |
 | `svg` | string? | A complete, self-contained inline `<svg>` element encoding `url` as a QR code — safe to inject directly into the page. Rendered black-on-white deliberately (scannability over theme-matching). `null` on a localhost-only instance, since there's nothing another device could reach. |
 | `lan` | bool | Whether this instance is reachable off-device (mirrors `svg`'s presence). |
 
