@@ -4209,13 +4209,68 @@ fn font_route_returns_the_vendored_bytes_with_immutable_metadata() {
 }
 
 #[test]
-fn get_img_with_an_unknown_key_yields_404() {
+fn get_img_with_an_unknown_key_yields_410() {
     let (base, _guard) = spawn_test_server();
 
     let resp = http_without_token(&base, "GET", "/img/badkey", &[], &[]);
 
-    assert_eq!(404, resp.status);
+    assert_eq!(410, resp.status);
     assert!(resp.body.is_empty(), "body: {:?}", resp.body);
+}
+
+#[test]
+fn a_current_picture_key_whose_file_is_missing_answers_404_and_an_unknown_key_410() {
+    const GIF: &[u8] = b"GIF89a\x01\0\x01\0";
+    let (base, guard) = spawn_test_server_fixture(TEST_TOKEN, |dir| {
+        std::fs::write(dir.join("pixel.gif"), GIF).unwrap();
+        std::fs::write(
+            dir.join("image.md"),
+            "---\nformat-version: 1\nid: \"deck-image\"\n---\n\
+             ## Pixel\n![pixel](pixel.gif)\n<!-- id: card-pixel -->\n",
+        )
+        .unwrap();
+    });
+    let browse = post_json(&base, "/api/browse", r#"{"deck":"image.md"}"#);
+    let body: serde_json::Value = serde_json::from_slice(&browse.body).unwrap();
+    let current = body["cards"][0]["images_back"][0]["src"]
+        .as_str()
+        .unwrap_or_else(|| panic!("the picture has an address: {body}"))
+        .to_string();
+    assert_eq!(
+        200,
+        http_without_token(&base, "GET", &current, &[], &[]).status,
+        "the current key serves its file"
+    );
+    std::fs::remove_file(guard.dir().join("pixel.gif")).unwrap();
+
+    let missing = http_without_token(&base, "GET", &current, &[], &[]);
+    let unknown = http_without_token(&base, "GET", "/img/0000000000000000", &[], &[]);
+
+    assert_eq!(
+        (404, 410),
+        (missing.status, unknown.status),
+        "(a current key whose file is gone, a key the server never issued)"
+    );
+    assert!(
+        missing.body.is_empty() && unknown.body.is_empty(),
+        "both refusals have an empty body: {:?} {:?}",
+        missing.body,
+        unknown.body
+    );
+    let names = |resp: &HttpResp| {
+        let mut names: Vec<String> = resp
+            .headers
+            .keys()
+            .map(|k| k.to_ascii_lowercase())
+            .collect();
+        names.sort();
+        names
+    };
+    assert_eq!(
+        names(&missing),
+        names(&unknown),
+        "the two refusals differ in their status only"
+    );
 }
 
 #[test]
@@ -4245,7 +4300,7 @@ fn image_route_returns_the_registered_file_bytes_and_type() {
 }
 
 #[test]
-fn two_launches_give_one_picture_two_keys_and_a_path_hash_answers_404() {
+fn two_launches_give_one_picture_two_keys_and_a_path_hash_answers_410() {
     const GIF: &[u8] = b"GIF89a\x01\0\x01\0";
     let (first, guard) = spawn_test_server_fixture(TEST_TOKEN, |dir| {
         std::fs::write(dir.join("pixel.gif"), GIF).unwrap();
@@ -4314,12 +4369,12 @@ fn two_launches_give_one_picture_two_keys_and_a_path_hash_answers_404() {
         "launch 2 serves its own icon address"
     );
     assert_eq!(
-        404,
+        410,
         status(&second, &first_icon),
         "launch 2 refuses launch 1's icon address"
     );
     assert_eq!(
-        404,
+        410,
         status(&second, &path_hash(&dir.join("gallery/assets/icon.png"))),
         "an icon address computed from the path alone"
     );
@@ -4335,12 +4390,12 @@ fn two_launches_give_one_picture_two_keys_and_a_path_hash_answers_404() {
         "launch 2 serves its own address"
     );
     assert_eq!(
-        404,
+        410,
         status(&second, &first_picture),
         "launch 2 refuses launch 1's address"
     );
     assert_eq!(
-        404,
+        410,
         status(&second, &path_hash(&dir.join("pixel.gif"))),
         "an address computed from the path alone"
     );
@@ -14468,7 +14523,7 @@ fn the_open_routes_answer_as_before_without_the_token() {
             "GET",
             "/img/no-such-key",
             vec![],
-            404,
+            410,
             None,
         ),
     ];

@@ -32,7 +32,7 @@ test("a page open across a restart reloads its pictures", async ({ page }) => {
 
     await server.restart();
     const stale = await page.request.get(`${server.baseURL}${pictureBefore}`);
-    expect(stale.status(), `launch 2 refuses launch 1's address ${pictureBefore}`).toBe(404);
+    expect(stale.status(), `launch 2 refuses launch 1's address ${pictureBefore}`).toBe(410);
 
     const reads = stateReads(page);
     await page.keyboard.press("ArrowRight");

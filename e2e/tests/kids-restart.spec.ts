@@ -16,7 +16,7 @@ test("a kids page open across a restart reloads its box pictures", async ({ page
 
     await server.restart();
     const stale = await page.request.get(`${server.baseURL}${iconBefore}`);
-    expect(stale.status(), `launch 2 refuses launch 1's address ${iconBefore}`).toBe(404);
+    expect(stale.status(), `launch 2 refuses launch 1's address ${iconBefore}`).toBe(410);
 
     const listings: number[] = [];
     page.on("response", (response) => {

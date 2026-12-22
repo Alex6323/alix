@@ -127,8 +127,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Picture addresses (`/img/<key>`) are derived from the picture's path and a
   secret the server draws at every start, so an address can no longer be
-  computed from a file path, and every restart changes it. An address from an
-  earlier start answers 404.
+  computed from a file path, and every restart changes it. A key that is not
+  current (from an earlier start, or wrong) answers 410; a current key whose
+  file is missing answers 404, as an unknown key did before.
 
 - `/api/*` no longer reads the token from a `?token=` query parameter; send
   it as `Authorization: Bearer <token>`. A request with the token only in its

@@ -404,7 +404,7 @@ pub(super) fn serve_image_path(head: &RequestHead, path: Option<&Path>) -> Reply
             Ok(bytes) => respond_bytes(bytes, content_type(path)),
             Err(_) => respond_status(head, 404),
         },
-        None => respond_status(head, 404),
+        None => respond_status(head, 410),
     }
 }
 
