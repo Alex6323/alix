@@ -150,6 +150,8 @@ fn create_profile_at_profiles_dir(
             conflict.first.folder.display()
         );
     }
+    let marker = default_marker_in(dir);
+    let becomes_default = !is_present(&marker)?;
     fs::create_dir_all(&decks_root)
         .with_context(|| format!("cannot create {}", decks_root.display()))?;
     let audience = if kids { "kids" } else { "adult" };
@@ -158,9 +160,12 @@ fn create_profile_at_profiles_dir(
 
     fs::create_dir_all(dir).with_context(|| format!("cannot create {}", dir.display()))?;
     write_atomic(&path, &toml)?;
-    let marker = default_marker_in(dir);
-    if !is_present(&marker)? {
-        write_atomic(&marker, &format!("{name}\n"))?;
+    if becomes_default {
+        write_atomic(&marker, &format!("{name}\n")).with_context(|| {
+            format!(
+                "profile `{name}` is added, but it is not the default; run `alix profile default {name}`"
+            )
+        })?;
     }
     Ok(())
 }

@@ -14550,3 +14550,74 @@ fn rename_reports_unavailable_tutorial_progress() {
 fn remove_reports_unavailable_tutorial_progress() {
     check_unavailable_tutorial(false);
 }
+
+#[cfg(unix)]
+#[test]
+fn add_checks_the_default_marker_before_creating_a_profile() {
+    let home = TempDir::new().unwrap();
+    add_profile(home.path(), "main", &home.path().join("decks"));
+    let profiles = test_config_dir(home.path()).join("profiles");
+    let marker = profiles.join("default");
+    let saved = home.path().join("settings/default");
+    std::fs::create_dir(saved.parent().unwrap()).unwrap();
+    std::fs::rename(&marker, &saved).unwrap();
+    std::os::unix::fs::symlink(&saved, &marker).unwrap();
+    let root = home.path().join("study-decks");
+    let args = [
+        "profile",
+        "add",
+        "study",
+        "--decks-root",
+        root.to_str().unwrap(),
+    ];
+    let Some(out) = profile_command_with_lookup_denied(home.path(), &saved, &args) else {
+        return;
+    };
+    let config_created = profiles.join("study.toml").is_file();
+    let root_created = root.exists();
+    let retry = raw_alix_env(&args, home.path(), &[]);
+    println!(
+        "first {:?}, config {config_created}, root {root_created}, retry {:?}\n{}{}",
+        out.status.code(),
+        retry.status.code(),
+        stderr(&out),
+        stderr(&retry)
+    );
+    assert!(!out.status.success());
+    assert_eq!("main", std::fs::read_to_string(marker).unwrap().trim());
+    assert!(!config_created && !root_created && retry.status.success());
+}
+
+#[test]
+fn a_first_profile_whose_default_marker_cannot_be_written_is_added_and_says_so() {
+    let home = TempDir::new().unwrap();
+    let profiles = test_config_dir(home.path()).join("profiles");
+    std::fs::create_dir_all(profiles.join("default.tmp")).unwrap();
+    let decks = home.path().join("decks");
+
+    let out = raw_alix_env(
+        &[
+            "profile",
+            "add",
+            "main",
+            "--decks-root",
+            decks.to_str().unwrap(),
+        ],
+        home.path(),
+        &[],
+    );
+
+    assert!(!out.status.success(), "stdout: {}", stdout(&out));
+    assert!(
+        stderr(&out).contains(
+            "profile `main` is added, but it is not the default; run `alix profile default main`"
+        ),
+        "{}",
+        stderr(&out)
+    );
+    assert!(profiles.join("main.toml").is_file());
+    assert!(!profiles.join("default").exists());
+    std::fs::remove_dir(profiles.join("default.tmp")).unwrap();
+    let fixed = raw_alix_env(&["profile", "default", "main"], home.path(), &[]);
+    assert!(fixed.status.success(), "stderr: {}", stderr(&fixed));
+}
