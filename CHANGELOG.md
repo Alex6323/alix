@@ -8,6 +8,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- `alix profile rename <old> <new>` renames a profile: its file, its tutorial
+  progress, and the default marker when it named that profile.
+
 ### Changed
 
 - Alix now launches only named profiles. `alix profile add` records an

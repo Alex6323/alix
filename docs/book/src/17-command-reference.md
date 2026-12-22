@@ -67,7 +67,8 @@ alix profile list
 alix profile timmy
 alix profile default timmy
 alix --launch-all
-alix profile remove timmy
+alix profile rename timmy tim
+alix profile remove tim
 ```
 
 - `alix profile add [<name>] [--decks-root <folder>] [--port <n>] [--kids]`:
@@ -92,6 +93,10 @@ alix profile remove timmy
   own port. Ctrl-C or closing the terminal stops them together. `--local`
   and `--log` apply to every server; `--port`, `--session`, and `--token`
   name one server's value and are refused here.
+- `alix profile rename <old> <new>`: rename the profile file, move the
+  profile's tutorial progress with it, and keep it the default when it was.
+  The decks root is not touched. Refused when `<new>` exists or either name
+  is not a valid profile name. Stop the profile's server before renaming it.
 - `alix profile remove <name>`: after one confirmation (`-y` skips it),
   delete the profile file and its tutorial progress, and unset the default
   when it named this profile. The decks root and everything in it stay.
