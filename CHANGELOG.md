@@ -29,7 +29,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   otherwise. It sends and prints no token.
 
 - Alix now launches only named profiles. `alix profile add` records an
-  absolute decks root, port, audience, and token; bare `alix` launches the
+  absolute decks root, port, and audience (the token goes into a token file
+  of its own at the profile's first start); bare `alix` launches the
   default profile, and `alix profile <name>` launches a named one. The old
   positional decks root, `--config`, `--lan`, `--decks`, and `--adult` forms
   were removed; `--decks-root` names the replacement add option and

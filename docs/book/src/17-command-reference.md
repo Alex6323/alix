@@ -413,12 +413,13 @@ and the limit ([how big a topic may be](12-the-ai-exam.md#how-big-a-topic-may-be
   file as `config.toml`, the profile's own as `config.profile.toml`, so the
   profile's name is not in the file list), and hashed
   deck identities with aggregate counts. Every included file is plain
-  text, and the value of every token file is redacted from all of it; a
-  token file that does not read stops the report, naming the file. No deck
-  content is included by default. `--include-deck` adds exactly
-  the named deck verbatim, including its card text and authored notes, and
-  names it in `report.md`. Personal sidecars, prompts, and responses always
-  stay out. The command never uploads or sends the archive; review it before
+  text. Every file except an included deck has the value of every token
+  file, the home path, and the home folder's user name redacted; a token
+  file that does not read stops the report, naming the file. No deck
+  content is included by default. `--include-deck` adds exactly the named
+  deck verbatim, unredacted, including its card text and authored notes,
+  and names it in `report.md`. Personal sidecars, prompts, and responses
+  always stay out. The command never uploads or sends the archive; review it before
   attaching it yourself. It reports on the profile `--profile` names, else
   the default profile; the deck `--include-deck` names may lie anywhere.
 - `alix doctor [dir-or-deck]`: with no argument or a directory, environment
