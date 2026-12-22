@@ -276,6 +276,7 @@ fn take_server_url(child: &mut std::process::Child) -> String {
     line[start..].split_whitespace().next().unwrap().to_string()
 }
 
+#[cfg(target_os = "linux")]
 fn take_printed_server_url(child: &mut std::process::Child) -> String {
     use std::io::BufRead;
 
