@@ -1,4 +1,4 @@
-import { test, expect, adultDeckRow, openApp } from "./helpers";
+import { test, testWithoutPageErrors as probe, expect, adultDeckRow, openApp } from "./helpers";
 
 test.beforeEach(async ({ request }) => {
   await request.post("/api/deselect", { data: {} });
@@ -32,4 +32,18 @@ test("the pairing link leaves no tokened entry in the page's history", async ({ 
   await page.goto("/?elsewhere=1", { waitUntil: "domcontentloaded" });
   await page.goBack({ waitUntil: "domcontentloaded" });
   expect(new URL(page.url()).search, "back returns to the address without the token").toBe("");
+});
+
+probe("smart quotes pasted by mistake still allow another pairing attempt", async ({ page }) => {
+  await page.goto("/");
+  await page.locator("#tokengate-input").fill("“example”");
+  await page.locator("#tokengate-connect").click();
+  await expect(page.locator("#tokengate-refused"), "the prompt says the value is refused").toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem("alix.token")), "nothing is stored").toBeNull();
+  await page.reload();
+  await expect(page.locator("#tokengate")).toBeVisible({ timeout: 2000 });
+  await page.evaluate(() => localStorage.setItem("alix.token", "“example”"));
+  await page.reload();
+  await expect(page.locator("#tokengate"), "a stored value of a bad shape is dropped at start").toBeVisible({ timeout: 2000 });
+  expect(await page.evaluate(() => localStorage.getItem("alix.token"))).toBeNull();
 });

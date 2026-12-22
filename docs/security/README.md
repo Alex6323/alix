@@ -280,7 +280,12 @@ the token is held in the page's memory until the page reloads; the pairing
 prompt reloads the page after a token is entered, so there the entered token
 is lost. A refusal clears the stored token only when it is still the one the
 refused request carried, so a late refusal does not erase a token entered
-meanwhile.
+meanwhile. Only a value of the token file's shape (32 lowercase hex
+characters, trimmed of surrounding whitespace) is stored: the prompt refuses
+anything else, the launch link's value is then dropped, and a stored value of
+another shape is discarded when the page starts
+(`smart quotes pasted by mistake still allow another pairing attempt`,
+both token specs).
 
 Pictures stay outside the token guard because an `<img>` element sends no
 header. What protects them: a key is the first 8 bytes of SHA-256 over a

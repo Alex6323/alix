@@ -78,7 +78,7 @@ test("api attaches the current study revision to mutations", async () => {
 test("api clears a rejected pairing token once", async () => {
   let unauthorized = 0;
   let calls = 0;
-  const saved = storage({ "alix.token": "wrong" });
+  const saved = storage({ "alix.token": "00112233445566778899aabbccddeeff" });
   const client = createApiClient({
     fetchImpl: async () => {
       calls++;

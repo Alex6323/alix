@@ -19,6 +19,9 @@ function storage(initial = {}) {
   };
 }
 
+const TOKEN = "00112233445566778899aabbccddeeff";
+const OTHER = "ffeeddccbbaa99887766554433221100";
+
 function denied() {
   throw new Error("SecurityError: storage is disabled");
 }
@@ -28,7 +31,7 @@ function pictureError(src, tagName = "IMG", shown = [src]) {
 }
 
 test("both clients carry one shape of every shared helper", () => {
-  for (const name of ["createPictureRecovery", "createTokenStore"]) {
+  for (const name of ["createPictureRecovery", "createTokenStore", "pairingToken"]) {
     assert.equal(String(adult[name]), String(kids[name]), `${name} differs between the clients`);
   }
 });
@@ -38,11 +41,11 @@ for (const [client, module, api] of CLIENTS) {
     const local = storage();
     let replaced = null;
     api.capture({
-      location: { search: "?token=abc&x=1", href: "http://127.0.0.1:7777/?token=abc&x=1" },
+      location: { search: `?token=${TOKEN}&x=1`, href: `http://127.0.0.1:7777/?token=${TOKEN}&x=1` },
       history: { replaceState: (_state, _title, url) => { replaced = String(url); } },
       tokens: module.createTokenStore(() => local),
     });
-    assert.deepEqual([...local.values], [["alix.token", "abc"]], "local storage holds the token");
+    assert.deepEqual([...local.values], [["alix.token", TOKEN]], "local storage holds the token");
     assert.equal(replaced, "http://127.0.0.1:7777/?x=1", "the address keeps everything but the token");
   });
 
@@ -53,13 +56,53 @@ for (const [client, module, api] of CLIENTS) {
         seen.push([path, (options.headers || {}).Authorization ?? null]);
         return { ok: true, status: 200, json: async () => ({}) };
       },
-      tokens: module.createTokenStore(() => storage({ "alix.token": "abc" })),
+      tokens: module.createTokenStore(() => storage({ "alix.token": TOKEN })),
       onUnauthorized: () => {},
       revision: () => null,
     });
     await api.get(c, "/api/decks");
     await api.get(c, "/health");
-    assert.deepEqual(seen, [["/api/decks", "Bearer abc"], ["/health", null]]);
+    assert.deepEqual(seen, [["/api/decks", `Bearer ${TOKEN}`], ["/health", null]]);
+  });
+
+  test(`${client}: only a token's shape is stored, trimmed of the whitespace a paste carries`, () => {
+    for (const [label, value, stored] of [
+      ["a token", TOKEN, TOKEN],
+      ["a token with surrounding whitespace", `  ${TOKEN}\n`, TOKEN],
+      ["smart quotes around it", `“${TOKEN}”`, null],
+      ["uppercase hex", TOKEN.toUpperCase(), null],
+      ["one character short", TOKEN.slice(1), null],
+      ["a word", "example", null],
+    ]) {
+      const local = storage();
+      const accepted = module.createTokenStore(() => local).set(value);
+      assert.equal(accepted, stored !== null, `${label}: accepted`);
+      assert.equal(local.getItem("alix.token"), stored, `${label}: stored`);
+    }
+  });
+
+  test(`${client}: a stored value of a bad shape is discarded at start and a good one kept`, () => {
+    for (const [label, value, kept] of [
+      ["a token", TOKEN, TOKEN],
+      ["smart quotes", "“example”", null],
+      ["a token with whitespace", ` ${TOKEN}`, null],
+    ]) {
+      const local = storage({ "alix.token": value });
+      assert.equal(module.createTokenStore(() => local).get(), kept, `${label}: read`);
+      assert.equal(local.getItem("alix.token"), kept, `${label}: left in storage`);
+    }
+  });
+
+  test(`${client}: the pairing link's value of a bad shape is stripped and not stored`, () => {
+    const local = storage({ "alix.token": TOKEN });
+    let replaced = null;
+    api.capture({
+      location: { search: "?token=%E2%80%9Cexample%E2%80%9D", href: "http://127.0.0.1:7777/?token=%E2%80%9Cexample%E2%80%9D" },
+      history: { replaceState: (_state, _title, url) => { replaced = String(url); } },
+      tokens: module.createTokenStore(() => local),
+    });
+    assert.equal(local.getItem("alix.token"), TOKEN, "the stored token stays");
+    assert.equal(replaced, "http://127.0.0.1:7777/", "the address loses the value");
   });
 
   test(`${client}: storage that throws keeps the token for the tab`, () => {
@@ -69,8 +112,8 @@ for (const [client, module, api] of CLIENTS) {
     ]) {
       const tokens = module.createTokenStore(broken);
       assert.equal(tokens.get(), null, `${label}: nothing before a token arrives`);
-      tokens.set("abc");
-      assert.equal(tokens.get(), "abc", `${label}: the tab keeps the token`);
+      tokens.set(TOKEN);
+      assert.equal(tokens.get(), TOKEN, `${label}: the tab keeps the token`);
       tokens.clear();
       assert.equal(tokens.get(), null, `${label}: a refused token is gone`);
     }
@@ -172,7 +215,7 @@ for (const [client, module, api] of CLIENTS) {
   });
 
   test(`${client}: a 401 for an older token keeps the token stored while the request was in flight`, async () => {
-    const local = storage({ "alix.token": "old" });
+    const local = storage({ "alix.token": OTHER });
     let answer;
     let prompts = 0;
     const c = api.client({
@@ -182,10 +225,10 @@ for (const [client, module, api] of CLIENTS) {
       revision: () => null,
     });
     const pending = api.get(c, "/api/keys").catch(() => {});
-    local.setItem("alix.token", "new");
+    local.setItem("alix.token", TOKEN);
     answer({ ok: false, status: 401, json: async () => ({}) });
     await pending;
-    assert.equal(local.getItem("alix.token"), "new", "the token stored while the request was in flight");
+    assert.equal(local.getItem("alix.token"), TOKEN, "the token stored while the request was in flight");
     assert.equal(prompts, 1, "the refusal still shows the pairing prompt");
   });
 
@@ -199,9 +242,9 @@ for (const [client, module, api] of CLIENTS) {
       revision: () => null,
     });
     const pending = api.get(c, "/api/state").catch(() => {});
-    local.setItem("alix.token", "entered");
+    local.setItem("alix.token", TOKEN);
     answer({ ok: false, status: 401, json: async () => ({}) });
     await pending;
-    assert.equal(local.getItem("alix.token"), "entered", "the token entered while the tokenless request was in flight");
+    assert.equal(local.getItem("alix.token"), TOKEN, "the token entered while the tokenless request was in flight");
   });
 }

@@ -169,9 +169,12 @@ function showGate() {
   document.getElementById("gateInput").focus();
 }
 function gateConnect() {
-  const t = document.getElementById("gateInput").value.trim();
-  if (!t) return;
-  tokens.set(t);
+  const value = document.getElementById("gateInput").value;
+  if (!value.trim()) return;
+  if (!tokens.set(value)) {
+    document.getElementById("gateRefused").hidden = false;
+    return;
+  }
   location.reload();
 }
 document.getElementById("gateBtn").addEventListener("click", gateConnect);

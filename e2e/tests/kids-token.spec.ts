@@ -1,4 +1,4 @@
-import { test, expect, openApp } from "./helpers";
+import { test, testWithoutPageErrors as probe, expect, openApp } from "./helpers";
 
 test("a reload in a new tab needs no token in the address", async ({ page, context }) => {
   await openApp(page);
@@ -20,4 +20,18 @@ test("a reload in a new tab needs no token in the address", async ({ page, conte
   await expect(second.locator("#tokengate"), "tab 2 asks for no token").toBeHidden();
   expect(refused, "tab 2 sends the stored token").toEqual([]);
   await second.close();
+});
+
+probe("smart quotes pasted by mistake still allow another pairing attempt", async ({ page }) => {
+  await page.goto("/");
+  await page.locator("#gateInput").fill("“example”");
+  await page.locator("#gateBtn").click();
+  await expect(page.locator("#gateRefused"), "the prompt says the value is refused").toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem("alix.token")), "nothing is stored").toBeNull();
+  await page.reload();
+  await expect(page.locator("#tokengate")).toBeVisible({ timeout: 2000 });
+  await page.evaluate(() => localStorage.setItem("alix.token", "“example”"));
+  await page.reload();
+  await expect(page.locator("#tokengate"), "a stored value of a bad shape is dropped at start").toBeVisible({ timeout: 2000 });
+  expect(await page.evaluate(() => localStorage.getItem("alix.token"))).toBeNull();
 });

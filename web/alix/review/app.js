@@ -10,9 +10,11 @@ function showTokenGate() {
   gate.hidden = false;
   const input = document.getElementById("tokengate-input");
   const connect = () => {
-    const t = input.value.trim();
-    if (!t) return;
-    tokens.set(t);
+    if (!input.value.trim()) return;
+    if (!tokens.set(input.value)) {
+      document.getElementById("tokengate-refused").hidden = false;
+      return;
+    }
     location.reload();
   };
   document.getElementById("tokengate-connect").onclick = connect;

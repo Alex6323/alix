@@ -32,20 +32,32 @@ export function createPictureRecovery({ probe, refetch }) {
   }
 }
 
+export function pairingToken(value) {
+  const token = String(value ?? "").trim();
+  return /^[0-9a-f]{32}$/.test(token) ? token : null;
+}
+
 export function createTokenStore(storage) {
   let held = null;
   return {
     get() {
       if (held !== null) return held;
-      try { return storage().getItem("alix.token"); } catch (_) { return null; }
+      let stored;
+      try { stored = storage().getItem("alix.token"); } catch (_) { return null; }
+      if (stored === null || pairingToken(stored) === stored) return stored;
+      this.clear();
+      return null;
     },
-    set(token) {
+    set(value) {
+      const token = pairingToken(value);
+      if (!token) return false;
       try {
         storage().setItem("alix.token", token);
         held = null;
       } catch (_) {
         held = token;
       }
+      return true;
     },
     clear() {
       held = null;

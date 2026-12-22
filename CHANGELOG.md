@@ -146,7 +146,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The web page keeps the pairing token in the browser's local storage for its
   address instead of in the tab, so a new tab or a browser restart opens the
   bare address without the token. The token stays until the server refuses
-  it; on a shared computer, clear the site's data to remove it.
+  it; on a shared computer, clear the site's data to remove it. The pairing
+  prompt refuses a value that is not a token (32 lowercase hex characters;
+  surrounding whitespace is trimmed) and stores nothing.
 
 - A web page left open across a server restart re-reads the server's state
   when one of its pictures fails to load because its address is no longer
