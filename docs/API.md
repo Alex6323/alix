@@ -778,8 +778,9 @@ platform data folder answers 503. A kids audience gets `403`.
 
 ## 5. Endpoint reference
 
-Statuses: all endpoints can additionally return 401 (token) and 403 (foreign
-`Origin`, §2); both are omitted below.
+Statuses: every `/api/*` endpoint can additionally return 401 (token) and 403
+(foreign `Origin`, §2); both are omitted below. `/health` is not guarded and
+answers neither.
 
 ### Meta & config
 

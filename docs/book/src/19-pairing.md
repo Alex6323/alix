@@ -62,7 +62,9 @@ building against it.
 On your computer, run `alix` (or `alix profile <name>`) without `--local` and
 note the pairing URL it prints. `alix profile pair <name>` prints the same
 URL, QR code, and token again from the token file, whether or not the
-profile is running. On the [mobile app](18-the-mobile-app.md):
+profile is running. When the computer has no LAN address to offer, both
+print `<this-machine's-IP>` in the URL instead and no QR code; put the
+computer's address there yourself. On the [mobile app](18-the-mobile-app.md):
 
 1. Open the deck list's menu (the ⋮ button), then **Settings**, and tap
    **Connected devices**.

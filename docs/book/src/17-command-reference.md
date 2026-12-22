@@ -87,7 +87,9 @@ alix profile remove tim
   profile's port on this machine answers `GET /health` naming alix and that
   profile, and `stopped` otherwise, including when another program holds the
   port. The check sends no token, and the listing prints none. All profiles
-  are checked at once, each given 300 ms to connect and 300 ms to answer.
+  are checked at once. A check gives up after 300 ms without a connection,
+  or after 300 ms without new bytes from the port, so a port that holds the
+  connection open and stays silent costs about 300 ms more.
 - `alix profile <name>`: launch that profile. Its first start mints the
   profile's pairing token into a token file; every later start reuses it, so
   a phone's pairing and a bookmarked URL survive restarts (see
@@ -95,7 +97,8 @@ alix profile remove tim
 - `alix profile pair <name>`: print the profile's pairing block again, the
   one its start prints: the pairing URL with this machine's LAN address,
   the profile's port and its token, a QR code of that URL, and the line for
-  pairing the app by hand. It reads the token file and never creates one: on
+  pairing the app by hand. When this machine has no LAN address to offer,
+  the block shows `<this-machine's-IP>` in its place and no QR code. It reads the token file and never creates one: on
   a profile that was never started it fails with
   ``profile `<name>` has no token yet; start it once``. The server does not
   have to run; when it does not, a last line says so. The port is the one in
