@@ -141,9 +141,10 @@ so is every client.
   nothing about a path's methods.
 
 - **Body size.** A declared `Content-Length` over a route's cap is answered
-  at once, without reading the body, with that route's over-cap status. A
-  body that ends before its declared length is refused the same way (on
-  `POST /api/sync/push`, 413).
+  413 at once, without reading the body; a body of exactly the cap is read.
+  A body that ends before its declared length is answered 400. Both answers
+  come before the route looks at the body, so they are the same on every
+  route that reads one.
 - **Unread bodies.** Every request body the server does not read (a route
   that takes none, a wrong method, an unknown path, a 401, 403 or 503, a body
   refused for its size) is read and discarded in the background from the
@@ -605,9 +606,9 @@ and store: the server generates them but never keeps them. The request carries
 everything the grading reads: the server opens no deck, reads no source, writes
 nothing under the served folder, and runs the model without tools. The deck
 name in it only selects the effort of a served deck's workspace; a name the
-server does not serve selects the global one. The body is capped at 4 MiB, and
-the answers together at 256 KiB; a request over either cap, unreadable, of a
-version other than 1, with no question, with an answer count that differs from
+server does not serve selects the global one. The body is capped at 4 MiB
+(413 past it), and the answers together at 256 KiB; a request with answers
+over that, unreadable, of a version other than 1, with no question, with an answer count that differs from
 the question count, with topic numbers that are not 0 up without a gap, or a
 remediation with no topic or a topic with no gap, is 400. The grading slot
 holds one job: a request equal to the running job, or to a finished one, is
@@ -635,8 +636,9 @@ the browser's own `ask`/`exam` state: a second client pairing to the same
 instance, or a double `POST` while one call is already in flight, gets
 `409` (an identical grading request gets the running job instead). Every
 `/api/remote/*` POST body is capped at 256 KiB, except the two grading calls
-(4 MiB); an over-cap or malformed body is a bare `400`: a long re-sent
-transcript is the likely way to reach it as a conversation grows. Errors are
+(4 MiB); an over-cap body is a bare `413` and a malformed one a bare `400`: a
+long re-sent transcript is the likely way to reach the cap as a conversation
+grows. Errors are
 bare status codes here too (§3), and the pairing token (§2) applies exactly as
 it does to the rest of `/api/*`.
 
@@ -706,12 +708,12 @@ flush its own progress before the comparison.
 | Status | Meaning |
 |---|---|
 | 200 | `SyncPushDto`; the document committed on the study owner thread. |
-| 400 | Missing or malformed revision header, query deck id, or document; or an ambiguous served deck id. |
+| 400 | Missing or malformed revision header, query deck id, or document; an ambiguous served deck id; or a body that ends before its declared length. |
 | 401 | Missing or wrong pairing token. |
 | 404 | No served entry owns that deck id. |
 | 409 | `SyncConflictDto`; the disk revision differs from the pulled revision. |
 | 412 | `SyncRootDto`; `X-Alix-Root` is missing, wrong, or changed while the request was read. |
-| 413 | The document exceeds the 64 MiB sync-push cap, or the body ends before its declared length. |
+| 413 | The document exceeds the 64 MiB sync-push cap. |
 | 500 | `SyncFailureDto`; root identity, catalog, desktop-progress flush, current-document, backup, or atomic-write failure. |
 | 503 | The catalog or study owner is unavailable. |
 
@@ -898,7 +900,7 @@ See §4.12 for ordering, header grammar, and the route-specific status tables.
 |---|---|---|---|---|
 | GET | `/api/sync/entries` | - | `SyncEntriesDto` | 500 `SyncFailureDto`, root or catalog failure; 503 catalog owner unavailable |
 | GET | `/api/sync/pull?entry=<name>` | - | streamed rootless ZIP containing `SyncPullManifest` | 400 missing, unknown, or ambiguous entry; 500 `SyncFailureDto`, root, catalog, staging, or archive failure; 503 catalog owner unavailable |
-| POST | `/api/sync/push?deck=<deck-id>` | version-1 per-deck progress document; `X-Alix-Root` and `X-Alix-Pulled-Revision` required | `SyncPushDto` | 400 malformed or ambiguous; 404 deck not served; 409 `SyncConflictDto`; 412 `SyncRootDto`; 413 over 64 MiB or body shorter than declared; 500 `SyncFailureDto`, root, catalog, or write failure; 503 catalog or study owner unavailable |
+| POST | `/api/sync/push?deck=<deck-id>` | version-1 per-deck progress document; `X-Alix-Root` and `X-Alix-Pulled-Revision` required | `SyncPushDto` | 400 malformed or ambiguous; 404 deck not served; 409 `SyncConflictDto`; 412 `SyncRootDto`; 413 over 64 MiB; 400 body shorter than declared; 500 `SyncFailureDto`, root, catalog, or write failure; 503 catalog or study owner unavailable |
 
 ### Receive
 
@@ -907,7 +909,7 @@ See §4.12 for ordering, header grammar, and the route-specific status tables.
 | POST | `/api/receive` | `{code, dest?}` | `ReceiveDto` | 400 bad body / unknown `dest`; 409 a receive is already in flight |
 | GET | `/api/receive` | – | `ReceiveDto` (poll) | 409 no receive |
 | POST | `/api/receive/close` | – | 200 | – |
-| POST | `/api/receive/zip` | raw zip bytes (§8; `?dest=` query, optional) | `ReceiveDto` (`done` phase) | 400 oversized (>50 MB) / not a zip / not exactly one entry / unknown `dest` / landing collision |
+| POST | `/api/receive/zip` | raw zip bytes (§8; `?dest=` query, optional) | `ReceiveDto` (`done` phase) | 413 over 50 MB; 400 not a zip / not exactly one entry / unknown `dest` / landing collision |
 
 ### Ask
 
@@ -985,20 +987,20 @@ double `POST`.
 
 | Method | Path | Body | Response | Errors |
 |---|---|---|---|---|
-| POST | `/api/remote/ask` | `{card, history, question}` (`RemoteAskReq`) | `RemoteAskDto` | 400 bad/oversized body / missing deck or card id / empty question / a card with empty front and back; 409 a turn is already thinking |
+| POST | `/api/remote/ask` | `{card, history, question}` (`RemoteAskReq`) | `RemoteAskDto` | 413 over the cap; 400 bad body / missing deck or card id / empty question / a card with empty front and back; 409 a turn is already thinking |
 | GET | `/api/remote/ask` | – | `RemoteAskDto` (poll) | – |
-| POST | `/api/remote/ask/draft` | `{card, history}` (`RemoteDraftReq`) | `RemoteAskDto` | 400 bad/oversized body / missing deck or card id / empty `history`; 403 kids; 409 a turn is already thinking |
-| POST | `/api/remote/ask/note` | `{card, history}` (`RemoteNoteReq`) | `RemoteAskDto` | 400 bad/oversized body / missing deck or card id / empty `history`; 409 a turn is already thinking |
-| POST | `/api/remote/ask/card` | `{deck_id, card_id, front, back}` (`RemoteCreateCardReq`) | `RemoteCreateCardResp` | 400 bad/oversized body / a `card_id` the served deck does not hold, or one whose topic has no topic id (plain-text message naming it); 403 kids; 404 the desktop does not serve `deck_id`; 422 duplicate (except an identical retry of a sidecar card, which answers 200 with it), malformed, or a topic id two topics share; 500 the id could not be minted or the deck no longer loads |
-| POST | `/api/remote/exam/start` | `{deck, cards?: [card-id], ideas?: object}` | `RemoteExamDto` | 400 bad/oversized body / unknown or ambiguous deck name; 409 an exam is already generating (close it first) / the server has no instance store / the deck fails to load / the deck declares no sources, its sources folder fails verification, a topic id is duplicated, or no topic has a source / `cards` names no card of the deck / the sitting id cannot be minted; 500 the ready exam it would replace cannot be removed |
+| POST | `/api/remote/ask/draft` | `{card, history}` (`RemoteDraftReq`) | `RemoteAskDto` | 413 over the cap; 400 bad body / missing deck or card id / empty `history`; 403 kids; 409 a turn is already thinking |
+| POST | `/api/remote/ask/note` | `{card, history}` (`RemoteNoteReq`) | `RemoteAskDto` | 413 over the cap; 400 bad body / missing deck or card id / empty `history`; 409 a turn is already thinking |
+| POST | `/api/remote/ask/card` | `{deck_id, card_id, front, back}` (`RemoteCreateCardReq`) | `RemoteCreateCardResp` | 413 over the cap; 400 bad body / a `card_id` the served deck does not hold, or one whose topic has no topic id (plain-text message naming it); 403 kids; 404 the desktop does not serve `deck_id`; 422 duplicate (except an identical retry of a sidecar card, which answers 200 with it), malformed, or a topic id two topics share; 500 the id could not be minted or the deck no longer loads |
+| POST | `/api/remote/exam/start` | `{deck, cards?: [card-id], ideas?: object}` | `RemoteExamDto` | 413 over the cap; 400 bad body / unknown or ambiguous deck name; 409 an exam is already generating (close it first) / the server has no instance store / the deck fails to load / the deck declares no sources, its sources folder fails verification, a topic id is duplicated, or no topic has a source / `cards` names no card of the deck / the sitting id cannot be minted; 500 the ready exam it would replace cannot be removed |
 | GET | `/api/remote/exam` | – | `RemoteExamDto` (poll; `phase:"idle"` when the slot holds no exam) | – |
 | GET | `/api/remote/exam/carried?sitting=<id>` | – | `CarriedReplyDto` | 400 no `sitting`; 404 no ready exam with that id |
 | POST | `/api/remote/exam/close` | `{sitting}` | 200 (also for a sitting the slot does not hold) | 400 no readable body; 500 the exam's file cannot be removed (the exam is then ready) |
-| POST | `/api/remote/exam/grading` | `GradeRequest` (up to 4 MiB) | `GradingReply` | 400 unreadable / over a cap (§4.11); 409 a different grading job is running |
-| POST | `/api/remote/exam/grading/remediate` | `RemediationRequest` (up to 4 MiB) | `GradingReply` | 400 unreadable / no topic / a topic with no gap; 409 a different grading job is running |
+| POST | `/api/remote/exam/grading` | `GradeRequest` (up to 4 MiB) | `GradingReply` | 400 unreadable / answers over 256 KiB (§4.11); 413 over 4 MiB; 409 a different grading job is running |
+| POST | `/api/remote/exam/grading/remediate` | `RemediationRequest` (up to 4 MiB) | `GradingReply` | 400 unreadable / no topic / a topic with no gap; 413 over 4 MiB; 409 a different grading job is running |
 | GET | `/api/remote/exam/grading` | – | `GradingReply` (poll; `phase:"idle"` when the slot holds no job) | – |
 | POST | `/api/remote/exam/grading/close` | `{sitting}` | 200 | 400 no readable body |
-| POST | `/api/remote/generate` | `{url, guidance?}` | `RemoteGenerateDto` | 400 bad/oversized body / `url` not `http://`/`https://`; 409 a generation is already thinking |
+| POST | `/api/remote/generate` | `{url, guidance?}` | `RemoteGenerateDto` | 413 over the cap; 400 bad body / `url` not `http://`/`https://`; 409 a generation is already thinking |
 | GET | `/api/remote/generate` | – | `RemoteGenerateDto` (poll) | 409 no job |
 | POST | `/api/remote/generate/close` | – | 200 | – |
 
@@ -2030,9 +2032,8 @@ they may change without notice and native clients must not depend on them:
 
 - **Every JSON request body is capped at 256 KiB** (the paired-sync push,
   the zip upload, and the two remote grading calls carry their own larger
-  caps, named with each). A body past its cap is treated as unreadable: 400
-  on most routes; a route that accepts an absent body answers as if it had
-  none.
+  caps, named with each). A body past its cap answers 413 on every route,
+  before the route reads it.
 - **Two verdict vocabularies** remain, deliberately: self-grade tokens
   (`passed`/`partly`/`failed`, lowercase — grades, trace deltas and verdicts)
   and AI-exam verdicts (`PASS`/`PARTIAL`/`FAIL`, uppercase). Distinct

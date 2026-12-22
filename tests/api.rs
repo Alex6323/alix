@@ -1415,7 +1415,7 @@ fn law_review_server_sync_push_cap_accepts_its_boundary_and_refuses_one_more() {
         &body,
     );
     assert_eq!(
-        413, short.status,
+        400, short.status,
         "a body that ends before its declared length is refused"
     );
     assert!(!progress.exists());
@@ -7658,7 +7658,7 @@ fn an_oversized_json_body_is_refused_instead_of_being_buffered() {
     // ordinary bodies still parse is covered by every other test in this file.
     // A REAL deck plus padding in an ignored field: parsed, this body is
     // valid and the route answers on the deck's own merits. Only its size can
-    // make it a 400, so the assertion cannot pass for the wrong reason.
+    // make it a 413, so the assertion cannot pass for the wrong reason.
     let padded = format!(
         "{{\"deck\":\"sample.md\",\"pad\":\"{}\"}}",
         "x".repeat(256 * 1024 + 1)
@@ -7675,7 +7675,7 @@ fn an_oversized_json_body_is_refused_instead_of_being_buffered() {
         ordinary.status
     );
     assert_eq!(
-        400, oversized.status,
+        413, oversized.status,
         "an oversized body must be refused, not read to the end"
     );
 }
@@ -7719,90 +7719,81 @@ fn post_stalled(
 
 #[derive(Clone, Copy)]
 enum BodyLimit {
-    /// The status of a body past the route's cap, on a server with no
-    /// session open.
-    Refused(u16),
+    Capped,
     /// The handler takes no body.
     None,
 }
 
-const fn json(unread: u16) -> BodyLimit {
-    BodyLimit::Refused(unread)
-}
-
-const JSON_BODY: BodyLimit = json(400);
-const GRADING_BODY: BodyLimit = BodyLimit::Refused(400);
-
 const POST_ROUTE_BODY_LIMITS: &[(&str, BodyLimit)] = &[
-    ("/api/sync/push", BodyLimit::Refused(413)),
-    ("/api/select", JSON_BODY),
-    ("/api/browse", JSON_BODY),
-    ("/api/deck-drawer", json(200)),
-    ("/api/reset", JSON_BODY),
-    ("/api/library/remove/preview", JSON_BODY),
-    ("/api/library/remove", JSON_BODY),
-    ("/api/workspace/deadline", JSON_BODY),
-    ("/api/import", JSON_BODY),
-    ("/api/generate", JSON_BODY),
+    ("/api/sync/push", BodyLimit::Capped),
+    ("/api/select", BodyLimit::Capped),
+    ("/api/browse", BodyLimit::Capped),
+    ("/api/deck-drawer", BodyLimit::Capped),
+    ("/api/reset", BodyLimit::Capped),
+    ("/api/library/remove/preview", BodyLimit::Capped),
+    ("/api/library/remove", BodyLimit::Capped),
+    ("/api/workspace/deadline", BodyLimit::Capped),
+    ("/api/import", BodyLimit::Capped),
+    ("/api/generate", BodyLimit::Capped),
     ("/api/generate/close", BodyLimit::None),
-    ("/api/share", json(200)),
+    ("/api/share", BodyLimit::Capped),
     ("/api/share/close", BodyLimit::None),
-    ("/api/receive", JSON_BODY),
+    ("/api/receive", BodyLimit::Capped),
     ("/api/receive/close", BodyLimit::None),
-    ("/api/receive/zip", BodyLimit::Refused(400)),
+    ("/api/receive/zip", BodyLimit::Capped),
     ("/api/deselect", BodyLimit::None),
-    ("/api/grade", JSON_BODY),
+    ("/api/grade", BodyLimit::Capped),
     ("/api/skip", BodyLimit::None),
     ("/api/introduce", BodyLimit::None),
-    ("/api/check", JSON_BODY),
-    ("/api/choose", JSON_BODY),
-    ("/api/hint", JSON_BODY),
-    ("/api/confidence", JSON_BODY),
+    ("/api/check", BodyLimit::Capped),
+    ("/api/choose", BodyLimit::Capped),
+    ("/api/hint", BodyLimit::Capped),
+    ("/api/confidence", BodyLimit::Capped),
     ("/api/remove", BodyLimit::None),
     ("/api/restart", BodyLimit::None),
-    ("/api/ask", json(409)),
+    ("/api/ask", BodyLimit::Capped),
     ("/api/ask/note", BodyLimit::None),
     ("/api/ask/card/draft", BodyLimit::None),
-    ("/api/ask/card/create", JSON_BODY),
-    ("/api/exam/start", JSON_BODY),
-    ("/api/exam/generate", JSON_BODY),
-    ("/api/exam/generate/cancel", JSON_BODY),
-    ("/api/exam/answer", json(409)),
-    ("/api/exam/grade", json(409)),
+    ("/api/ask/card/create", BodyLimit::Capped),
+    ("/api/exam/start", BodyLimit::Capped),
+    ("/api/exam/generate", BodyLimit::Capped),
+    ("/api/exam/generate/cancel", BodyLimit::Capped),
+    ("/api/exam/answer", BodyLimit::Capped),
+    ("/api/exam/grade", BodyLimit::Capped),
     ("/api/exam/remediate", BodyLimit::None),
     ("/api/exam/close", BodyLimit::None),
-    ("/api/augment/open", JSON_BODY),
-    ("/api/augment/generate", json(409)),
-    ("/api/augment/remove", json(409)),
+    ("/api/augment/open", BodyLimit::Capped),
+    ("/api/augment/generate", BodyLimit::Capped),
+    ("/api/augment/remove", BodyLimit::Capped),
     ("/api/augment/close", BodyLimit::None),
-    ("/api/trace/predict", json(409)),
-    ("/api/trace/grade", json(409)),
+    ("/api/trace/predict", BodyLimit::Capped),
+    ("/api/trace/grade", BodyLimit::Capped),
     ("/api/trace/restart", BodyLimit::None),
-    ("/api/trace/ask", json(409)),
+    ("/api/trace/ask", BodyLimit::Capped),
     ("/api/trace/ask/note", BodyLimit::None),
     ("/api/trace/leave", BodyLimit::None),
-    ("/api/walk", JSON_BODY),
+    ("/api/walk", BodyLimit::Capped),
     ("/api/tutorial", BodyLimit::None),
-    ("/api/walk/choose", JSON_BODY),
+    ("/api/walk/choose", BodyLimit::Capped),
     ("/api/walk/reveal", BodyLimit::None),
-    ("/api/walk/grade", JSON_BODY),
-    ("/api/walk/hint", JSON_BODY),
+    ("/api/walk/grade", BodyLimit::Capped),
+    ("/api/walk/hint", BodyLimit::Capped),
     ("/api/walk/restart", BodyLimit::None),
     ("/api/walk/leave", BodyLimit::None),
-    ("/api/walk/ask", json(409)),
+    ("/api/walk/ask", BodyLimit::Capped),
     ("/api/walk/ask/note", BodyLimit::None),
     ("/api/walk/ask/card/draft", BodyLimit::None),
-    ("/api/walk/ask/card/create", JSON_BODY),
-    ("/api/remote/ask", JSON_BODY),
-    ("/api/remote/ask/draft", JSON_BODY),
-    ("/api/remote/ask/note", JSON_BODY),
-    ("/api/remote/ask/card", JSON_BODY),
-    ("/api/remote/exam/start", JSON_BODY),
-    ("/api/remote/exam/close", JSON_BODY),
-    ("/api/remote/exam/grading", GRADING_BODY),
-    ("/api/remote/exam/grading/remediate", GRADING_BODY),
-    ("/api/remote/exam/grading/close", JSON_BODY),
-    ("/api/remote/generate", JSON_BODY),
+    ("/api/walk/ask/card/create", BodyLimit::Capped),
+    ("/api/remote/ask", BodyLimit::Capped),
+    ("/api/remote/ask/draft", BodyLimit::Capped),
+    ("/api/remote/ask/note", BodyLimit::Capped),
+    ("/api/remote/ask/card", BodyLimit::Capped),
+    ("/api/remote/exam/start", BodyLimit::Capped),
+    ("/api/remote/exam/close", BodyLimit::Capped),
+    ("/api/remote/exam/grading", BodyLimit::Capped),
+    ("/api/remote/exam/grading/remediate", BodyLimit::Capped),
+    ("/api/remote/exam/grading/close", BodyLimit::Capped),
+    ("/api/remote/generate", BodyLimit::Capped),
     ("/api/remote/generate/close", BodyLimit::None),
 ];
 
@@ -7814,6 +7805,37 @@ fn without_a_transfer_tool<R>(path: &str, send: impl FnOnce() -> R) -> R {
     } else {
         send()
     }
+}
+
+fn post_with_declared_length(
+    base: &str,
+    path: &str,
+    headers: &[(&str, &str)],
+    declared: usize,
+    sent: &[u8],
+) -> Option<u16> {
+    let host = base.strip_prefix("http://").unwrap();
+    let mut stream = TcpStream::connect(host).unwrap();
+    stream
+        .set_read_timeout(Some(Duration::from_secs(10)))
+        .unwrap();
+    let mut head = format!("POST {path} HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n");
+    for (name, value) in headers {
+        head.push_str(&format!("{name}: {value}\r\n"));
+    }
+    push_default_authorization(&mut head, headers);
+    head.push_str(&format!("Content-Length: {declared}\r\n\r\n"));
+    stream.write_all(head.as_bytes()).ok()?;
+    stream.write_all(sent).ok()?;
+    if sent.len() < declared {
+        stream.shutdown(std::net::Shutdown::Write).ok()?;
+    }
+    let mut raw = Vec::new();
+    let _ = stream.read_to_end(&mut raw);
+    String::from_utf8_lossy(&raw)
+        .split_whitespace()
+        .nth(1)
+        .and_then(|code| code.parse().ok())
 }
 
 fn post_routes_in_the_route_table() -> Vec<String> {
@@ -7914,16 +7936,20 @@ fn law_every_post_route_answers_a_body_past_its_cap_without_reading_on() {
     ];
     let mut failures = Vec::new();
     for (path, limit) in POST_ROUTE_BODY_LIMITS {
-        let (cap, sent, want) = match (*limit, route_body_cap(path)) {
-            (BodyLimit::Refused(status), Some(BodyCap::Capped(cap))) => {
-                let sent = if cap > GRADING_BODY_LIMIT {
-                    16
-                } else {
-                    cap + 1
-                };
-                (cap, sent, Some(status))
+        let cap = match (*limit, route_body_cap(path)) {
+            (BodyLimit::Capped, Some(BodyCap::Capped(cap))) => cap,
+            (BodyLimit::None, Some(BodyCap::Unread)) => {
+                let declared = 256 * 1024 + 1;
+                let got = without_a_transfer_tool(path, || {
+                    post_stalled(&base, path, &headers, declared, &[b' '; 16])
+                });
+                if got.is_none() {
+                    failures.push(format!(
+                        "{path}: takes no body, but no answer to a stalled {declared}-byte body"
+                    ));
+                }
+                continue;
             }
-            (BodyLimit::None, Some(BodyCap::Unread)) => (256 * 1024, 256 * 1024 + 1, None),
             (_, cap) => {
                 failures.push(format!(
                     "{path}: the table and ROUTES disagree on whether it reads a body ({cap:?})"
@@ -7931,23 +7957,33 @@ fn law_every_post_route_answers_a_body_past_its_cap_without_reading_on() {
                 continue;
             }
         };
-        let mut body = br#"{"deck":"sample.md","pad":""#.to_vec();
-        body.resize(sent, b'x');
-        let declared = cap + 1 + if sent > cap { 4096 } else { 0 };
-        let got = without_a_transfer_tool(path, || {
-            post_stalled(&base, path, &headers, declared, &body)
+        let mut at_cap = br#"{"deck":"sample.md","pad":""#.to_vec();
+        at_cap.resize(cap, b'x');
+
+        let one_past = without_a_transfer_tool(path, || {
+            post_stalled(&base, path, &headers, cap + 1, &at_cap[..16])
         });
-        let ok = match (got, want) {
-            (None, _) => false,
-            (Some(status), Some(want)) => status == want,
-            (Some(_), None) => true,
-        };
-        if !ok {
+        if one_past != Some(413) {
             failures.push(format!(
-                "{path}: cap {cap}, sent {sent} of {declared} declared bytes, wanted {}, got {}",
-                want.map_or("any answer".to_string(), |s| s.to_string()),
-                got.map_or("no answer (the server kept reading)".to_string(), |s| s
-                    .to_string()),
+                "{path}: one byte past the cap of {cap}: wanted 413 without reading on, got {one_past:?}"
+            ));
+        }
+
+        let collected = without_a_transfer_tool(path, || {
+            post_with_declared_length(&base, path, &headers, cap, &at_cap)
+        });
+        if matches!(collected, None | Some(413)) {
+            failures.push(format!(
+                "{path}: a body of exactly the cap of {cap} got {collected:?}"
+            ));
+        }
+
+        let cut_short = without_a_transfer_tool(path, || {
+            post_with_declared_length(&base, path, &headers, 64, &at_cap[..32])
+        });
+        if cut_short != Some(400) {
+            failures.push(format!(
+                "{path}: a body that ends at 32 of 64 declared bytes: wanted 400, got {cut_short:?}"
             ));
         }
     }
@@ -13175,7 +13211,7 @@ fn a_fresh_server_grades_a_request_for_a_deck_it_does_not_serve_and_writes_nothi
 }
 
 #[test]
-fn each_refused_grading_request_is_400_and_the_desk_is_unchanged() {
+fn each_refused_grading_request_is_400_or_413_past_its_cap_and_the_desk_is_unchanged() {
     let _lock = exec_lock();
     let model = GradingModel::new(r#"{"grades":[{"verdict":"pass","feedback":"ok","missed":[]}]}"#);
     let (base, _guard) = grading_server(&model);
@@ -13286,7 +13322,12 @@ fn each_refused_grading_request_is_400_and_the_desk_is_unchanged() {
     for (row, path, body) in &refusals {
         let status = post_bytes(&base, path, body).status;
         let poll = get_json(&base, GRADING);
-        assert_eq!(400, status, "idle desk, {row}: status");
+        let expected = if body.len() > GRADING_BODY_LIMIT {
+            413
+        } else {
+            400
+        };
+        assert_eq!(expected, status, "idle desk, {row}: status");
         assert_eq!(idle, poll, "idle desk, {row}: the desk is unchanged");
     }
     assert_eq!(0, model.calls(), "idle desk: no refusal calls the model");
@@ -13302,7 +13343,12 @@ fn each_refused_grading_request_is_400_and_the_desk_is_unchanged() {
     for (row, path, body) in &refusals {
         let status = post_bytes(&base, path, body).status;
         let poll = get_json(&base, GRADING);
-        assert_eq!(400, status, "done desk, {row}: status");
+        let expected = if body.len() > GRADING_BODY_LIMIT {
+            413
+        } else {
+            400
+        };
+        assert_eq!(expected, status, "done desk, {row}: status");
         assert_eq!(done, poll, "done desk, {row}: the same job and phase");
     }
     assert_eq!(1, model.calls(), "done desk: no refusal calls the model");
@@ -14093,7 +14139,7 @@ fn law_a_request_body_the_server_never_reads_leaves_the_connection_usable() {
             "POST",
             "/api/select",
             bearer.clone(),
-            400,
+            413,
         ),
         (
             "a GET route sent with a body",

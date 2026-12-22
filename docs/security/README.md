@@ -290,16 +290,16 @@ read. Every JSON body, the import text included, passes one central 256 KiB
 cap (`json_body`). The exceptions each name their own cap: remote AI request
 bodies 256 KiB (4 MiB for the two exam grading calls), a paired progress push
 64 MiB, and a ZIP upload 50 MiB (`src/serve/mod.rs`). A body
-past its cap is not parsed: the route answers as it does for a body it cannot
-read, which is a 400 on most routes; `POST /api/share` and
-`POST /api/deck-drawer` treat an unreadable body as an absent one and answer
-200. Two laws in `tests/api.rs` pin this.
+past its cap is not parsed: every route answers 413 before its handler runs,
+and a body that ends before its declared length answers 400. Two laws in
+`tests/api.rs` pin this.
 `law_every_request_body_read_in_the_server_goes_through_the_capped_reader`
 scans `src/serve/` and fails on any body read outside `collect_capped`.
 `law_every_post_route_answers_a_body_past_its_cap_without_reading_on` takes
 the POST routes from the route table (`ROUTES`), fails on a route missing from its
-table of limits, and sends each one a body one byte past its cap while
-declaring more: the server must answer without waiting for the rest. A
+table of limits, and per route sends a body one byte past its cap while
+declaring more (413 without waiting for the rest), a body of exactly the
+cap (read), and a body that ends before its declared length (400). A
 kilobytes-scale body must reach its handler rather than die at the cap
 (`the_body_caps_admit_a_kilobytes_scale_body_on_both_route_families`). A
 paired push of exactly the cap is admitted and a body shorter than its
@@ -444,7 +444,7 @@ the remote exam calls a pairing-token holder can now:
   (`tests/api.rs`);
 - post bodies of up to 4 MiB (answers together up to 256 KiB) to the two
   grading calls, where every other remote body stays at 256 KiB. Pinned by
-  `each_refused_grading_request_is_400_and_the_desk_is_unchanged`
+  `each_refused_grading_request_is_400_or_413_past_its_cap_and_the_desk_is_unchanged`
   (`tests/api.rs`), which accepts a body of exactly 4 MiB and refuses one byte
   more.
 

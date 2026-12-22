@@ -73,8 +73,8 @@ evidence; this record is that replacement for the transport only.
   seconds, and a connection that never finishes its request head holds
   shutdown open.
 - Observable differences, all listed in `docs/API.md` section 3.1 and the
-  CHANGELOG: a body shorter than its declared length is refused with the
-  route's over-cap status (413 on sync push); the discard bound above; the
+  CHANGELOG: a body past its route's cap answers 413 on every route, and a
+  body shorter than its declared length answers 400; the discard bound above; the
   header and audience checks that follow the body read on twelve routes;
   every fixed-size response carries `Content-Length` and none is chunked;
   no `Server` header; `--log http` loses `w=` and `took=` ends when the

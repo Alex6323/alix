@@ -210,6 +210,9 @@ async fn dispatch(state: AppState, route: &'static Route, mut request: Request) 
         Handler::Runtime(handle) => handle(&state, &head),
         Handler::Blocking(handle) => {
             let request_body = read_body(route.body, request_body).await;
+            if let Some(status) = request_body.refusal_status() {
+                return respond_status(&head, status).into_response();
+            }
             blocking(&state, &head, move |state, head| {
                 handle(state, head, request_body)
             })
@@ -221,6 +224,9 @@ async fn dispatch(state: AppState, route: &'static Route, mut request: Request) 
             Some(Err(reply)) => reply,
             Some(Ok(checked)) => {
                 let request_body = read_body(route.body, request_body).await;
+                if let Some(status) = request_body.refusal_status() {
+                    return respond_status(&head, status).into_response();
+                }
                 blocking(&state, &head, move |state, head| {
                     body(state, head, checked, request_body)
                 })

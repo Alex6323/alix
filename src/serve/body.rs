@@ -14,21 +14,30 @@ use tokio::task::JoinHandle;
 pub(super) enum CappedBody {
     Bytes(Vec<u8>),
     Refused,
+    Incomplete,
     Unread,
 }
 
 impl CappedBody {
+    pub(super) fn refusal_status(&self) -> Option<u16> {
+        match self {
+            CappedBody::Refused => Some(413),
+            CappedBody::Incomplete => Some(400),
+            CappedBody::Bytes(_) | CappedBody::Unread => None,
+        }
+    }
+
     pub(super) fn bytes(&self) -> Option<&[u8]> {
         match self {
             CappedBody::Bytes(bytes) => Some(bytes),
-            CappedBody::Refused | CappedBody::Unread => None,
+            CappedBody::Refused | CappedBody::Incomplete | CappedBody::Unread => None,
         }
     }
 
     pub(super) fn into_bytes(self) -> Option<Vec<u8>> {
         match self {
             CappedBody::Bytes(bytes) => Some(bytes),
-            CappedBody::Refused | CappedBody::Unread => None,
+            CappedBody::Refused | CappedBody::Incomplete | CappedBody::Unread => None,
         }
     }
 }
@@ -44,7 +53,7 @@ pub(super) async fn collect_capped(mut body: Body, cap: usize) -> CappedBody {
     let mut bytes = Vec::with_capacity(declared as usize);
     while let Some(frame) = next_frame(&mut body).await {
         let Ok(frame) = frame else {
-            return CappedBody::Refused;
+            return CappedBody::Incomplete;
         };
         let Ok(data) = frame.into_data() else {
             continue;

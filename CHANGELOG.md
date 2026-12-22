@@ -24,6 +24,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- A request body past its route's cap answers 413 on every route, before the
+  route reads it. It used to get the route's answer to an unreadable body:
+  400 on most routes, 409 on the routes that need a session first, and 200
+  on `POST /api/share` and `POST /api/deck-drawer`. A body that ends before
+  its declared length answers 400 everywhere, `POST /api/sync/push` included,
+  where it used to answer 413.
+
 - The server answers a known path called with a method it does not take
   with 405 and an `Allow` header naming the methods it takes, instead of
   404. Every GET route answers HEAD with the GET's headers and no body. A
