@@ -16,7 +16,36 @@ use std::{
     process::{Command, Output},
 };
 
-use tempfile::TempDir;
+/// `path()` is a folder inside the temp folder it owns, never that folder
+/// itself: a test whose `path()` is a workspace then has a private folder
+/// above it for the profile's decks root.
+struct TempDir {
+    _outer: tempfile::TempDir,
+    inner: PathBuf,
+}
+
+impl TempDir {
+    fn new() -> std::io::Result<Self> {
+        Self::inside(tempfile::TempDir::new()?)
+    }
+
+    fn new_in(dir: impl AsRef<Path>) -> std::io::Result<Self> {
+        Self::inside(tempfile::TempDir::new_in(dir)?)
+    }
+
+    fn inside(outer: tempfile::TempDir) -> std::io::Result<Self> {
+        let inner = outer.path().join("fixture");
+        std::fs::create_dir(&inner)?;
+        Ok(Self {
+            _outer: outer,
+            inner,
+        })
+    }
+
+    fn path(&self) -> &Path {
+        &self.inner
+    }
+}
 
 /// Runs `alix <args...>` and returns its captured output. The child's `HOME` and
 /// XDG dirs are pointed at a throwaway temp dir, so the suite never reads the
@@ -134,7 +163,28 @@ fn profile_server_command(
     command
 }
 
-fn install_profile_fixture(home: &Path, name: &str, decks_root: &Path, settings: &str) {
+/// A decks root is never itself a workspace, so a profile that has to own a
+/// workspace is rooted at the folder above it.
+fn decks_root_owning(owned: &Path) -> &Path {
+    if !owned.join("alix.toml").exists() {
+        return owned;
+    }
+    let above = owned.parent().unwrap();
+    assert_ne!(
+        std::env::temp_dir().canonicalize().unwrap(),
+        above.canonicalize().unwrap(),
+        "a workspace fixture needs a folder of its own above it, or the profile would own the whole temp folder: {}",
+        owned.display()
+    );
+    above
+}
+
+fn add_profile_owning(home: &Path, name: &str, owned: &Path) -> String {
+    add_profile(home, name, decks_root_owning(owned))
+}
+
+fn install_profile_fixture(home: &Path, name: &str, owned: &Path, settings: &str) {
+    let decks_root = decks_root_owning(owned);
     add_profile(home, name, decks_root);
     let profile = test_config_dir(home)
         .join("profiles")
@@ -2010,6 +2060,90 @@ fn bare_doctor_with_an_invalid_default_root_names_no_placeholder() {
 }
 
 #[test]
+fn law_a_decks_root_is_never_itself_a_workspace() {
+    const REFUSAL: &str = "a decks root cannot itself be a workspace";
+    let home = TempDir::new().unwrap();
+    let workspace = home.path().join("course");
+    std::fs::create_dir_all(workspace.join("decks")).unwrap();
+    std::fs::write(workspace.join("alix.toml"), "").unwrap();
+
+    let add = raw_alix_env(
+        &[
+            "profile",
+            "add",
+            "w",
+            "--decks-root",
+            workspace.to_str().unwrap(),
+        ],
+        home.path(),
+        &[],
+    );
+    assert!(!add.status.success(), "profile add accepted a workspace");
+    assert!(stderr(&add).contains(REFUSAL), "{}", stderr(&add));
+    assert!(
+        !test_config_dir(home.path())
+            .join("profiles/w.toml")
+            .exists(),
+        "a refused profile add wrote a profile file"
+    );
+
+    let root = home.path().join("root");
+    add_profile(home.path(), "main", &root);
+    let source = home.path().join("source");
+    std::fs::create_dir_all(&source).unwrap();
+    std::fs::write(source.join("a.rs"), "fn main() {}\n").unwrap();
+    for (label, args) in [
+        (
+            "workspace init",
+            vec!["workspace", "init", root.to_str().unwrap()],
+        ),
+        (
+            "workspace generate",
+            vec![
+                "workspace",
+                "generate",
+                source.to_str().unwrap(),
+                "--into",
+                root.to_str().unwrap(),
+                "--yes",
+            ],
+        ),
+    ] {
+        let out = raw_alix_env(&args, home.path(), &[("PATH", "")]);
+        assert!(!out.status.success(), "{label} accepted the decks root");
+        assert!(
+            stderr(&out).contains("a workspace is a folder below the decks root"),
+            "{label}: {}",
+            stderr(&out)
+        );
+        assert!(
+            !root.join("alix.toml").exists(),
+            "{label} made the decks root a workspace"
+        );
+    }
+
+    std::fs::write(root.join("alix.toml"), "").unwrap();
+    let main_file = test_config_dir(home.path()).join("profiles/main.toml");
+    let config = raw_alix_env(&["config"], home.path(), &[]);
+    assert!(!config.status.success(), "a workspace root loaded");
+    assert!(
+        stderr(&config).contains(REFUSAL) && stderr(&config).contains(main_file.to_str().unwrap()),
+        "the refusal must name the profile file: {}",
+        stderr(&config)
+    );
+    let doctor = raw_alix_env(&["doctor", "--normalize"], home.path(), &[]);
+    let text = format!("{}{}", stdout(&doctor), stderr(&doctor));
+    assert!(!doctor.status.success(), "{text}");
+    assert!(
+        text.contains(REFUSAL)
+            && text
+                .lines()
+                .any(|line| line.starts_with("! decks    skipped: the decks root does not load")),
+        "{text}"
+    );
+}
+
+#[test]
 fn law_bare_doctor_skips_every_check_whose_settings_did_not_load() {
     let line = |text: &str, start: &str| text.lines().any(|line| line.starts_with(start));
     for (label, profile_file, shared_file, broken, root_loads) in [
@@ -3742,7 +3876,7 @@ fn the_sekien_on_path_freezes_a_diagram_at_init_and_refreezes_a_stale_one_on_rep
     let home = TempDir::new().unwrap();
     let ws = dir.path().join("ws");
     std::fs::create_dir_all(ws.join("decks")).unwrap();
-    add_profile(home.path(), "main", &ws);
+    add_profile(home.path(), "main", dir.path());
     std::fs::write(ws.join("alix.toml"), "").unwrap();
     let bin = dir.path().join("bin");
     std::fs::create_dir_all(&bin).unwrap();
@@ -4848,7 +4982,7 @@ fn stats_says_passed_for_a_pass_and_reserves_mastered_for_full_marks() {
 fn stats_says_material_changed_after_a_source_update() {
     let root = source_workspace();
     let home = TempDir::new().unwrap();
-    add_profile(home.path(), "main", root.path());
+    add_profile_owning(home.path(), "main", root.path());
     let run = |args: &[&str]| alix_in(root.path(), home.path(), args);
     let deck_path = root.path().join("decks").join("d.md");
     let deck_arg = deck_path.to_str().unwrap().to_string();
@@ -8992,7 +9126,7 @@ fn generate_workspace_applies_goal_language_audience_and_card_style() {
     let workspace = dir.path().join("workspace");
 
     let out = alix_for_with_settings(
-        &workspace,
+        dir.path(),
         &settings,
         &[
             "workspace",
@@ -9107,7 +9241,7 @@ fn generated_workspace_reports_one_stub_and_stays_silent_at_zero_frozen_assets()
     let workspace = dir.path().join("workspace");
 
     let out = alix_for_with_settings(
-        &workspace,
+        dir.path(),
         &settings,
         &[
             "workspace",
@@ -10014,7 +10148,7 @@ A1
 ",
     );
     let home = TempDir::new_in(&poisoned_root).unwrap();
-    add_profile(home.path(), "main", ws);
+    add_profile_owning(home.path(), "main", ws);
 
     let store_line = |out: &Output| {
         String::from_utf8_lossy(&out.stdout)
@@ -10061,7 +10195,7 @@ fn deck_init_freezes_its_excerpts_when_named_by_a_relative_path() {
 
     // The obvious way to do it: from inside the folder, by bare file name.
     let home = TempDir::new().unwrap();
-    add_profile(home.path(), "main", ws);
+    add_profile_owning(home.path(), "main", ws);
     let out = alix_in(&decks, home.path(), &["deck", "init", "d.md"]);
 
     assert!(out.status.success(), "stderr: {}", stderr(&out));
@@ -12557,7 +12691,7 @@ fn source_workspace() -> TempDir {
 fn deck_source_add_list_bind_unbind_remove_round_trip_by_id_prefix() {
     let root = source_workspace();
     let home = TempDir::new().unwrap();
-    add_profile(home.path(), "main", root.path());
+    add_profile_owning(home.path(), "main", root.path());
     let run = |args: &[&str]| alix_in(root.path(), home.path(), args);
     let live = root.path().join("live");
     let id = alix::sources::source_id(b"fn main() {}\n");
@@ -12656,7 +12790,7 @@ fn deck_source_add_list_bind_unbind_remove_round_trip_by_id_prefix() {
 fn deck_source_add_warns_on_a_topic_over_a_backends_limit_and_list_and_doctor_show_it() {
     let root = source_workspace();
     let home = TempDir::new().unwrap();
-    add_profile(home.path(), "main", root.path());
+    add_profile_owning(home.path(), "main", root.path());
     let run = |args: &[&str]| alix_in(root.path(), home.path(), args);
     write(
         &root.path().join("live"),
@@ -12723,7 +12857,7 @@ fn deck_source_add_warns_on_a_topic_over_a_backends_limit_and_list_and_doctor_sh
 fn doctor_without_a_path_measures_topics_with_the_global_exam_extra_like_the_path_route() {
     let root = source_workspace();
     let home = TempDir::new().unwrap();
-    add_profile(home.path(), "main", root.path());
+    add_profile_owning(home.path(), "main", root.path());
     let run = |args: &[&str]| alix_in(root.path(), home.path(), args);
     let root_arg = format!("sdk={}", root.path().join("live").display());
     let out = run(&[
@@ -12774,7 +12908,7 @@ fn doctor_without_a_path_measures_topics_with_the_global_exam_extra_like_the_pat
 fn doctor_repair_sources_refreezes_a_drifted_source_only_when_asked() {
     let root = source_workspace();
     let home = TempDir::new().unwrap();
-    add_profile(home.path(), "main", root.path());
+    add_profile_owning(home.path(), "main", root.path());
     let run = |args: &[&str]| alix_in(root.path(), home.path(), args);
     let ws = root.path().to_str().unwrap();
     let root_arg = format!("sdk={}", root.path().join("live").display());
@@ -12848,7 +12982,7 @@ fn doctor_repair_sources_refreezes_a_drifted_source_only_when_asked() {
 fn doctor_keep_results_requires_repair_sources() {
     let root = source_workspace();
     let home = TempDir::new().unwrap();
-    add_profile(home.path(), "main", root.path());
+    add_profile_owning(home.path(), "main", root.path());
     let run = |args: &[&str]| alix_in(root.path(), home.path(), args);
     let ws = root.path().to_str().unwrap();
 
@@ -12876,7 +13010,7 @@ fn doctor_keep_results_requires_repair_sources() {
 fn deck_source_add_refuses_a_url_and_points_at_saving_the_page() {
     let root = source_workspace();
     let home = TempDir::new().unwrap();
-    add_profile(home.path(), "main", root.path());
+    add_profile_owning(home.path(), "main", root.path());
     let out = alix_in(
         root.path(),
         home.path(),
@@ -12908,7 +13042,7 @@ fn deck_source_commands_resolve_the_deck_by_unique_id_prefix_and_refuse_an_ambig
         &SOURCE_DECK.replace("deck-sourced", "deck-sourcer"),
     );
     let home = TempDir::new().unwrap();
-    add_profile(home.path(), "main", root.path());
+    add_profile_owning(home.path(), "main", root.path());
 
     let out = alix_in(
         root.path(),

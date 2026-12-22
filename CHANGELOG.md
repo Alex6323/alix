@@ -30,6 +30,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   with a `skipped: the settings do not load` line. It no longer checks the
   built-in default backend in place of the configured one.
 
+- A decks root is never itself a workspace. `alix profile add` and the
+  first-run question refuse a folder holding an `alix.toml`, a profile whose
+  root is one does not load, and `alix workspace init` and `alix workspace
+  generate --into` refuse the decks root as their target. A profile for one
+  workspace takes the folder above it as its decks root.
+
 - Configuration is split between shared `config.toml` settings and each
   profile's `profiles/<name>.toml` settings. `GET /api/version` now always
   returns a string in `profile`.

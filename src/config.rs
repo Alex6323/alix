@@ -1234,6 +1234,8 @@ impl Config {
                 profile_path.display()
             );
         }
+        refuse_workspace_as_decks_root(&decks_root)
+            .with_context(|| format!("profile `{name}` in {}", profile_path.display()))?;
         Self::from_table(profile.clone())
             .with_context(|| format!("in {}", profile_path.display()))?;
 
@@ -1279,6 +1281,31 @@ pub fn profile_decks_root_in(config_folder: &Path, name: &str) -> Result<PathBuf
         );
     }
     Ok(decks_root)
+}
+
+pub fn refuse_workspace_as_decks_root(decks_root: &Path) -> Result<()> {
+    if crate::workspace::has_manifest(decks_root) {
+        bail!(
+            "a decks root cannot itself be a workspace; use the folder above `{}`",
+            decks_root.display()
+        );
+    }
+    Ok(())
+}
+
+pub fn refuse_decks_root_as_workspace(decks_root: &Path, path: &Path) -> Result<()> {
+    let resolved = resolve_ownership_path(path)
+        .with_context(|| format!("cannot resolve `{}`", path.display()))?;
+    let root_written = normalize_written_path(&absolute_path(decks_root)?);
+    let root_canonical = canonical_profile_folder(decks_root)
+        .with_context(|| format!("cannot resolve decks root `{}`", decks_root.display()))?;
+    if resolved.written == root_written || resolved.canonical == root_canonical {
+        bail!(
+            "`{}` is a decks root; a workspace is a folder below the decks root",
+            path.display()
+        );
+    }
+    Ok(())
 }
 
 fn read_config_table(path: &Path) -> Result<toml::Table> {

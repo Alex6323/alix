@@ -19,7 +19,12 @@ The folder a profile owns is its **decks root**. The profile's workspaces and
 loose decks sit below it, and the picker lists what it finds there. A deck has
 to live inside some profile's decks root to be reviewed, generated into,
 shared, or reported on. The decks roots of two profiles must be separate: one
-may not equal, contain, or sit inside another.
+may not equal, contain, or sit inside another. A decks root is never itself a
+workspace: `alix profile add` and the first-run question refuse a folder that
+holds an `alix.toml`, a profile whose root has become one does not load, and
+`alix workspace init` and `alix workspace generate --into` refuse the decks
+root as their target. To give a profile one workspace, make the folder above
+it the decks root.
 
 A profile is the file `profiles/<name>.toml` in the config directory:
 

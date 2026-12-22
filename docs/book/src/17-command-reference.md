@@ -303,7 +303,8 @@ The rest of the AI-and-deck surface:
   back. There is nothing to restore after `deck remove`, which deletes the
   backups too.
 - `alix workspace init <dir>`: scaffold an empty
-  [workspace](08-workspaces.md) at a path inside a profile's decks root: an
+  [workspace](08-workspaces.md) at a path inside a profile's decks root (a
+  folder below the root, never the root itself): an
   `alix.toml` (`--title` names it), an
   `alix.local.toml` (personal pacing: deadline, retention), and an empty
   `decks/` plus `assets/`. Grow it with `alix deck generate … --into <dir>` or

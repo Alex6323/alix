@@ -1910,6 +1910,7 @@ fn is_loadable_decks_root(root: &Path) -> bool {
         && !root
             .components()
             .any(|component| component == std::path::Component::ParentDir)
+        && !alix::workspace::has_manifest(root)
 }
 
 const SETTINGS_DO_NOT_LOAD: &str = "the settings do not load";

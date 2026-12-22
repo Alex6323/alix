@@ -130,6 +130,7 @@ fn create_profile_at_profiles_dir(
         None => free_port_in(config_folder)?,
     };
     let decks_root = absolute_decks_root(decks_root)?;
+    alix::config::refuse_workspace_as_decks_root(&decks_root)?;
     let decks = decks_root
         .to_str()
         .context("the decks root is not valid UTF-8")?;

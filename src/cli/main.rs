@@ -838,10 +838,14 @@ fn main() -> Result<()> {
             WorkspaceAction::Generate(args) => {
                 let selection =
                     select_or_create_profile(args.common.profile.as_deref(), args.into.as_deref())?;
+                if let Some(into) = &args.into {
+                    config::refuse_decks_root_as_workspace(&selection.decks_root, into)?;
+                }
                 generate::workspace_cmd(args, &selection)
             }
             WorkspaceAction::Init(args) => {
-                select_or_create_profile(None, Some(&args.dir))?;
+                let selection = select_or_create_profile(None, Some(&args.dir))?;
+                config::refuse_decks_root_as_workspace(&selection.decks_root, &args.dir)?;
                 deck::workspace_init_cmd(args)
             }
             WorkspaceAction::Update(args) => {
