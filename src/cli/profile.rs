@@ -481,15 +481,17 @@ fn pair(name: &str) -> Result<()> {
         bail!("profile `{name}` has no token yet; start it once");
     };
     let running = alix::server_probe::is_running(port, name);
+    let mut out = std::io::stdout().lock();
     write_pair(
-        &mut std::io::stdout().lock(),
+        &mut out,
         name,
         port,
         crate::launch::local_lan_ip(),
         &token,
         running,
-    );
-    Ok(())
+    )
+    .and_then(|()| out.flush())
+    .context("cannot print the pairing block")
 }
 
 pub(crate) fn write_pair(
@@ -499,14 +501,15 @@ pub(crate) fn write_pair(
     lan_ip: Option<std::net::IpAddr>,
     token: &str,
     running: bool,
-) {
-    crate::launch::write_pairing_block(out, port, lan_ip, token);
+) -> std::io::Result<()> {
+    crate::launch::write_pairing_block(out, port, lan_ip, token)?;
     if !running {
-        let _ = writeln!(
+        writeln!(
             out,
             "profile `{name}` is not running; start it with `alix profile {name}`"
-        );
+        )?;
     }
+    Ok(())
 }
 
 fn default_cmd(args: ProfileDefaultArgs) -> Result<()> {

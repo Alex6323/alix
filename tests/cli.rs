@@ -14621,3 +14621,36 @@ fn a_first_profile_whose_default_marker_cannot_be_written_is_added_and_says_so()
     let fixed = raw_alix_env(&["profile", "default", "main"], home.path(), &[]);
     assert!(fixed.status.success(), "stderr: {}", stderr(&fixed));
 }
+
+#[cfg(target_os = "linux")]
+#[test]
+fn pair_reports_an_output_write_failure() {
+    use std::io::Write;
+    let home = TempDir::new().unwrap();
+    add_profile(home.path(), "main", &home.path().join("decks"));
+    set_profile_port(home.path(), "main", 0);
+    write_token_file(home.path(), "main", "0123456789abcdef0123456789abcdef");
+    let mut full = std::fs::OpenOptions::new()
+        .write(true)
+        .open("/dev/full")
+        .unwrap();
+    assert_eq!(
+        std::io::ErrorKind::StorageFull,
+        full.write_all(b"test").unwrap_err().kind()
+    );
+    let out = Command::new(env!("CARGO_BIN_EXE_alix"))
+        .args(["profile", "pair", "main"])
+        .env("HOME", home.path())
+        .env("XDG_CONFIG_HOME", home.path())
+        .env("XDG_DATA_HOME", home.path())
+        .env("XDG_STATE_HOME", home.path())
+        .stdout(full)
+        .output()
+        .unwrap();
+    assert!(
+        !out.status.success(),
+        "output rejected with ENOSPC, exit {:?}, stderr {:?}",
+        out.status.code(),
+        stderr(&out)
+    );
+}

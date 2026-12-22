@@ -151,11 +151,11 @@ fn announce_with(
     match (lan, lan_ip) {
         (true, Some(ip)) => {
             say!(out, "Serving {root} at http://{ip}:{port}");
-            write_pairing_block(out, port, lan_ip, token);
+            let _ = write_pairing_block(out, port, lan_ip, token);
         }
         (true, None) => {
             say!(out, "Serving {root} on all interfaces, port {port}.");
-            write_pairing_block(out, port, lan_ip, token);
+            let _ = write_pairing_block(out, port, lan_ip, token);
         }
         (false, _) => {
             say!(
@@ -174,25 +174,25 @@ pub(crate) fn write_pairing_block(
     port: u16,
     lan_ip: Option<IpAddr>,
     token: &str,
-) {
+) -> std::io::Result<()> {
     match lan_ip {
         Some(ip) => {
             let url = format!("http://{ip}:{port}/?token={token}");
-            say!(out, "On another device, open in a browser (or scan):");
-            say!(out, "  {url}");
-            write_qr(out, &url);
-            say!(
+            writeln!(out, "On another device, open in a browser (or scan):")?;
+            writeln!(out, "  {url}")?;
+            write_qr(out, &url)?;
+            writeln!(
                 out,
                 "Or pair the app with:  host {ip}  port {port}  token {token}"
-            );
+            )
         }
         None => {
-            say!(out, "On another device, open in a browser:");
-            say!(out, "  http://<this-machine's-IP>:{port}/?token={token}");
-            say!(
+            writeln!(out, "On another device, open in a browser:")?;
+            writeln!(out, "  http://<this-machine's-IP>:{port}/?token={token}")?;
+            writeln!(
                 out,
                 "Or pair the app with:  host <this-machine's-IP>  port {port}  token {token}"
-            );
+            )
         }
     }
 }
@@ -220,9 +220,10 @@ pub(crate) fn local_lan_ip() -> Option<IpAddr> {
 
 /// Silently skipped when the text is too long; the printed URL above still works.
 #[cfg_attr(coverage_nightly, coverage(off))]
-fn write_qr(out: &mut dyn Write, text: &str) {
-    if let Some(q) = alix::qr::terminal_blocks(text) {
-        let _ = write!(out, "{q}");
+fn write_qr(out: &mut dyn Write, text: &str) -> std::io::Result<()> {
+    match alix::qr::terminal_blocks(text) {
+        Some(q) => write!(out, "{q}"),
+        None => Ok(()),
     }
 }
 
@@ -257,7 +258,8 @@ mod tests {
         write_qr(
             &mut std::io::stdout(),
             "http://127.0.0.1:4321/?token=0123456789abcdef",
-        );
+        )
+        .unwrap();
     }
 
     #[test]
@@ -314,7 +316,7 @@ mod tests {
             let mut launch = Vec::new();
             announce_with(&mut launch, addr, true, lan_ip, "tok", root);
             let mut pair = Vec::new();
-            crate::profile::write_pair(&mut pair, "main", 7780, lan_ip, "tok", true);
+            crate::profile::write_pair(&mut pair, "main", 7780, lan_ip, "tok", true).unwrap();
 
             let (launch, pair) = (
                 String::from_utf8(launch).unwrap(),
