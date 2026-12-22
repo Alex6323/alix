@@ -1,12 +1,13 @@
 # 0068: Every alix server is a profile, and every deck lives in one
 
-- Status: Proposed
+- Status: Accepted
 - Recorded: 2026-12-14
 - Retrospective: No
 - Evidence: fn law_every_shared_key_layers_under_the_profile in src/config.rs
 - Evidence: fn law_a_path_no_profile_owns_is_refused_and_nothing_is_written in tests/cli.rs
 - Evidence: fn law_every_profile_flag_command_changes_only_requested_or_default_profile in tests/cli.rs
 - Evidence: fn no_profile_and_no_terminal_names_profile_add_and_creates_nothing in tests/cli.rs
+- Evidence: fn law_a_decks_root_is_never_itself_a_workspace in tests/cli.rs
 
 ## Context
 
@@ -33,6 +34,11 @@ server, which is under review separately, needs one identity per server.
 - A profile owns exactly one folder, its decks root, named by the
   `decks_root` key of its profile file. No two profiles' roots may
   contain one another.
+- A decks root is never itself a workspace. A folder holding a workspace
+  manifest is refused as a decks root when a profile is added and when
+  it is loaded, and the commands that make a workspace refuse the decks
+  root as their target. A profile for one workspace takes the folder
+  above it as its root.
 - Settings come from two files. The shared file holds what all profiles
   have in common and cannot name a decks root or server settings. A
   profile file holds its decks root, its server settings, and only the
@@ -71,6 +77,9 @@ server, which is under review separately, needs one identity per server.
   unknown key. Nothing reads or converts the earlier layout.
 - A profile inherits the shared file's AI permissions unless it sets its
   own, which matters for a children's profile.
+- A profile whose root has become a workspace does not load, and
+  commands that compare a path against every profile's root fail with
+  it until that profile is repaired.
 - Scripts and test suites that ran alix against a throwaway
   configuration file point the whole configuration folder elsewhere and
   add a profile there.
@@ -107,8 +116,10 @@ The Evidence lines name the tests: a sweep over every shared setting
 (inherited, overridden, list replaced); a sweep over every command that
 works on a path (a path outside every decks root is refused and nothing
 is written); a sweep over the commands that take `--profile` (chosen by
-flag and by default, each acts on that profile's decks root); and the
-first run without a terminal.
+flag and by default, each acts on that profile's decks root); the first
+run without a terminal; and a sweep over the places a decks root is set
+or a workspace is made (a workspace is refused as a root, the root as a
+workspace).
 
 ## Reversal
 
