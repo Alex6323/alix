@@ -259,6 +259,19 @@ intentionally unauthenticated so a browser can bootstrap; the token protects
 only `/api/*`. A token placed in a URL can appear in browser history, logs,
 screenshots, or copied links.
 
+Pictures stay outside the token guard because an `<img>` element sends no
+header. What protects them: a key is the first 8 bytes of SHA-256 over a
+secret and the picture's path, the secret being 128 random bits from the
+operating system drawn at every start, held in memory and never written to
+disk or to a log (no log line records a request path); a key therefore comes
+only from an API response, which needs the token. A key answers only while
+its picture belongs to the active session or, with no session, to the last
+deck listing, and an address from an earlier start answers 404
+(`two_launches_give_one_picture_two_keys_and_a_path_hash_answers_404`,
+`tests/api.rs`). A leaked address (a screenshot, the browser's history or
+developer tools) shows that one picture to anyone on the network until the
+picture leaves the session or the server restarts.
+
 `GET /health` is open as well, outside the token and the `Origin` check. It
 answers `{"app":"alix","profile":"<name>"}` and nothing else, so anything that
 can reach the port learns that alix runs there and under which profile name.

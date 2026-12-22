@@ -420,6 +420,8 @@ fn serve_review(
     crate::sync::root_id(&decks_root)?;
     let report_root = decks_root.clone();
 
+    let image_keys = ImageKeys::mint()
+        .map_err(|error| anyhow!("could not draw the per-launch picture secret: {error}"))?;
     let failure = OwnerFailure::new(listener.stop_handle());
     #[cfg(test)]
     if let Some(gate) = &hooks.gate {
@@ -431,6 +433,7 @@ fn serve_review(
         StudyState {
             config: StudyConfig {
                 cfg,
+                image_keys: image_keys.clone(),
                 exam_cfg: exam_cfg.clone(),
                 review_cfg,
                 audience,
@@ -458,6 +461,7 @@ fn serve_review(
             CatalogConfig {
                 profile: profile.clone(),
                 review_cfg,
+                image_keys,
             },
             decks_root,
             recent,

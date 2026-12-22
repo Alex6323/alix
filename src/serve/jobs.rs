@@ -12,7 +12,7 @@ use anyhow::{Result, bail};
 
 use super::{
     CardsBuild, SessionBuild,
-    catalog::{DeckFiles, collect_images},
+    catalog::{DeckFiles, ImageKeys, collect_images},
     catalog_owner::CatalogHandle,
     dto::*,
 };
@@ -112,6 +112,7 @@ pub(super) struct Reviewing {
     pub(super) load_warnings: Vec<String>,
     pub(super) topic_ids: HashMap<String, Vec<Option<String>>>,
     pub(super) files: DeckFiles,
+    pub(super) keys: ImageKeys,
     pub(super) images: HashMap<String, PathBuf>,
     pub(super) ask: Ask,
     pub(super) links: HashMap<String, Vec<String>>,
@@ -908,14 +909,15 @@ impl RemoteGenerating {
 }
 
 impl Reviewing {
-    pub(super) fn new(build: SessionBuild) -> Self {
-        let images = collect_images(build.session.cards());
+    pub(super) fn new(build: SessionBuild, keys: ImageKeys) -> Self {
+        let images = collect_images(&keys, build.session.cards());
         Self {
             session: build.session,
             label: build.label,
             load_warnings: build.load_warnings,
             topic_ids: build.topic_ids,
             files: DeckFiles::new(build.decks),
+            keys,
             images,
             ask: Ask::new(),
             links: build.links,
@@ -2140,17 +2142,19 @@ impl Tracing {
 pub(super) struct Walking {
     pub(super) session: WalkSession,
     pub(super) label: String,
+    pub(super) keys: ImageKeys,
     pub(super) images: HashMap<String, PathBuf>,
     pub(super) info: crate::session::DeckInfo,
     pub(super) ask: Ask,
 }
 
 impl Walking {
-    pub(super) fn new(build: crate::assemble::WalkBuild) -> Self {
-        let images = collect_images(build.session.cards());
+    pub(super) fn new(build: crate::assemble::WalkBuild, keys: ImageKeys) -> Self {
+        let images = collect_images(&keys, build.session.cards());
         Self {
             session: build.session,
             label: build.label,
+            keys,
             images,
             info: build.info,
             ask: Ask::new(),
@@ -2218,15 +2222,17 @@ impl Walking {
 pub(super) struct Browsing {
     pub(super) cards: Vec<Card>,
     pub(super) label: String,
+    pub(super) keys: ImageKeys,
     pub(super) images: HashMap<String, PathBuf>,
 }
 
 impl Browsing {
-    pub(super) fn new(build: CardsBuild) -> Self {
-        let images = collect_images(&build.cards);
+    pub(super) fn new(build: CardsBuild, keys: ImageKeys) -> Self {
+        let images = collect_images(&keys, &build.cards);
         Self {
             cards: build.cards,
             label: build.label,
+            keys,
             images,
         }
     }

@@ -4,13 +4,13 @@
 
 use std::{
     collections::{BTreeSet, HashMap, HashSet},
-    hash::Hasher,
+    fmt::Write as _,
     path::{Path, PathBuf},
     sync::Arc,
 };
 
 use serde::Deserialize;
-use twox_hash::XxHash64;
+use sha2::{Digest, Sha256};
 
 use super::{SelectOptions, dto::*};
 use crate::{
@@ -643,11 +643,12 @@ pub(super) fn workspace_members(
 
 pub(super) fn icon_field(
     icon: Option<&Path>,
+    keys: &ImageKeys,
     icons: &mut HashMap<String, PathBuf>,
 ) -> (Option<String>, bool) {
     match icon {
         Some(path) => {
-            let key = img_key(path);
+            let key = keys.key(path);
             icons.insert(key.clone(), path.to_path_buf());
             let is_svg = path
                 .extension()
@@ -670,6 +671,7 @@ pub(super) fn deck_catalog(
     store: &Store,
     retained: &HashMap<PathBuf, Arc<Store>>,
     with_lock: bool,
+    keys: &ImageKeys,
     icons: &mut HashMap<String, PathBuf>,
     review: ReviewConfig,
     cache: &mut DeckCache,
@@ -714,7 +716,7 @@ pub(super) fn deck_catalog(
             } else {
                 picker::deck_count(members.len())
             };
-            let (icon, icon_svg) = icon_field(e.icon.as_deref(), icons);
+            let (icon, icon_svg) = icon_field(e.icon.as_deref(), keys, icons);
             // A group row's `reviewable` is the aggregate of its members (it
             // stays unselectable itself; `selectable: false` below owns that).
             let reviewable = members.iter().any(|m| m.reviewable);
@@ -943,24 +945,51 @@ pub(super) fn resolve_dest(
     }
 }
 
-/// The hex `XxHash64` of the path. Keeps `/img/` safe from traversal, since no
-/// user input is ever joined to a path.
-pub(super) fn img_key(path: &Path) -> String {
-    let mut hasher = XxHash64::default();
-    hasher.write(path.to_string_lossy().as_bytes());
-    format!("{:016x}", hasher.finish())
+/// Keys picture addresses with a secret drawn at every launch, so an address
+/// can be learned only from an API response, never computed from a path.
+#[derive(Clone)]
+pub(super) struct ImageKeys {
+    secret: [u8; 16],
 }
 
-pub(super) fn collect_images(cards: &[Card]) -> HashMap<String, PathBuf> {
+impl ImageKeys {
+    pub(super) fn mint() -> Result<Self, getrandom::Error> {
+        let mut secret = [0; 16];
+        getrandom::getrandom(&mut secret)?;
+        Ok(Self { secret })
+    }
+
+    #[cfg(test)]
+    pub(super) fn from_secret(secret: [u8; 16]) -> Self {
+        Self { secret }
+    }
+
+    pub(super) fn key(&self, path: &Path) -> String {
+        let digest = Sha256::new()
+            .chain_update(self.secret)
+            .chain_update(path.as_os_str().as_encoded_bytes())
+            .finalize();
+        digest[..8].iter().fold(String::new(), |mut key, byte| {
+            let _ = write!(key, "{byte:02x}");
+            key
+        })
+    }
+
+    pub(super) fn address(&self, path: &Path) -> String {
+        format!("/img/{}", self.key(path))
+    }
+}
+
+pub(super) fn collect_images(keys: &ImageKeys, cards: &[Card]) -> HashMap<String, PathBuf> {
     let mut images = HashMap::new();
     for card in cards {
         for image in card.images.iter().chain(&card.images_back) {
-            images.insert(img_key(&image.src), image.src.clone());
+            images.insert(keys.key(&image.src), image.src.clone());
         }
         // Frozen diagram rasters ride the same allowlist, or their
         // /img/<key> URLs would 404: nothing else registers them.
         for diagram in &card.resolved_diagrams {
-            images.insert(img_key(&diagram.png), diagram.png.clone());
+            images.insert(keys.key(&diagram.png), diagram.png.clone());
         }
     }
     images

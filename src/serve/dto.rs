@@ -2,7 +2,7 @@ use std::{collections::HashSet, path::Path};
 
 use serde::{Deserialize, Serialize};
 
-use super::{Browsing, Examining, Reviewing, Tracing, Walking, catalog::img_key};
+use super::{Browsing, Examining, Reviewing, Tracing, Walking, catalog::ImageKeys};
 use crate::{
     answer::{Input, Mode, mode_name},
     augment::AugmentCache,
@@ -1301,7 +1301,9 @@ pub(super) fn browse_payload(browsing: Option<&Browsing>) -> BrowseDto {
                 cards: b
                     .cards
                     .iter()
-                    .map(|card| card_dto(CardView::project(card, &mut projector), card.id()))
+                    .map(|card| {
+                        card_dto(&b.keys, CardView::project(card, &mut projector), card.id())
+                    })
                     .collect(),
             }
         }
@@ -1366,7 +1368,7 @@ pub(super) fn review_state(
     // serve-held context.
     let s = review::state(session, store, &r.augment, &r.source_bases, None);
     let card_with_citation = s.card.zip(session.current()).map(|(view, c)| {
-        let mut dto = card_dto(view, c.id());
+        let mut dto = card_dto(&r.keys, view, c.id());
         // A cache can hold several like-named topologies (decks sharing a
         // store); the card id disambiguates which one actually applies.
         if let Some(name) = &r.topology_name
@@ -1476,7 +1478,7 @@ pub(super) fn walk_dto(w: &Walking, study_revision: u64, save_error: Option<&str
     let question = session.question();
     let mut projector = DisplayProjector::default();
     let card_dto = card.map(|c| {
-        let mut dto = card_dto(CardView::project(c, &mut projector), c.id());
+        let mut dto = card_dto(&w.keys, CardView::project(c, &mut projector), c.id());
         dto.citations = review::resolve_citations(c, Some(&w.info.source_base))
             .into_iter()
             .map(citation_dto)
@@ -1590,7 +1592,10 @@ pub(super) fn deck_drawer_dto(
 /// A Diagram unit's lib-side `src` is an absolute file path (the mobile
 /// projection reads it directly); over HTTP it becomes the same opaque
 /// `/img/<key>` URL every card image uses.
-fn web_units(units: Vec<crate::render::ContentUnit>) -> Vec<crate::render::ContentUnit> {
+fn web_units(
+    keys: &ImageKeys,
+    units: Vec<crate::render::ContentUnit>,
+) -> Vec<crate::render::ContentUnit> {
     units
         .into_iter()
         .map(|unit| match unit {
@@ -1602,7 +1607,7 @@ fn web_units(units: Vec<crate::render::ContentUnit>) -> Vec<crate::render::Conte
                 regions,
                 revealed_alt,
             } => crate::render::ContentUnit::Diagram {
-                src: format!("/img/{}", img_key(Path::new(&src))),
+                src: keys.address(Path::new(&src)),
                 width,
                 height,
                 alt,
@@ -1614,9 +1619,9 @@ fn web_units(units: Vec<crate::render::ContentUnit>) -> Vec<crate::render::Conte
         .collect()
 }
 
-pub(super) fn card_dto(view: CardView, id: Option<String>) -> CardDto {
+pub(super) fn card_dto(keys: &ImageKeys, view: CardView, id: Option<String>) -> CardDto {
     let img_dto = |i: &review::ImageView| ImageDto {
-        src: format!("/img/{}", img_key(Path::new(&i.src))),
+        src: keys.address(Path::new(&i.src)),
         alt: i.alt.clone(),
         regions: i.regions.clone(),
         crop: i.crop.clone(),
@@ -1627,24 +1632,24 @@ pub(super) fn card_dto(view: CardView, id: Option<String>) -> CardDto {
         images_back: view.images_back.iter().map(&img_dto).collect(),
         front: view.front,
         front_runs: view.front_runs,
-        front_units: view.front_units.map(web_units),
+        front_units: view.front_units.map(|units| web_units(keys, units)),
         front_steps: view
             .front_steps
             .into_iter()
             .map(|step| FrontStepDto {
                 front: step.front,
                 front_runs: step.front_runs,
-                front_units: step.front_units.map(web_units),
+                front_units: step.front_units.map(|units| web_units(keys, units)),
                 rects_revealed: step.rects_revealed,
             })
             .collect(),
         hole_steps: view.hole_steps,
         topic_context: view.topic_context,
         topic_context_runs: view.topic_context_runs,
-        topic_context_units: web_units(view.topic_context_units),
+        topic_context_units: web_units(keys, view.topic_context_units),
         back: view.back,
         back_runs: view.back_runs,
-        back_units: web_units(view.back_units),
+        back_units: web_units(keys, view.back_units),
         answer_steps: view
             .answer_steps
             .into_iter()
@@ -1656,7 +1661,7 @@ pub(super) fn card_dto(view: CardView, id: Option<String>) -> CardDto {
                 } => crate::render::AnswerStep::Quote {
                     back_from,
                     back_to,
-                    units: web_units(units),
+                    units: web_units(keys, units),
                 },
                 line => line,
             })
@@ -1667,10 +1672,14 @@ pub(super) fn card_dto(view: CardView, id: Option<String>) -> CardDto {
             .into_iter()
             .map(|note| NoteDto {
                 badge: note.badge,
-                units: web_units(note.units),
+                units: web_units(keys, note.units),
             })
             .collect(),
-        hints: view.hints.into_iter().map(web_units).collect(),
+        hints: view
+            .hints
+            .into_iter()
+            .map(|units| web_units(keys, units))
+            .collect(),
         citations: view.citations.into_iter().map(citation_dto).collect(),
         crumb: None,
     }

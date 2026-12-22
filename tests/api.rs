@@ -392,17 +392,43 @@ fn spawn_test_server_impl_with(
     let deck_path = dir.path().join("sample.md");
     std::fs::write(&deck_path, FIXTURE_DECK).unwrap();
     extra(dir.path());
-    let store_path = state_root(dir.path());
-    let store = open(dir.path());
-    let recent = RecentDecks::load(recent_path(dir.path()));
-    let decks_root = dir.path().to_path_buf();
+    let (base, stop_handle, handle) = launch_over(dir.path(), token, open, configure);
+    (
+        base,
+        Guard {
+            server: stop_handle,
+            handle: Some(handle),
+            dir,
+        },
+    )
+}
+
+fn restart_test_server(mut guard: Guard) -> (String, Guard) {
+    guard.stop();
+    let (base, server, handle) =
+        launch_over(guard.dir(), TEST_TOKEN, open_instance_store, |_, _| {});
+    guard.server = server;
+    guard.handle = Some(handle);
+    (base, guard)
+}
+
+fn launch_over(
+    dir: &Path,
+    token: &str,
+    open: impl FnOnce(&Path) -> Store,
+    configure: impl FnOnce(&Path, &mut ReviewOptions),
+) -> (String, serve::StopHandle, thread::JoinHandle<()>) {
+    let store_path = state_root(dir);
+    let store = open(dir);
+    let recent = RecentDecks::load(recent_path(dir));
+    let decks_root = dir.to_path_buf();
 
     let addr: SocketAddr = "127.0.0.1:0".parse().unwrap();
     let server = serve::bind(addr).unwrap();
     let port = server.local_addr().port();
     let base = format!("http://127.0.0.1:{port}");
     let mut opts = review_options(&base, token);
-    configure(dir.path(), &mut opts);
+    configure(dir, &mut opts);
     // `/api/select` runs the real classifier/assembler (`assemble::select`);
     // give it the default pacing (max_session 10, new_cards_percent 30), and
     // pin the instance store to this fixture's own state root.
@@ -422,15 +448,7 @@ fn spawn_test_server_impl_with(
     let handle = thread::spawn(move || {
         let _ = serve::run_review(store, recent, decks_root, server, opts);
     });
-
-    (
-        base,
-        Guard {
-            server: stop_handle,
-            handle: Some(handle),
-            dir,
-        },
-    )
+    (base, stop_handle, handle)
 }
 
 /// Five single-line, distinct-answer cards, twice: `choice.md` (for the
@@ -4208,6 +4226,108 @@ fn image_route_returns_the_registered_file_bytes_and_type() {
     assert_eq!(200, image.status);
     assert_eq!(Some("image/gif"), image.header("Content-Type"));
     assert_eq!(GIF, image.body);
+}
+
+#[test]
+fn two_launches_give_one_picture_two_keys_and_a_path_hash_answers_404() {
+    const GIF: &[u8] = b"GIF89a\x01\0\x01\0";
+    let (first, guard) = spawn_test_server_fixture(TEST_TOKEN, |dir| {
+        std::fs::write(dir.join("pixel.gif"), GIF).unwrap();
+        std::fs::write(
+            dir.join("image.md"),
+            "---\nformat-version: 1\nid: \"deck-image\"\n---\n\
+             ## Pixel\n![pixel](pixel.gif)\n<!-- id: card-pixel -->\n",
+        )
+        .unwrap();
+        let workspace = dir.join("gallery");
+        std::fs::create_dir_all(workspace.join("decks")).unwrap();
+        std::fs::create_dir_all(workspace.join("assets")).unwrap();
+        std::fs::write(workspace.join("alix.toml"), "title = \"Gallery\"\n").unwrap();
+        std::fs::write(workspace.join("assets/icon.png"), GIF).unwrap();
+        std::fs::write(
+            workspace.join("decks/one.md"),
+            "---\nformat-version: 1\nid: \"deck-gallery\"\n---\n## q\na\n<!-- id: card-g1 -->\n",
+        )
+        .unwrap();
+    });
+    let picture = |base: &str| -> String {
+        let browse = post_json(base, "/api/browse", r#"{"deck":"image.md"}"#);
+        assert_eq!(200, browse.status, "browse answers");
+        let body: serde_json::Value = serde_json::from_slice(&browse.body).unwrap();
+        body["cards"][0]["images_back"][0]["src"]
+            .as_str()
+            .unwrap_or_else(|| panic!("the picture has an address: {body}"))
+            .to_string()
+    };
+    let icon = |base: &str| -> String {
+        let list = get_json(base, "/api/decks");
+        list["workspaces"]
+            .as_array()
+            .and_then(|rows| rows.iter().find(|row| row["name"] == "gallery"))
+            .and_then(|row| row["icon"].as_str())
+            .unwrap_or_else(|| panic!("the workspace row has an icon: {list}"))
+            .to_string()
+    };
+    let path_hash = |path: &Path| -> String {
+        let mut hasher = twox_hash::XxHash64::default();
+        std::hash::Hasher::write(&mut hasher, path.to_string_lossy().as_bytes());
+        format!("/img/{:016x}", std::hash::Hasher::finish(&hasher))
+    };
+    let status = |base: &str, path: &str| http_without_token(base, "GET", path, &[], &[]).status;
+
+    let first_icon = icon(&first);
+    assert_eq!(200, status(&first, &first_icon), "launch 1 serves its icon");
+    let first_picture = picture(&first);
+    assert_eq!(
+        200,
+        status(&first, &first_picture),
+        "launch 1 serves its picture"
+    );
+
+    let (second, guard) = restart_test_server(guard);
+    let dir = guard.dir();
+
+    let second_icon = icon(&second);
+    assert_ne!(
+        first_icon, second_icon,
+        "one icon, two launches, two addresses"
+    );
+    assert_eq!(
+        200,
+        status(&second, &second_icon),
+        "launch 2 serves its own icon address"
+    );
+    assert_eq!(
+        404,
+        status(&second, &first_icon),
+        "launch 2 refuses launch 1's icon address"
+    );
+    assert_eq!(
+        404,
+        status(&second, &path_hash(&dir.join("gallery/assets/icon.png"))),
+        "an icon address computed from the path alone"
+    );
+
+    let second_picture = picture(&second);
+    assert_ne!(
+        first_picture, second_picture,
+        "one picture, two launches, two addresses"
+    );
+    assert_eq!(
+        200,
+        status(&second, &second_picture),
+        "launch 2 serves its own address"
+    );
+    assert_eq!(
+        404,
+        status(&second, &first_picture),
+        "launch 2 refuses launch 1's address"
+    );
+    assert_eq!(
+        404,
+        status(&second, &path_hash(&dir.join("pixel.gif"))),
+        "an address computed from the path alone"
+    );
 }
 
 // ── Browse ──────────────────────────────────────────────────────────────

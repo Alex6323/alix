@@ -687,6 +687,7 @@ fn walkdto_front_phase_wire_shape() {
         kind: "walk",
         phase: "front",
         card: Some(card_dto(
+            &ImageKeys::from_secret([0; 16]),
             crate::review::CardView::from(&cards[0]),
             Some("card-9w2c7xkq4m".to_string()),
         )),
@@ -987,6 +988,7 @@ fn carddto_with_topic_wire_shape() {
         "# *Ownership* rules\n\nBorrowing has rules.\n\n```rust\nlet x = 1;\n```\n\n## q\na\n";
     let cards = crate::parser::parse_str("t", text).expect("the fixture parses");
     let dto = card_dto(
+        &ImageKeys::from_secret([0; 16]),
         crate::review::CardView::from(&cards[0]),
         Some("card-9w2c7xkq4m".to_string()),
     );
@@ -1089,7 +1091,11 @@ fn carddto_with_topic_wire_shape() {
 fn carddto_topic_bare_math_is_one_display_sentence() {
     let text = "# Formula\n\n$$\nx^2 + y^2\n$$\n\n## q\na\n";
     let cards = crate::parser::parse_str("t", text).expect("the fixture parses");
-    let dto = card_dto(crate::review::CardView::from(&cards[0]), None);
+    let dto = card_dto(
+        &ImageKeys::from_secret([0; 16]),
+        crate::review::CardView::from(&cards[0]),
+        None,
+    );
 
     let [crate::render::ContentUnit::Sentence { text, runs }] = dto.topic_context_units.as_slice()
     else {
@@ -1105,6 +1111,7 @@ fn carddto_topic_bare_math_is_one_display_sentence() {
 #[test]
 fn carddto_wire_shape() {
     let dto = card_dto(
+        &ImageKeys::from_secret([0; 16]),
         crate::review::CardView {
             front: "Pick a city:\n- [x] Paris\n- [ ] Rome".to_string(),
             front_runs: crate::inline::parse_inline("Pick a city:\n- [x] **Paris**\n- [ ] Rome"),
@@ -3131,7 +3138,11 @@ fn carddto_diagram_wire_shape() {
         &diagram_card(),
         &mut crate::inline::DisplayProjector::default(),
     );
-    let dto = super::dto::card_dto(view, Some("card-9w2c7xkq4m".to_string()));
+    let dto = super::dto::card_dto(
+        &ImageKeys::from_secret([0; 16]),
+        view,
+        Some("card-9w2c7xkq4m".to_string()),
+    );
     let ContentUnit::Diagram { src, .. } = &dto.back_units[0] else {
         panic!(
             "the fence slot holds the diagram unit: {:?}",
@@ -3171,7 +3182,11 @@ fn carddto_blank_front_diagram_wire_shape() {
     card.resolved_diagrams = diagram_card().resolved_diagrams;
     let view =
         crate::review::CardView::project(card, &mut crate::inline::DisplayProjector::default());
-    let dto = super::dto::card_dto(view, Some("card-9w2c7xkq4m".to_string()));
+    let dto = super::dto::card_dto(
+        &ImageKeys::from_secret([0; 16]),
+        view,
+        Some("card-9w2c7xkq4m".to_string()),
+    );
     let Some([_, _, ContentUnit::Diagram { src, .. }]) = dto.front_units.as_deref() else {
         panic!(
             "the front fence slot holds the diagram unit: {:?}",
@@ -3249,7 +3264,11 @@ fn carddto_masked_front_diagram_wire_shape() {
     });
     let view =
         crate::review::CardView::project(card, &mut crate::inline::DisplayProjector::default());
-    let dto = super::dto::card_dto(view, Some("card-9w2c7xkq4m".to_string()));
+    let dto = super::dto::card_dto(
+        &ImageKeys::from_secret([0; 16]),
+        view,
+        Some("card-9w2c7xkq4m".to_string()),
+    );
     let Some([_, ContentUnit::Diagram { src, .. }]) = dto.front_units.as_deref() else {
         panic!("the masked fence projects: {:?}", dto.front_units);
     };
@@ -3301,7 +3320,11 @@ fn carddto_blank_wire_shape() {
         &cards[0],
         &mut crate::inline::DisplayProjector::default(),
     );
-    let dto = super::dto::card_dto(view, Some("card-9w2c7xkq4m-ba1b2c3".to_string()));
+    let dto = super::dto::card_dto(
+        &ImageKeys::from_secret([0; 16]),
+        view,
+        Some("card-9w2c7xkq4m-ba1b2c3".to_string()),
+    );
     let image = dto.images[0].src.clone();
     assert!(image.starts_with("/img/"), "{image}");
     pin(
@@ -3393,7 +3416,11 @@ fn every_carddto_carries_answer_steps_covering_its_back_exactly_once() {
     for back in backs {
         let cards = crate::parser::parse_str("t.md", &format!("## q\n{back}\n"))
             .unwrap_or_else(|e| panic!("{back:?} parses: {e}"));
-        let dto = card_dto(crate::review::CardView::from(&cards[0]), None);
+        let dto = card_dto(
+            &ImageKeys::from_secret([0; 16]),
+            crate::review::CardView::from(&cards[0]),
+            None,
+        );
         let value = serde_json::to_value(&dto).unwrap();
         let steps = value["answer_steps"]
             .as_array()
@@ -3443,7 +3470,11 @@ fn every_badge_reaches_the_wire_as_its_own_lowercase_name() {
         let deck = format!("## q\na\n\n> [!{}]\n> body\n", spelling.to_uppercase());
         let cards = crate::parser::parse_str("t.md", &deck)
             .unwrap_or_else(|e| panic!("{spelling}: the deck parses: {e}"));
-        let dto = card_dto(crate::review::CardView::from(&cards[0]), None);
+        let dto = card_dto(
+            &ImageKeys::from_secret([0; 16]),
+            crate::review::CardView::from(&cards[0]),
+            None,
+        );
         let value = serde_json::to_value(&dto).unwrap();
         assert_eq!(
             value["note"][0]["badge"],

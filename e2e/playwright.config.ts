@@ -16,18 +16,10 @@ const ADULT_BASE_URL = `http://127.0.0.1:${ADULT_PORT}`;
 // The tutorial folder lives under the platform state dir, so each adult server
 // gets its own scratch HOME and XDG dirs. CARGO_HOME and RUSTUP_HOME keep the
 // toolchain resolving, since `cargo run` inherits the same environment.
-const REAL_HOME = process.env.HOME ?? "";
-function scratchEnv(name: string): Record<string, string> {
-  const base = path.join(ROOT, ".tmp", name);
-  return {
-    HOME: path.join(base, "home"),
-    XDG_CONFIG_HOME: path.join(base, "config"),
-    XDG_STATE_HOME: path.join(base, "state"),
-    XDG_DATA_HOME: path.join(base, "data"),
-    CARGO_HOME: process.env.CARGO_HOME ?? path.join(REAL_HOME, ".cargo"),
-    RUSTUP_HOME: process.env.RUSTUP_HOME ?? path.join(REAL_HOME, ".rustup"),
-  };
-}
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const { scratchEnv } = require(PREPARE_SCRIPT) as {
+  scratchEnv: (name: string) => Record<string, string>;
+};
 
 // The adult client again, over an empty decks folder, for the picker's
 // empty-state Tutorial button.

@@ -72,7 +72,9 @@ so is every client.
   `/review.css`, `/review.js`, `/kids.css`, `/kids.js`, and
   `/fonts/<name>.woff2`) and `/img/<key>` stay open: the browser must
   bootstrap from the `?token=` URL, and `<img>` tags cannot send headers. Treat `/img` URLs as
-  unauthenticated on the LAN by design.
+  unauthenticated on the LAN by design. A key is derived from the picture's
+  path and a secret the server draws at every start, so it cannot be
+  computed without an API response, and it changes with every restart.
 - `GET /health` is open too, with no token and no `Origin` check: it lets
   `alix profile list` tell a running profile from a stopped one without
   sending a token. It answers 200 `HealthDto` and names the profile to
@@ -1025,9 +1027,13 @@ double `POST`.
 |---|---|---|
 | GET | `/img/<key>` | image bytes (content type by extension); 404 unknown key |
 
-`<key>` is an opaque 16-hex hash; the URLs arrive inside `CardDto.images[]` /
-`images_back[]` `src`, in `diagram` content units' `src` (see ContentUnitDto),
-and `DeckItemDto.icon`. Unauthenticated (see §2). Part of the contract.
+`<key>` is 16 lowercase hex characters, opaque to clients; the URLs arrive
+inside `CardDto.images[]` / `images_back[]` `src`, in `diagram` content units'
+`src` (see ContentUnitDto), and `DeckItemDto.icon`. A key answers only while
+its picture belongs to the active session or, with no session, to the last
+deck listing. Keys change with every server start, so an address from an
+earlier start answers 404 and a client re-reads the response that carried it.
+Unauthenticated (see §2). Part of the contract.
 Native clients need it to show card images.
 
 ## 6. DTO reference

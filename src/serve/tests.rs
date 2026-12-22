@@ -334,16 +334,43 @@ fn constant_time_token_equality_rejects_every_same_length_difference() {
 }
 
 #[test]
+fn an_image_key_is_sixteen_lowercase_hex_and_changes_with_the_secret_and_the_path() {
+    let launch = ImageKeys::from_secret([1; 16]);
+    let next_launch = ImageKeys::from_secret([2; 16]);
+    let picture = Path::new("/decks/pixel.png");
+
+    let key = launch.key(picture);
+    assert_eq!(16, key.len(), "{key}");
+    assert!(
+        key.bytes()
+            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)),
+        "{key}"
+    );
+    assert_eq!(key, launch.key(picture), "one launch, one key");
+    assert_ne!(key, next_launch.key(picture), "another secret, another key");
+    assert_ne!(
+        key,
+        launch.key(Path::new("/decks/other.png")),
+        "another path, another key"
+    );
+    assert_eq!(format!("/img/{key}"), launch.address(picture));
+}
+
+#[test]
 fn icon_field_registers_an_svg_and_flags_it() {
     let mut icons = HashMap::new();
-    let (url, is_svg) = icon_field(Some(Path::new("/ws/assets/icon.svg")), &mut icons);
+    let (url, is_svg) = icon_field(
+        Some(Path::new("/ws/assets/icon.svg")),
+        &ImageKeys::from_secret([0; 16]),
+        &mut icons,
+    );
     let url = url.unwrap();
     assert!(url.starts_with("/img/"));
     assert!(is_svg);
     assert_eq!(icons.len(), 1);
     assert!(icons.values().any(|p| p.ends_with("assets/icon.svg")));
 
-    let (none, flag) = icon_field(None, &mut icons);
+    let (none, flag) = icon_field(None, &ImageKeys::from_secret([0; 16]), &mut icons);
     assert!(none.is_none() && !flag);
     assert_eq!(icons.len(), 1);
 }
@@ -409,7 +436,7 @@ fn card_dto_structures_the_note() {
         vec![Note::plain(note.to_string())],
         1,
     );
-    let dto = card_dto((&card).into(), card.id());
+    let dto = card_dto(&ImageKeys::from_secret([0; 16]), (&card).into(), card.id());
 
     assert_eq!(dto.front, "the front");
     assert_eq!(dto.back, vec!["the back".to_string()]);
@@ -435,7 +462,11 @@ fn parser_note_origins_and_multi_note_order_reach_the_wire() {
     let alert = crate::parser::parse("alert.md", "## q\na\n> [!WARNING]\n> alert body\n")
         .expect("the alert card parses");
 
-    let table_dto = card_dto((&table.cards[0]).into(), table.cards[0].id());
+    let table_dto = card_dto(
+        &ImageKeys::from_secret([0; 16]),
+        (&table.cards[0]).into(),
+        table.cards[0].id(),
+    );
     assert_eq!(
         crate::card::Badge::Note,
         table_dto.note[0].badge,
@@ -444,7 +475,7 @@ fn parser_note_origins_and_multi_note_order_reach_the_wire() {
 
     let mut card = alert.cards[0].clone();
     card.notes.push(Note::plain("personal body".to_string()));
-    let dto = card_dto((&card).into(), card.id());
+    let dto = card_dto(&ImageKeys::from_secret([0; 16]), (&card).into(), card.id());
     assert_eq!(2, dto.note.len(), "each source becomes its own wire note");
     assert_eq!(crate::card::Badge::Warning, dto.note[0].badge);
     assert_eq!(crate::card::Badge::Note, dto.note[1].badge);
@@ -481,13 +512,16 @@ fn card_dto_exposes_image_urls_and_registry_matches() {
         crop: None,
     }];
 
-    let dto = card_dto((&card).into(), card.id());
+    let dto = card_dto(&ImageKeys::from_secret([0; 16]), (&card).into(), card.id());
     let img = &dto.images.first().expect("front image url").src;
     let img_back = &dto.images_back.first().expect("back image url").src;
     assert!(img.starts_with("/img/"));
     assert!(img_back.starts_with("/img/") && img_back != img);
 
-    let images = collect_images(std::slice::from_ref(&card));
+    let images = collect_images(
+        &ImageKeys::from_secret([0; 16]),
+        std::slice::from_ref(&card),
+    );
     assert_eq!(
         images.get(img.strip_prefix("/img/").unwrap()),
         Some(&PathBuf::from("/imgs/moon.png"))
@@ -507,9 +541,15 @@ fn plain_card_has_no_image_urls() {
         Vec::new(),
         1,
     );
-    let dto = card_dto((&card).into(), card.id());
+    let dto = card_dto(&ImageKeys::from_secret([0; 16]), (&card).into(), card.id());
     assert!(dto.images.is_empty() && dto.images_back.is_empty());
-    assert!(collect_images(std::slice::from_ref(&card)).is_empty());
+    assert!(
+        collect_images(
+            &ImageKeys::from_secret([0; 16]),
+            std::slice::from_ref(&card)
+        )
+        .is_empty()
+    );
 }
 
 #[test]
@@ -1148,6 +1188,7 @@ fn workspace_members_fall_back_to_the_workspaces_own_store_on_disk() {
         &global_store,
         &HashMap::new(),
         true,
+        &ImageKeys::from_secret([0; 16]),
         &mut icons,
         ReviewConfig::default(),
         &mut DeckCache::default(),
@@ -1208,6 +1249,7 @@ fn workspace_members_prefer_a_retained_store_over_reopening_from_disk() {
         &global_store,
         &retained,
         true,
+        &ImageKeys::from_secret([0; 16]),
         &mut icons,
         ReviewConfig::default(),
         &mut DeckCache::default(),
@@ -1259,6 +1301,7 @@ fn a_members_unreadable_document_reds_out_that_member_row_alone() {
         &global_store,
         &HashMap::new(),
         true,
+        &ImageKeys::from_secret([0; 16]),
         &mut icons,
         ReviewConfig::default(),
         &mut DeckCache::default(),
@@ -1333,6 +1376,7 @@ fn a_dependent_member_reads_its_prerequisites_active_owner_projection() {
         &owner,
         &HashMap::new(),
         true,
+        &ImageKeys::from_secret([0; 16]),
         &mut HashMap::new(),
         ReviewConfig::default(),
         &mut DeckCache::default(),
@@ -1396,6 +1440,7 @@ fn a_foreign_workspace_with_a_damaged_progress_root_reds_every_member() {
         &global_store,
         &HashMap::new(),
         true,
+        &ImageKeys::from_secret([0; 16]),
         &mut HashMap::new(),
         ReviewConfig::default(),
         &mut DeckCache::default(),
@@ -1468,6 +1513,7 @@ fn a_group_row_aggregates_member_reviewability_instead_of_hardcoding_true() {
         &global_store,
         &HashMap::new(),
         true,
+        &ImageKeys::from_secret([0; 16]),
         &mut icons,
         ReviewConfig::default(),
         &mut DeckCache::default(),
@@ -1539,6 +1585,7 @@ fn a_plain_folders_member_badge_reads_the_served_instance_store() {
         &instance_store,
         &HashMap::new(),
         true,
+        &ImageKeys::from_secret([0; 16]),
         &mut icons,
         ReviewConfig::default(),
         &mut DeckCache::default(),
@@ -1630,6 +1677,7 @@ fn a_workspace_member_that_fails_to_load_reds_out_but_stays_selectable() {
         &global_store,
         &HashMap::new(),
         true,
+        &ImageKeys::from_secret([0; 16]),
         &mut HashMap::new(),
         ReviewConfig::default(),
         &mut DeckCache::default(),
@@ -1749,6 +1797,7 @@ fn browse_payload_renders_a_repeated_formula_once() {
     let browsing = Browsing {
         cards: vec![card.clone(), card],
         label: "math".to_string(),
+        keys: ImageKeys::from_secret([0; 16]),
         images: HashMap::new(),
     };
     let before = crate::math::thread_render_count();
@@ -1811,6 +1860,7 @@ fn measure_math_state_and_browse_payloads() {
     let browsing = Browsing {
         cards,
         label: "500 math cards".to_string(),
+        keys: ImageKeys::from_secret([0; 16]),
         images: HashMap::new(),
     };
     let before = crate::math::thread_render_count();
@@ -1879,19 +1929,22 @@ fn reviewing_at(deck: PathBuf, cards: Vec<Card>, store: &mut Store, depth: Depth
     )]);
     let mut decks = HashMap::new();
     decks.insert(deck_id, deck);
-    Reviewing::new(SessionBuild {
-        session,
-        label: "d.md".to_string(),
-        decks,
-        load_warnings: Vec::new(),
-        topic_ids,
-        links: HashMap::new(),
-        browsable: std::collections::HashSet::new(),
-        source_bases: HashMap::new(),
-        topology_name: None,
-        region_name: None,
-        augment,
-    })
+    Reviewing::new(
+        SessionBuild {
+            session,
+            label: "d.md".to_string(),
+            decks,
+            load_warnings: Vec::new(),
+            topic_ids,
+            links: HashMap::new(),
+            browsable: std::collections::HashSet::new(),
+            source_bases: HashMap::new(),
+            topology_name: None,
+            region_name: None,
+            augment,
+        },
+        ImageKeys::from_secret([0; 16]),
+    )
 }
 
 #[test]
@@ -2120,19 +2173,22 @@ fn one_card_reviewing(dir: &Path) -> (Reviewing, Card, PathBuf) {
     );
     let mut decks = HashMap::new();
     decks.insert("one-card-deck".to_string(), deck.clone());
-    let reviewing = Reviewing::new(SessionBuild {
-        session,
-        label: "d.md".to_string(),
-        decks,
-        load_warnings: Vec::new(),
-        topic_ids: HashMap::new(),
-        links: HashMap::new(),
-        browsable: std::collections::HashSet::new(),
-        source_bases: HashMap::new(),
-        topology_name: None,
-        region_name: None,
-        augment: crate::augment::AugmentCache::open(deck.with_extension("generated.json")),
-    });
+    let reviewing = Reviewing::new(
+        SessionBuild {
+            session,
+            label: "d.md".to_string(),
+            decks,
+            load_warnings: Vec::new(),
+            topic_ids: HashMap::new(),
+            links: HashMap::new(),
+            browsable: std::collections::HashSet::new(),
+            source_bases: HashMap::new(),
+            topology_name: None,
+            region_name: None,
+            augment: crate::augment::AugmentCache::open(deck.with_extension("generated.json")),
+        },
+        ImageKeys::from_secret([0; 16]),
+    );
     (reviewing, card, deck)
 }
 
@@ -2403,19 +2459,22 @@ fn a_frozen_card_without_source_context_warns_and_still_uses_the_tutor() {
         "deck-frozendeck1".to_string(),
         CitationRoots::for_deck(&deck),
     );
-    let mut r = Reviewing::new(SessionBuild {
-        session,
-        label: "d.md".to_string(),
-        decks,
-        load_warnings: Vec::new(),
-        topic_ids: HashMap::new(),
-        links: HashMap::new(),
-        browsable,
-        source_bases,
-        topology_name: None,
-        region_name: None,
-        augment: crate::augment::AugmentCache::open(dir.path().join("a.generated.json")),
-    });
+    let mut r = Reviewing::new(
+        SessionBuild {
+            session,
+            label: "d.md".to_string(),
+            decks,
+            load_warnings: Vec::new(),
+            topic_ids: HashMap::new(),
+            links: HashMap::new(),
+            browsable,
+            source_bases,
+            topology_name: None,
+            region_name: None,
+            augment: crate::augment::AugmentCache::open(dir.path().join("a.generated.json")),
+        },
+        ImageKeys::from_secret([0; 16]),
+    );
 
     let cli = crate::testutil::fake_reply(dir.path(), "from the frozen excerpt");
     let cfg = crate::testutil::ask_config(&cli);
@@ -2481,19 +2540,22 @@ fn a_frozen_review_card_with_a_live_local_source_needs_no_fallback_warning() {
     let browsable = std::collections::HashSet::from([deck_id.clone()]);
     let mut source_bases = HashMap::new();
     source_bases.insert(deck_id, CitationRoots::for_deck(&deck));
-    let mut reviewing = Reviewing::new(SessionBuild {
-        session,
-        label: "d.md".to_string(),
-        decks,
-        load_warnings: Vec::new(),
-        topic_ids: HashMap::new(),
-        links: HashMap::new(),
-        browsable,
-        source_bases,
-        topology_name: None,
-        region_name: None,
-        augment: AugmentCache::open(dir.path().join("augment.json")),
-    });
+    let mut reviewing = Reviewing::new(
+        SessionBuild {
+            session,
+            label: "d.md".to_string(),
+            decks,
+            load_warnings: Vec::new(),
+            topic_ids: HashMap::new(),
+            links: HashMap::new(),
+            browsable,
+            source_bases,
+            topology_name: None,
+            region_name: None,
+            augment: AugmentCache::open(dir.path().join("augment.json")),
+        },
+        ImageKeys::from_secret([0; 16]),
+    );
     let cli = crate::testutil::fake_reply(dir.path(), "answer");
     let cfg = crate::testutil::ask_config(&cli);
 
@@ -2979,9 +3041,9 @@ fn a_frozen_diagram_is_reachable_through_the_image_allowlist() {
     let card = &deck.cards[0];
     assert_eq!(1, card.resolved_diagrams.len(), "precondition: resolved");
 
-    let images = super::catalog::collect_images(&deck.cards);
+    let images = super::catalog::collect_images(&ImageKeys::from_secret([0; 16]), &deck.cards);
     let png = &card.resolved_diagrams[0].png;
-    let key = super::catalog::img_key(png);
+    let key = ImageKeys::from_secret([0; 16]).key(png);
     assert_eq!(
         Some(png),
         images.get(&key),
@@ -2990,7 +3052,7 @@ fn a_frozen_diagram_is_reachable_through_the_image_allowlist() {
 
     let view =
         crate::review::CardView::project(card, &mut crate::inline::DisplayProjector::default());
-    let dto = super::dto::card_dto(view, None);
+    let dto = super::dto::card_dto(&ImageKeys::from_secret([0; 16]), view, None);
     let unit = dto
         .back_units
         .iter()
@@ -3054,19 +3116,22 @@ fn a_scoped_crumb_reports_a_locked_card_outside_the_sitting() {
         .expect("the fixture augmentation loads");
     let mut decks = HashMap::new();
     decks.insert(String::new(), deck);
-    let r = Reviewing::new(SessionBuild {
-        session,
-        label: "d.md".to_string(),
-        decks,
-        load_warnings: Vec::new(),
-        topic_ids: HashMap::new(),
-        links: HashMap::new(),
-        browsable: std::collections::HashSet::new(),
-        source_bases: HashMap::new(),
-        topology_name: Some("t".to_string()),
-        region_name: Some("r1".to_string()),
-        augment,
-    });
+    let r = Reviewing::new(
+        SessionBuild {
+            session,
+            label: "d.md".to_string(),
+            decks,
+            load_warnings: Vec::new(),
+            topic_ids: HashMap::new(),
+            links: HashMap::new(),
+            browsable: std::collections::HashSet::new(),
+            source_bases: HashMap::new(),
+            topology_name: Some("t".to_string()),
+            region_name: Some("r1".to_string()),
+            augment,
+        },
+        ImageKeys::from_secret([0; 16]),
+    );
 
     let dto = review_state(Some(&r), &store, None, 0);
     let card = dto.card.as_ref().expect("a card is presented");
@@ -3136,19 +3201,22 @@ fn a_review_tutor_pastes_the_cards_topic_or_leads_with_one_card_alone_line() {
             crate::session::SessionOptions::default(),
             now_ms(),
         );
-        let mut reviewing = Reviewing::new(SessionBuild {
-            session,
-            label: "d.md".to_string(),
-            decks: HashMap::from([(deck_id.clone(), w.deck())]),
-            load_warnings: Vec::new(),
-            topic_ids: HashMap::from([(deck_id.clone(), deck.topic_ids())]),
-            links: HashMap::new(),
-            browsable: std::collections::HashSet::new(),
-            source_bases: HashMap::new(),
-            topology_name: None,
-            region_name: None,
-            augment: AugmentCache::open(dir.path().join("augment.json")),
-        });
+        let mut reviewing = Reviewing::new(
+            SessionBuild {
+                session,
+                label: "d.md".to_string(),
+                decks: HashMap::from([(deck_id.clone(), w.deck())]),
+                load_warnings: Vec::new(),
+                topic_ids: HashMap::from([(deck_id.clone(), deck.topic_ids())]),
+                links: HashMap::new(),
+                browsable: std::collections::HashSet::new(),
+                source_bases: HashMap::new(),
+                topology_name: None,
+                region_name: None,
+                augment: AugmentCache::open(dir.path().join("augment.json")),
+            },
+            ImageKeys::from_secret([0; 16]),
+        );
         for question in &questions {
             assert!(
                 reviewing.start_ask(
@@ -3223,19 +3291,22 @@ fn a_review_tutor_reports_source_damage_that_appears_after_its_first_answer() {
         crate::session::SessionOptions::default(),
         now_ms(),
     );
-    let mut reviewing = Reviewing::new(SessionBuild {
-        session,
-        label: "d.md".to_string(),
-        decks: HashMap::from([(deck_id.clone(), w.deck())]),
-        load_warnings: Vec::new(),
-        topic_ids: HashMap::from([(deck_id, deck.topic_ids())]),
-        links: HashMap::new(),
-        browsable: std::collections::HashSet::new(),
-        source_bases: HashMap::new(),
-        topology_name: None,
-        region_name: None,
-        augment: AugmentCache::open(dir.path().join("augment.json")),
-    });
+    let mut reviewing = Reviewing::new(
+        SessionBuild {
+            session,
+            label: "d.md".to_string(),
+            decks: HashMap::from([(deck_id.clone(), w.deck())]),
+            load_warnings: Vec::new(),
+            topic_ids: HashMap::from([(deck_id, deck.topic_ids())]),
+            links: HashMap::new(),
+            browsable: std::collections::HashSet::new(),
+            source_bases: HashMap::new(),
+            topology_name: None,
+            region_name: None,
+            augment: AugmentCache::open(dir.path().join("augment.json")),
+        },
+        ImageKeys::from_secret([0; 16]),
+    );
 
     for (turn, question) in ["why?", "and now?"].into_iter().enumerate() {
         if turn == 1 {
@@ -3300,6 +3371,7 @@ fn a_group_row_counts_one_deck_in_the_singular() {
         &global_store,
         &HashMap::new(),
         true,
+        &ImageKeys::from_secret([0; 16]),
         &mut HashMap::new(),
         ReviewConfig::default(),
         &mut DeckCache::default(),

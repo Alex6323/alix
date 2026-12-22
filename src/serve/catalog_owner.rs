@@ -21,6 +21,7 @@ use crate::{
 pub(super) struct CatalogConfig {
     pub(super) profile: String,
     pub(super) review_cfg: ReviewConfig,
+    pub(super) image_keys: ImageKeys,
 }
 
 pub(super) struct CatalogState {
@@ -55,6 +56,7 @@ pub(super) struct BuildInputs {
     pub(super) recent: RecentDecks,
     pub(super) cache: DeckCache,
     pub(super) launcher_icons: HashMap<String, PathBuf>,
+    pub(super) image_keys: ImageKeys,
     pub(super) review_cfg: ReviewConfig,
 }
 
@@ -274,6 +276,7 @@ impl CatalogHandle {
                         &projection.store,
                         &projection.retained,
                         true,
+                        &inputs.image_keys,
                         &mut inputs.launcher_icons,
                         inputs.review_cfg,
                         &mut inputs.cache,
@@ -487,6 +490,7 @@ impl CatalogState {
             recent: self.recent.clone(),
             cache: self.cache.clone(),
             launcher_icons: self.launcher_icons.clone(),
+            image_keys: self.config.image_keys.clone(),
             review_cfg: self.config.review_cfg,
         }))
     }
@@ -559,6 +563,7 @@ mod tests {
     fn state_over(dir: &Path) -> CatalogState {
         CatalogState::new(
             CatalogConfig {
+                image_keys: ImageKeys::from_secret([0; 16]),
                 profile: "test".to_string(),
                 review_cfg: ReviewConfig::default(),
             },
@@ -620,6 +625,7 @@ mod tests {
             &empty,
             &HashMap::new(),
             true,
+            &inputs.image_keys,
             &mut inputs.launcher_icons,
             inputs.review_cfg,
             &mut inputs.cache,
@@ -633,6 +639,7 @@ mod tests {
             &started,
             &HashMap::new(),
             true,
+            &ImageKeys::from_secret([0; 16]),
             &mut HashMap::new(),
             ReviewConfig::default(),
             &mut expected_cache,
@@ -658,6 +665,7 @@ mod tests {
             &started,
             &HashMap::new(),
             true,
+            &second_inputs.image_keys,
             &mut second_inputs.launcher_icons,
             second_inputs.review_cfg,
             &mut second_inputs.cache,
@@ -721,6 +729,7 @@ mod tests {
         write_deck(&second.join("beta.md"), "beta");
         let mut state = CatalogState::new(
             CatalogConfig {
+                image_keys: ImageKeys::from_secret([0; 16]),
                 profile: "test".to_string(),
                 review_cfg: ReviewConfig::default(),
             },

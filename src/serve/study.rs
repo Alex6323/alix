@@ -25,6 +25,7 @@ use crate::{
 
 pub(super) struct StudyConfig {
     pub(super) cfg: AssembleConfig,
+    pub(super) image_keys: super::catalog::ImageKeys,
     pub(super) exam_cfg: ExamConfig,
     pub(super) review_cfg: ReviewConfig,
     pub(super) audience: Audience,
@@ -1736,7 +1737,7 @@ impl StudyState {
                 self.install_store(candidate);
                 self.writes = self.writes.wrapping_add(1);
                 let record = (!b.session.is_finished()).then_some(recorded_paths);
-                let mut r = Reviewing::new(b);
+                let mut r = Reviewing::new(b, self.config.image_keys.clone());
                 // `assemble::select` already saved the store, stamp included.
                 r.rotate_variant();
                 self.reviewing = Some(r);
@@ -1770,7 +1771,7 @@ impl StudyState {
             Ok(b) => {
                 self.install_store(candidate);
                 self.writes = self.writes.wrapping_add(1);
-                self.browsing = Some(Browsing::new(b));
+                self.browsing = Some(Browsing::new(b, self.config.image_keys.clone()));
                 self.reviewing = None;
                 self.tracing = None;
                 self.walking = None;
@@ -1822,7 +1823,7 @@ impl StudyState {
             Ok(build) => {
                 self.install_store(candidate);
                 self.writes = self.writes.wrapping_add(1);
-                let mut walking = Walking::new(build);
+                let mut walking = Walking::new(build, self.config.image_keys.clone());
                 if tutorial {
                     walking.session.mark_tutorial();
                 }
@@ -2337,19 +2338,22 @@ mod tests {
         );
         let mut decks = HashMap::new();
         decks.insert(deck_id.clone(), deck.clone());
-        let reviewing = Reviewing::new(super::super::SessionBuild {
-            session,
-            label: "study.md".to_string(),
-            decks,
-            load_warnings: Vec::new(),
-            topic_ids: HashMap::from([(deck_id.clone(), vec![Some(deck_id.clone())])]),
-            links: HashMap::new(),
-            browsable: std::collections::HashSet::new(),
-            source_bases: HashMap::new(),
-            topology_name: None,
-            region_name: None,
-            augment: AugmentCache::open(deck.with_extension("generated.json")),
-        });
+        let reviewing = Reviewing::new(
+            super::super::SessionBuild {
+                session,
+                label: "study.md".to_string(),
+                decks,
+                load_warnings: Vec::new(),
+                topic_ids: HashMap::from([(deck_id.clone(), vec![Some(deck_id.clone())])]),
+                links: HashMap::new(),
+                browsable: std::collections::HashSet::new(),
+                source_bases: HashMap::new(),
+                topology_name: None,
+                region_name: None,
+                augment: AugmentCache::open(deck.with_extension("generated.json")),
+            },
+            super::super::catalog::ImageKeys::from_secret([0; 16]),
+        );
         (reviewing, store, card_id, deck_id)
     }
 
@@ -2360,6 +2364,7 @@ mod tests {
         (
             StudyState {
                 config: StudyConfig {
+                    image_keys: super::super::catalog::ImageKeys::from_secret([0; 16]),
                     cfg: AssembleConfig {
                         review: defaults.review,
                         ask: defaults.ask,
@@ -2418,6 +2423,7 @@ mod tests {
         let defaults = crate::config::Config::default();
         let state = StudyState {
             config: StudyConfig {
+                image_keys: super::super::catalog::ImageKeys::from_secret([0; 16]),
                 cfg: AssembleConfig {
                     review: defaults.review,
                     ask: defaults.ask,
@@ -2681,6 +2687,7 @@ mod tests {
         let defaults = crate::config::Config::default();
         let mut state = StudyState {
             config: StudyConfig {
+                image_keys: super::super::catalog::ImageKeys::from_secret([0; 16]),
                 cfg: AssembleConfig {
                     review: defaults.review,
                     ask: defaults.ask,

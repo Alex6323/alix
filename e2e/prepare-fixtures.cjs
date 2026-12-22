@@ -22,8 +22,8 @@ const path = require("node:path");
 const ROOT = __dirname;
 const SRC = path.join(ROOT, "fixtures", "decks");
 const TMP = path.join(ROOT, ".tmp");
-// One scratch copy per server in playwright.config.ts.
-const CLIENTS = ["kids", "adult", "kids-graded", "adult-empty"];
+// One scratch copy per server the suite starts.
+const CLIENTS = ["kids", "adult", "kids-graded", "adult-empty", "adult-restart", "kids-restart"];
 // A test fixture, not a credential: every server here listens on loopback
 // only and serves scratch copies of the committed decks.
 const E2E_TOKEN = "00112233445566778899aabbccddeeff";
@@ -32,7 +32,22 @@ const CONFIG_FIXTURE = {
   adult: "adult.toml",
   "kids-graded": "kids-graded.toml",
   "adult-empty": "adult.toml",
+  "adult-restart": "adult.toml",
+  "kids-restart": "kids.toml",
 };
+
+function scratchEnv(name) {
+  const base = path.join(TMP, name);
+  const realHome = process.env.HOME ?? "";
+  return {
+    HOME: path.join(base, "home"),
+    XDG_CONFIG_HOME: path.join(base, "config"),
+    XDG_STATE_HOME: path.join(base, "state"),
+    XDG_DATA_HOME: path.join(base, "data"),
+    CARGO_HOME: process.env.CARGO_HOME ?? path.join(realHome, ".cargo"),
+    RUSTUP_HOME: process.env.RUSTUP_HOME ?? path.join(realHome, ".rustup"),
+  };
+}
 
 function isPrivateState(src) {
   const base = path.basename(src);
@@ -71,4 +86,4 @@ if (require.main === module) {
   process.stderr.write(`e2e: ${name} fixtures copied to ${dest}\n`);
 }
 
-module.exports = { prepareFixtures, CLIENTS, E2E_TOKEN };
+module.exports = { prepareFixtures, scratchEnv, CLIENTS, E2E_TOKEN };

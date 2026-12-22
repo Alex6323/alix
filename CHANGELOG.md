@@ -125,6 +125,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   confirmation says so. A profile that was never started has none, which is
   not an error.
 
+- Picture addresses (`/img/<key>`) are derived from the picture's path and a
+  secret the server draws at every start, so an address can no longer be
+  computed from a file path, and every restart changes it. An address from an
+  earlier start answers 404.
+
 - A web page left open across a server restart re-reads the server's state
   the first time one of its pictures fails to load, at most once per page
   load. A session does not survive a restart: the adult app returns to the
