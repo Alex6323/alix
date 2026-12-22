@@ -424,7 +424,7 @@ web:
 
 # `web` with per-request timings mirrored to stderr, the diagnostic net for
 # {#server-subresource-stall}: when a page load hangs, the timing decides
-# whether the stuck request ever left tiny_http's connection reader.
+# whether the stuck request ever reached the server's guard.
 web-debug:
 	cargo run -- --port 7780 --local --log http $(PROFILE_ARGS)
 

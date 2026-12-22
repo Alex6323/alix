@@ -88,6 +88,8 @@ so is every client.
   here, and treat a missing key as `null`.
 - Responses: `Content-Type: application/json; charset=utf-8` and
   `Cache-Control: no-store` on all JSON. No ETags, no conditional requests.
+- Every response whose size is known carries `Content-Length`, whatever its
+  size; none is chunked. There is no `Server` header.
 - **No CORS headers.** A browser-based client must be served by alix itself
   (same origin). Native clients are unaffected.
 - **Errors are bare status codes with empty bodies unless an endpoint names a
@@ -116,6 +118,49 @@ so is every client.
   own client polls at 400 to 600 ms depending on the family (tutor 400, exam
   and augment 600). `elapsed` (seconds, nullable) is progress
   feedback for the in-flight call.
+
+### 3.1 Transport behaviour
+
+- **Body size.** A declared `Content-Length` over a route's cap is answered
+  at once, without reading the body, with that route's over-cap status. A
+  body that ends before its declared length is refused the same way (on
+  `POST /api/sync/push`, 413).
+- **Unread bodies.** Every request body the server does not read (a route
+  that takes none, a wrong method, an unknown path, a 401, 403 or 503, a body
+  refused for its size) is read and discarded after the answer, until it
+  ends, until the frame that reaches 128 MiB, or for 30 seconds. When the
+  body ended, the connection stays usable for the next request; when a bound
+  stopped the discard, the connection is closed.
+- **Headers before the body.** `POST /api/sync/push` checks its headers
+  (`X-Alix-Root`, `X-Alix-Pulled-Revision`) before reading the body. The
+  other routes read the body first and then check what they need: a missing
+  or malformed `X-Alix-Study-Revision` (400) on `POST /api/grade`,
+  `/api/choose`, `/api/hint`, `/api/confidence`, `/api/ask`,
+  `/api/walk/choose`, `/api/walk/grade` and `/api/walk/hint`; the kids
+  audience (403) on `POST /api/ask/card/create`,
+  `/api/walk/ask/card/create`, `/api/remote/ask/draft` and
+  `/api/remote/ask/card`. A complete request gets the status it got before;
+  a client that sends headers and then withholds the body waits for it. The
+  `Origin` and token checks (§2) still run before any body byte is read, on
+  every `/api/*` route; a second, outer layer then discards what was not
+  read.
+- **Behaviour of the HTTP layer that no test pins.** An absolute-form request
+  target (`GET http://host/api/decks HTTP/1.1`) is routed and guarded by its
+  path. Some request-target bytes are refused with 400 before any handler
+  runs. A request refused on its declared length gets no `100 Continue`. A
+  connection that never finishes its request head stays open and holds a
+  shutdown open.
+- **Shutdown** waits for open connections and running handlers without a
+  bound; any connection discarding an unread body (above) adds at most 30
+  seconds. An owner thread that fails stops the server accepting new
+  connections at once; only requests already in flight get `503`.
+- **A panic in a handler** answers that request `500`, and is kept even when
+  its client has gone. The server keeps answering until it is stopped, and
+  the process then ends with the panic.
+- **`--log http`** records `at=<ms since start> took=<ms>` per request.
+  `took=` runs from the start of the request to the point where the response
+  head is built, so it includes reading the request body and any wait for a
+  handler thread, and not the transfer of a large response body.
 
 ## 4. Flows
 
@@ -644,7 +689,7 @@ flush its own progress before the comparison.
 | 404 | No served entry owns that deck id. |
 | 409 | `SyncConflictDto`; the disk revision differs from the pulled revision. |
 | 412 | `SyncRootDto`; `X-Alix-Root` is missing, wrong, or changed while the request was read. |
-| 413 | The document exceeds the 64 MiB sync-push cap. |
+| 413 | The document exceeds the 64 MiB sync-push cap, or the body ends before its declared length. |
 | 500 | `SyncFailureDto`; root identity, catalog, desktop-progress flush, current-document, backup, or atomic-write failure. |
 | 503 | The catalog or study owner is unavailable. |
 
@@ -829,7 +874,7 @@ See §4.12 for ordering, header grammar, and the route-specific status tables.
 |---|---|---|---|---|
 | GET | `/api/sync/entries` | - | `SyncEntriesDto` | 500 `SyncFailureDto`, root or catalog failure; 503 catalog owner unavailable |
 | GET | `/api/sync/pull?entry=<name>` | - | streamed rootless ZIP containing `SyncPullManifest` | 400 missing, unknown, or ambiguous entry; 500 `SyncFailureDto`, root, catalog, staging, or archive failure; 503 catalog owner unavailable |
-| POST | `/api/sync/push?deck=<deck-id>` | version-1 per-deck progress document; `X-Alix-Root` and `X-Alix-Pulled-Revision` required | `SyncPushDto` | 400 malformed or ambiguous; 404 deck not served; 409 `SyncConflictDto`; 412 `SyncRootDto`; 413 over 64 MiB; 500 `SyncFailureDto`, root, catalog, or write failure; 503 catalog or study owner unavailable |
+| POST | `/api/sync/push?deck=<deck-id>` | version-1 per-deck progress document; `X-Alix-Root` and `X-Alix-Pulled-Revision` required | `SyncPushDto` | 400 malformed or ambiguous; 404 deck not served; 409 `SyncConflictDto`; 412 `SyncRootDto`; 413 over 64 MiB or body shorter than declared; 500 `SyncFailureDto`, root, catalog, or write failure; 503 catalog or study owner unavailable |
 
 ### Receive
 

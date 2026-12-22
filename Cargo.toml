@@ -46,13 +46,13 @@ unexpected_cfgs = { level = "warn", check-cfg = ["cfg(coverage_nightly)"] }
 
 [dependencies]
 anyhow = "1"
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio", "json", "query"], optional = true } # HTTP/1 router and connection handling for the web server
 caseless = "0.2" # Unicode default case folding for CommonMark reference-label matching
 chrono = { version = "0.4.45", default-features = false, features = ["clock", "serde"] }
 clap = { version = "4", features = ["derive"], optional = true }
-# flush unsaved review state and exit cleanly on Ctrl-C/SIGTERM
-ctrlc = { version = "3", features = ["termination"], optional = true }
 directories = "6"
 libc = { version = "0.2", optional = true } # statvfs for the phone's free-space check before a pull
+http-body = { version = "1", optional = true } # the frame type of the sync pull's sized streaming body
 getrandom = "0.2" # portable OS CSPRNG: identity-token minting + the serve pairing token
 gethostname = { version = "1", optional = true } # the machine's name, which a paired phone shows in place of an address
 git-version = "0.3.9" # stamp the build's git commit into the version, bug reports, and the log
@@ -67,8 +67,8 @@ serde_json = "1"
 sha2 = "0.11" # exact-byte addresses for portable deck-owned source and image assets
 strsim = "0.11"
 thiserror = "2"
-tiny_http = { version = "0.12", optional = true }
 tempfile = "3" # scratch dirs for staging `alix share` and landing `alix receive`
+tokio = { version = "1", features = ["rt-multi-thread", "net", "signal", "sync", "time"], optional = true } # async runtime under axum: listener, blocking pool, stop signals, the refused-body discard bound
 toml = "1"
 toml_edit = "0.25" # comment-preserving edits of alix.local.toml
 twox-hash = { version = "2", default-features = false, features = ["std", "xxhash64"] }
@@ -82,7 +82,7 @@ default = ["full"]
 # `full` is every non-core capability: the web server, the AI backend and all its
 # consumers, and sharing. `--no-default-features` builds the lean core the mobile
 # client cross-compiles. See CONTRIBUTING.md.
-full = ["dep:tiny_http", "dep:zip", "dep:qrcodegen", "dep:clap", "dep:ctrlc", "dep:resvg", "dep:gethostname", "sync-client"]
+full = ["dep:axum", "dep:tokio", "dep:zip", "dep:qrcodegen", "dep:clap", "dep:http-body", "dep:resvg", "dep:gethostname", "sync-client"]
 # The phone side of sync: unpack a pulled entry and read the free space.
 sync-client = ["dep:zip", "dep:libc"]
 
@@ -91,6 +91,7 @@ sync-client = ["dep:zip", "dep:libc"]
 # dev-depends on the same path, so one expectation serves both.
 alix-test-support = { path = "test-support" }
 proptest = "1" # property-test the freeze-forever card-id invariants (framing injectivity, control rejection)
+tokio = { version = "1", features = ["test-util"] } # a paused clock for the refused-body discard bound
 
 [lib]
 name = "alix"

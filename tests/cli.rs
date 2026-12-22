@@ -11292,6 +11292,128 @@ fn sigterm_flushes_and_exits_the_server_cleanly() {
     );
 }
 
+fn exchange(port: u16, method: &str, path: &str, headers: &str, body: &str) -> (u16, String) {
+    use std::io::{Read, Write};
+
+    let mut stream = std::net::TcpStream::connect(("127.0.0.1", port))
+        .expect("failed to connect to the served port");
+    write!(
+        stream,
+        "{method} {path} HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/json\r\n{headers}Content-Length: {}\r\nConnection: close\r\n\r\n{body}",
+        body.len()
+    )
+    .expect("failed to send the request");
+    let mut response = Vec::new();
+    stream.read_to_end(&mut response).unwrap();
+    let response = String::from_utf8(response).unwrap();
+    let status = response[9..12].parse().unwrap();
+    let body = response
+        .split_once("\r\n\r\n")
+        .map(|(_, body)| body.to_string())
+        .unwrap_or_default();
+    (status, body)
+}
+
+fn set_tree_mode(root: &Path, mode: u32) {
+    use std::os::unix::fs::PermissionsExt;
+
+    std::fs::set_permissions(root, std::fs::Permissions::from_mode(mode)).unwrap();
+    for entry in std::fs::read_dir(root).unwrap() {
+        let path = entry.unwrap().path();
+        if path.is_dir() {
+            set_tree_mode(&path, mode);
+        }
+    }
+    std::fs::set_permissions(root, std::fs::Permissions::from_mode(mode)).unwrap();
+}
+
+#[cfg(unix)]
+#[test]
+fn the_server_flushes_progress_on_each_stop_signal() {
+    for (name, signal) in [
+        ("SIGINT", libc::SIGINT),
+        ("SIGTERM", libc::SIGTERM),
+        ("SIGHUP", libc::SIGHUP),
+    ] {
+        let dir = TempDir::new().unwrap();
+        let home = TempDir::new().unwrap();
+        let deck = write(dir.path(), "d.md", VALID_DECK);
+        assert!(
+            alix_for(dir.path(), &["deck", "init", &deck])
+                .status
+                .success()
+        );
+        let mut child = RunningServer(
+            profile_server_command(home.path(), "main", dir.path(), "", &[])
+                .stdout(std::process::Stdio::piped())
+                .stderr(std::process::Stdio::null())
+                .spawn()
+                .expect("failed to spawn the alix server"),
+        );
+        let port = take_server_port(&mut child);
+
+        let (status, _) = exchange(port, "POST", "/api/select", "", r#"{"deck":"d.md"}"#);
+        assert_eq!(200, status, "{name}: select");
+        let (status, _) = exchange(port, "GET", "/api/version", "", "");
+        assert_eq!(
+            200, status,
+            "{name}: the catalog owner answered, so the select's recent-decks write is on disk"
+        );
+        let (_, state) = exchange(port, "GET", "/api/state", "", "");
+        let state: serde_json::Value = serde_json::from_str(&state).unwrap();
+        let revision = state["study_revision"].as_u64().unwrap();
+
+        let progress =
+            alix::state::UserFiles::new(alix::workspace::root_store_path(dir.path())).progress();
+        let state_root = progress.parent().unwrap().to_path_buf();
+        let before = tree_bytes(&state_root);
+        set_tree_mode(&state_root, 0o555);
+        let (status, graded) = exchange(
+            port,
+            "POST",
+            "/api/grade",
+            &format!("X-Alix-Study-Revision: {revision}\r\n"),
+            r#"{"grade":"passed"}"#,
+        );
+        set_tree_mode(&state_root, 0o755);
+        assert_eq!(200, status, "{name}: grade: {graded}");
+        let graded: serde_json::Value = serde_json::from_str(&graded).unwrap();
+        assert!(
+            graded["save_error"].is_string(),
+            "{name}: the grade's own save fails while the state folder is read-only: {graded}"
+        );
+        assert_eq!(
+            before,
+            tree_bytes(&state_root),
+            "{name}: nothing reached the disk before the signal"
+        );
+
+        let pid = child.id() as libc::pid_t;
+        assert_eq!(0, unsafe { libc::kill(pid, signal) }, "{name}: kill");
+        let (exited_tx, exited_rx) = std::sync::mpsc::channel();
+        let waiter = std::thread::spawn(move || {
+            let _ = exited_tx.send(child.0.wait());
+            child
+        });
+        let Ok(exited) = exited_rx.recv_timeout(std::time::Duration::from_secs(30)) else {
+            unsafe { libc::kill(pid, libc::SIGKILL) };
+            drop(waiter.join());
+            panic!("{name}: the server did not exit");
+        };
+        drop(waiter.join());
+        let exited = exited.unwrap();
+        assert!(
+            exited.success(),
+            "{name}: the signal drains the server to a clean exit: {exited:?}"
+        );
+        assert_ne!(
+            before,
+            tree_bytes(&state_root),
+            "{name}: the shutdown flush wrote the grade"
+        );
+    }
+}
+
 #[cfg(unix)]
 #[test]
 fn a_bare_server_creates_the_default_instance_log_without_a_flag() {
@@ -11741,8 +11863,8 @@ fn the_http_log_prints_a_timing_line_for_a_served_request() {
         .recv_timeout(std::time::Duration::from_secs(10))
         .expect("no HTTP timing line reached stderr for the request");
     assert!(
-        log_line.contains("at=") && log_line.contains("took=") && log_line.contains("w="),
-        "the timing line must carry at=, took=, and w=: {log_line}"
+        log_line.contains("at=") && log_line.contains("took=") && !log_line.contains("w="),
+        "the timing line carries at= and took=, and no worker: {log_line}"
     );
     assert!(
         !log_line.contains("GET") && !log_line.contains('/'),

@@ -51,6 +51,20 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   profile's `profiles/<name>.toml` settings. `GET /api/version` now always
   returns a string in `profile`.
 
+- The desktop server runs on axum and Tokio instead of `tiny_http`. A request
+  body shorter than its declared `Content-Length` is refused with the route's
+  over-cap status (413 on sync push). A body the server does not read (a
+  route that takes none, a wrong method, an unknown path, a 401, 403 or 503,
+  a body refused for its size) is discarded after the answer, until it ends,
+  until the frame that reaches 128 MiB, or for 30 seconds; the connection
+  stays usable unless a bound stopped the discard. A handler panic is kept
+  even when its client has gone. Every fixed-size response carries
+  `Content-Length` (responses over 32768 bytes are no longer chunked), and
+  responses no longer carry a `Server` header. `--log http` lines drop `w=`,
+  and `took=` ends when the response head is built. Some routes now read the
+  body before they answer a missing revision header or the kids audience; see
+  `docs/API.md` §3.1.
+
 ### Fixed
 
 - `alix stats`, `alix list`, and `alix reset` on a plain folder now include

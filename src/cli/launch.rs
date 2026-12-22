@@ -1,7 +1,6 @@
 use std::{
     net::{Ipv4Addr, SocketAddr},
     path::Path,
-    sync::Arc,
 };
 
 use alix::{
@@ -87,16 +86,11 @@ pub(crate) fn launch(args: LaunchArgs, selection: ProfileSelection) -> Result<()
     let token = resolve_serve_token(args.token.clone(), args.local, &config)?;
     let addr = serve_addr(args.port, args.local, &config);
     // Bind before announcing: a taken port errors here rather than after printing a success URL.
-    // `Arc`-shared so `run_review` can be stopped from outside its own thread.
-    let server = Arc::new(serve::bind(addr)?);
+    let listener = serve::bind(addr)?;
     // Announce what the kernel bound, not what was asked: `--port 0` prints
     // the assigned port instead of an unreachable `:0` URL.
-    let addr = server.server_addr().to_ip().unwrap_or(addr);
-    let stopper = Arc::clone(&server);
-    // Ctrl-C/SIGTERM drains the workers via the unblock relay; `run_review`
-    // then flushes and returns, so the process exits cleanly instead of dying
-    // mid-write.
-    ctrlc::set_handler(move || stopper.unblock()).context("cannot install the shutdown handler")?;
+    let addr = listener.local_addr();
+    serve::stop_on_signals(listener.stop_handle())?;
     let pacing = assemble::Pacing {
         max_session: args
             .session
@@ -140,7 +134,7 @@ pub(crate) fn launch(args: LaunchArgs, selection: ProfileSelection) -> Result<()
             profile: Some(name),
         },
     };
-    serve::run_review(store, recent, decks_root, server, opts)
+    serve::run_review(store, recent, decks_root, listener, opts)
 }
 
 // Lenient on purpose: std's `println!` panics on EPIPE, and a long-running

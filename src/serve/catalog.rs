@@ -10,7 +10,6 @@ use std::{
 };
 
 use serde::Deserialize;
-use tiny_http::Request;
 use twox_hash::XxHash64;
 
 use super::{SelectOptions, dto::*};
@@ -795,7 +794,9 @@ pub(super) struct Selection {
 /// Parses a selection body without resolving its name: resolution is the
 /// Catalog owner's job, so no filesystem path is ever built from request
 /// input outside it.
-pub(super) fn parse_selection(request: &mut Request) -> Option<(String, SelectOptions)> {
+pub(super) fn parse_selection(
+    request_body: &super::body::CappedBody,
+) -> Option<(String, SelectOptions)> {
     #[derive(Deserialize)]
     struct Body {
         deck: String,
@@ -814,7 +815,7 @@ pub(super) fn parse_selection(request: &mut Request) -> Option<(String, SelectOp
         #[serde(default)]
         track_confidence: Option<bool>,
     }
-    let body: Body = super::json_body(request)?;
+    let body: Body = super::json_body(request_body)?;
     if body.deck.is_empty() {
         return None;
     }

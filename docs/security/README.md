@@ -246,24 +246,46 @@ intentionally unauthenticated so a browser can bootstrap; the token protects
 only `/api/*`. A token placed in a URL can appear in browser history, logs,
 screenshots, or copied links.
 
-Every request body is read through a capped reader (`read_capped`,
-`src/serve/respond.rs`), which stops one byte past its cap whatever length the
-client declares. Every JSON body, the import text included, passes one central
-256 KiB cap (`json_body`). The exceptions each name their own cap: remote AI
-request bodies 256 KiB (4 MiB for the two exam grading calls), a paired
-progress push 64 MiB, and a ZIP upload 50 MiB (`src/serve/mod.rs`). A body
+The server is an axum router on a Tokio runtime with two worker threads.
+Every handler that calls an owner thread or touches the disk runs to
+completion on a blocking thread, so a client that disconnects does not cut a
+handler short. Connection handling (accepting, idle connections, reading the
+request, writing the answer) is asynchronous.
+
+Every request body is read through one capped collector (`collect_capped`,
+`src/serve/body.rs`), which stops one byte past its cap whatever length the
+client declares. A declared length over the cap is refused without reading the
+body, and a body that ends before its declared length is refused as over the
+cap. Every body the server does not read (a route that takes none, a wrong
+method, an unknown path, a 401, 403 or 503, a body refused for its size) is
+read and discarded after the answer, until it ends, until the frame that
+reaches 128 MiB, or for 30 seconds; the connection stays usable when the body
+ended and is closed when a bound stopped the discard. A second, outer layer
+does this; the `Origin` and token checks still run before any body byte is
+read. Every JSON body, the import text included, passes one central 256 KiB
+cap (`json_body`). The exceptions each name their own cap: remote AI request
+bodies 256 KiB (4 MiB for the two exam grading calls), a paired progress push
+64 MiB, and a ZIP upload 50 MiB (`src/serve/mod.rs`). A body
 past its cap is not parsed: the route answers as it does for a body it cannot
 read, which is a 400 on most routes; `POST /api/share` and
 `POST /api/deck-drawer` treat an unreadable body as an absent one and answer
 200. Two laws in `tests/api.rs` pin this.
 `law_every_request_body_read_in_the_server_goes_through_the_capped_reader`
-scans `src/serve/` and fails on any body read outside `read_capped`.
+scans `src/serve/` and fails on any body read outside `collect_capped`.
 `law_every_post_route_answers_a_body_past_its_cap_without_reading_on` takes
-the POST routes from the dispatch source, fails on a route missing from its
+the POST routes from the route table (`ROUTES`), fails on a route missing from its
 table of limits, and sends each one a body one byte past its cap while
 declaring more: the server must answer without waiting for the rest. A
 kilobytes-scale body must reach its handler rather than die at the cap
-(`the_body_caps_admit_a_kilobytes_scale_body_on_both_route_families`). Two
+(`the_body_caps_admit_a_kilobytes_scale_body_on_both_route_families`). A
+paired push of exactly the cap is admitted and a body shorter than its
+declared length is refused
+(`law_review_server_sync_push_cap_accepts_its_boundary_and_refuses_one_more`),
+the discard bound is pinned by
+`a_refused_body_is_discarded_until_its_byte_bound_or_its_time_bound`
+(`src/serve/tests.rs`), and connection reuse after an unread body by
+`law_a_request_body_the_server_never_reads_leaves_the_connection_usable`
+(`tests/api.rs`). Two
 earlier readers bypassed the cap: `/api/choose` (2026-08-02) and, until
 2026-12-07, the selection, grade, and trace-grade readers behind
 `/api/select`, `/api/browse`, `/api/deck-drawer`, `/api/grade`,
@@ -271,8 +293,9 @@ earlier readers bypassed the cap: `/api/choose` (2026-08-02) and, until
 socket and kept reading for as long as a client kept sending.
 
 Every `/api/*` request that carries an `Origin` header is refused with 403
-unless that header names the request's own `Host`. The check runs
-before authorization and routing, with or without a token. It exists because
+unless that header names the request's own `Host`. The check is one layer
+around every route. It runs before authorization, before any body byte is
+read, and before the handler, with or without a token. It exists because
 a tokenless loopback server authorizes every request and reads a JSON body
 under any content type: a page on another site, open in the same browser,
 could post to `http://127.0.0.1:<port>/api/...` without a preflight. Against
@@ -752,7 +775,7 @@ safe or accurate.
 | Ordinary Markdown resembles a deck | Discovery requires a valid opening-frontmatter `id` (`deck-<token>`); the retired `alix-id` is an ordinary unknown key that lints and grants nothing, and automatic stamping refuses an uninitialized file without writing. | Run `alix deck init <file>` only for an intended deck. Doctor reports deck-like files that remain ignored. |
 | A numeric source range slides onto unrelated text | Every complete citation fingerprints the normalized excerpt and source consumers fail closed on a mismatch. | Review doctor findings before using explicit locator repair; fingerprints detect drift but do not prove semantic support. |
 | A received ZIP attempts path traversal | The `zip` crate's extraction rejects unsafe enclosed paths and link targets that leave the destination; alix itself refuses a received archive carrying any link entry before extracting it, and again before the sanitizer walks and before anything is moved; receive then strips personal-state files. | Treat the archive and external transfer tool as untrusted; inspect received content before opening or enabling AI. |
-| Malformed or hostile input exhausts resources | Every request body is read through a capped reader: JSON bodies share one central cap, and remote AI bodies, progress pushes, and ZIP uploads have their own; excerpts are capped; authored text is rendered as data and generated math SVG passes an allowlist. | Not every API route, local file, or operation has a global resource quota; avoid untrusted oversized collections. |
+| Malformed or hostile input exhausts resources | Every request body is read through a capped reader: JSON bodies share one central cap, and remote AI bodies, progress pushes, and ZIP uploads have their own; excerpts are capped; authored text is rendered as data and generated math SVG passes an allowlist. | Not every API route, local file, or operation has a global resource quota; avoid untrusted oversized collections. A body the server does not read is discarded until it ends, the frame that reaches 128 MiB, or 30 seconds per connection. Shutdown waits for open connections and running handlers without a bound, so a stalled client can hold it open. |
 | A release or dependency is compromised | CI tests source changes; production toolchains are exact and direct Action references use immutable SHAs. Desktop and Android release assets upload with per-asset SHA-256 checksums, and RustSec advisories are scanned nightly (advisory-drift) plus as a blocking `make audit` step at tag time, over both lockfiles. | Hosted runner images, operating-system packages, transitive Action behavior, signed artifacts, SBOMs, and full provenance are not yet a complete release guarantee. |
 
 ## Known security gaps
@@ -844,7 +867,8 @@ The most relevant deterministic checks currently live beside their controls:
   `Origin` comparison;
 - `tests/api.rs`: every `/api/` route refuses a foreign `Origin` and changes
   nothing; every request body is read through a capped reader;
-- `src/serve/respond.rs`: constant-time token comparison and capped reads;
+- `src/serve/respond.rs` and `src/serve/body.rs`: constant-time token
+  comparison, and the capped body collector with its discard bound;
 - `src/log.rs` and `tests/cli.rs`: local-only bounded logging, content and
   name exclusion, and per-instance file separation;
 - `src/bug_report.rs`, `tests/cli.rs`, and `tests/api.rs`: bundle redaction,

@@ -961,17 +961,14 @@ fn examdto_results_phase_wire_shape() {
 /// fetch it, which is what keeps the `c` press free of a round trip.
 #[test]
 fn no_route_serves_topic_context() {
-    let source = include_str!("mod.rs");
-    let routes: Vec<&str> = source
-        .match_indices("\"/api/")
-        .filter_map(|(at, _)| {
-            let rest = &source[at + 1..];
-            rest.find('"').map(|end| &rest[..end])
-        })
+    let routes: Vec<&str> = super::ROUTES
+        .iter()
+        .map(|route| route.path)
+        .filter(|path| path.starts_with("/api/"))
         .collect();
     assert!(
         routes.len() > 20,
-        "the scrape found {} routes, so it stopped matching the source",
+        "the route table holds only {} API routes",
         routes.len()
     );
     let offenders: Vec<&&str> = routes

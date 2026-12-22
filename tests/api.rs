@@ -1,5 +1,5 @@
 //! HTTP round-trip tests against the *real* `serve::run_review` loop — no
-//! subprocess, no mock server. [`spawn_test_server`] binds a real `tiny_http`
+//! subprocess, no mock server. [`spawn_test_server`] binds a real HTTP
 //! server on an OS-assigned loopback port, backed by a temp store and a small
 //! fixture deck, and runs the actual dispatch loop on a background thread;
 //! [`http`] is a tiny `std`-only HTTP/1.1 client (`Connection: close`, so a
@@ -35,11 +35,10 @@ use alix::{
     config::{Audience, Config},
     parser,
     recent::RecentDecks,
-    serve::{self, PairInfo, ReviewOptions},
+    serve::{self, BodyCap, PairInfo, ReviewOptions, RouteMethod},
     store::Store,
 };
 use tempfile::TempDir;
-use tiny_http::Server;
 
 /// A parsed HTTP response: status code, header name → value (last-wins on a
 /// repeated name, which none of these endpoints send), and the raw body.
@@ -187,11 +186,10 @@ fn parse_response(raw: &[u8]) -> HttpResp {
 
 /// Stops a spawned test server and joins its thread on drop, so a test can
 /// never leak a listening server or a hung background thread into the rest of
-/// the suite. `unblock()` is tiny_http's own one-shot stop signal — queued
-/// rather than polled, so calling it is race-free regardless of what
-/// `run_review` is doing at the time.
+/// the suite. The stop handle is sticky rather than polled, so calling it is
+/// race-free regardless of what `run_review` is doing at the time.
 struct Guard {
-    server: Arc<Server>,
+    server: serve::StopHandle,
     handle: Option<thread::JoinHandle<()>>,
     // Keeps the fixture tempdir alive for the server thread's whole lifetime;
     // also lets a test reach into the fixture's files via `dir()`.
@@ -215,7 +213,7 @@ impl Drop for Guard {
 
 impl Guard {
     fn stop(&mut self) {
-        self.server.unblock();
+        self.server.stop();
         if let Some(handle) = self.handle.take() {
             // Propagate a server-thread panic instead of swallowing it —
             // otherwise a bug in `run_review` would fail silently, with the
@@ -405,12 +403,8 @@ fn spawn_test_server_impl_with(
     let decks_root = dir.path().to_path_buf();
 
     let addr: SocketAddr = "127.0.0.1:0".parse().unwrap();
-    let server = Arc::new(serve::bind(addr).unwrap());
-    let port = server
-        .server_addr()
-        .to_ip()
-        .expect("bound to a loopback IP")
-        .port();
+    let server = serve::bind(addr).unwrap();
+    let port = server.local_addr().port();
     let base = format!("http://127.0.0.1:{port}");
     let mut opts = review_options(&base, token.map(str::to_string));
     configure(dir.path(), &mut opts);
@@ -429,7 +423,7 @@ fn spawn_test_server_impl_with(
         ..opts
     };
 
-    let stop_handle = Arc::clone(&server);
+    let stop_handle = server.stop_handle();
     let handle = thread::spawn(move || {
         let _ = serve::run_review(store, recent, decks_root, server, opts);
     });
@@ -595,18 +589,14 @@ fn launch_full_server(
     dir: &Path,
     ask_command: Option<&Path>,
     tune: impl FnOnce(&mut ReviewOptions),
-) -> (String, Arc<Server>, thread::JoinHandle<()>) {
+) -> (String, serve::StopHandle, thread::JoinHandle<()>) {
     let store = open_instance_store(dir);
     let recent = RecentDecks::load(recent_path(dir));
     let decks_root = dir.to_path_buf();
 
     let addr: SocketAddr = "127.0.0.1:0".parse().unwrap();
-    let server = Arc::new(serve::bind(addr).unwrap());
-    let port = server
-        .server_addr()
-        .to_ip()
-        .expect("bound to a loopback IP")
-        .port();
+    let server = serve::bind(addr).unwrap();
+    let port = server.local_addr().port();
     let base = format!("http://127.0.0.1:{port}");
     let mut opts = review_options(&base, Some(TEST_TOKEN.to_string()));
     if let Some(cmd) = ask_command {
@@ -627,7 +617,7 @@ fn launch_full_server(
     };
     tune(&mut opts);
 
-    let stop_handle = Arc::clone(&server);
+    let stop_handle = server.stop_handle();
     let handle = thread::spawn(move || {
         let _ = serve::run_review(store, recent, decks_root, server, opts);
     });
@@ -1421,7 +1411,7 @@ fn law_review_server_sync_push_cap_accepts_its_boundary_and_refuses_one_more() {
     assert!(!progress.exists());
     assert!(!progress.with_extension("json.bak").exists());
 
-    let boundary = http_with_declared_length(
+    let short = http_with_declared_length(
         &base,
         "POST",
         "/api/sync/push?deck=deck-sample",
@@ -1429,7 +1419,19 @@ fn law_review_server_sync_push_cap_accepts_its_boundary_and_refuses_one_more() {
         serve::SYNC_PUSH_BODY_CAP,
         &body,
     );
-    assert_eq!(200, boundary.status, "the exact cap remains admissible");
+    assert_eq!(
+        413, short.status,
+        "a body that ends before its declared length is refused"
+    );
+    assert!(!progress.exists());
+
+    let mut padded = body.clone();
+    padded.resize(serve::SYNC_PUSH_BODY_CAP, b' ');
+    let boundary = sync_push(&base, "deck-sample", &root_id, "none", &padded);
+    assert_eq!(
+        200, boundary.status,
+        "a complete document of exactly the cap remains admissible"
+    );
     assert!(
         progress.exists(),
         "the accepted boundary request is committed"
@@ -7698,36 +7700,22 @@ fn post_stalled(
 
 #[derive(Clone, Copy)]
 enum BodyLimit {
-    /// Read through a capped reader. `unread` is the status of a body the
-    /// handler could not read, on a server with no session open.
-    Read { cap: usize, unread: u16 },
-    /// Refused by its declared length before any read.
-    Declared { cap: usize, refusal: u16 },
+    /// The status of a body past the route's cap, on a server with no
+    /// session open.
+    Refused(u16),
     /// The handler takes no body.
     None,
 }
 
 const fn json(unread: u16) -> BodyLimit {
-    BodyLimit::Read {
-        cap: 256 * 1024,
-        unread,
-    }
+    BodyLimit::Refused(unread)
 }
 
 const JSON_BODY: BodyLimit = json(400);
-const GRADING_BODY: BodyLimit = BodyLimit::Read {
-    cap: 4 * 1024 * 1024,
-    unread: 400,
-};
+const GRADING_BODY: BodyLimit = BodyLimit::Refused(400);
 
 const POST_ROUTE_BODY_LIMITS: &[(&str, BodyLimit)] = &[
-    (
-        "/api/sync/push",
-        BodyLimit::Declared {
-            cap: serve::SYNC_PUSH_BODY_CAP,
-            refusal: 413,
-        },
-    ),
+    ("/api/sync/push", BodyLimit::Refused(413)),
     ("/api/select", JSON_BODY),
     ("/api/browse", JSON_BODY),
     ("/api/deck-drawer", json(200)),
@@ -7742,13 +7730,7 @@ const POST_ROUTE_BODY_LIMITS: &[(&str, BodyLimit)] = &[
     ("/api/share/close", BodyLimit::None),
     ("/api/receive", JSON_BODY),
     ("/api/receive/close", BodyLimit::None),
-    (
-        "/api/receive/zip",
-        BodyLimit::Declared {
-            cap: 50 * 1024 * 1024,
-            refusal: 400,
-        },
-    ),
+    ("/api/receive/zip", BodyLimit::Refused(400)),
     ("/api/deselect", BodyLimit::None),
     ("/api/grade", JSON_BODY),
     ("/api/skip", BodyLimit::None),
@@ -7815,60 +7797,73 @@ fn without_a_transfer_tool<R>(path: &str, send: impl FnOnce() -> R) -> R {
     }
 }
 
-fn serve_source(file: &str) -> String {
-    std::fs::read_to_string(
-        Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("src/serve")
-            .join(file),
-    )
-    .unwrap()
+fn post_routes_in_the_route_table() -> Vec<String> {
+    serve::ROUTES
+        .iter()
+        .filter(|route| route.method == RouteMethod::Post)
+        .map(|route| route.path.to_string())
+        .collect()
 }
 
-fn post_routes_in_the_dispatch_source() -> Vec<String> {
-    let source = serve_source("mod.rs");
-    for other in ["Method::Put", "Method::Patch", "Method::Delete"] {
-        assert!(
-            !source.contains(other),
-            "{other} is dispatched: give its routes rows in the body-limit table"
-        );
-    }
-    let mut routes = Vec::new();
-    for line in source.lines().filter(|l| l.contains("(Method::Post,")) {
-        let paths: Vec<&str> = line
-            .split('"')
-            .filter(|part| part.starts_with("/api/"))
-            .collect();
-        assert!(
-            !paths.is_empty(),
-            "a POST arm without a literal path cannot be tabled: {line}"
-        );
-        routes.extend(paths.into_iter().map(str::to_string));
-    }
-    routes
+fn route_body_cap(path: &str) -> Option<BodyCap> {
+    serve::ROUTES
+        .iter()
+        .find(|route| route.method == RouteMethod::Post && route.path == path)
+        .map(|route| route.body)
 }
 
 #[test]
 fn law_every_request_body_read_in_the_server_goes_through_the_capped_reader() {
     let mut sites = 0;
-    for file in std::fs::read_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("src/serve")).unwrap()
-    {
-        let path = file.unwrap().path();
-        let source = std::fs::read_to_string(&path).unwrap();
-        for (number, line) in source.lines().enumerate() {
-            if !line.contains("as_reader") {
-                continue;
+    let mut files = Vec::new();
+    let mut pending = vec![Path::new(env!("CARGO_MANIFEST_DIR")).join("src/serve")];
+    while let Some(dir) = pending.pop() {
+        for entry in std::fs::read_dir(&dir).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                pending.push(path);
+            } else {
+                files.push(path);
             }
-            sites += 1;
-            assert!(
-                line.contains("read_capped(request.as_reader(), "),
-                "{}:{} reads a request body outside read_capped: {}",
-                path.display(),
-                number + 1,
-                line.trim()
-            );
         }
     }
-    assert!(sites > 0, "the scan found no body read at all");
+    let mut handoffs = 0;
+    let mut offenders = Vec::new();
+    for path in files {
+        let file = path.file_name().unwrap().to_string_lossy().into_owned();
+        let source = std::fs::read_to_string(&path).unwrap();
+        for (number, line) in source.lines().enumerate() {
+            let site = format!("{}:{}: {}", path.display(), number + 1, line.trim());
+            if line.contains("to_bytes(") && !line.contains("into_bytes(") {
+                offenders.push(format!("collects a body outside collect_capped: {site}"));
+            }
+            if line.contains("fn collect_capped(") {
+                if file == "body.rs" {
+                    sites += 1;
+                } else {
+                    offenders.push(format!("a second body collector: {site}"));
+                }
+            }
+            if line.contains("into_body(") {
+                if file == "router.rs" {
+                    handoffs += 1;
+                } else {
+                    offenders.push(format!("takes a request body outside the router: {site}"));
+                }
+            }
+            for extractor in ["Json<", "Form<", "RawForm", "Multipart", "BodyStream"] {
+                if line.contains(extractor) {
+                    offenders.push(format!("names the body extractor {extractor}: {site}"));
+                }
+            }
+        }
+    }
+    assert!(offenders.is_empty(), "{offenders:#?}");
+    assert_eq!(1, sites, "collect_capped is the one body collector");
+    assert_eq!(
+        1, handoffs,
+        "the router hands each body to the capped reader once"
+    );
 }
 
 #[test]
@@ -7876,7 +7871,7 @@ fn law_every_post_route_answers_a_body_past_its_cap_without_reading_on() {
     let (base, _guard) = spawn_test_server();
     let root_id = sync_root_id(&base);
 
-    let in_source = post_routes_in_the_dispatch_source();
+    let in_source = post_routes_in_the_route_table();
     let tabled: Vec<&str> = POST_ROUTE_BODY_LIMITS.iter().map(|(p, _)| *p).collect();
     let untabled: Vec<&String> = in_source
         .iter()
@@ -7888,7 +7883,7 @@ fn law_every_post_route_answers_a_body_past_its_cap_without_reading_on() {
         .collect();
     assert!(
         untabled.is_empty() && stale.is_empty(),
-        "the body-limit table must name exactly the dispatched POST routes: \
+        "the body-limit table must name exactly the POST routes of ROUTES: \
          untabled {untabled:?}, stale {stale:?}"
     );
 
@@ -7900,10 +7895,22 @@ fn law_every_post_route_answers_a_body_past_its_cap_without_reading_on() {
     ];
     let mut failures = Vec::new();
     for (path, limit) in POST_ROUTE_BODY_LIMITS {
-        let (cap, sent, want) = match *limit {
-            BodyLimit::Read { cap, unread } => (cap, cap + 1, Some(unread)),
-            BodyLimit::Declared { cap, refusal } => (cap, 16, Some(refusal)),
-            BodyLimit::None => (256 * 1024, 256 * 1024 + 1, None),
+        let (cap, sent, want) = match (*limit, route_body_cap(path)) {
+            (BodyLimit::Refused(status), Some(BodyCap::Capped(cap))) => {
+                let sent = if cap > GRADING_BODY_LIMIT {
+                    16
+                } else {
+                    cap + 1
+                };
+                (cap, sent, Some(status))
+            }
+            (BodyLimit::None, Some(BodyCap::Unread)) => (256 * 1024, 256 * 1024 + 1, None),
+            (_, cap) => {
+                failures.push(format!(
+                    "{path}: the table and ROUTES disagree on whether it reads a body ({cap:?})"
+                ));
+                continue;
+            }
         };
         let mut body = br#"{"deck":"sample.md","pad":""#.to_vec();
         body.resize(sent, b'x');
@@ -9637,12 +9644,8 @@ fn spawn_kids_server() -> (String, Guard) {
     let decks_root = dir.path().to_path_buf();
 
     let addr: SocketAddr = "127.0.0.1:0".parse().unwrap();
-    let server = Arc::new(serve::bind(addr).unwrap());
-    let port = server
-        .server_addr()
-        .to_ip()
-        .expect("bound to a loopback IP")
-        .port();
+    let server = serve::bind(addr).unwrap();
+    let port = server.local_addr().port();
     let base = format!("http://127.0.0.1:{port}");
     let opts = review_options(&base, Some(TEST_TOKEN.to_string()));
     let opts = ReviewOptions {
@@ -9658,7 +9661,7 @@ fn spawn_kids_server() -> (String, Guard) {
         ..opts
     };
 
-    let stop_handle = Arc::clone(&server);
+    let stop_handle = server.stop_handle();
     let handle = thread::spawn(move || {
         let _ = serve::run_review(store, recent, decks_root, server, opts);
     });
@@ -11792,6 +11795,74 @@ fn parallel_keep_alive_requests_all_complete_promptly() {
     );
 }
 
+#[test]
+fn a_burst_of_connections_to_a_fresh_server_is_answered_within_two_seconds() {
+    const ROUNDS: usize = 5;
+    const CONNECTIONS: usize = 8;
+    for round in 0..ROUNDS {
+        let (base, _guard) = spawn_test_server();
+        let host = base.strip_prefix("http://").unwrap().to_string();
+        let start = Arc::new(Barrier::new(CONNECTIONS));
+        let clients: Vec<_> = (0..CONNECTIONS)
+            .map(|n| {
+                let start = Arc::clone(&start);
+                let host = host.clone();
+                thread::spawn(move || {
+                    let mut stream = TcpStream::connect(&host).unwrap();
+                    stream
+                        .set_read_timeout(Some(Duration::from_secs(2)))
+                        .unwrap();
+                    start.wait();
+                    stream
+                        .write_all(
+                            format!(
+                                "GET /api/version HTTP/1.1\r\nHost: {host}\r\nAuthorization: Bearer {TEST_TOKEN}\r\n\r\n"
+                            )
+                            .as_bytes(),
+                        )
+                        .unwrap();
+                    let mut first = [0u8; 12];
+                    let answered =
+                        stream.read_exact(&mut first).is_ok() && &first == b"HTTP/1.1 200";
+                    (n, answered, stream)
+                })
+            })
+            .collect();
+        let results: Vec<_> = clients
+            .into_iter()
+            .map(|client| client.join().unwrap())
+            .collect();
+        let unanswered: Vec<_> = results
+            .iter()
+            .filter(|(_, answered, _)| !answered)
+            .map(|(n, _, _)| *n)
+            .collect();
+        assert!(
+            unanswered.is_empty(),
+            "round {round}: connections {unanswered:?} of {CONNECTIONS} got no reply within 2s"
+        );
+    }
+}
+
+#[test]
+fn slow_idle_connections_do_not_prevent_a_fresh_request() {
+    const CONNECTIONS: usize = 32;
+    let (base, _guard) = spawn_test_server();
+    let host = base.strip_prefix("http://").unwrap();
+    let mut idle = Vec::new();
+    for _ in 0..CONNECTIONS {
+        let mut stream = TcpStream::connect(host).unwrap();
+        stream.write_all(b"G").unwrap();
+        idle.push(stream);
+    }
+
+    assert_eq!(
+        Ok(200),
+        keep_alive_get(&base, "/api/version", Duration::from_secs(2)),
+        "a request stalled behind {CONNECTIONS} incomplete idle requests"
+    );
+}
+
 /// The web "Add deck…" flow must stop a provider that produces nothing, at the
 /// `[generate] idle_timeout_secs` inactivity limit rather than only at the
 /// (one-hour by default) absolute limit.
@@ -12279,7 +12350,7 @@ fn percent_encoded_space_and_unicode_names_resolve_for_pull_and_share() {
     }
 }
 
-/// A deck whose pull ZIP exceeds tiny_http's 32768-byte chunked threshold:
+/// A deck whose pull ZIP exceeds 32768 bytes:
 /// forty answers of xorshift-generated hex, incompressible enough that the
 /// deflated archive stays far above the threshold.
 fn large_fixture_deck() -> String {
@@ -12317,7 +12388,7 @@ fn every_pull_carries_its_content_length_whatever_its_size() {
         assert_eq!(
             above_threshold,
             pull.body.len() > 32_768,
-            "{entry}: {} bytes must sit on the intended side of tiny_http's chunked threshold",
+            "{entry}: {} bytes must sit on the intended side of 32768 bytes",
             pull.body.len()
         );
         assert_eq!(
@@ -13489,19 +13560,18 @@ fn closing_a_running_grading_job_ends_its_model_call() {
     );
 }
 
-fn api_routes_in_the_dispatch_source() -> Vec<(&'static str, String)> {
-    let source = serve_source("mod.rs");
-    let mut routes = Vec::new();
-    for (method, arm) in [("GET", "(Method::Get,"), ("POST", "(Method::Post,")] {
-        for line in source.lines().filter(|l| l.contains(arm)) {
-            routes.extend(
-                line.split('"')
-                    .filter(|part| part.starts_with("/api/"))
-                    .map(|path| (method, path.to_string())),
-            );
-        }
-    }
-    routes
+fn api_routes_in_the_route_table() -> Vec<(&'static str, String)> {
+    serve::ROUTES
+        .iter()
+        .filter(|route| route.path.starts_with("/api/"))
+        .map(|route| {
+            let method = match route.method {
+                RouteMethod::Get => "GET",
+                RouteMethod::Post => "POST",
+            };
+            (method, route.path.to_string())
+        })
+        .collect()
 }
 
 fn folder_bytes(root: &Path) -> Vec<(PathBuf, Vec<u8>)> {
@@ -13574,10 +13644,10 @@ fn law_every_api_route_refuses_a_foreign_origin_and_changes_nothing() {
     let other_port = "http://127.0.0.1:1".to_string();
     let foreign = ["https://example.org", "null", &rebound, &other_port];
 
-    let routes = api_routes_in_the_dispatch_source();
+    let routes = api_routes_in_the_route_table();
     assert!(
         routes.len() > 80,
-        "the route scan found only {}",
+        "the route table holds only {} API routes",
         routes.len()
     );
     assert_eq!(200, http(&base, "GET", "/api/decks", &[], &[]).status);
@@ -13659,4 +13729,156 @@ fn a_request_from_the_servers_own_origin_or_with_no_origin_is_served() {
             "{label}: GET /api/decks and POST /api/select"
         );
     }
+}
+
+const UNREAD_BODY: usize = 1024 * 1024;
+
+fn read_one_response(stream: &mut TcpStream) -> Result<u16, String> {
+    let mut raw = Vec::new();
+    let mut byte = [0u8; 1];
+    while !raw.ends_with(b"\r\n\r\n") {
+        match stream.read(&mut byte) {
+            Ok(0) => return Err(format!("closed after {} bytes of the head", raw.len())),
+            Ok(_) => raw.push(byte[0]),
+            Err(error) => {
+                return Err(format!(
+                    "{:?} after {} bytes of the head",
+                    error.kind(),
+                    raw.len()
+                ));
+            }
+        }
+    }
+    let head = String::from_utf8_lossy(&raw).to_lowercase();
+    let status = head
+        .get(9..12)
+        .and_then(|code| code.parse().ok())
+        .ok_or_else(|| format!("no status line: {head:?}"))?;
+    if head.contains("transfer-encoding: chunked") {
+        let mut tail = Vec::new();
+        while !tail.ends_with(b"0\r\n\r\n") {
+            match stream.read(&mut byte) {
+                Ok(1) => tail.push(byte[0]),
+                Ok(_) => return Err("closed inside a chunked body".to_string()),
+                Err(error) => return Err(format!("{:?} inside a chunked body", error.kind())),
+            }
+        }
+        return Ok(status);
+    }
+    let length = head
+        .lines()
+        .find_map(|line| line.strip_prefix("content-length:"))
+        .and_then(|value| value.trim().parse::<usize>().ok())
+        .unwrap_or(0);
+    let mut body = vec![0u8; length];
+    stream
+        .read_exact(&mut body)
+        .map_err(|error| format!("{:?} inside a {length}-byte body", error.kind()))?;
+    Ok(status)
+}
+
+#[test]
+fn law_a_request_body_the_server_never_reads_leaves_the_connection_usable() {
+    let (base, _guard) = spawn_test_server();
+    let host = base.strip_prefix("http://").unwrap().to_string();
+    let bearer = format!("Authorization: Bearer {TEST_TOKEN}\r\n");
+    let rows: [(&str, &str, &str, String, u16); 7] = [
+        (
+            "an Unread POST route",
+            "POST",
+            "/api/deselect",
+            bearer.clone(),
+            200,
+        ),
+        (
+            "a body past its cap",
+            "POST",
+            "/api/select",
+            bearer.clone(),
+            400,
+        ),
+        (
+            "a GET route sent with a body",
+            "GET",
+            "/api/version",
+            bearer.clone(),
+            200,
+        ),
+        (
+            "a wrong method on a known path",
+            "GET",
+            "/api/grade",
+            bearer.clone(),
+            404,
+        ),
+        (
+            "an unknown path",
+            "POST",
+            "/api/no-such-route",
+            bearer.clone(),
+            404,
+        ),
+        (
+            "a foreign Origin",
+            "POST",
+            "/api/deselect",
+            format!("{bearer}Origin: http://elsewhere.example\r\n"),
+            403,
+        ),
+        (
+            "a missing token",
+            "POST",
+            "/api/deselect",
+            String::new(),
+            401,
+        ),
+    ];
+    let mut failures = Vec::new();
+    for (row, method, path, headers, expected) in rows {
+        let mut stream = TcpStream::connect(&host).unwrap();
+        stream
+            .set_read_timeout(Some(Duration::from_secs(10)))
+            .unwrap();
+        stream
+            .write_all(
+                format!(
+                    "{method} {path} HTTP/1.1\r\nHost: {host}\r\n{headers}Content-Type: application/json\r\nContent-Length: {UNREAD_BODY}\r\n\r\n"
+                )
+                .as_bytes(),
+            )
+            .unwrap();
+        stream.flush().unwrap();
+        if let Err(error) = stream.write_all(&vec![b' '; UNREAD_BODY]) {
+            failures.push(format!(
+                "{row}: writing the body failed: {:?}",
+                error.kind()
+            ));
+            continue;
+        }
+        match read_one_response(&mut stream) {
+            Ok(status) if status == expected => {}
+            Ok(status) => {
+                failures.push(format!("{row}: first answer {status}, expected {expected}"))
+            }
+            Err(error) => {
+                failures.push(format!("{row}: first answer unreadable: {error}"));
+                continue;
+            }
+        }
+        let second = format!("GET /api/version HTTP/1.1\r\nHost: {host}\r\n{bearer}\r\n");
+        if let Err(error) = stream.write_all(second.as_bytes()) {
+            failures.push(format!(
+                "{row}: second request not sent: {:?}",
+                error.kind()
+            ));
+            continue;
+        }
+        match read_one_response(&mut stream) {
+            Ok(200) => {}
+            other => failures.push(format!(
+                "{row}: second request on the same connection: {other:?}"
+            )),
+        }
+    }
+    assert!(failures.is_empty(), "{failures:#?}");
 }

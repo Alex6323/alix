@@ -105,12 +105,13 @@ fn sync_pull_archive_file_is_deleted_when_its_response_lease_ends() {
     let archive = build_sync_pull_archive(&snapshot, "sample.md").unwrap();
     let path = archive.path.clone();
     let temp = path.parent().unwrap().to_path_buf();
+    let body = PullArchiveBody::new(archive.file, archive.length, archive.temp);
     assert!(
         path.is_file(),
         "the response lease owns an open archive file"
     );
 
-    drop(archive);
+    drop(body);
 
     assert!(
         !path.exists(),
@@ -137,45 +138,14 @@ fn sync_push_handler_commits_once_on_the_study_owner_thread() {
     let root_id = crate::sync::root_id(dir.path()).unwrap();
     let store = crate::state::open_aggregate_store(dir.path()).unwrap();
     let recent = RecentDecks::load(dir.path().join(".alix/recent.json"));
-    let server = Arc::new(crate::serve::bind("127.0.0.1:0".parse().unwrap()).unwrap());
-    let address = server
-        .server_addr()
-        .to_ip()
-        .expect("the test server binds an IP address");
-    let config = crate::config::Config::default();
-    let opts = ReviewOptions {
-        keys: config.keys,
-        picker: config.picker,
-        browse: config.browse,
-        exam: config.exam,
-        ai: config.ai,
-        generate: config.generate,
-        audience: config.serve.audience,
-        auth: Some(TEST_TOKEN.to_string()),
-        profile: "test".to_string(),
-        config_files: vec![],
-        log_path: None,
-        pair: PairInfo {
-            url: format!("http://{address}"),
-            lan: false,
-        },
-        tutorial_base: None,
-        cfg: assemble::AssembleConfig {
-            review: config.review,
-            ask: config.ask,
-            pacing: assemble::Pacing {
-                max_session: 10,
-                new_cards_percent: 30,
-            },
-            instance_store: Some(dir.path().to_path_buf()),
-            profile: Some("test".to_string()),
-        },
-    };
-    let stop = Arc::clone(&server);
+    let listener = crate::serve::bind("127.0.0.1:0".parse().unwrap()).unwrap();
+    let address = listener.local_addr();
+    let opts = test_options(dir.path(), address);
+    let stop = listener.stop_handle();
     let decks_root = dir.path().to_path_buf();
     let (done_tx, done_rx) = std::sync::mpsc::channel();
     let serve_thread = std::thread::spawn(move || {
-        let _ = done_tx.send(run_review(store, recent, decks_root, server, opts));
+        let _ = done_tx.send(run_review(store, recent, decks_root, listener, opts));
     });
     let body = br#"{"version":1,"deck_id":"deck-handlerowner","subject":"deck.md","revision":0,"cards":{},"writer":{"device":"phone","at_ms":7}}"#;
     let _ = study::take_sync_owner_threads(deck_id);
@@ -204,52 +174,41 @@ fn sync_push_handler_commits_once_on_the_study_owner_thread() {
         "the real route's exact progress commit must run on its Study owner thread"
     );
 
-    stop.unblock();
+    stop.stop();
     done_rx
         .recv_timeout(std::time::Duration::from_secs(5))
-        .expect("run_review must finish after the server is unblocked")
+        .expect("run_review must finish after the server is stopped")
         .expect("run_review shutdown must succeed");
     serve_thread
         .join()
         .expect("run_review thread must not panic");
 }
 
-/// A panicked owner must drain an idle server by itself: the trip unblocks
-/// tiny_http directly instead of waiting for a next request to notice the
-/// flag. Bounded receives keep a regression a failure, never a hang.
+/// A panicked owner must drain an idle server by itself: the trip stops the
+/// server directly instead of waiting for a next request to notice the flag.
 #[test]
-fn a_panicked_owner_trips_the_failure_and_unblocks_an_idle_server() {
-    let server = Arc::new(crate::serve::bind("127.0.0.1:0".parse().unwrap()).unwrap());
-    let failure = OwnerFailure::new(Arc::clone(&server));
+fn a_panicked_owner_trips_the_failure_and_stops_an_idle_server() {
+    let listener = crate::serve::bind("127.0.0.1:0".parse().unwrap()).unwrap();
+    let failure = OwnerFailure::new(listener.stop_handle());
 
     let owner = supervised(failure.clone(), || panic!("injected owner failure"));
     assert!(owner.join().is_err(), "the panic must propagate to join");
     assert!(failure.tripped());
-
-    let (tx, rx) = std::sync::mpsc::channel();
-    let recv_server = Arc::clone(&server);
-    std::thread::spawn(move || {
-        let _ = tx.send(recv_server.recv().is_err());
-    });
-    let unblocked = rx
-        .recv_timeout(std::time::Duration::from_secs(5))
-        .expect("recv must return, not block: the trip queued an unblock");
-    assert!(unblocked, "the drained recv reports Err, not a request");
+    assert!(
+        listener.stop_handle().is_stopped(),
+        "the trip stops the server"
+    );
 }
 
 #[test]
-fn law_review_server_lives_until_it_is_unblocked() {
+fn law_review_server_lives_until_it_is_stopped() {
     let dir = tempfile::tempdir().unwrap();
     let store_path = dir.path().join("progress.json");
     let store = Store::open(&store_path).unwrap();
     let recent = RecentDecks::load(dir.path().join("recent.json"));
     let decks_root = dir.path().to_path_buf();
-    let server = Arc::new(crate::serve::bind("127.0.0.1:0".parse().unwrap()).unwrap());
-    let port = server
-        .server_addr()
-        .to_ip()
-        .expect("bound to a loopback IP")
-        .port();
+    let listener = crate::serve::bind("127.0.0.1:0".parse().unwrap()).unwrap();
+    let port = listener.local_addr().port();
     let config = crate::config::Config::default();
     let audience = config.serve.audience;
     let opts = ReviewOptions {
@@ -281,10 +240,10 @@ fn law_review_server_lives_until_it_is_unblocked() {
         },
     };
 
-    let stop = Arc::clone(&server);
+    let stop = listener.stop_handle();
     let (tx, rx) = std::sync::mpsc::channel();
     let handle = std::thread::spawn(move || {
-        let _ = tx.send(run_review(store, recent, decks_root, server, opts));
+        let _ = tx.send(run_review(store, recent, decks_root, listener, opts));
     });
 
     assert!(
@@ -295,24 +254,11 @@ fn law_review_server_lives_until_it_is_unblocked() {
         "run_review returned before the server was asked to stop"
     );
 
-    stop.unblock();
+    stop.stop();
     rx.recv_timeout(std::time::Duration::from_secs(5))
-        .expect("run_review must finish after the server is unblocked")
+        .expect("run_review must finish after the server is stopped")
         .expect("run_review shutdown must succeed");
     handle.join().expect("run_review thread must not panic");
-}
-
-#[test]
-fn law_review_server_pump_targets_only_nonzero_ip_ports() {
-    let zero = SocketAddr::from(([127, 0, 0, 1], 0));
-    let live = SocketAddr::from(([192, 0, 2, 1], 4321));
-
-    assert_eq!(None, loopback_pump_target(zero.into()));
-    assert_eq!(
-        Some(SocketAddr::from(([127, 0, 0, 1], 4321))),
-        loopback_pump_target(live.into()),
-        "the pump preserves the bound port but always dials loopback"
-    );
 }
 
 fn write_initialized(path: &Path, text: &str) {
@@ -614,8 +560,6 @@ fn content_type_by_extension() {
 
 #[test]
 fn fonts_route_serves_woff2() {
-    // No live-HTTP harness here (tiny_http's TestRequest writes to io::sink()),
-    // so the route's lookup logic is exercised directly.
     for name in [
         "ibm-plex-sans-400.woff2",
         "ibm-plex-sans-500.woff2",
@@ -1087,17 +1031,45 @@ fn generation_still_places_text_that_does_not_parse() {
     assert!(dest.path().join("draft.md").exists());
 }
 
+struct EndlessBody;
+
+impl axum::body::HttpBody for EndlessBody {
+    type Data = axum::body::Bytes;
+    type Error = std::io::Error;
+
+    fn poll_frame(
+        self: std::pin::Pin<&mut Self>,
+        _cx: &mut std::task::Context<'_>,
+    ) -> std::task::Poll<Option<Result<http_body::Frame<Self::Data>, Self::Error>>> {
+        std::task::Poll::Ready(Some(Ok(http_body::Frame::data(
+            axum::body::Bytes::from_static(&[7u8; 4]),
+        ))))
+    }
+}
+
 #[test]
 fn the_zip_upload_cap_accepts_the_boundary_and_rejects_one_past_it() {
     const CAP: usize = 8;
-    let at_cap = read_capped(&[7u8; CAP][..], CAP);
-    assert_eq!(Some(CAP), at_cap.map(|b| b.len()));
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .build()
+        .unwrap();
+    let collect = |body: axum::body::Body| runtime.block_on(collect_capped(body, CAP));
 
-    assert!(read_capped(&[7u8; CAP + 1][..], CAP).is_none());
+    let at_cap = collect(axum::body::Body::from(vec![7u8; CAP]));
+    assert_eq!(Some(CAP), at_cap.bytes().map(<[u8]>::len));
 
-    // An endless/lying-length reader is still capped at `cap + 1` bytes by
-    // `take()`, never read to exhaustion.
-    assert!(read_capped(std::io::repeat(7), CAP).is_none());
+    assert!(
+        collect(axum::body::Body::from(vec![7u8; CAP + 1]))
+            .bytes()
+            .is_none()
+    );
+
+    assert!(
+        collect(axum::body::Body::new(EndlessBody))
+            .bytes()
+            .is_none(),
+        "an endless body is refused once it passes the cap, never read to exhaustion"
+    );
 }
 
 #[test]
@@ -3373,4 +3345,591 @@ fn a_group_row_counts_one_deck_in_the_singular() {
             .unwrap_or_else(|| panic!("{name} workspace row: {:?}", dto.workspaces));
         assert_eq!(Some(expected), row.meta.as_deref(), "{name}: {row:?}");
     }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+enum GateEvent {
+    Parked,
+    Finished,
+    Ended,
+}
+
+#[derive(Default)]
+struct GateState {
+    armed: std::collections::HashSet<String>,
+    panic_on: std::collections::HashSet<String>,
+    counts: HashMap<(GateEvent, String), usize>,
+}
+
+#[derive(Default)]
+pub(super) struct TestGate {
+    state: std::sync::Mutex<GateState>,
+    changed: std::sync::Condvar,
+}
+
+const GATE_BOUND: std::time::Duration = std::time::Duration::from_secs(30);
+
+impl TestGate {
+    fn lock(&self) -> std::sync::MutexGuard<'_, GateState> {
+        self.state
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    fn arm(&self, key: &str) {
+        self.lock().armed.insert(key.to_string());
+    }
+
+    fn open(&self, key: &str) {
+        self.lock().armed.remove(key);
+        self.changed.notify_all();
+    }
+
+    fn release_all(&self) {
+        self.lock().armed.clear();
+        self.changed.notify_all();
+    }
+
+    fn panic_on(&self, key: &str) {
+        self.lock().panic_on.insert(key.to_string());
+    }
+
+    fn count(&self, event: GateEvent, key: &str) {
+        *self
+            .lock()
+            .counts
+            .entry((event, key.to_string()))
+            .or_default() += 1;
+        self.changed.notify_all();
+    }
+
+    fn wait_for(&self, event: GateEvent, key: &str, count: usize) -> bool {
+        let (_state, timeout) = self
+            .changed
+            .wait_timeout_while(self.lock(), GATE_BOUND, |state| {
+                state
+                    .counts
+                    .get(&(event, key.to_string()))
+                    .copied()
+                    .unwrap_or_default()
+                    < count
+            })
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        !timeout.timed_out()
+    }
+
+    fn park(&self, key: &str) {
+        let mut state = self.lock();
+        if state.panic_on.remove(key) {
+            drop(state);
+            panic!("injected handler panic");
+        }
+        if !state.armed.contains(key) {
+            return;
+        }
+        *state
+            .counts
+            .entry((GateEvent::Parked, key.to_string()))
+            .or_default() += 1;
+        self.changed.notify_all();
+        let _open = self
+            .changed
+            .wait_while(state, |state| state.armed.contains(key))
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+    }
+}
+
+pub(super) struct RequestEnd {
+    gate: Arc<TestGate>,
+    key: String,
+}
+
+impl RequestEnd {
+    pub(super) fn new(gate: Arc<TestGate>, key: String) -> Self {
+        RequestEnd { gate, key }
+    }
+}
+
+impl Drop for RequestEnd {
+    fn drop(&mut self) {
+        self.gate.count(GateEvent::Ended, &self.key);
+    }
+}
+
+impl AppState {
+    pub(super) fn park(&self, key: &str) {
+        if let Some(gate) = &self.gate {
+            gate.park(key);
+        }
+    }
+
+    pub(super) fn finished(&self, key: &str) {
+        if let Some(gate) = &self.gate {
+            gate.count(GateEvent::Finished, key);
+        }
+    }
+}
+
+fn test_options(dir: &Path, address: SocketAddr) -> ReviewOptions {
+    let config = crate::config::Config::default();
+    let mut ask = config.ask;
+    ask.command = dir
+        .join("no-backend-in-transport-tests")
+        .to_string_lossy()
+        .into_owned();
+    ReviewOptions {
+        keys: config.keys,
+        picker: config.picker,
+        browse: config.browse,
+        exam: config.exam,
+        ai: config.ai,
+        generate: config.generate,
+        audience: config.serve.audience,
+        auth: Some(TEST_TOKEN.to_string()),
+        profile: "test".to_string(),
+        config_files: vec![],
+        log_path: None,
+        pair: PairInfo {
+            url: format!("http://{address}/?token={TEST_TOKEN}"),
+            lan: false,
+        },
+        tutorial_base: None,
+        cfg: assemble::AssembleConfig {
+            review: config.review,
+            ask,
+            pacing: assemble::Pacing {
+                max_session: 10,
+                new_cards_percent: 30,
+            },
+            instance_store: Some(dir.to_path_buf()),
+            profile: Some("test".to_string()),
+        },
+    }
+}
+
+struct GatedServer {
+    address: SocketAddr,
+    stop: StopHandle,
+    gate: Arc<TestGate>,
+    thread: Option<std::thread::JoinHandle<Result<()>>>,
+    dir: tempfile::TempDir,
+}
+
+impl GatedServer {
+    fn start(blocking_threads: Option<usize>) -> Self {
+        let dir = tempfile::tempdir().unwrap();
+        write_initialized(
+            &dir.path().join("d.md"),
+            "## q\na\n<!-- id: card-gated1 -->\n",
+        );
+        crate::sync::root_id(dir.path()).unwrap();
+        let store = crate::state::open_aggregate_store(dir.path()).unwrap();
+        let recent = RecentDecks::load(dir.path().join(".alix/recent.json"));
+        let listener = crate::serve::bind("127.0.0.1:0".parse().unwrap()).unwrap();
+        let address = listener.local_addr();
+        let stop = listener.stop_handle();
+        let opts = test_options(dir.path(), address);
+        let gate = Arc::new(TestGate::default());
+        let hooks = ServeHooks {
+            blocking_threads,
+            gate: Some(Arc::clone(&gate)),
+        };
+        let decks_root = dir.path().to_path_buf();
+        let thread = std::thread::spawn(move || {
+            serve_review(store, recent, decks_root, listener, opts, hooks)
+        });
+        GatedServer {
+            address,
+            stop,
+            gate,
+            thread: Some(thread),
+            dir,
+        }
+    }
+
+    fn finish(mut self) -> std::thread::Result<Result<()>> {
+        self.stop.stop();
+        self.thread
+            .take()
+            .expect("the server thread is joined once")
+            .join()
+    }
+}
+
+impl Drop for GatedServer {
+    fn drop(&mut self) {
+        self.gate.release_all();
+        self.stop.stop();
+        if let Some(thread) = self.thread.take() {
+            let _ = thread.join();
+        }
+    }
+}
+
+fn open_request(address: SocketAddr, method: &str, path: &str, body: &str) -> std::net::TcpStream {
+    use std::io::Write;
+
+    let mut stream = std::net::TcpStream::connect(address).unwrap();
+    stream
+        .set_read_timeout(Some(std::time::Duration::from_secs(10)))
+        .unwrap();
+    write!(
+        stream,
+        "{method} {path} HTTP/1.1\r\nHost: {address}\r\nAuthorization: Bearer {TEST_TOKEN}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+        body.len()
+    )
+    .unwrap();
+    stream
+}
+
+fn response_status(mut stream: std::net::TcpStream) -> Option<u16> {
+    use std::io::Read;
+
+    let mut response = Vec::new();
+    stream.read_to_end(&mut response).ok()?;
+    std::str::from_utf8(response.get(9..12)?).ok()?.parse().ok()
+}
+
+fn request_status(address: SocketAddr, method: &str, path: &str, body: &str) -> Option<u16> {
+    response_status(open_request(address, method, path, body))
+}
+
+fn park_requests(
+    server: &GatedServer,
+    method: &str,
+    path: &str,
+    count: usize,
+) -> Vec<std::thread::JoinHandle<Option<u16>>> {
+    let key = format!("{method} {path}");
+    server.gate.arm(&key);
+    let body = if method == "POST" { "{}" } else { "" };
+    (0..count)
+        .map(|_| {
+            let address = server.address;
+            let (method, path) = (method.to_string(), path.to_string());
+            std::thread::spawn(move || request_status(address, &method, &path, body))
+        })
+        .collect()
+}
+
+#[test]
+fn a_slow_owner_does_not_stall_other_routes() {
+    let server = GatedServer::start(None);
+    let parked = park_requests(&server, "GET", "/api/state", 3);
+    assert!(
+        server.gate.wait_for(GateEvent::Parked, "GET /api/state", 3),
+        "three state requests park in their handlers"
+    );
+
+    assert_eq!(
+        Some(200),
+        request_status(server.address, "GET", "/api/version", ""),
+        "the version route answers while three state handlers are held"
+    );
+
+    server.gate.open("GET /api/state");
+    for request in parked {
+        assert_eq!(
+            Some(200),
+            request.join().unwrap(),
+            "a released state request"
+        );
+    }
+}
+
+#[test]
+fn a_client_that_disconnects_does_not_cut_a_handler_short() {
+    let server = GatedServer::start(None);
+    let recent = server.dir.path().join(".alix/recent.json");
+    assert_eq!(
+        Some(200),
+        request_status(server.address, "POST", "/api/select", r#"{"deck":"d.md"}"#)
+    );
+    assert_eq!(
+        Some(200),
+        request_status(server.address, "POST", "/api/deselect", "{}")
+    );
+    assert_eq!(
+        Some(200),
+        request_status(server.address, "GET", "/api/version", ""),
+        "a Catalog round trip, queued behind the select's recent-history write"
+    );
+    assert!(
+        std::fs::read_to_string(&recent).unwrap().contains("d.md"),
+        "the selection is recorded as recent"
+    );
+
+    let between = "between POST /api/library/remove";
+    server.gate.arm(between);
+    let client = open_request(
+        server.address,
+        "POST",
+        "/api/library/remove",
+        r#"{"name":"d.md"}"#,
+    );
+    assert!(
+        server.gate.wait_for(GateEvent::Parked, between, 1),
+        "the remove handler parks after its first owner call"
+    );
+    client.shutdown(std::net::Shutdown::Both).unwrap();
+    drop(client);
+    assert!(
+        server
+            .gate
+            .wait_for(GateEvent::Ended, "POST /api/library/remove", 1),
+        "the server drops the request of a client that went away"
+    );
+
+    server.gate.open(between);
+    assert!(
+        server
+            .gate
+            .wait_for(GateEvent::Finished, "POST /api/library/remove", 1),
+        "the handler runs to its end after the client went away"
+    );
+    assert!(
+        !server.dir.path().join("d.md").exists(),
+        "the first owner call removed the deck"
+    );
+    assert!(
+        !std::fs::read_to_string(&recent).unwrap().contains("d.md"),
+        "the second owner call forgot the deck from recent history"
+    );
+}
+
+#[test]
+fn law_a_parked_handler_on_any_route_leaves_the_others_answering() {
+    let server = GatedServer::start(None);
+    let mut failures = Vec::new();
+    for route in ROUTES {
+        if matches!(route.handler, Handler::Runtime(_)) {
+            continue;
+        }
+        let method = route.method.name();
+        let path = route.path.replace("{*rest}", "parked");
+        let key = format!("{method} {path}");
+        let parked = park_requests(&server, method, &path, 3);
+        if !server.gate.wait_for(GateEvent::Parked, &key, 3) {
+            failures.push(format!("{key}: three requests did not park"));
+        }
+        let probe = if route.path == "/api/version" {
+            "/api/keys"
+        } else {
+            "/api/version"
+        };
+        let answered = request_status(server.address, "GET", probe, "");
+        if answered != Some(200) {
+            failures.push(format!(
+                "{key}: GET {probe} answered {answered:?} while it was parked"
+            ));
+        }
+        server.gate.open(&key);
+        for request in parked {
+            if request.join().unwrap().is_none() {
+                failures.push(format!("{key}: a released request got no answer"));
+            }
+        }
+    }
+    assert!(failures.is_empty(), "{failures:#?}");
+}
+
+#[test]
+fn more_requests_than_blocking_threads_queue_and_all_answer() {
+    let server = GatedServer::start(Some(2));
+    let parked = park_requests(&server, "GET", "/api/state", 5);
+    assert!(
+        server.gate.wait_for(GateEvent::Parked, "GET /api/state", 2),
+        "both blocking threads hold a state request"
+    );
+
+    server.gate.open("GET /api/state");
+    let statuses: Vec<_> = parked
+        .into_iter()
+        .map(|request| request.join().unwrap())
+        .collect();
+    assert_eq!(vec![Some(200); 5], statuses, "every queued request answers");
+}
+
+#[test]
+fn a_panicking_handler_answers_500_and_its_panic_ends_the_server_run() {
+    let server = GatedServer::start(None);
+    server.gate.panic_on("GET /api/state");
+
+    assert_eq!(
+        Some(500),
+        request_status(server.address, "GET", "/api/state", ""),
+        "the panicking request answers 500"
+    );
+    assert_eq!(
+        Some(200),
+        request_status(server.address, "GET", "/api/version", ""),
+        "the server keeps answering after a handler panic"
+    );
+
+    let payload = server
+        .finish()
+        .expect_err("the handler panic is raised when the server run ends");
+    assert_eq!(
+        Some(&"injected handler panic"),
+        payload.downcast_ref::<&str>(),
+        "the first handler panic is the one raised"
+    );
+}
+
+#[test]
+fn the_router_serves_exactly_the_routes_of_the_table() {
+    let server = GatedServer::start(None);
+    let mut unserved = Vec::new();
+    for route in ROUTES {
+        let method = route.method.name();
+        let path = route.path.replace("{*rest}", "served");
+        let body = if route.method == RouteMethod::Post {
+            "{}"
+        } else {
+            ""
+        };
+        let answered = request_status(server.address, method, &path, body);
+        let key = format!("{method} {path}");
+        if answered.is_none() || !server.gate.wait_for(GateEvent::Ended, &key, 1) {
+            unserved.push(key);
+        }
+    }
+    assert!(
+        unserved.is_empty(),
+        "routes of the table the router does not dispatch: {unserved:?}"
+    );
+
+    let mut registrations = Vec::new();
+    let mut pending = vec![Path::new(env!("CARGO_MANIFEST_DIR")).join("src/serve")];
+    while let Some(dir) = pending.pop() {
+        for entry in std::fs::read_dir(&dir).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                pending.push(path);
+                continue;
+            }
+            let source = std::fs::read_to_string(&path).unwrap();
+            for (number, line) in source.lines().enumerate() {
+                if line.contains(".route(") && !line.contains("line.contains(") {
+                    registrations.push(format!("{}:{}", path.display(), number + 1));
+                }
+            }
+        }
+    }
+    assert_eq!(
+        1,
+        registrations.len(),
+        "the router registers paths in one loop over the table, nowhere else: {registrations:?}"
+    );
+    assert!(registrations[0].contains("router.rs"), "{registrations:?}");
+}
+
+struct SilentBody;
+
+impl axum::body::HttpBody for SilentBody {
+    type Data = axum::body::Bytes;
+    type Error = std::io::Error;
+
+    fn poll_frame(
+        self: std::pin::Pin<&mut Self>,
+        _cx: &mut std::task::Context<'_>,
+    ) -> std::task::Poll<Option<Result<http_body::Frame<Self::Data>, Self::Error>>> {
+        std::task::Poll::Pending
+    }
+}
+
+#[test]
+fn a_refused_body_is_discarded_until_its_byte_bound_or_its_time_bound() {
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_time()
+        .start_paused(true)
+        .build()
+        .unwrap();
+    let bound = std::time::Duration::from_secs(30);
+
+    let discarded = runtime.block_on(discard(axum::body::Body::new(EndlessBody), 10, bound));
+    assert_eq!(
+        12, discarded,
+        "the discard stops with the frame that reaches the 10-byte bound"
+    );
+
+    let discarded = runtime.block_on(discard(axum::body::Body::from(vec![7u8; 6]), 10, bound));
+    assert_eq!(
+        6, discarded,
+        "a body that ends under the bound is read to its end"
+    );
+
+    let discarded = runtime.block_on(async {
+        let started = tokio::time::Instant::now();
+        let discarded = discard(axum::body::Body::new(SilentBody), 10, bound).await;
+        (discarded, started.elapsed())
+    });
+    assert_eq!(
+        (0, bound),
+        discarded,
+        "a body that never sends is dropped when the time bound passes"
+    );
+}
+
+#[test]
+fn a_disconnected_handlers_panic_survives_until_shutdown() {
+    let server = GatedServer::start(None);
+    let entry = "POST /api/library/remove";
+    let between = "between POST /api/library/remove";
+    let gate = Arc::clone(&server.gate);
+    gate.arm(entry);
+    gate.panic_on(between);
+    let client = open_request(
+        server.address,
+        "POST",
+        "/api/library/remove",
+        r#"{"name":"d.md"}"#,
+    );
+    let parked = gate.wait_for(GateEvent::Parked, entry, 1);
+    drop(client);
+    let ended = gate.wait_for(GateEvent::Ended, entry, 1);
+    gate.open(entry);
+    let joined = server.finish();
+    assert!(
+        parked && ended,
+        "the request must end before the handler resumes"
+    );
+    assert!(
+        !gate.lock().panic_on.contains(between),
+        "injected panic did not run"
+    );
+    let payload = joined.expect_err("shutdown lost the detached handler panic");
+    assert_eq!(
+        Some(&"injected handler panic"),
+        payload.downcast_ref::<&str>()
+    );
+}
+
+#[test]
+fn a_new_gated_fixture_pairs_a_fresh_client() {
+    use std::io::{Read, Write};
+    let server = GatedServer::start(None);
+    let mut raw = String::new();
+    open_request(server.address, "GET", "/api/pair", "")
+        .read_to_string(&mut raw)
+        .unwrap();
+    let pair: serde_json::Value =
+        serde_json::from_str(raw.split_once("\r\n\r\n").unwrap().1).unwrap();
+    let url = pair["url"].as_str().unwrap();
+    let suffix = url.find('?').map_or("", |i| &url[i..]);
+    let mut fresh = std::net::TcpStream::connect(server.address).unwrap();
+    fresh.set_read_timeout(Some(GATE_BOUND)).unwrap();
+    write!(
+        fresh,
+        "GET /api/version{suffix} HTTP/1.1\r\nHost: {}\r\nConnection: close\r\n\r\n",
+        server.address
+    )
+    .unwrap();
+    let received = response_status(fresh);
+    server.finish().unwrap().unwrap();
+    assert_eq!(
+        Some(200),
+        received,
+        "new client using only the fixture pairing URL"
+    );
 }

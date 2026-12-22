@@ -1,24 +1,24 @@
-use std::{io::Read, path::Path};
+use std::path::Path;
 
+use axum::{
+    body::Body,
+    http::{HeaderMap, HeaderName, HeaderValue, StatusCode, header},
+    response::Response,
+};
 use serde::{Deserialize, Serialize};
-use tiny_http::{Header, Request, Response};
 
 use crate::{
     scheduler::{Grade, keypoint_grade},
     trace::Delta,
 };
 
-pub(super) fn read_delta(request: &mut Request) -> Option<Delta> {
+pub(super) fn read_delta(request_body: &super::body::CappedBody) -> Option<Delta> {
     #[derive(Deserialize)]
     struct Body {
         delta: String,
     }
-    let body: Body = super::json_body(request)?;
+    let body: Body = super::json_body(request_body)?;
     Delta::from_key(body.delta.chars().next()?)
-}
-
-pub(super) fn request_path(request: &Request) -> String {
-    request.url().split('?').next().unwrap_or("").to_string()
 }
 
 // Only /api/* is guarded: the HTML shell/assets/images stay open so the
@@ -58,14 +58,6 @@ pub(super) fn ct_eq(a: &[u8], b: &[u8]) -> bool {
         return false;
     }
     a.iter().zip(b).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
-}
-
-pub(super) fn header_value<'a>(request: &'a Request, name: &'static str) -> Option<&'a str> {
-    request
-        .headers()
-        .iter()
-        .find(|h| h.field.equiv(name))
-        .map(|h| h.value.as_str())
 }
 
 pub(super) fn query_param(url: &str, key: &str) -> Option<String> {
@@ -110,14 +102,14 @@ pub(super) fn content_type(path: &Path) -> &'static str {
     }
 }
 
-pub(super) fn read_grade(request: &mut Request) -> Option<Grade> {
+pub(super) fn read_grade(request_body: &super::body::CappedBody) -> Option<Grade> {
     #[derive(Deserialize)]
     struct Body {
         grade: Option<String>,
         covered: Option<usize>,
         total: Option<usize>,
     }
-    let body: Body = super::json_body(request)?;
+    let body: Body = super::json_body(request_body)?;
     if let Some(g) = body.grade.as_deref() {
         return match g {
             "failed" => Some(Grade::Fail),
@@ -132,143 +124,223 @@ pub(super) fn read_grade(request: &mut Request) -> Option<Grade> {
     }
 }
 
-// `take(cap + 1)` lets an oversized body read one byte past the cap, so an
-// unbounded/lying reader is still capped by bytes actually read.
-pub(super) fn read_capped(reader: impl Read, cap: usize) -> Option<Vec<u8>> {
-    let mut bytes = Vec::new();
-    if reader.take(cap as u64 + 1).read_to_end(&mut bytes).is_err() || bytes.len() > cap {
-        None
-    } else {
-        Some(bytes)
+#[derive(Clone)]
+pub(super) struct RequestHead {
+    pub(super) method: String,
+    pub(super) path: String,
+    pub(super) target: String,
+    pub(super) headers: HeaderMap,
+}
+
+impl RequestHead {
+    pub(super) fn from_request<B>(request: &axum::http::Request<B>) -> Self {
+        let uri = request.uri();
+        RequestHead {
+            method: request.method().as_str().to_string(),
+            path: uri.path().to_string(),
+            target: uri.path_and_query().map_or_else(
+                || uri.path().to_string(),
+                |target| target.as_str().to_string(),
+            ),
+            headers: request.headers().clone(),
+        }
+    }
+
+    pub(super) fn header(&self, name: &str) -> Option<&str> {
+        self.headers.get(name)?.to_str().ok()
+    }
+}
+
+pub(super) enum ReplyBody {
+    Text(String),
+    Data(Vec<u8>),
+    Static(&'static [u8]),
+    Lease {
+        file: std::fs::File,
+        length: u64,
+        lease: tempfile::TempDir,
+    },
+}
+
+pub(super) struct Reply {
+    pub(super) status: u16,
+    pub(super) body: ReplyBody,
+    pub(super) headers: Vec<(&'static str, String)>,
+}
+
+impl Reply {
+    fn new(body: ReplyBody) -> Self {
+        Reply {
+            status: 200,
+            body,
+            headers: Vec::new(),
+        }
+    }
+
+    fn status(mut self, code: u16) -> Self {
+        self.status = code;
+        self
+    }
+
+    fn header(mut self, name: &'static str, value: impl Into<String>) -> Self {
+        self.headers.push((name, value.into()));
+        self
+    }
+
+    pub(super) fn into_response(self) -> Response {
+        let Reply {
+            status,
+            body,
+            headers,
+        } = self;
+        let mut response = match body {
+            ReplyBody::Text(text) => {
+                let mut response = Response::new(Body::from(text));
+                response.headers_mut().insert(
+                    header::CONTENT_TYPE,
+                    HeaderValue::from_static("text/plain; charset=UTF-8"),
+                );
+                response
+            }
+            ReplyBody::Data(bytes) => Response::new(Body::from(bytes)),
+            ReplyBody::Static(bytes) => Response::new(Body::from(bytes)),
+            ReplyBody::Lease {
+                file,
+                length,
+                lease,
+            } => {
+                let mut response = Response::new(Body::new(super::body::PullArchiveBody::new(
+                    file, length, lease,
+                )));
+                response
+                    .headers_mut()
+                    .insert(header::CONTENT_LENGTH, HeaderValue::from(length));
+                response
+            }
+        };
+        *response.status_mut() =
+            StatusCode::from_u16(status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
+        for (name, value) in headers {
+            if let (Ok(name), Ok(value)) = (
+                HeaderName::from_bytes(name.as_bytes()),
+                HeaderValue::from_str(&value),
+            ) {
+                response.headers_mut().insert(name, value);
+            }
+        }
+        response
     }
 }
 
 // no-cache forces revalidation (alix ships no version in its URLs, so a
 // stale cache could show an old app after an upgrade); no-store excludes JSON.
-pub(super) fn cache_header(policy: &'static [u8]) -> Header {
-    Header::from_bytes(&b"Cache-Control"[..], policy).unwrap()
+const NO_CACHE: &str = "no-cache";
+const NO_STORE: &str = "no-store";
+
+pub(super) fn respond_json<T: Serialize>(head: &RequestHead, value: &T) -> Reply {
+    respond_json_status(head, 200, value)
 }
 
-pub(super) fn respond_json<T: Serialize>(request: Request, value: &T) {
-    respond_json_status(request, 200, value);
-}
-
-pub(super) fn respond_json_status<T: Serialize>(request: Request, code: u16, value: &T) {
-    log_http_error(&request, code);
-    send_json(request, code, value);
+pub(super) fn respond_json_status<T: Serialize>(head: &RequestHead, code: u16, value: &T) -> Reply {
+    log_http_error(head, code);
+    json_reply(code, value)
 }
 
 /// A sync failure's message is path-free by construction, so it is the one
 /// failure message that goes to the log as well as to stderr and the body.
-pub(super) fn respond_sync_failure(request: Request, failure: &crate::sync::SyncFailure) {
+pub(super) fn respond_sync_failure(
+    head: &RequestHead,
+    failure: &crate::sync::SyncFailure,
+) -> Reply {
     eprintln!(
         "{} {} failed with 500: {} ({})",
-        request.method(),
-        request_path(&request),
+        head.method,
+        head.path,
         failure.message,
         failure.class.wire()
     );
     log_http_record(
-        &request,
+        head,
         500,
         format_args!(" sync={} message={}", failure.class.wire(), failure.message),
     );
-    send_json(
-        request,
+    json_reply(
         500,
         &super::dto::SyncFailureDto {
             class: failure.class.wire(),
             message: failure.message.clone(),
             remedy: failure.remedy(),
         },
-    );
-}
-
-fn send_json<T: Serialize>(request: Request, code: u16, value: &T) {
-    let body = serde_json::to_string(value).unwrap_or_else(|_| "{}".to_string());
-    let header = Header::from_bytes(
-        &b"Content-Type"[..],
-        &b"application/json; charset=utf-8"[..],
     )
-    .unwrap();
-    let _ = request.respond(
-        Response::from_string(body)
-            .with_status_code(code)
-            .with_header(header)
-            .with_header(cache_header(b"no-store")),
-    );
 }
 
-pub(super) fn respond_html(request: Request, html: &str) {
-    let header =
-        Header::from_bytes(&b"Content-Type"[..], &b"text/html; charset=utf-8"[..]).unwrap();
-    let _ = request.respond(
-        Response::from_string(html.to_string())
-            .with_header(header)
-            .with_header(cache_header(b"no-cache")),
-    );
+fn json_reply<T: Serialize>(code: u16, value: &T) -> Reply {
+    let body = serde_json::to_string(value).unwrap_or_else(|_| "{}".to_string());
+    Reply::new(ReplyBody::Text(body))
+        .status(code)
+        .header("Content-Type", "application/json; charset=utf-8")
+        .header("Cache-Control", NO_STORE)
 }
 
-pub(super) fn respond_asset(request: Request, body: &str, content_type: &str) {
-    let header = Header::from_bytes(&b"Content-Type"[..], content_type.as_bytes()).unwrap();
-    let _ = request.respond(
-        Response::from_string(body.to_string())
-            .with_header(header)
-            .with_header(cache_header(b"no-cache")),
-    );
+pub(super) fn respond_html(html: &str) -> Reply {
+    Reply::new(ReplyBody::Text(html.to_string()))
+        .header("Content-Type", "text/html; charset=utf-8")
+        .header("Cache-Control", NO_CACHE)
+}
+
+pub(super) fn respond_asset(body: &str, content_type: &str) -> Reply {
+    Reply::new(ReplyBody::Text(body.to_string()))
+        .header("Content-Type", content_type)
+        .header("Cache-Control", NO_CACHE)
 }
 
 // Unlike respond_bytes: vendored fonts never change shape at a URL, so they
 // get a far-future immutable cache (fetched once, ever).
-pub(super) fn respond_font(request: Request, bytes: &'static [u8]) {
-    let header = Header::from_bytes(&b"Content-Type"[..], &b"font/woff2"[..]).unwrap();
-    let _ = request.respond(
-        Response::from_data(bytes)
-            .with_header(header)
-            .with_header(cache_header(b"public, max-age=31536000, immutable")),
-    );
+pub(super) fn respond_font(bytes: &'static [u8]) -> Reply {
+    Reply::new(ReplyBody::Static(bytes))
+        .header("Content-Type", "font/woff2")
+        .header("Cache-Control", "public, max-age=31536000, immutable")
 }
 
-pub(super) fn respond_status(request: Request, code: u16) {
-    log_http_error(&request, code);
-    let _ = request.respond(Response::from_string(String::new()).with_status_code(code));
+pub(super) fn respond_status(head: &RequestHead, code: u16) -> Reply {
+    log_http_error(head, code);
+    Reply::new(ReplyBody::Text(String::new())).status(code)
 }
 
-pub(super) fn respond_error(request: Request, code: u16, error: &dyn std::fmt::Display) {
-    report_failure(&request, code, error);
-    log_http_error(&request, code);
-    let _ = request.respond(Response::from_string(format!("{error:#}")).with_status_code(code));
+pub(super) fn respond_error(head: &RequestHead, code: u16, error: &dyn std::fmt::Display) -> Reply {
+    report_failure(head, code, error);
+    log_http_error(head, code);
+    Reply::new(ReplyBody::Text(format!("{error:#}"))).status(code)
 }
 
 pub(super) fn respond_failure(
-    request: Request,
+    head: &RequestHead,
     code: u16,
     error: &dyn std::fmt::Display,
     body: &str,
-) {
-    report_failure(&request, code, error);
-    log_http_error(&request, code);
-    let _ = request.respond(Response::from_string(body).with_status_code(code));
+) -> Reply {
+    report_failure(head, code, error);
+    log_http_error(head, code);
+    Reply::new(ReplyBody::Text(body.to_string())).status(code)
 }
 
 /// Printed, never logged: the log carries no paths.
-pub(super) fn report_failure(request: &Request, code: u16, error: &dyn std::fmt::Display) {
+pub(super) fn report_failure(head: &RequestHead, code: u16, error: &dyn std::fmt::Display) {
     eprintln!(
         "{} {} failed with {code}: {error:#}",
-        request.method(),
-        request_path(request)
+        head.method, head.path
     );
 }
 
-fn log_http_error(request: &Request, code: u16) {
-    log_http_record(request, code, format_args!(""));
+fn log_http_error(head: &RequestHead, code: u16) {
+    log_http_record(head, code, format_args!(""));
 }
 
-fn log_http_record(request: &Request, code: u16, tail: std::fmt::Arguments<'_>) {
+fn log_http_record(head: &RequestHead, code: u16, tail: std::fmt::Arguments<'_>) {
     if code < 400 {
         return;
     }
-    let path = request_path(request);
+    let path = head.path.as_str();
     let area = if path.starts_with("/api/") {
         "api"
     } else if path.starts_with("/img/") {
@@ -280,19 +352,15 @@ fn log_http_record(request: &Request, code: u16, tail: std::fmt::Arguments<'_>) 
     };
     crate::log::error(
         crate::log::ErrorKind::Http,
-        format_args!(
-            "method={} area={area} status={code}{tail}",
-            request.method()
-        ),
+        format_args!("method={} area={area} status={code}{tail}", head.method),
     );
 }
 
-pub(super) fn respond_bytes(request: Request, bytes: Vec<u8>, content_type: &str) {
-    let header = Header::from_bytes(&b"Content-Type"[..], content_type.as_bytes()).unwrap();
-    let _ = request.respond(Response::from_data(bytes).with_header(header));
+pub(super) fn respond_bytes(bytes: Vec<u8>, content_type: &str) -> Reply {
+    Reply::new(ReplyBody::Data(bytes)).header("Content-Type", content_type)
 }
 
-// ASCII only (tiny_http header values must be); the alphanumeric check looks
+// ASCII only (a header value must be); the alphanumeric check looks
 // only at the stem, so a name filtered down to just an extension also falls back.
 pub(super) fn download_filename(name: &str) -> String {
     let safe: String = name
@@ -322,70 +390,68 @@ pub(super) fn normalize_md_extension(name: &str, lower_name: &str) -> String {
 
 // Unlike respond_bytes: Content-Disposition: attachment is what makes a
 // browser offer save-as, needed for the zip export.
-pub(super) fn respond_download(
-    request: Request,
-    bytes: Vec<u8>,
-    content_type: &str,
-    filename: &str,
-) {
-    let content_type_header =
-        Header::from_bytes(&b"Content-Type"[..], content_type.as_bytes()).unwrap();
-    let disposition = format!("attachment; filename=\"{}\"", download_filename(filename));
-    let response = Response::from_data(bytes)
-        .with_chunked_threshold(usize::MAX)
-        .with_header(content_type_header)
-        .with_header(cache_header(b"no-store"));
-    let _ = match Header::from_bytes(&b"Content-Disposition"[..], disposition.as_bytes()) {
-        Ok(disposition_header) => request.respond(response.with_header(disposition_header)),
-        Err(_) => request.respond(response),
-    };
+pub(super) fn respond_download(bytes: Vec<u8>, content_type: &str, filename: &str) -> Reply {
+    download_reply(ReplyBody::Data(bytes), content_type, filename)
 }
 
+// A download always states its length, which the phone's sync client
+// requires up front.
 pub(super) fn respond_download_file(
-    request: Request,
     file: std::fs::File,
+    length: u64,
+    lease: tempfile::TempDir,
     content_type: &str,
     filename: &str,
-) {
-    let content_type_header =
-        Header::from_bytes(&b"Content-Type"[..], content_type.as_bytes()).unwrap();
-    let disposition = format!("attachment; filename=\"{}\"", download_filename(filename));
-    // tiny_http chunks any body above 32 KiB by default; a download always
-    // states its length, which the phone's sync client requires up front.
-    let response = Response::from_file(file)
-        .with_chunked_threshold(usize::MAX)
-        .with_header(content_type_header)
-        .with_header(cache_header(b"no-store"));
-    let _ = match Header::from_bytes(&b"Content-Disposition"[..], disposition.as_bytes()) {
-        Ok(disposition_header) => request.respond(response.with_header(disposition_header)),
-        Err(_) => request.respond(response),
-    };
+) -> Reply {
+    download_reply(
+        ReplyBody::Lease {
+            file,
+            length,
+            lease,
+        },
+        content_type,
+        filename,
+    )
 }
 
-pub(super) fn serve_image_path(request: Request, path: Option<&Path>) {
+fn download_reply(body: ReplyBody, content_type: &str, filename: &str) -> Reply {
+    let disposition = format!("attachment; filename=\"{}\"", download_filename(filename));
+    Reply::new(body)
+        .header("Content-Type", content_type)
+        .header("Cache-Control", NO_STORE)
+        .header("Content-Disposition", disposition)
+}
+
+pub(super) fn serve_image_path(head: &RequestHead, path: Option<&Path>) -> Reply {
     match path {
         Some(path) => match std::fs::read(path) {
-            Ok(bytes) => respond_bytes(request, bytes, content_type(path)),
-            Err(_) => respond_status(request, 404),
+            Ok(bytes) => respond_bytes(bytes, content_type(path)),
+            Err(_) => respond_status(head, 404),
         },
-        None => respond_status(request, 404),
+        None => respond_status(head, 404),
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use tiny_http::{Method, TestRequest};
-
     use super::*;
+
+    fn head(method: &str, target: &str) -> RequestHead {
+        RequestHead {
+            method: method.to_string(),
+            path: target.split('?').next().unwrap_or("").to_string(),
+            target: target.to_string(),
+            headers: HeaderMap::new(),
+        }
+    }
 
     #[test]
     fn error_responses_log_method_area_and_status_without_the_query() {
-        let request: Request = TestRequest::new()
-            .with_method(Method::Post)
-            .with_path("/api/grade?token=private-token")
-            .into();
+        let request = head("POST", "/api/grade?token=private-token");
 
-        let lines = crate::log::capture(|| respond_status(request, 409));
+        let lines = crate::log::capture(|| {
+            respond_status(&request, 409);
+        });
 
         assert_eq!(
             vec!["target=error kind=http method=POST area=api status=409\n".to_string()],
@@ -396,13 +462,12 @@ mod tests {
 
     #[test]
     fn a_sync_failure_is_logged_with_its_class_and_path_free_message() {
-        let request: Request = TestRequest::new()
-            .with_method(Method::Get)
-            .with_path("/api/sync/entries?token=private-token")
-            .into();
+        let request = head("GET", "/api/sync/entries?token=private-token");
         let failure = crate::sync::SyncFailure::damaged("cannot read .alix/sync.toml");
 
-        let lines = crate::log::capture(|| respond_sync_failure(request, &failure));
+        let lines = crate::log::capture(|| {
+            respond_sync_failure(&request, &failure);
+        });
 
         assert_eq!(
             vec![
@@ -417,12 +482,11 @@ mod tests {
 
     #[test]
     fn error_response_diagnostics_do_not_record_request_path_data() {
-        let request: Request = TestRequest::new()
-            .with_method(Method::Get)
-            .with_path("/api/private-card-front?token=private-token")
-            .into();
+        let request = head("GET", "/api/private-card-front?token=private-token");
 
-        let lines = crate::log::capture(|| respond_status(request, 404));
+        let lines = crate::log::capture(|| {
+            respond_status(&request, 404);
+        });
 
         assert!(lines.iter().all(|line| {
             !line.contains("private-card-front") && !line.contains("private-token")
