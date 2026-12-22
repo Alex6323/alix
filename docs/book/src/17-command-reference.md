@@ -380,7 +380,9 @@ and the limit ([how big a topic may be](12-the-ai-exam.md#how-big-a-topic-may-be
   See [Configuration](16-configuration.md#the-two-settings-files).
 - `alix bug-report [--out <dir>] [--include-deck <path>] [--profile <name>]`: write a local ZIP
   containing the bounded diagnostic logs, platform, version, and build
-  commit details, the profile's settings files without tokens or AI prompt guidance, and hashed
+  commit details, the profile's settings files without tokens or AI prompt guidance (the shared
+  file as `config.toml`, the profile's own as `config.profile.toml`, so the
+  profile's name is not in the file list), and hashed
   deck identities with aggregate counts. Every included file is plain
   text. No deck content is included by default. `--include-deck` adds exactly
   the named deck verbatim, including its card text and authored notes, and

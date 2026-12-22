@@ -14,6 +14,8 @@ pub struct Bundle {
     pub bytes: u64,
 }
 
+const PROFILE_CONFIG_NAME: &str = "config.profile.toml";
+
 pub struct BundleOptions<'a> {
     pub root: &'a Path,
     pub out_dir: &'a Path,
@@ -74,7 +76,7 @@ pub fn write_bundle_with(options: &BundleOptions<'_>) -> Result<Bundle> {
                 .and_then(Path::file_name)
                 .is_some_and(|parent| parent == "profiles")
             {
-                PathBuf::from("profiles").join(name)
+                PathBuf::from(PROFILE_CONFIG_NAME)
             } else {
                 PathBuf::from(name)
             };
@@ -126,11 +128,7 @@ pub fn write_bundle_with(options: &BundleOptions<'_>) -> Result<Bundle> {
     )?;
 
     for (path, config) in safe_configs {
-        let path = stage.path().join(path);
-        if let Some(parent) = path.parent() {
-            fs::create_dir_all(parent)?;
-        }
-        write_redacted(&path, &config, options.home, &tokens)?;
+        write_redacted(&stage.path().join(path), &config, options.home, &tokens)?;
     }
 
     let decks = deck_inventory
@@ -473,8 +471,7 @@ fn zip_contents<W: Write + Seek>(root: &Path, output: W) -> Result<usize> {
         let group = match name.as_str() {
             "report.md" => 0,
             name if name.starts_with("log/") => 1,
-            "config.toml" => 2,
-            name if name.starts_with("profiles/") => 2,
+            "config.toml" | PROFILE_CONFIG_NAME => 2,
             "decks.txt" => 3,
             _ => 4,
         };
@@ -577,7 +574,9 @@ mod tests {
             "[generate]\nprompt = \"private-ai-prompt\"\nextra = \"private-ai-extra\"\n",
         )
         .unwrap();
-        let config = dir.path().join("profile.toml");
+        let profiles = dir.path().join("profiles");
+        std::fs::create_dir_all(&profiles).unwrap();
+        let config = profiles.join("lena.toml");
         std::fs::write(
             &config,
             "decks_root = \"/home/alex/decks\"\n[serve]\ntoken = \"live-token-123456\"\nport = 7777\n",
@@ -617,7 +616,14 @@ mod tests {
         assert!(bundle.bytes > 0);
         let (names, text) = archive_text(&bundle.path);
         assert!(names.contains(&"config.toml".to_string()), "{names:?}");
-        assert!(names.contains(&"profile.toml".to_string()), "{names:?}");
+        assert!(
+            names.contains(&"config.profile.toml".to_string()),
+            "{names:?}"
+        );
+        assert!(
+            !names.iter().any(|name| name.contains("lena")),
+            "the profile's name is in the file list: {names:?}"
+        );
         assert_eq!(names.len(), bundle.files);
         for private in [
             "live-token-123456",
@@ -675,7 +681,12 @@ mod tests {
         let (names, _) = archive_text(&bundle.path);
         assert!(names.contains(&"config.toml".to_string()), "{names:?}");
         assert!(
-            names.contains(&"profiles/config.toml".to_string()),
+            names.contains(&"config.profile.toml".to_string()),
+            "{names:?}"
+        );
+        assert_eq!(
+            1,
+            names.iter().filter(|name| *name == "config.toml").count(),
             "{names:?}"
         );
     }
