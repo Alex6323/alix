@@ -65,6 +65,7 @@ void main() {
       final support = Directory('${scratch.path}/support')
         ..createSync(recursive: true);
 
+      createProfile(home: '${scratch.path}/home', decksRoot: desktop.path);
       final looseDeck = '${desktop.path}/greek.md';
       File(looseDeck).writeAsStringSync(
         '---\ntitle: Greek\n---\n\n## capital of greece?\nAthens\n',
@@ -98,7 +99,6 @@ void main() {
 
       final server = await DesktopServer.start(
         folder: desktop.path,
-        configPath: '${scratch.path}/config.toml',
         token: _token,
       );
       addTearDown(server.stop);
@@ -149,11 +149,9 @@ void main() {
       );
       final machine = Platform.localHostname.split('.').first.toUpperCase();
       expect(
-        find.text(machine),
+        find.text('${profileName.toUpperCase()}@$machine'),
         findsOneWidget,
-        reason:
-            'step 3a: a server without a profile is headed by its machine '
-            'name, $machine',
+        reason: 'step 3a: a server is headed by its profile and machine name',
       );
       expect(
         find.byType(PickerAvailableEntryRow),

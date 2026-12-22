@@ -34,10 +34,38 @@ File desktopBinary() {
   );
 }
 
+const profileName = 'e2e';
+String? _alixHome;
+
+/// Every `alix` call of a run reads its profiles from the private home
+/// [createProfile] set, never from the developer's own.
+Map<String, String> _alixEnvironment() {
+  final home = _alixHome;
+  if (home == null) fail('createProfile must run before any alix call');
+  return {
+    'HOME': home,
+    'XDG_CONFIG_HOME': home,
+    'XDG_DATA_HOME': home,
+    'XDG_STATE_HOME': home,
+  };
+}
+
+/// Creates the one profile of a run: [decksRoot] is the desktop's served
+/// folder, [home] a scratch folder holding the profile file.
+void createProfile({required String home, required String decksRoot}) {
+  Directory(home).createSync(recursive: true);
+  _alixHome = home;
+  runAlix(['profile', 'add', profileName, '--decks-root', decksRoot]);
+}
+
 /// Runs one `alix` subcommand to completion, failing the test with the full
 /// output when it does not exit 0.
 void runAlix(List<String> arguments) {
-  final result = Process.runSync(desktopBinary().path, arguments);
+  final result = Process.runSync(
+    desktopBinary().path,
+    arguments,
+    environment: _alixEnvironment(),
+  );
   if (result.exitCode != 0) {
     fail(
       'alix ${arguments.join(" ")} exited ${result.exitCode}\n'
@@ -46,7 +74,7 @@ void runAlix(List<String> arguments) {
   }
 }
 
-/// A running `alix <folder> --port 0 --token …`: the desktop half of the
+/// A running `alix --port 0 --token … profile e2e`: the desktop half of the
 /// end-to-end run. [start] returns only once the server has announced its
 /// port and answered `/api/version`; [stop] is safe to call twice, so a
 /// tearDown can always run it.
@@ -69,22 +97,14 @@ class DesktopServer {
 
   static Future<DesktopServer> start({
     required String folder,
-    required String configPath,
     required String token,
     Duration limit = const Duration(seconds: 30),
   }) async {
-    // An empty config file, so the run never inherits the developer's own
-    // `~/.config/alix/config.toml` (audience, ports, tokens).
-    File(configPath).writeAsStringSync('');
-    final process = await Process.start(desktopBinary().path, [
-      folder,
-      '--port',
-      '0',
-      '--token',
-      token,
-      '--config',
-      configPath,
-    ]);
+    final process = await Process.start(
+      desktopBinary().path,
+      ['--port', '0', '--token', token, '--local', 'profile', profileName],
+      environment: _alixEnvironment(),
+    );
     final announced = Completer<int>();
     final transcript = StringBuffer();
     process.stdout.transform(utf8.decoder).listen((chunk) {
