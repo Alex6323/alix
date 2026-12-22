@@ -301,7 +301,15 @@ const FIXTURE_DECK: &str = "---\nformat-version: 1\nid: \"deck-sample\"\n---\n##
 /// later tests, not just the deck-agnostic endpoints exercised here.
 /// `auth` mirrors `ReviewOptions::auth`: `None` leaves `/api/*` open, `Some`
 /// requires that token.
+fn pairing_url(base: &str, token: Option<&str>) -> String {
+    match token {
+        Some(token) => format!("{base}/?token={token}"),
+        None => format!("{base}/"),
+    }
+}
+
 fn review_options(base: &str, auth: Option<String>) -> ReviewOptions {
+    let pair_url = pairing_url(base, auth.as_deref());
     let config = Config::default();
     ReviewOptions {
         keys: config.keys,
@@ -319,7 +327,7 @@ fn review_options(base: &str, auth: Option<String>) -> ReviewOptions {
         config_files: vec![],
         log_path: Some(PathBuf::from("/state/alix-test.log")),
         pair: PairInfo {
-            url: base.to_string(),
+            url: pair_url,
             lan: false,
         },
         tutorial_base: None,
@@ -3916,9 +3924,13 @@ fn get_api_pair_returns_200_with_the_pairing_url() {
         resp.header("Content-Type")
     );
     let body: serde_json::Value = serde_json::from_slice(&resp.body).unwrap();
-    // The test harness's `review_options` builds a localhost, tokenless
-    // `PairInfo` — no other device could reach it, so no QR is rendered.
-    assert_eq!(base, body["url"], "body: {body}");
+    // `review_options` builds a loopback `PairInfo`: no other device
+    // could reach it, so no QR is rendered.
+    assert_eq!(
+        pairing_url(&base, Some(TEST_TOKEN)),
+        body["url"],
+        "body: {body}"
+    );
     assert_eq!(false, body["lan"], "body: {body}");
     assert!(body["svg"].is_null(), "body: {body}");
 }
@@ -4145,7 +4157,7 @@ fn font_route_returns_the_vendored_bytes_with_immutable_metadata() {
 fn get_img_with_an_unknown_key_yields_404() {
     let (base, _guard) = spawn_test_server();
 
-    let resp = http(&base, "GET", "/img/badkey", &[], &[]);
+    let resp = http_without_token(&base, "GET", "/img/badkey", &[], &[]);
 
     assert_eq!(404, resp.status);
     assert!(resp.body.is_empty(), "body: {:?}", resp.body);
@@ -4171,7 +4183,7 @@ fn image_route_returns_the_registered_file_bytes_and_type() {
         .as_str()
         .expect("the image has a registered URL");
 
-    let image = http(&base, "GET", src, &[], &[]);
+    let image = http_without_token(&base, "GET", src, &[], &[]);
     assert_eq!(200, image.status);
     assert_eq!(Some("image/gif"), image.header("Content-Type"));
     assert_eq!(GIF, image.body);
@@ -9379,7 +9391,7 @@ fn a_walked_items_image_is_served_while_walking() {
     let src = walk["card"]["images_back"][0]["src"]
         .as_str()
         .unwrap_or_else(|| panic!("the walked item's image has a URL: {walk}"));
-    let image = http(&base, "GET", src, &[], &[]);
+    let image = http_without_token(&base, "GET", src, &[], &[]);
     assert_eq!(
         (200, GIF),
         (image.status, image.body.as_slice()),
@@ -13522,7 +13534,7 @@ fn a_cross_site_simple_request_is_refused_and_changes_nothing() {
             .unwrap();
         });
         let cross_site = |path: &str, body: &str| {
-            http(
+            http_without_token(
                 &base,
                 "POST",
                 path,
