@@ -3910,6 +3910,34 @@ fn concurrent_same_name_imports_land_exactly_one_intact_deck() {
 }
 
 #[test]
+fn health_answers_app_and_profile_without_the_token_and_no_version() {
+    let (base, _guard) = spawn_test_server();
+
+    let resp = http_without_token(&base, "GET", "/health", &[], &[]);
+
+    assert_eq!(200, resp.status, "{}", String::from_utf8_lossy(&resp.body));
+    assert_eq!(
+        serde_json::json!({"app": "alix", "profile": "test"}),
+        serde_json::from_slice::<serde_json::Value>(&resp.body).unwrap()
+    );
+}
+
+#[test]
+fn health_answers_200_to_a_foreign_origin() {
+    let (base, _guard) = spawn_test_server();
+
+    let resp = http_without_token(
+        &base,
+        "GET",
+        "/health",
+        &[("Origin", "https://example.org")],
+        &[],
+    );
+
+    assert_eq!(200, resp.status, "{}", String::from_utf8_lossy(&resp.body));
+}
+
+#[test]
 fn get_api_pair_returns_200_with_the_pairing_url() {
     let (base, _guard) = spawn_test_server();
 

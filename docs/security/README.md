@@ -259,6 +259,16 @@ intentionally unauthenticated so a browser can bootstrap; the token protects
 only `/api/*`. A token placed in a URL can appear in browser history, logs,
 screenshots, or copied links.
 
+`GET /health` is open as well, outside the token and the `Origin` check. It
+answers `{"app":"alix","profile":"<name>"}` and nothing else, so anything that
+can reach the port learns that alix runs there and under which profile name.
+This was accepted so `alix profile list` can tell a running profile from a
+stopped one without sending a token: the probe always targets `127.0.0.1`,
+and a probe that carried the token would hand it to whatever program holds the
+port. The route reveals no version, folder, deck, or progress
+(`health_answers_app_and_profile_without_the_token_and_no_version`,
+`tests/api.rs`).
+
 The server is an axum router on a Tokio runtime with two worker threads.
 Every handler that calls an owner thread or touches the disk runs to
 completion on a blocking thread, so a client that disconnects does not cut a
@@ -804,8 +814,8 @@ safe or accurate.
 
 - LAN pairing has no TLS, accounts, roles, revocation list, rate limiting, or
   security audit log.
-- The public shell and image route are outside pairing-token authentication
-  and outside the `Origin` check.
+- The public shell, the image route, and `/health` are outside pairing-token
+  authentication and outside the `Origin` check; `/health` names the profile.
 - The server does not check the `Host` header, so a rebound hostile domain
   is served the page shell and `/img/<key>`; it cannot call `/api/*` without
   the token.

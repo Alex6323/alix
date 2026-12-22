@@ -73,6 +73,10 @@ so is every client.
   `/fonts/<name>.woff2`) and `/img/<key>` stay open: the browser must
   bootstrap from the `?token=` URL, and `<img>` tags cannot send headers. Treat `/img` URLs as
   unauthenticated on the LAN by design.
+- `GET /health` is open too, with no token and no `Origin` check: it lets
+  `alix profile list` tell a running profile from a stopped one without
+  sending a token. It answers 200 `HealthDto` and names the profile to
+  anything that can reach the port; it reveals no version, folder, or deck.
 - Present the token either way (checked in this order):
   1. `Authorization: Bearer <token>` header — preferred for native clients;
   2. `?token=<token>` query parameter — the URL-bootstrap fallback.
@@ -781,6 +785,7 @@ Statuses: all endpoints can additionally return 401 (token) and 403 (foreign
 
 | Method | Path | Body | Response | Errors |
 |---|---|---|---|---|
+| GET | `/health` | – | `HealthDto` | open: no token, no `Origin` check (§2) |
 | GET | `/api/version` | – | `VersionDto` | 500 `SyncFailureDto`, root identity failure; 503 catalog owner unavailable |
 | GET | `/api/bug-report` | – | private diagnostics ZIP | 500 collection or archive failure |
 | GET | `/api/doctor` | – | `DoctorDto` | – |
@@ -1437,6 +1442,18 @@ Clients must treat an id as an opaque string and never parse it as a number.
 | `error` | string | Why the request was refused before routing. `"foreign origin"` is the only value. |
 
 Example: `tests/contracts/RefusalDto.json`.
+
+### HealthDto
+
+| Key | Type | Meaning |
+|---|---|---|
+| `app` | string | Always `"alix"`. |
+| `profile` | string | The launch profile this server runs. |
+
+No other key. Once a server's owner has failed, every request, `/health`
+included, is answered 503 while the server stops.
+
+Example: `tests/contracts/HealthDto.json`.
 
 ### VersionDto
 

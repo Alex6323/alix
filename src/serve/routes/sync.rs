@@ -1,5 +1,15 @@
 use super::super::*;
 
+pub(in crate::serve) fn get_health(state: &AppState, head: &RequestHead) -> Reply {
+    respond_json(
+        head,
+        &HealthDto {
+            app: "alix",
+            profile: state.shared.profile.clone(),
+        },
+    )
+}
+
 pub(in crate::serve) fn get_version(
     state: &AppState,
     head: &RequestHead,

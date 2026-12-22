@@ -2191,6 +2191,15 @@ fn askinfodto_and_versiondto_wire_shape() {
         &info,
         json!({"backend": "claude", "model": "default", "effort": "default"}),
     );
+    let health = HealthDto {
+        app: "alix",
+        profile: "study".to_string(),
+    };
+    pin(
+        "HealthDto",
+        &health,
+        json!({"app": "alix", "profile": "study"}),
+    );
     let version = VersionDto {
         version: env!("CARGO_PKG_VERSION"),
         commit: "c152742caa38",

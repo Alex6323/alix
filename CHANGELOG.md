@@ -12,6 +12,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   progress, the default marker when it named that profile, and its token
   file, so a paired device stays paired.
 
+- `GET /health` answers `{"app":"alix","profile":"<name>"}` without a token
+  or an `Origin` check, so a local tool can tell which profile runs on a
+  port. It names the profile to anything that can reach the port and nothing
+  more.
+
 ### Changed
 
 - Alix now launches only named profiles. `alix profile add` records an

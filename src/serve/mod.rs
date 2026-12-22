@@ -421,6 +421,10 @@ fn serve_review(
     let report_root = decks_root.clone();
 
     let failure = OwnerFailure::new(listener.stop_handle());
+    #[cfg(test)]
+    if let Some(gate) = &hooks.gate {
+        gate.hold_failure(failure.clone());
+    }
 
     let (study, study_thread) = study::spawn(
         failure.clone(),
@@ -487,6 +491,7 @@ fn serve_review(
         shared: Arc::new(Shared {
             audience,
             auth,
+            profile: profile.clone(),
             pair,
             keys,
             picker_keys,

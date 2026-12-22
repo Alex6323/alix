@@ -32,6 +32,7 @@ pub(super) struct AppState {
 pub(super) struct Shared {
     pub(super) audience: Audience,
     pub(super) auth: String,
+    pub(super) profile: String,
     pub(super) pair: PairInfo,
     pub(super) keys: ReviewKeys,
     pub(super) picker_keys: PickerKeysDto,
@@ -332,6 +333,12 @@ pub const ROUTES: &[Route] = &[
         path: "/api/keys",
         body: BodyCap::Unread,
         handler: Handler::Blocking(catalog::get_keys),
+    },
+    Route {
+        method: RouteMethod::Get,
+        path: "/health",
+        body: BodyCap::Unread,
+        handler: Handler::Runtime(sync::get_health),
     },
     Route {
         method: RouteMethod::Get,

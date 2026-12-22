@@ -340,6 +340,12 @@ pub(super) struct AskInfoDto {
 }
 
 #[derive(Serialize)]
+pub(super) struct HealthDto {
+    pub(super) app: &'static str,
+    pub(super) profile: String,
+}
+
+#[derive(Serialize)]
 pub(super) struct VersionDto {
     pub(super) version: &'static str,
     /// Empty when the server was built without a git checkout.

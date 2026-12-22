@@ -3359,11 +3359,27 @@ struct GateState {
 pub(super) struct TestGate {
     state: std::sync::Mutex<GateState>,
     changed: std::sync::Condvar,
+    failure: std::sync::Mutex<Option<OwnerFailure>>,
 }
 
 const GATE_BOUND: std::time::Duration = std::time::Duration::from_secs(30);
 
 impl TestGate {
+    pub(super) fn hold_failure(&self, failure: OwnerFailure) {
+        *self
+            .failure
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(failure);
+    }
+
+    fn held_failure(&self) -> OwnerFailure {
+        self.failure
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone()
+            .expect("the gated server hands over its owner failure")
+    }
+
     fn lock(&self) -> std::sync::MutexGuard<'_, GateState> {
         self.state
             .lock()
@@ -3604,6 +3620,38 @@ fn park_requests(
             std::thread::spawn(move || request_status(address, &method, &path, body))
         })
         .collect()
+}
+
+#[test]
+fn health_answers_503_on_a_connection_open_when_an_owner_fails() {
+    use std::io::Write;
+
+    let server = GatedServer::start(None);
+    let mut stream = std::net::TcpStream::connect(server.address).unwrap();
+    stream
+        .set_read_timeout(Some(std::time::Duration::from_secs(10)))
+        .unwrap();
+    write!(
+        stream,
+        "GET /health HTTP/1.1\r\nHost: {}\r\n",
+        server.address
+    )
+    .unwrap();
+    stream.flush().unwrap();
+    assert_eq!(
+        Some(200),
+        request_status(server.address, "GET", "/health", ""),
+        "a later connection is answered, so the open one was accepted first"
+    );
+
+    server.gate.held_failure().trip();
+    write!(stream, "Connection: close\r\n\r\n").unwrap();
+
+    assert_eq!(
+        Some(503),
+        response_status(stream),
+        "the open request after the failure"
+    );
 }
 
 #[test]
