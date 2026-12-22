@@ -79,8 +79,8 @@ alix profile remove tim
   a random pairing token. Without `--port` the profile gets the lowest port
   from 7777 that no other profile holds; a `--port` another profile holds is
   refused. The first profile added becomes the default. A name cannot be
-  empty, contain `/`, `\`, `.`, or `:`, be one of `add`, `list`, `remove`,
-  and `default`, or belong to an existing profile.
+  empty, contain `/`, `\`, `.`, or `:`, be one of `add`, `list`, `rename`,
+  `remove`, and `default`, or belong to an existing profile.
 - `alix profile list`: each profile's name, audience, port, decks root, and
   file, with a `*` on the default.
 - `alix profile <name>`: launch that profile. It reuses the token written

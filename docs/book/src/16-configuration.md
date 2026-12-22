@@ -46,7 +46,7 @@ that is reachable from the network mints a fresh token at every start (see
 [Pairing a device](19-pairing.md)). You rarely write this file by hand:
 [`alix profile add`](17-command-reference.md#profiles) creates it, token
 included. A profile name cannot be empty, contain `/`, `\`, `.`, or `:`, or be
-one of `add`, `list`, `remove`, and `default`.
+one of `add`, `list`, `rename`, `remove`, and `default`.
 
 One profile is the **default**: the one bare `alix` serves and the one a
 command falls back to when nothing else selects a profile. The first profile
