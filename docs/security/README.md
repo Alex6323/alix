@@ -227,9 +227,11 @@ Every server requires its profile's token, local or not. The token lives in
 its own file, `<data-dir>/tokens/<profile>`, outside the decks folder and the
 profile configuration: 32 lowercase hex characters (128 random bits from the
 operating system), created after the port is bound with `create_new` and
-mode 0600 set at open, and read on every later start. A token file with other
-content, or with any group or other permission bit, stops the start with an
-error that names the file and never quotes its content; nothing repairs or
+mode 0600 set at open, and read on every later start. A token file that is not TOML with
+`token` as its only key and 32 lowercase hex characters as its value
+(comments and blank lines are fine), or that has any group or other
+permission bit (0600 and 0400 pass), stops the start with an error that
+names the file and never quotes its content; nothing repairs or
 replaces it (`src/token_file.rs`; `tests/token_file.rs`;
 `a_token_file_with_wrong_content_or_mode_fails_the_start`,
 `a_start_that_cannot_bind_mints_no_token_file`, `tests/cli.rs`). On Windows

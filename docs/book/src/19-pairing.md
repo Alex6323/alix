@@ -18,10 +18,13 @@ the token: 32 lowercase hex characters (128 random bits), in a file only your
 user can read. Every later start reads the same file, so a pairing made once
 keeps working across restarts.
 
-The file holds one line, `token = "<32 lowercase hex characters>"`. A token
-file with anything else in it, or one that other users can read or write,
-stops the start with an error naming the file; alix does not repair or
-replace it. To replace a token (for example after it leaked), delete the file
+alix writes the file as one line, `token = "<32 lowercase hex characters>"`,
+readable and writable by your user only (mode 0600). When it reads the file,
+the file must be TOML whose only key is `token`, holding exactly 32
+lowercase hex characters; comments and blank lines are fine. The mode may
+grant nothing to group or others (0600 is what alix creates; a read-only
+0400 also passes). A file that breaks either rule stops the start with an
+error naming the file; alix does not repair or replace it. To replace a token (for example after it leaked), delete the file
 and start the profile again: the start mints a new one, and every paired
 device pairs again. There is no command that changes a token.
 

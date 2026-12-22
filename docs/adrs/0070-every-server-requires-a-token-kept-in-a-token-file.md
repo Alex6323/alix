@@ -37,7 +37,7 @@ proxies in front of a tokenless server and keeps two security modes.
 - The file is TOML with the single key `token = "<32 lowercase hex
   characters>"` (128 random bits from the operating system) and no version
   key; a later format adds one, and its absence means this format. Unknown
-  keys are refused.
+  keys are refused; comments and blank lines are allowed, as in any TOML.
 - The first start of a profile creates the file after the listener is
   bound, with `create_new` and, on unix, mode 0600 set at open. If the file
   exists by then it is read. Every later start reads it. The order of a

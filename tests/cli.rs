@@ -13105,21 +13105,35 @@ fn a_token_file_with_wrong_content_or_mode_fails_the_start() {
         );
     }
 
-    for mode in [0o600, 0o400] {
+    let passing = [
+        ("the written line", format!("token = \"{valid}\"\n"), 0o600),
+        ("a read-only file", format!("token = \"{valid}\"\n"), 0o400),
+        (
+            "a comment and a blank line",
+            format!("# main profile\n\ntoken = \"{valid}\"\n"),
+            0o600,
+        ),
+    ];
+    for (label, content, mode) in passing {
         let home = TempDir::new().unwrap();
         let decks = home.path().join("decks");
         std::fs::create_dir(&decks).unwrap();
         add_profile(home.path(), "main", &decks);
         let token_file = test_token_file(home.path(), "main");
         std::fs::create_dir_all(token_file.parent().unwrap()).unwrap();
-        std::fs::write(&token_file, format!("token = \"{valid}\"\n")).unwrap();
+        std::fs::write(&token_file, &content).unwrap();
         std::fs::set_permissions(&token_file, std::fs::Permissions::from_mode(mode)).unwrap();
 
         let (_server, served) = start_local_profile(home.path(), "main");
 
         assert!(
             served.token == valid,
-            "mode {mode:o}: the file's token was not used"
+            "{label}: the file's token was not used"
+        );
+        assert_eq!(
+            content,
+            std::fs::read_to_string(&token_file).unwrap(),
+            "{label}: the start rewrote the token file"
         );
     }
 }

@@ -71,7 +71,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   argument). The token lives in its own file, `tokens/<profile>` in the
   platform's data directory, minted with mode 0600 at the profile's first
   start after the port is bound and reused on every later start. A token file
-  with other content or with group or other permission bits stops the start
+  that is not TOML with a single valid `token` key (comments and blank lines
+  are fine), or that has group or other permission bits, stops the start
   with an error naming the file. A token set under `[serve] token` is no
   longer used, so a phone paired with it pairs again once. To replace a
   token, delete its file and restart.

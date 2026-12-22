@@ -37,9 +37,11 @@ so is every client.
   `~/.local/share/alix/tokens/<profile>`): TOML with the single key
   `token`, 32 lowercase hex characters (128 random bits), mode 0600 on
   unix. The first start of a profile mints it after the port is bound;
-  every later start reads it. A token file with any other content, or
-  with a group or other permission bit set, stops the start with an
-  error naming the file; nothing repairs it. Deleting the file and
+  every later start reads it. On reading, comments and blank lines are
+  fine, but a file that is not TOML with `token` as its only key and 32
+  lowercase hex characters as its value, or that has a group or other
+  permission bit set (0600 and 0400 pass), stops the start with an error
+  naming the file; nothing repairs it. Deleting the file and
   restarting replaces the token. A LAN start prints the pairing URL and
   triple:
 
