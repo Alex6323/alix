@@ -110,12 +110,5 @@ export function createApiClient({ fetchImpl, tokens, onUnauthorized, revision })
     return { method: "POST", headers, body: JSON.stringify(body) };
   }
 
-  function withToken(path) {
-    const token = tokens.get();
-    if (!token) return path;
-    const separator = path.includes("?") ? "&" : "?";
-    return `${path}${separator}token=${encodeURIComponent(token)}`;
-  }
-
-  return { fetch: fetchResponse, get, post, postOptions, request, withToken };
+  return { fetch: fetchResponse, get, post, postOptions, request };
 }

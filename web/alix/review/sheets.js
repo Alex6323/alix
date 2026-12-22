@@ -2,7 +2,6 @@ export function createSheets({
   api,
   fetchApi,
   post,
-  withToken,
   focusedRowName,
   pickerKeys,
   notice,
@@ -16,8 +15,31 @@ export function createSheets({
     FileReader: FileReaderCtor,
     label,
     Option: OptionCtor,
+    URL: urls,
   } = ui;
   let open = false;
+
+  function download(path) {
+    return fetchApi(path)
+      .then((response) => response.blob().then((blob) => [blob, downloadName(response)]))
+      .then(([blob, name]) => {
+        const address = urls.createObjectURL(blob);
+        const link = doc.createElement("a");
+        link.href = address;
+        link.download = name;
+        doc.body.appendChild(link);
+        link.click();
+        link.remove();
+        timers.setTimeout(() => urls.revokeObjectURL(address), 0);
+      })
+      .catch(() => notice("download failed: the server log has details"));
+  }
+
+  function downloadName(response) {
+    const disposition = response.headers.get("Content-Disposition") || "";
+    const match = /filename="([^"]*)"/.exec(disposition);
+    return match ? match[1] : "download";
+  }
 
   // A small modal sheet (keyboard shortcuts, about). Esc or a backdrop click closes.
   const sheet = doc.getElementById("sheet");
@@ -201,7 +223,7 @@ export function createSheets({
       '<h2>Share</h2><div class="sheet-add">' +
       '<p>Share <b></b> device-to-device. Progress and personal config stay home.</p>' +
       '<button id="shareGo" class="bar-chip">Get code</button>' +
-      '<p><a id="shareZip" download>or download as .zip</a></p>' +
+      '<p><a id="shareZip" href="#">or download as .zip</a></p>' +
       '<details class="sheet-more"><summary>More</summary>' +
       '<label class="sheet-check"><input id="shareSources" type="checkbox"> ' +
       'Include exam sources (copies of your own files; the receiver can take the exam)</label>' +
@@ -211,8 +233,10 @@ export function createSheets({
     sheetPanel.querySelector("b").textContent = row || "the whole library";
     const zip = doc.getElementById("shareZip");
     const sources = doc.getElementById("shareSources");
-    zip.href = withToken(zipHref(false));
-    sources.addEventListener("change", () => { zip.href = withToken(zipHref(sources.checked)); });
+    zip.addEventListener("click", (event) => {
+      event.preventDefault();
+      return download(zipHref(sources.checked));
+    });
     doc.getElementById("shareGo").addEventListener("click", () => {
       // Captured once, here at kick time, rather than re-resolved by id when
       // the response lands or on every tick — a re-resolve could find the
@@ -453,15 +477,16 @@ export function createSheets({
         '<p class="about-name">alix <b>' + version + '</b></p>' +
         '<p class="about-tag">Spaced repetition with an AI exam that checks understanding. Early and changing fast.</p>' +
         '<p><a href="https://alix.study" target="_blank" rel="noopener">alix.study</a></p>' +
-        '<p><a id="bugReport" download>Prepare a bug report</a><br>' +
+        '<p><a id="bugReport" href="#">Prepare a bug report</a><br>' +
         '<span class="sheet-hint">Writes a private archive for you to review and attach yourself.</span></p>' +
         '<p class="about-support">Free and open source. Telling someone who studies is the best support. ' +
         '<a href="https://github.com/sponsors/Alex6323" target="_blank" rel="noopener">Sponsor</a></p>' +
         '</div>'
       );
-      const report = sheetPanel.querySelector("#bugReport");
-      report.href = withToken("/api/bug-report");
-      report.download = "";
+      sheetPanel.querySelector("#bugReport").addEventListener("click", (event) => {
+        event.preventDefault();
+        return download("/api/bug-report");
+      });
       return d;
     });
   }

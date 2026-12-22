@@ -60,7 +60,6 @@ const menu = document.getElementById("menu");
 
 function api(path, options) { return apiClient.request(path, options, validatorFor(path)); }
 function post(body) { return apiClient.postOptions(body); }
-function withToken(path) { return apiClient.withToken(path); }
 
 study = createStudy({
   api,
@@ -304,7 +303,6 @@ const sheets = createSheets({
   api,
   fetchApi: apiClient.fetch,
   post,
-  withToken,
   focusedRowName: picker.focusedRowName,
   pickerKeys: picker.keys,
   notice,
@@ -312,6 +310,7 @@ const sheets = createSheets({
   timers: {
     setInterval: window.setInterval.bind(window),
     clearInterval: window.clearInterval.bind(window),
+    setTimeout: window.setTimeout.bind(window),
   },
   ui: {
     document,
@@ -319,6 +318,7 @@ const sheets = createSheets({
     FileReader: window.FileReader,
     label,
     Option: window.Option,
+    URL: window.URL,
   },
 });
 // A transient notice for errors the page would otherwise swallow (error

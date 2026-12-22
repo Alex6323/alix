@@ -4,9 +4,51 @@ import test from "node:test";
 import { label } from "../../web/alix/review/dom.js";
 import { createSheets } from "../../web/alix/review/sheets.js";
 
-function harness(pickerKeys = {}) {
+function downloadRig(replies = {}) {
+  const rig = {
+    fetched: [],
+    links: [],
+    blobs: [],
+    revoked: [],
+    scheduled: [],
+    notices: [],
+  };
+  rig.fetchApi = async (path) => {
+    rig.fetched.push(path);
+    const reply = replies[path] ?? { status: 200, name: "file.zip" };
+    if (reply.status !== 200) throw Object.assign(new Error("failed"), { status: reply.status });
+    return {
+      blob: async () => ({ path }),
+      headers: {
+        get: (name) => (name === "Content-Disposition" ? `attachment; filename="${reply.name}"` : null),
+      },
+    };
+  };
+  rig.urls = {
+    createObjectURL: (blob) => {
+      rig.blobs.push(blob);
+      return `blob:${rig.blobs.length}`;
+    },
+    revokeObjectURL: (address) => rig.revoked.push(address),
+  };
+  rig.createElement = (tag) => {
+    const link = { tag, clicks: 0, removed: false, click() { this.clicks++; }, remove() { this.removed = true; } };
+    rig.links.push(link);
+    return link;
+  };
+  rig.body = { appendChild: (node) => node };
+  rig.timers = { setInterval: () => 1, clearInterval: () => {}, setTimeout: (run) => rig.scheduled.push(run) };
+  rig.notice = (message) => rig.notices.push(message);
+  return rig;
+}
+
+function harness(pickerKeys = {}, rig = downloadRig()) {
   const calls = [];
-  const reportLink = {};
+  const reportLink = {
+    listeners: {},
+    addEventListener(type, handler) { this.listeners[type] = handler; },
+    async fire(type) { return this.listeners[type]?.({ target: this, preventDefault() {} }); },
+  };
   const sheet = {
     hidden: true,
     dataset: {},
@@ -22,25 +64,27 @@ function harness(pickerKeys = {}) {
       calls.push({ path, options });
       return {};
     },
-    fetchApi: async () => {},
+    fetchApi: rig.fetchApi,
     post: (body) => ({ method: "POST", body }),
-    withToken: (path) => "token:" + path,
     focusedRowName: () => null,
     pickerKeys: () => pickerKeys,
-    notice: () => {},
+    notice: rig.notice,
     refreshPicker: () => {},
-    timers: { setInterval: () => 1, clearInterval: () => {} },
+    timers: rig.timers,
     ui: {
       document: {
         addEventListener: () => {},
         getElementById: (id) => nodes[id],
+        createElement: rig.createElement,
+        body: rig.body,
       },
       FileReader: class {},
       label,
       Option: class {},
+      URL: rig.urls,
     },
   });
-  return { calls, panel, reportLink, sheet, sheets };
+  return { calls, panel, reportLink, rig, sheet, sheets };
 }
 
 function removalHarness(responses) {
@@ -89,7 +133,6 @@ function removalHarness(responses) {
     },
     fetchApi: async () => {},
     post: (body) => ({ method: "POST", body }),
-    withToken: (path) => path,
     focusedRowName: () => "animals",
     notice: (message) => notices.push(message),
     refreshPicker: () => { refreshes++; },
@@ -127,14 +170,14 @@ test("sheets own visibility and cancel live work when closed", () => {
   }]);
 });
 
-function shareHarness(row) {
+function shareHarness(row, rig = downloadRig()) {
   const calls = [];
   const listeners = (initial = {}) => ({
     ...initial,
     isConnected: true,
     textContent: "",
     addEventListener(type, handler) { this.listeners[type] = handler; },
-    async fire(type) { return this.listeners[type]?.({ target: this }); },
+    async fire(type) { return this.listeners[type]?.({ target: this, preventDefault() {} }); },
     listeners: {},
   });
   const sheet = listeners({ hidden: true, dataset: {} });
@@ -160,25 +203,27 @@ function shareHarness(row) {
       calls.push({ path, options });
       return {};
     },
-    fetchApi: async () => {},
+    fetchApi: rig.fetchApi,
     post: (body) => ({ method: "POST", body }),
-    withToken: (path) => "token:" + path,
     focusedRowName: () => row,
     pickerKeys: () => ({}),
-    notice: () => {},
+    notice: rig.notice,
     refreshPicker: () => {},
-    timers: { setInterval: () => 1, clearInterval: () => {} },
+    timers: rig.timers,
     ui: {
       document: {
         addEventListener: () => {},
         getElementById: (id) => nodes[id],
+        createElement: rig.createElement,
+        body: rig.body,
       },
       FileReader: class {},
       label,
       Option: class {},
+      URL: rig.urls,
     },
   });
-  return { calls, nodes, panel, sheets };
+  return { calls, nodes, panel, rig, sheets };
 }
 
 test("share leaves exam sources home unless the folded option is ticked", async () => {
@@ -188,11 +233,13 @@ test("share leaves exam sources home unless the folded option is ticked", async 
 
   assert.match(run.panel.innerHTML, /<details class="sheet-more"><summary>More<\/summary>/);
   assert.equal(run.nodes.subject.textContent, "animals");
-  assert.equal(run.nodes.shareZip.href, "token:/api/share/zip?deck=animals");
-
+  await run.nodes.shareZip.fire("click");
   run.nodes.shareSources.checked = true;
-  await run.nodes.shareSources.fire("change");
-  assert.equal(run.nodes.shareZip.href, "token:/api/share/zip?deck=animals&with_sources=1");
+  await run.nodes.shareZip.fire("click");
+  assert.deepEqual(run.rig.fetched, [
+    "/api/share/zip?deck=animals",
+    "/api/share/zip?deck=animals&with_sources=1",
+  ]);
 
   await run.nodes.shareGo.fire("click");
   assert.deepEqual(run.calls[0], {
@@ -208,21 +255,41 @@ test("sharing the whole library posts a null deck and sources off by default", a
   await run.nodes.shareGo.fire("click");
 
   assert.equal(run.nodes.subject.textContent, "the whole library");
-  assert.equal(run.nodes.shareZip.href, "token:/api/share/zip");
+  await run.nodes.shareZip.fire("click");
+  assert.deepEqual(run.rig.fetched, ["/api/share/zip"]);
   assert.deepEqual(run.calls[0], {
     path: "/api/share",
     options: { method: "POST", body: { deck: null, with_sources: false } },
   });
 });
 
-test("about offers one token-guarded bug report download", async () => {
-  const run = harness();
+test("the bug report downloads by fetch under the server's file name and releases its blob", async () => {
+  const run = harness({}, downloadRig({ "/api/bug-report": { status: 200, name: "alix-bug-report-0.9.0.zip" } }));
 
   await run.sheets.openAbout();
+  assert.match(run.panel.innerHTML, /<a id="bugReport" href="#">Prepare a bug report<\/a>/);
+  await run.reportLink.fire("click");
 
-  assert.match(run.panel.innerHTML, /Prepare a bug report/);
-  assert.equal(run.reportLink.href, "token:/api/bug-report");
-  assert.equal(run.reportLink.download, "");
+  assert.deepEqual(run.rig.fetched, ["/api/bug-report"], "fetched through the API client, no token in the address");
+  const [link] = run.rig.links;
+  assert.equal(link.download, "alix-bug-report-0.9.0.zip", "the Content-Disposition file name");
+  assert.equal(link.href, "blob:1");
+  assert.equal(link.clicks, 1, "clicked once");
+  assert.equal(link.removed, true, "taken out of the page");
+  assert.deepEqual(run.rig.revoked, [], "kept until the click has started the download");
+  run.rig.scheduled.forEach((later) => later());
+  assert.deepEqual(run.rig.revoked, ["blob:1"], "then released");
+});
+
+test("a failed download starts nothing and says so", async () => {
+  for (const status of [401, 404, 500]) {
+    const run = harness({}, downloadRig({ "/api/bug-report": { status } }));
+    await run.sheets.openAbout();
+    await run.reportLink.fire("click");
+    assert.deepEqual(run.rig.links, [], `${status}: no link`);
+    assert.deepEqual(run.rig.blobs, [], `${status}: no blob`);
+    assert.deepEqual(run.rig.notices, ["download failed: the server log has details"], `${status}: one notice`);
+  }
 });
 
 test("library removal previews stakes and requires the exact focused name", async () => {

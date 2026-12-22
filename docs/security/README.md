@@ -260,7 +260,10 @@ only `/api/*`. A token placed in a URL can appear in browser history, logs,
 screenshots, or copied links.
 
 The printed launch link `/?token=<t>` is the one address that carries the
-token. Both web clients read it, keep it in the browser's `localStorage`
+token. The web app's two downloads, the share zip and the bug report, fetch
+with the bearer header and save the bytes from a short-lived blob address
+(`share zip and bug report download with no token in any api address`,
+`e2e/tests/adult-downloads.spec.ts`). Both web clients read it, keep it in the browser's `localStorage`
 under `alix.token` for that origin (scheme, host and port), and strip it from
 the address with `history.replaceState`; they never write it to
 `sessionStorage`

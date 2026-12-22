@@ -130,6 +130,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   computed from a file path, and every restart changes it. An address from an
   earlier start answers 404.
 
+- The web app's share zip and bug report downloads send the token in a header
+  instead of in the link's address, and save the file under the name the
+  server gives. A failed download now shows "download failed: the server log
+  has details" in the page instead of a failed entry in the browser's
+  downloads, and a refused token opens the pairing prompt.
+
 - The web page keeps the pairing token in the browser's local storage for its
   address instead of in the tab, so a new tab or a browser restart opens the
   bare address without the token. The token stays until the server refuses
