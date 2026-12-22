@@ -418,7 +418,11 @@ profile's **pairing token** on `/api/*`, so the network endpoint isn't wide
 open. The first start of a profile mints the token into a file of its own and
 every later start reuses it (see [Pairing a device](19-pairing.md#the-pairing-token)).
 Open the printed `…/?token=…` URL (or scan the QR) and the page attaches the
-token for you. `--local` binds `127.0.0.1` (this machine only) for that
+token for you. The browser then keeps the token for that address, so a new tab
+or a browser restart opens the bare address without it; `localhost` and
+`127.0.0.1` count as two addresses, and each needs the tokened link once. The
+token stays in that browser until the server refuses it; on a shared computer,
+clear the site's data in the browser to remove it. `--local` binds `127.0.0.1` (this machine only) for that
 launch; the token is still required, and the printed address carries it
 (`http://127.0.0.1:<port>/?token=…`).
 

@@ -130,6 +130,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   computed from a file path, and every restart changes it. An address from an
   earlier start answers 404.
 
+- The web page keeps the pairing token in the browser's local storage for its
+  address instead of in the tab, so a new tab or a browser restart opens the
+  bare address without the token. The token stays until the server refuses
+  it; on a shared computer, clear the site's data to remove it.
+
 - A web page left open across a server restart re-reads the server's state
   the first time one of its pictures fails to load, at most once per page
   load. A session does not survive a restart: the adult app returns to the

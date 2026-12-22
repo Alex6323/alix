@@ -1,6 +1,7 @@
 "use strict";
 
-captureKidsPairingToken({ location, history, sessionStorage });
+const tokens = createTokenStore(() => localStorage);
+captureKidsPairingToken({ location, history, tokens });
 
 const theme = createKidsTheme({
   storage: localStorage,
@@ -62,7 +63,7 @@ let tutor;
 
 const kidsApi = createKidsApiClient({
   fetchImpl: window.fetch.bind(window),
-  sessionStorage,
+  tokens,
   onUnauthorized: showGate,
   revision: () => study && study.revision(),
 });
@@ -170,7 +171,7 @@ function showGate() {
 function gateConnect() {
   const t = document.getElementById("gateInput").value.trim();
   if (!t) return;
-  try { sessionStorage.setItem("alix.token", t); } catch (e) { /* ignore */ }
+  tokens.set(t);
   location.reload();
 }
 document.getElementById("gateBtn").addEventListener("click", gateConnect);

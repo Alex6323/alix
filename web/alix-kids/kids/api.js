@@ -19,21 +19,42 @@ export function createPictureRecovery({ refetch }) {
   };
 }
 
-export function captureKidsPairingToken({ location, history, sessionStorage }) {
+export function createTokenStore(storage) {
+  let held = null;
+  return {
+    get() {
+      if (held !== null) return held;
+      try { return storage().getItem("alix.token"); } catch (_) { return null; }
+    },
+    set(token) {
+      try {
+        storage().setItem("alix.token", token);
+        held = null;
+      } catch (_) {
+        held = token;
+      }
+    },
+    clear() {
+      held = null;
+      try { storage().removeItem("alix.token"); } catch (_) {}
+    },
+  };
+}
+
+export function captureKidsPairingToken({ location, history, tokens }) {
   const token = new URLSearchParams(location.search).get("token");
   if (!token) return;
-  try { sessionStorage.setItem("alix.token", token); } catch (_) {}
+  tokens.set(token);
   const url = new URL(location.href);
   url.searchParams.delete("token");
   history.replaceState(null, "", url);
 }
 
-export function createKidsApiClient({ fetchImpl, sessionStorage, onUnauthorized, revision }) {
+export function createKidsApiClient({ fetchImpl, tokens, onUnauthorized, revision }) {
   let unauthorizedShown = false;
 
   function authenticated(path, options = {}) {
-    let token = null;
-    try { token = sessionStorage.getItem("alix.token"); } catch (_) {}
+    const token = tokens.get();
     if (!token || !String(path).startsWith("/api")) return options;
     return {
       ...options,
@@ -44,11 +65,7 @@ export function createKidsApiClient({ fetchImpl, sessionStorage, onUnauthorized,
   async function request(path, options) {
     const response = await fetchImpl(path, authenticated(path, options));
     if (response.status === 401 && String(path).startsWith("/api")) {
-      let rejected = null;
-      try { rejected = sessionStorage.getItem("alix.token"); } catch (_) {}
-      if (rejected) {
-        try { sessionStorage.removeItem("alix.token"); } catch (_) {}
-      }
+      tokens.clear();
       if (!unauthorizedShown) {
         unauthorizedShown = true;
         onUnauthorized();

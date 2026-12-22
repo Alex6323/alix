@@ -1,5 +1,6 @@
 "use strict";
-capturePairingToken({ location, history, sessionStorage });
+const tokens = createTokenStore(() => localStorage);
+capturePairingToken({ location, history, tokens });
 
 // Shown on a 401 (no/invalid pairing token): a full-screen prompt to paste the
 // token the server printed at startup, then reload with it applied.
@@ -11,7 +12,7 @@ function showTokenGate() {
   const connect = () => {
     const t = input.value.trim();
     if (!t) return;
-    sessionStorage.setItem("alix.token", t);
+    tokens.set(t);
     location.reload();
   };
   document.getElementById("tokengate-connect").onclick = connect;
@@ -30,7 +31,7 @@ let study = null;
 
 const apiClient = createApiClient({
   fetchImpl: window.fetch.bind(window),
-  sessionStorage,
+  tokens,
   onUnauthorized: showTokenGate,
   revision: () => study?.state()?.study_revision,
 });

@@ -21,20 +21,42 @@ export function createPictureRecovery({ refetch }) {
   };
 }
 
-export function capturePairingToken({ location, history, sessionStorage }) {
+export function createTokenStore(storage) {
+  let held = null;
+  return {
+    get() {
+      if (held !== null) return held;
+      try { return storage().getItem("alix.token"); } catch (_) { return null; }
+    },
+    set(token) {
+      try {
+        storage().setItem("alix.token", token);
+        held = null;
+      } catch (_) {
+        held = token;
+      }
+    },
+    clear() {
+      held = null;
+      try { storage().removeItem("alix.token"); } catch (_) {}
+    },
+  };
+}
+
+export function capturePairingToken({ location, history, tokens }) {
   const token = new URLSearchParams(location.search).get("token");
   if (!token) return;
-  sessionStorage.setItem("alix.token", token);
+  tokens.set(token);
   const url = new URL(location.href);
   url.searchParams.delete("token");
   history.replaceState(null, "", url);
 }
 
-export function createApiClient({ fetchImpl, sessionStorage, onUnauthorized, revision }) {
+export function createApiClient({ fetchImpl, tokens, onUnauthorized, revision }) {
   let unauthorizedShown = false;
 
   function authenticated(path, options = {}) {
-    const token = sessionStorage.getItem("alix.token");
+    const token = tokens.get();
     if (!token || !String(path).startsWith("/api")) return options;
     return {
       ...options,
@@ -45,8 +67,7 @@ export function createApiClient({ fetchImpl, sessionStorage, onUnauthorized, rev
   async function fetchResponse(path, options = {}) {
     const response = await fetchImpl(path, authenticated(path, options));
     if (response.status === 401 && String(path).startsWith("/api")) {
-      const rejected = sessionStorage.getItem("alix.token");
-      if (rejected) sessionStorage.removeItem("alix.token");
+      tokens.clear();
       if (!unauthorizedShown) {
         unauthorizedShown = true;
         onUnauthorized();
@@ -90,7 +111,7 @@ export function createApiClient({ fetchImpl, sessionStorage, onUnauthorized, rev
   }
 
   function withToken(path) {
-    const token = sessionStorage.getItem("alix.token");
+    const token = tokens.get();
     if (!token) return path;
     const separator = path.includes("?") ? "&" : "?";
     return `${path}${separator}token=${encodeURIComponent(token)}`;

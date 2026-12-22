@@ -259,6 +259,22 @@ intentionally unauthenticated so a browser can bootstrap; the token protects
 only `/api/*`. A token placed in a URL can appear in browser history, logs,
 screenshots, or copied links.
 
+The printed launch link `/?token=<t>` is the one address that carries the
+token. Both web clients read it, keep it in the browser's `localStorage`
+under `alix.token` for that origin (scheme, host and port), and strip it from
+the address with `history.replaceState`; they never write it to
+`sessionStorage`
+(`a reload in a new tab needs no token in the address`,
+`e2e/tests/adult-token.spec.ts`, `e2e/tests/kids-token.spec.ts`). The page's
+own history then holds no tokened entry
+(`the pairing link leaves no tokened entry in the page's history`). The
+browser's global history and address-bar suggestions may still keep the
+tokened link from the visit itself; that was not tested. The token stays in
+the browser until a request is refused with 401, which clears it; there is
+no sign-out, so on a shared computer anyone with that browser profile holds
+the token until the site's data is cleared. Where the browser refuses storage,
+the token is held in the page's memory for that tab only.
+
 Pictures stay outside the token guard because an `<img>` element sends no
 header. What protects them: a key is the first 8 bytes of SHA-256 over a
 secret and the picture's path, the secret being 128 random bits from the

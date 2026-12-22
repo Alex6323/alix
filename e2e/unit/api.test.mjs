@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { ApiError, createApiClient } from "../../web/alix/review/api.js";
+import { ApiError, createApiClient, createTokenStore } from "../../web/alix/review/api.js";
 import { validatorFor } from "../../web/alix/review/contracts.js";
 
 function storage(initial = {}) {
@@ -28,7 +28,7 @@ test("api errors retain a structured response body for recovery UI", async () =>
   let decodes = 0;
   const client = createApiClient({
     fetchImpl: async () => response(503, { phase: "error" }, () => decodes++),
-    sessionStorage: storage(),
+    tokens: createTokenStore(() => storage()),
     onUnauthorized: () => {},
     revision: () => null,
   });
@@ -45,7 +45,7 @@ test("api errors retain a structured response body for recovery UI", async () =>
 test("api rejects a response that fails its route validator", async () => {
   const client = createApiClient({
     fetchImpl: async () => response(200, { kind: "surprise" }),
-    sessionStorage: storage(),
+    tokens: createTokenStore(() => storage()),
     onUnauthorized: () => {},
     revision: () => null,
   });
@@ -63,7 +63,7 @@ test("api attaches the current study revision to mutations", async () => {
       request = { path, options };
       return response(200, { kind: "review" });
     },
-    sessionStorage: storage(),
+    tokens: createTokenStore(() => storage()),
     onUnauthorized: () => {},
     revision: () => 41,
   });
@@ -84,7 +84,7 @@ test("api clears a rejected pairing token once", async () => {
       calls++;
       return response(401, {});
     },
-    sessionStorage: saved,
+    tokens: createTokenStore(() => saved),
     onUnauthorized: () => unauthorized++,
     revision: () => null,
   });

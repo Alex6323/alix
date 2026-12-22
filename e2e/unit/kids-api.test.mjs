@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { KidsApiError, createKidsApiClient } from "../../web/alix-kids/kids/api.js";
+import { KidsApiError, createKidsApiClient, createTokenStore } from "../../web/alix-kids/kids/api.js";
 
 function storage(initial = {}) {
   const values = new Map(Object.entries(initial));
@@ -27,7 +27,7 @@ test("kids api rejects non success before decoding json", async () => {
   let decodes = 0;
   const client = createKidsApiClient({
     fetchImpl: async () => response(503, {}, () => decodes++),
-    sessionStorage: storage(),
+    tokens: createTokenStore(() => storage()),
     onUnauthorized: () => {},
     revision: () => null,
   });
@@ -46,7 +46,7 @@ test("kids api clears a rejected pairing token once", async () => {
   const saved = storage({ "alix.token": "wrong" });
   const client = createKidsApiClient({
     fetchImpl: async () => response(401, {}),
-    sessionStorage: saved,
+    tokens: createTokenStore(() => saved),
     onUnauthorized: () => unauthorized++,
     revision: () => null,
   });
@@ -60,7 +60,7 @@ test("kids api clears a rejected pairing token once", async () => {
 test("kids post options carry the current study revision", () => {
   const client = createKidsApiClient({
     fetchImpl: async () => response(200, {}),
-    sessionStorage: storage(),
+    tokens: createTokenStore(() => storage()),
     onUnauthorized: () => {},
     revision: () => 41,
   });
