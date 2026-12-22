@@ -39,7 +39,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - The server answers a known path called with a method it does not take
   with 405 and an `Allow` header naming the methods it takes, instead of
-  404. Every GET route answers HEAD with the GET's headers and no body. A
+  404. A GET route answers HEAD with the GET's headers and no body when its
+  handler only reads; the thirteen GET routes whose handler can change state
+  (write a file, start or land background work, take a one-time status, or
+  move a session) answer HEAD with 405 instead. A
   request without the token, or from a foreign `Origin`, is still refused
   first, with no `Allow` header.
 

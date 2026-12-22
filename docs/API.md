@@ -123,8 +123,8 @@ so is every client.
   bad/missing token. `403` = a request with a foreign `Origin` (§2, `RefusalDto`), or an
   adult-only endpoint (§4.5) called while `[serve] audience = "kids"`. `404` = unknown
   route or image. `405` = a known path called with a method it does not
-  take; the `Allow` header lists the methods it takes (a GET route also
-  takes HEAD). `503` = a background owner thread is gone and the server is
+  take; the `Allow` header lists the methods it takes (a read-only GET
+  route also takes HEAD, §3.1). `503` = a background owner thread is gone and the server is
   draining; the request was fine, so it is the one error worth retrying as-is.
   Clients should not assume other bodies stay empty forever; a JSON
   `{"error": ...}` body may be added pre-1.0.
@@ -140,9 +140,16 @@ so is every client.
 
 ### 3.1 Transport behaviour
 
-- **Methods.** Every GET route also answers HEAD, with the GET's status and
-  headers, `Content-Length` included, and no body. A known path called with
-  any other method it does not take answers 405 with an `Allow` header. The
+- **Methods.** A read-only GET route also answers HEAD, with the GET's
+  status and headers, `Content-Length` included, and no body. A GET route
+  whose handler can change state (write a file, start or land background
+  work, take a one-time status, or move a session) answers HEAD with 405,
+  and its `Allow` header leaves HEAD out: `/api/state`, `/api/decks`,
+  `/api/version`, `/api/sync/entries`, `/api/sync/pull`, `/api/generate`,
+  `/api/receive`, `/api/ask`, `/api/exam`, `/api/augment`,
+  `/api/trace/ask`, `/api/walk/ask`, and `/api/remote/ask`. Every other GET
+  route answers HEAD. A known path called with any other method it does
+  not take answers 405 with an `Allow` header. The
   503, `Origin` and token checks run before routing, so a refusal (401, 403,
   503) never carries an `Allow` header: a request without the token learns
   nothing about a path's methods.

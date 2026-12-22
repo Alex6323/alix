@@ -13834,7 +13834,7 @@ fn api_routes_in_the_route_table() -> Vec<(&'static str, String)> {
         .filter(|route| route.path.starts_with("/api/"))
         .map(|route| {
             let method = match route.method {
-                RouteMethod::Get => "GET",
+                RouteMethod::Get | RouteMethod::StateChangingGet => "GET",
                 RouteMethod::Post => "POST",
             };
             (method, route.path.to_string())
@@ -14122,28 +14122,51 @@ fn concrete_path(pattern: &str) -> String {
     }
 }
 
-fn methods_by_path() -> Vec<(&'static str, Vec<&'static str>)> {
-    let mut paths: Vec<(&'static str, Vec<&'static str>)> = Vec::new();
+fn allowed_by_path() -> Vec<(&'static str, std::collections::BTreeSet<String>)> {
+    let mut paths: Vec<(&'static str, std::collections::BTreeSet<String>)> = Vec::new();
     for route in serve::ROUTES {
-        let method = match route.method {
-            RouteMethod::Get => "GET",
-            RouteMethod::Post => "POST",
+        let methods: &[&str] = match route.method {
+            RouteMethod::Get => &["GET", "HEAD"],
+            RouteMethod::StateChangingGet => &["GET"],
+            RouteMethod::Post => &["POST"],
         };
-        match paths.iter_mut().find(|(path, _)| *path == route.path) {
-            Some((_, methods)) => methods.push(method),
-            None => paths.push((route.path, vec![method])),
-        }
+        let index = match paths.iter().position(|(path, _)| *path == route.path) {
+            Some(index) => index,
+            None => {
+                paths.push((route.path, Default::default()));
+                paths.len() - 1
+            }
+        };
+        paths[index]
+            .1
+            .extend(methods.iter().map(|method| method.to_string()));
     }
     paths
 }
 
-fn allowed_set(methods: &[&str]) -> std::collections::BTreeSet<String> {
-    let mut allowed: std::collections::BTreeSet<String> =
-        methods.iter().map(|method| method.to_string()).collect();
-    if methods.contains(&"GET") {
-        allowed.insert("HEAD".to_string());
-    }
-    allowed
+fn allow_of(resp: &HttpResp) -> std::collections::BTreeSet<String> {
+    resp.header("Allow")
+        .unwrap_or_default()
+        .split(',')
+        .map(|method| method.trim().to_string())
+        .filter(|method| !method.is_empty())
+        .collect()
+}
+
+fn allowed_at(path: &str) -> std::collections::BTreeSet<String> {
+    allowed_by_path()
+        .into_iter()
+        .find(|(pattern, _)| concrete_path(pattern) == path)
+        .map(|(_, allowed)| allowed)
+        .unwrap_or_default()
+}
+
+fn get_routes(method: RouteMethod) -> Vec<String> {
+    serve::ROUTES
+        .iter()
+        .filter(|route| route.method == method)
+        .map(|route| concrete_path(route.path))
+        .collect()
 }
 
 #[test]
@@ -14151,23 +14174,15 @@ fn law_every_known_path_answers_a_method_it_does_not_take_with_405_and_its_allow
     let (base, _guard) = spawn_test_server();
     let mut failures = Vec::new();
     let mut checked = 0;
-    for (pattern, methods) in methods_by_path() {
+    for (pattern, allowed) in allowed_by_path() {
         let path = concrete_path(pattern);
-        let allowed = allowed_set(&methods);
         for method in ["GET", "HEAD", "POST", "PUT", "DELETE", "PATCH"] {
             if allowed.contains(method) {
                 continue;
             }
             checked += 1;
             let resp = http(&base, method, &path, &[], &[]);
-            let answered: std::collections::BTreeSet<String> = resp
-                .header("Allow")
-                .unwrap_or_default()
-                .split(',')
-                .map(|method| method.trim().to_string())
-                .filter(|method| !method.is_empty())
-                .collect();
-            if resp.status != 405 || answered != allowed {
+            if resp.status != 405 || allow_of(&resp) != allowed {
                 failures.push(format!(
                     "{method} {path}: {} with Allow {:?}, wanted 405 with {allowed:?}",
                     resp.status,
@@ -14184,23 +14199,27 @@ fn law_every_known_path_answers_a_method_it_does_not_take_with_405_and_its_allow
 }
 
 #[test]
-fn law_every_get_route_answers_head_like_get_with_no_body_and_changes_nothing() {
+fn law_a_read_only_get_route_answers_head_like_get_and_a_state_changing_one_refuses_it() {
     let (base, guard) = spawn_test_server();
     assert_eq!(
         200,
         http(&base, "GET", "/health", &[], &[]).status,
         "the server has finished starting"
     );
+    let read_only = get_routes(RouteMethod::Get);
+    let state_changing = get_routes(RouteMethod::StateChangingGet);
+    assert!(
+        read_only.len() > 20 && state_changing.len() > 10,
+        "{} read-only and {} state-changing GET routes",
+        read_only.len(),
+        state_changing.len()
+    );
     let mut failures = Vec::new();
-    for (pattern, methods) in methods_by_path() {
-        if !methods.contains(&"GET") {
-            continue;
-        }
-        let path = concrete_path(pattern);
+    for path in &read_only {
         let before = folder_bytes(guard.dir());
-        let head = http(&base, "HEAD", &path, &[], &[]);
+        let head = http(&base, "HEAD", path, &[], &[]);
         let after = folder_bytes(guard.dir());
-        let get = http(&base, "GET", &path, &[], &[]);
+        let get = http(&base, "GET", path, &[], &[]);
         if before != after {
             let changed: Vec<&PathBuf> = after
                 .iter()
@@ -14223,6 +14242,29 @@ fn law_every_get_route_answers_head_like_get_with_no_body_and_changes_nothing() 
                 length(&head),
                 get.status,
                 length(&get)
+            ));
+        }
+    }
+    for path in &state_changing {
+        let before = folder_bytes(guard.dir());
+        let head = http(&base, "HEAD", path, &[], &[]);
+        let after = folder_bytes(guard.dir());
+        let allowed = allowed_at(path);
+        if (
+            head.status,
+            allow_of(&head),
+            head.body.len(),
+            before == after,
+        ) != (405, allowed.clone(), 0, true)
+            || allowed.contains("HEAD")
+            || !allowed.contains("GET")
+        {
+            failures.push(format!(
+                "HEAD {path}: {} with Allow {:?}, {} body bytes, folder unchanged: {}",
+                head.status,
+                head.header("Allow"),
+                head.body.len(),
+                before == after
             ));
         }
     }
@@ -14329,7 +14371,7 @@ fn law_a_request_body_the_server_never_reads_leaves_the_connection_usable() {
     let (base, _guard) = spawn_test_server();
     let host = base.strip_prefix("http://").unwrap().to_string();
     let bearer = format!("Authorization: Bearer {TEST_TOKEN}\r\n");
-    let rows: [(&str, &str, &str, String, u16); 9] = [
+    let rows: [(&str, &str, &str, String, u16); 10] = [
         (
             "an Unread POST route",
             "POST",
@@ -14366,11 +14408,18 @@ fn law_a_request_body_the_server_never_reads_leaves_the_connection_usable() {
             405,
         ),
         (
-            "a HEAD on a GET route",
+            "a HEAD on a read-only GET route",
             "HEAD",
-            "/api/version",
+            "/api/keys",
             bearer.clone(),
             200,
+        ),
+        (
+            "a HEAD on a state-changing GET route",
+            "HEAD",
+            "/api/ask",
+            bearer.clone(),
+            405,
         ),
         (
             "an unknown path",
@@ -14442,4 +14491,177 @@ fn law_a_request_body_the_server_never_reads_leaves_the_connection_usable() {
         }
     }
     assert!(failures.is_empty(), "{failures:#?}");
+}
+
+#[test]
+fn head_does_not_consume_the_tutors_note_saved_status() {
+    let _lock = exec_lock();
+    let scripts = TempDir::new().unwrap();
+    let fake = fake_reply(scripts.path(), "the condensed insight");
+    let (base, guard) = spawn_full_server(Some(&fake));
+    let sidecar = guard.dir().join("sample.local.md");
+    assert_eq!(
+        200,
+        post_json(
+            &base,
+            "/api/select",
+            r#"{"deck":"sample.md","depth":"recall"}"#
+        )
+        .status
+    );
+    assert_eq!(
+        200,
+        post_gated(&base, "/api/ask", r#"{"question":"why?"}"#).status
+    );
+    poll_until(&base, "/api/ask", |dto| dto["thinking"] == false);
+    assert_eq!(200, post_gated(&base, "/api/ask/note", "{}").status);
+    assert!(!sidecar.exists());
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while !sidecar.exists() && Instant::now() < deadline {
+        let head = http(&base, "HEAD", "/api/ask", &[], &[]);
+        assert_eq!(
+            (405, allowed_at("/api/ask")),
+            (head.status, allow_of(&head))
+        );
+        assert!(head.body.is_empty());
+    }
+    let written = sidecar.exists();
+    let next = poll_until(&base, "/api/ask", |dto| dto["thinking"] == false);
+    let note = std::fs::read_to_string(sidecar).unwrap();
+    drop(guard);
+    drop(scripts);
+    assert!(note.contains("the condensed insight"));
+    assert_eq!(
+        (false, Some("note saved")),
+        (written, next["status"].as_str()),
+        "sidecar before first status GET, status on that GET"
+    );
+}
+
+#[test]
+fn head_does_not_save_augmentations_or_start_the_next_model_call() {
+    let _lock = exec_lock();
+    let scripts = TempDir::new().unwrap();
+    let (fake, last_prompt) = fake_reply_capturing_prompt(scripts.path(), r#"{"0":"a note"}"#);
+    let (base, guard) = spawn_full_server(Some(&fake));
+    let deck = alix::deck::Deck::load(guard.dir().join("choice.md")).unwrap();
+    let cache = AugmentCache::open_for_deck(&deck).unwrap();
+    assert_eq!(
+        200,
+        post_json(&base, "/api/augment/open", r#"{"deck":"choice.md"}"#).status
+    );
+    let start = post_json(
+        &base,
+        "/api/augment/generate",
+        r#"{"targets":[{"target":"notes"},{"target":"choices","with":"second-batch-only"}]}"#,
+    );
+    assert_eq!(200, start.status);
+    let second_started = || {
+        std::fs::read_to_string(&last_prompt)
+            .is_ok_and(|prompt| prompt.contains("second-batch-only"))
+    };
+    let before = std::fs::read(cache.path()).ok();
+    assert!(!second_started());
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while !second_started() && Instant::now() < deadline {
+        let head = http(&base, "HEAD", "/api/augment", &[], &[]);
+        assert_eq!(
+            (405, allowed_at("/api/augment")),
+            (head.status, allow_of(&head))
+        );
+        assert!(head.body.is_empty());
+    }
+    let started = second_started();
+    let saved = before != std::fs::read(cache.path()).ok();
+    // Only now allow ordinary GETs to settle both workers, even on failure.
+    poll_until(&base, "/api/augment", |dto| {
+        dto["busy"].is_null() && dto["queued"].as_array().is_some_and(Vec::is_empty)
+    });
+    let control = second_started();
+    drop(guard);
+    drop(scripts);
+    assert!(control, "the second target must actually be runnable");
+    assert!(
+        !saved && !started,
+        "before the first GET, HEAD changed cache: {saved}, started second model call: {started}"
+    );
+}
+
+#[test]
+fn law_head_on_every_read_only_get_route_neither_writes_nor_takes_a_pending_tutor_note() {
+    let _lock = exec_lock();
+    let scripts = TempDir::new().unwrap();
+    let out = scripts.path().join("fake-reply");
+    let runs = scripts.path().join("runs.log");
+    std::fs::write(&out, "the condensed insight").unwrap();
+    let fake = scripts.path().join("fake-claude");
+    std::fs::write(
+        &fake,
+        format!(
+            "#!/bin/sh\nPATH=/usr/bin:/bin\n[ \"$1\" = --version ] && exit 0\ncat > /dev/null\ncat {out}\necho run >> {runs}\n",
+            out = out.display(),
+            runs = runs.display()
+        ),
+    )
+    .unwrap();
+    std::fs::set_permissions(&fake, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let finished_runs = || {
+        std::fs::read_to_string(&runs)
+            .map(|log| log.lines().count())
+            .unwrap_or(0)
+    };
+    let (base, guard) = spawn_full_server(Some(&fake));
+    let sidecar = guard.dir().join("sample.local.md");
+    let read_only = get_routes(RouteMethod::Get);
+    let sweep = || {
+        for path in &read_only {
+            http(&base, "HEAD", path, &[], &[]);
+        }
+    };
+    assert_eq!(
+        200,
+        post_json(
+            &base,
+            "/api/select",
+            r#"{"deck":"sample.md","depth":"recall"}"#
+        )
+        .status
+    );
+    assert_eq!(
+        200,
+        post_gated(&base, "/api/ask", r#"{"question":"why?"}"#).status
+    );
+    poll_until(&base, "/api/ask", |dto| dto["thinking"] == false);
+    assert_eq!(200, post_gated(&base, "/api/ask/note", "{}").status);
+    let before = folder_bytes(guard.dir());
+    let mut sweeps = 0;
+    while finished_runs() < 2 && sweeps < 500 {
+        sweep();
+        sweeps += 1;
+    }
+    let runs_after_sweeps = finished_runs();
+    sweep();
+    sweep();
+    let after = folder_bytes(guard.dir());
+    let next = poll_until(&base, "/api/ask", |dto| dto["thinking"] == false);
+    let noted = std::fs::read_to_string(&sidecar).unwrap_or_default();
+    drop(guard);
+    drop(scripts);
+    assert!(
+        runs_after_sweeps == 2,
+        "the condensing model call finished: {runs_after_sweeps} runs after {sweeps} sweeps"
+    );
+    assert!(
+        before == after,
+        "a HEAD sweep over {} read-only routes changed the served folder",
+        read_only.len()
+    );
+    assert_eq!(
+        (Some("note saved"), true),
+        (
+            next["status"].as_str(),
+            noted.contains("the condensed insight")
+        ),
+        "the first GET after the sweeps: one-time status and the note it saved"
+    );
 }

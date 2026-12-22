@@ -81,7 +81,9 @@ evidence; this record is that replacement for the transport only.
   response head is built; an absolute-form request target is routed by its
   path; some request-target bytes are refused with 400; a known path called
   with a method it does not take answers 405 with an `Allow` header instead
-  of 404, and every GET route answers HEAD. The guard runs before routing,
+  of 404, and a GET route answers HEAD only when its handler cannot change
+  state (the thirteen that can answer HEAD with 405; `docs/API.md` §3.1
+  lists them). The guard runs before routing,
   so its refusals carry no `Allow` header; query values are decoded as a
   form, so `+` is a space, and a key named twice answers 400.
 - `tiny_http`'s own log records, which went nowhere, are gone with it.

@@ -8,6 +8,7 @@ use std::{
 use axum::{
     body::Body,
     extract::{Request, State},
+    http::{HeaderValue, Method, header},
     middleware::{self, Next},
     response::Response,
 };
@@ -67,14 +68,23 @@ impl FirstPanic {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RouteMethod {
     Get,
+    StateChangingGet,
     Post,
 }
 
 impl RouteMethod {
     fn filter(self) -> axum::routing::MethodFilter {
         match self {
-            RouteMethod::Get => axum::routing::MethodFilter::GET,
+            RouteMethod::Get | RouteMethod::StateChangingGet => axum::routing::MethodFilter::GET,
             RouteMethod::Post => axum::routing::MethodFilter::POST,
+        }
+    }
+
+    fn allowed(self) -> &'static [&'static str] {
+        match self {
+            RouteMethod::Get => &["GET", "HEAD"],
+            RouteMethod::StateChangingGet => &["GET"],
+            RouteMethod::Post => &["POST"],
         }
     }
 }
@@ -110,12 +120,16 @@ pub(super) fn router(state: AppState) -> axum::Router {
     }
     let mut routed = axum::Router::new();
     for path in paths {
-        let mut methods = axum::routing::MethodRouter::new().fallback(wrong_method);
+        let allow = allow_header(path);
+        let refusal = allow.clone();
+        let mut methods = axum::routing::MethodRouter::new()
+            .fallback(move |request: Request| wrong_method(refusal, request));
         for route in ROUTES.iter().filter(|route| route.path == path) {
+            let allow = allow.clone();
             methods = methods.on(
                 route.method.filter(),
                 move |State(state): State<AppState>, request: Request| {
-                    dispatch(state, route, request)
+                    answer(state, route, allow, request)
                 },
             );
         }
@@ -197,8 +211,31 @@ async fn not_found(mut request: Request) -> Response {
     respond_status(&take_head(&mut request), 404).into_response()
 }
 
-async fn wrong_method(mut request: Request) -> Response {
-    respond_status(&take_head(&mut request), 405).into_response()
+fn allow_header(path: &str) -> HeaderValue {
+    let allowed: Vec<&str> = ROUTES
+        .iter()
+        .filter(|route| route.path == path)
+        .flat_map(|route| route.method.allowed().iter().copied())
+        .collect();
+    HeaderValue::from_str(&allowed.join(",")).unwrap_or_else(|_| HeaderValue::from_static(""))
+}
+
+async fn wrong_method(allow: HeaderValue, mut request: Request) -> Response {
+    let mut response = respond_status(&take_head(&mut request), 405).into_response();
+    response.headers_mut().insert(header::ALLOW, allow);
+    response
+}
+
+async fn answer(
+    state: AppState,
+    route: &'static Route,
+    allow: HeaderValue,
+    request: Request,
+) -> Response {
+    if route.method == RouteMethod::StateChangingGet && request.method() == Method::HEAD {
+        return wrong_method(allow, request).await;
+    }
+    dispatch(state, route, request).await
 }
 
 async fn dispatch(state: AppState, route: &'static Route, mut request: Request) -> Response {
@@ -351,7 +388,7 @@ pub const ROUTES: &[Route] = &[
         handler: Handler::Runtime(sync::get_health),
     },
     Route {
-        method: RouteMethod::Get,
+        method: RouteMethod::StateChangingGet,
         path: "/api/version",
         body: BodyCap::Unread,
         handler: Handler::Blocking(sync::get_version),
@@ -393,13 +430,13 @@ pub const ROUTES: &[Route] = &[
         handler: Handler::Blocking(catalog::get_doctor),
     },
     Route {
-        method: RouteMethod::Get,
+        method: RouteMethod::StateChangingGet,
         path: "/api/sync/entries",
         body: BodyCap::Unread,
         handler: Handler::Blocking(sync::get_sync_entries),
     },
     Route {
-        method: RouteMethod::Get,
+        method: RouteMethod::StateChangingGet,
         path: "/api/sync/pull",
         body: BodyCap::Unread,
         handler: Handler::Blocking(sync::get_sync_pull),
@@ -414,7 +451,7 @@ pub const ROUTES: &[Route] = &[
         },
     },
     Route {
-        method: RouteMethod::Get,
+        method: RouteMethod::StateChangingGet,
         path: "/api/decks",
         body: BodyCap::Unread,
         handler: Handler::Blocking(catalog::get_decks),
@@ -426,7 +463,7 @@ pub const ROUTES: &[Route] = &[
         handler: Handler::Blocking(assets::get_img),
     },
     Route {
-        method: RouteMethod::Get,
+        method: RouteMethod::StateChangingGet,
         path: "/api/state",
         body: BodyCap::Unread,
         handler: Handler::Blocking(study::get_state),
@@ -486,7 +523,7 @@ pub const ROUTES: &[Route] = &[
         handler: Handler::Blocking(jobs::post_generate),
     },
     Route {
-        method: RouteMethod::Get,
+        method: RouteMethod::StateChangingGet,
         path: "/api/generate",
         body: BodyCap::Unread,
         handler: Handler::Blocking(jobs::get_generate),
@@ -528,7 +565,7 @@ pub const ROUTES: &[Route] = &[
         handler: Handler::Blocking(jobs::post_receive),
     },
     Route {
-        method: RouteMethod::Get,
+        method: RouteMethod::StateChangingGet,
         path: "/api/receive",
         body: BodyCap::Unread,
         handler: Handler::Blocking(jobs::get_receive),
@@ -630,7 +667,7 @@ pub const ROUTES: &[Route] = &[
         handler: Handler::Blocking(study::post_ask_card_create),
     },
     Route {
-        method: RouteMethod::Get,
+        method: RouteMethod::StateChangingGet,
         path: "/api/ask",
         body: BodyCap::Unread,
         handler: Handler::Blocking(study::get_ask),
@@ -660,7 +697,7 @@ pub const ROUTES: &[Route] = &[
         handler: Handler::Blocking(jobs::post_exam_generate_cancel),
     },
     Route {
-        method: RouteMethod::Get,
+        method: RouteMethod::StateChangingGet,
         path: "/api/exam",
         body: BodyCap::Unread,
         handler: Handler::Blocking(study::get_exam),
@@ -702,7 +739,7 @@ pub const ROUTES: &[Route] = &[
         handler: Handler::Blocking(study::post_augment_generate),
     },
     Route {
-        method: RouteMethod::Get,
+        method: RouteMethod::StateChangingGet,
         path: "/api/augment",
         body: BodyCap::Unread,
         handler: Handler::Blocking(study::get_augment),
@@ -756,7 +793,7 @@ pub const ROUTES: &[Route] = &[
         handler: Handler::Blocking(study::post_trace_ask_note),
     },
     Route {
-        method: RouteMethod::Get,
+        method: RouteMethod::StateChangingGet,
         path: "/api/trace/ask",
         body: BodyCap::Unread,
         handler: Handler::Blocking(study::get_trace_ask),
@@ -846,7 +883,7 @@ pub const ROUTES: &[Route] = &[
         handler: Handler::Blocking(study::post_walk_ask_card_create),
     },
     Route {
-        method: RouteMethod::Get,
+        method: RouteMethod::StateChangingGet,
         path: "/api/walk/ask",
         body: BodyCap::Unread,
         handler: Handler::Blocking(study::get_walk_ask),
@@ -858,7 +895,7 @@ pub const ROUTES: &[Route] = &[
         handler: Handler::Blocking(remote::post_remote_ask),
     },
     Route {
-        method: RouteMethod::Get,
+        method: RouteMethod::StateChangingGet,
         path: "/api/remote/ask",
         body: BodyCap::Unread,
         handler: Handler::Blocking(remote::get_remote_ask),

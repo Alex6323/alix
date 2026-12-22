@@ -3833,7 +3833,7 @@ fn a_panicking_handler_answers_500_and_its_panic_ends_the_server_run() {
 
 fn method_name(method: RouteMethod) -> &'static str {
     match method {
-        RouteMethod::Get => "GET",
+        RouteMethod::Get | RouteMethod::StateChangingGet => "GET",
         RouteMethod::Post => "POST",
     }
 }
