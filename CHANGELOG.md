@@ -24,6 +24,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- The server answers a known path called with a method it does not take
+  with 405 and an `Allow` header naming the methods it takes, instead of
+  404. Every GET route answers HEAD with the GET's headers and no body. A
+  request without the token, or from a foreign `Origin`, is still refused
+  first, with no `Allow` header.
+
 - `alix profile list` gains a state column: `running` when the profile's
   port on this machine answers `/health` for that profile, `stopped`
   otherwise. It sends and prints no token.

@@ -79,7 +79,10 @@ evidence; this record is that replacement for the transport only.
   every fixed-size response carries `Content-Length` and none is chunked;
   no `Server` header; `--log http` loses `w=` and `took=` ends when the
   response head is built; an absolute-form request target is routed by its
-  path; some request-target bytes are refused with 400.
+  path; some request-target bytes are refused with 400; a known path called
+  with a method it does not take answers 405 with an `Allow` header instead
+  of 404, and every GET route answers HEAD. The guard runs before routing,
+  so its refusals carry no `Allow` header.
 - `tiny_http`'s own log records, which went nowhere, are gone with it.
 - On Windows an abandoned pull can leave its temporary folder. This is a
   named roadmap item, not handled.

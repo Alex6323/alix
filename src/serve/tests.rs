@@ -3655,6 +3655,44 @@ fn health_answers_503_on_a_connection_open_when_an_owner_fails() {
 }
 
 #[test]
+fn a_wrong_method_answers_503_without_allow_once_an_owner_has_failed() {
+    use std::io::{Read, Write};
+
+    let server = GatedServer::start(None);
+    let mut stream = std::net::TcpStream::connect(server.address).unwrap();
+    stream
+        .set_read_timeout(Some(std::time::Duration::from_secs(10)))
+        .unwrap();
+    write!(
+        stream,
+        "PUT /api/version HTTP/1.1\r\nHost: {}\r\n",
+        server.address
+    )
+    .unwrap();
+    stream.flush().unwrap();
+    assert_eq!(
+        Some(200),
+        request_status(server.address, "GET", "/health", ""),
+        "a later connection is answered, so the open one was accepted first"
+    );
+
+    server.gate.held_failure().trip();
+    write!(
+        stream,
+        "Authorization: Bearer {TEST_TOKEN}\r\nConnection: close\r\n\r\n"
+    )
+    .unwrap();
+
+    let mut response = String::new();
+    stream.read_to_string(&mut response).unwrap();
+    let head = response.to_ascii_lowercase();
+    assert!(
+        head.starts_with("http/1.1 503") && !head.contains("\r\nallow:"),
+        "{response}"
+    );
+}
+
+#[test]
 fn a_slow_owner_does_not_stall_other_routes() {
     let server = GatedServer::start(None);
     let parked = park_requests(&server, "GET", "/api/state", 3);
@@ -3747,7 +3785,7 @@ fn law_a_parked_handler_on_any_route_leaves_the_others_answering() {
         if matches!(route.handler, Handler::Runtime(_)) {
             continue;
         }
-        let method = route.method.name();
+        let method = method_name(route.method);
         let path = route.path.replace("{*rest}", "parked");
         let key = format!("{method} {path}");
         let parked = park_requests(&server, method, &path, 3);
@@ -3818,12 +3856,19 @@ fn a_panicking_handler_answers_500_and_its_panic_ends_the_server_run() {
     );
 }
 
+fn method_name(method: RouteMethod) -> &'static str {
+    match method {
+        RouteMethod::Get => "GET",
+        RouteMethod::Post => "POST",
+    }
+}
+
 #[test]
 fn the_router_serves_exactly_the_routes_of_the_table() {
     let server = GatedServer::start(None);
     let mut unserved = Vec::new();
     for route in ROUTES {
-        let method = route.method.name();
+        let method = method_name(route.method);
         let path = route.path.replace("{*rest}", "served");
         let body = if route.method == RouteMethod::Post {
             "{}"

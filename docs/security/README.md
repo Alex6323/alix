@@ -318,8 +318,11 @@ socket and kept reading for as long as a client kept sending.
 
 Every `/api/*` request that carries an `Origin` header is refused with 403
 unless that header names the request's own `Host`. The check is one layer
-around every route. It runs before authorization, before any body byte is
-read, and before the handler. It was added while a loopback server could
+in front of the routing. It runs before authorization, before any body byte
+is read, and before the handler. Because the 503, `Origin` and token checks
+run before routing, a refusal carries nothing the routing adds: a request
+without the token gets 401 with no `Allow` header, so it learns no path's
+methods (`law_a_refusal_carries_nothing_the_routing_adds`, `tests/api.rs`). It was added while a loopback server could
 run without a token, authorized every request, and read a JSON body under
 any content type: a page on another site, open in the same browser,
 could post to `http://127.0.0.1:<port>/api/...` without a preflight. Against

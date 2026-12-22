@@ -13819,7 +13819,7 @@ fn a_request_from_the_servers_own_origin_or_with_no_origin_is_served() {
 
 const UNREAD_BODY: usize = 1024 * 1024;
 
-fn read_one_response(stream: &mut TcpStream) -> Result<u16, String> {
+fn read_one_response(stream: &mut TcpStream, method: &str) -> Result<u16, String> {
     let mut raw = Vec::new();
     let mut byte = [0u8; 1];
     while !raw.ends_with(b"\r\n\r\n") {
@@ -13840,6 +13840,9 @@ fn read_one_response(stream: &mut TcpStream) -> Result<u16, String> {
         .get(9..12)
         .and_then(|code| code.parse().ok())
         .ok_or_else(|| format!("no status line: {head:?}"))?;
+    if method == "HEAD" {
+        return Ok(status);
+    }
     if head.contains("transfer-encoding: chunked") {
         let mut tail = Vec::new();
         while !tail.ends_with(b"0\r\n\r\n") {
@@ -13863,12 +13866,221 @@ fn read_one_response(stream: &mut TcpStream) -> Result<u16, String> {
     Ok(status)
 }
 
+fn concrete_path(pattern: &str) -> String {
+    match pattern.split_once("{*") {
+        Some((prefix, _)) => format!("{prefix}x"),
+        None => pattern.to_string(),
+    }
+}
+
+fn methods_by_path() -> Vec<(&'static str, Vec<&'static str>)> {
+    let mut paths: Vec<(&'static str, Vec<&'static str>)> = Vec::new();
+    for route in serve::ROUTES {
+        let method = match route.method {
+            RouteMethod::Get => "GET",
+            RouteMethod::Post => "POST",
+        };
+        match paths.iter_mut().find(|(path, _)| *path == route.path) {
+            Some((_, methods)) => methods.push(method),
+            None => paths.push((route.path, vec![method])),
+        }
+    }
+    paths
+}
+
+fn allowed_set(methods: &[&str]) -> std::collections::BTreeSet<String> {
+    let mut allowed: std::collections::BTreeSet<String> =
+        methods.iter().map(|method| method.to_string()).collect();
+    if methods.contains(&"GET") {
+        allowed.insert("HEAD".to_string());
+    }
+    allowed
+}
+
+#[test]
+fn law_every_known_path_answers_a_method_it_does_not_take_with_405_and_its_allow() {
+    let (base, _guard) = spawn_test_server();
+    let mut failures = Vec::new();
+    let mut checked = 0;
+    for (pattern, methods) in methods_by_path() {
+        let path = concrete_path(pattern);
+        let allowed = allowed_set(&methods);
+        for method in ["GET", "HEAD", "POST", "PUT", "DELETE", "PATCH"] {
+            if allowed.contains(method) {
+                continue;
+            }
+            checked += 1;
+            let resp = http(&base, method, &path, &[], &[]);
+            let answered: std::collections::BTreeSet<String> = resp
+                .header("Allow")
+                .unwrap_or_default()
+                .split(',')
+                .map(|method| method.trim().to_string())
+                .filter(|method| !method.is_empty())
+                .collect();
+            if resp.status != 405 || answered != allowed {
+                failures.push(format!(
+                    "{method} {path}: {} with Allow {:?}, wanted 405 with {allowed:?}",
+                    resp.status,
+                    resp.header("Allow")
+                ));
+            }
+        }
+    }
+    assert!(
+        checked > 300,
+        "only {checked} wrong-method requests were sent"
+    );
+    assert!(failures.is_empty(), "{failures:#?}");
+}
+
+#[test]
+fn law_every_get_route_answers_head_like_get_with_no_body_and_changes_nothing() {
+    let (base, guard) = spawn_test_server();
+    assert_eq!(
+        200,
+        http(&base, "GET", "/health", &[], &[]).status,
+        "the server has finished starting"
+    );
+    let mut failures = Vec::new();
+    for (pattern, methods) in methods_by_path() {
+        if !methods.contains(&"GET") {
+            continue;
+        }
+        let path = concrete_path(pattern);
+        let before = folder_bytes(guard.dir());
+        let head = http(&base, "HEAD", &path, &[], &[]);
+        let after = folder_bytes(guard.dir());
+        let get = http(&base, "GET", &path, &[], &[]);
+        if before != after {
+            let changed: Vec<&PathBuf> = after
+                .iter()
+                .filter(|file| !before.contains(file))
+                .chain(before.iter().filter(|file| !after.contains(file)))
+                .map(|(file, _)| file)
+                .collect();
+            failures.push(format!(
+                "HEAD {path} changed the served folder: {changed:?}"
+            ));
+        }
+        if !head.body.is_empty() {
+            failures.push(format!("HEAD {path} sent {} body bytes", head.body.len()));
+        }
+        let length = |resp: &HttpResp| resp.header("Content-Length").map(str::to_string);
+        if (head.status, length(&head)) != (get.status, length(&get)) {
+            failures.push(format!(
+                "{path}: HEAD {} length {:?}, GET {} length {:?}",
+                head.status,
+                length(&head),
+                get.status,
+                length(&get)
+            ));
+        }
+    }
+    assert!(failures.is_empty(), "{failures:#?}");
+}
+
+#[test]
+fn law_a_refusal_carries_nothing_the_routing_adds() {
+    let (base, _guard) = spawn_test_server();
+    let requests = [
+        ("a wrong method on a known /api path", "PUT", "/api/version"),
+        ("HEAD on a GET /api route", "HEAD", "/api/version"),
+        ("an unknown /api path", "GET", "/api/no-such-route"),
+    ];
+    let mut failures = Vec::new();
+    for (label, method, path) in requests {
+        let without_token = http_without_token(&base, method, path, &[], &[]);
+        if (
+            without_token.status,
+            without_token.header("Allow"),
+            without_token.body.len(),
+        ) != (401, None, 0)
+        {
+            failures.push(format!(
+                "{label} without the token: {} with Allow {:?} and {} body bytes",
+                without_token.status,
+                without_token.header("Allow"),
+                without_token.body.len()
+            ));
+        }
+        let foreign = http(
+            &base,
+            method,
+            path,
+            &[("Origin", "http://elsewhere.example")],
+            &[],
+        );
+        if (foreign.status, foreign.header("Allow")) != (403, None) {
+            failures.push(format!(
+                "{label} from a foreign Origin: {} with Allow {:?}",
+                foreign.status,
+                foreign.header("Allow")
+            ));
+        }
+    }
+    assert!(failures.is_empty(), "{failures:#?}");
+}
+
+#[test]
+fn the_open_routes_answer_as_before_without_the_token() {
+    let (base, _guard) = spawn_test_server();
+    let rows = [
+        ("/health", "GET", "/health", vec![], 200, None),
+        (
+            "/health from a foreign Origin",
+            "GET",
+            "/health",
+            vec![("Origin", "http://elsewhere.example")],
+            200,
+            None,
+        ),
+        (
+            "a wrong method on /health",
+            "PUT",
+            "/health",
+            vec![],
+            405,
+            Some("GET,HEAD"),
+        ),
+        ("a static asset", "GET", "/theme.css", vec![], 200, None),
+        (
+            "an unknown page path",
+            "GET",
+            "/no-such-page",
+            vec![],
+            404,
+            None,
+        ),
+        (
+            "an unknown picture",
+            "GET",
+            "/img/no-such-key",
+            vec![],
+            404,
+            None,
+        ),
+    ];
+    let mut failures = Vec::new();
+    for (label, method, path, headers, status, allow) in rows {
+        let resp = http_without_token(&base, method, path, &headers, &[]);
+        if (resp.status, resp.header("Allow")) != (status, allow) {
+            failures.push(format!(
+                "{label}: {} with Allow {:?}, wanted {status} with {allow:?}",
+                resp.status,
+                resp.header("Allow")
+            ));
+        }
+    }
+    assert!(failures.is_empty(), "{failures:#?}");
+}
+
 #[test]
 fn law_a_request_body_the_server_never_reads_leaves_the_connection_usable() {
     let (base, _guard) = spawn_test_server();
     let host = base.strip_prefix("http://").unwrap().to_string();
     let bearer = format!("Authorization: Bearer {TEST_TOKEN}\r\n");
-    let rows: [(&str, &str, &str, String, u16); 7] = [
+    let rows: [(&str, &str, &str, String, u16); 9] = [
         (
             "an Unread POST route",
             "POST",
@@ -13895,7 +14107,21 @@ fn law_a_request_body_the_server_never_reads_leaves_the_connection_usable() {
             "GET",
             "/api/grade",
             bearer.clone(),
-            404,
+            405,
+        ),
+        (
+            "a method no route takes",
+            "PUT",
+            "/api/version",
+            bearer.clone(),
+            405,
+        ),
+        (
+            "a HEAD on a GET route",
+            "HEAD",
+            "/api/version",
+            bearer.clone(),
+            200,
         ),
         (
             "an unknown path",
@@ -13941,7 +14167,7 @@ fn law_a_request_body_the_server_never_reads_leaves_the_connection_usable() {
             ));
             continue;
         }
-        match read_one_response(&mut stream) {
+        match read_one_response(&mut stream, method) {
             Ok(status) if status == expected => {}
             Ok(status) => {
                 failures.push(format!("{row}: first answer {status}, expected {expected}"))
@@ -13959,7 +14185,7 @@ fn law_a_request_body_the_server_never_reads_leaves_the_connection_usable() {
             ));
             continue;
         }
-        match read_one_response(&mut stream) {
+        match read_one_response(&mut stream, "GET") {
             Ok(200) => {}
             other => failures.push(format!(
                 "{row}: second request on the same connection: {other:?}"

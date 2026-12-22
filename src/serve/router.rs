@@ -71,10 +71,10 @@ pub enum RouteMethod {
 }
 
 impl RouteMethod {
-    pub(super) fn name(self) -> &'static str {
+    fn filter(self) -> axum::routing::MethodFilter {
         match self {
-            RouteMethod::Get => "GET",
-            RouteMethod::Post => "POST",
+            RouteMethod::Get => axum::routing::MethodFilter::GET,
+            RouteMethod::Post => axum::routing::MethodFilter::POST,
         }
     }
 }
@@ -108,19 +108,22 @@ pub(super) fn router(state: AppState) -> axum::Router {
             paths.push(route.path);
         }
     }
-    let mut router = axum::Router::new();
+    let mut routed = axum::Router::new();
     for path in paths {
-        let on_path: Vec<&'static Route> =
-            ROUTES.iter().filter(|route| route.path == path).collect();
-        router = router.route(
-            path,
-            axum::routing::any(move |State(state): State<AppState>, request: Request| {
-                dispatch(state, on_path.clone(), request)
-            }),
-        );
+        let mut methods = axum::routing::MethodRouter::new().fallback(wrong_method);
+        for route in ROUTES.iter().filter(|route| route.path == path) {
+            methods = methods.on(
+                route.method.filter(),
+                move |State(state): State<AppState>, request: Request| {
+                    dispatch(state, route, request)
+                },
+            );
+        }
+        routed = routed.route(path, methods);
     }
-    router
-        .fallback(not_found)
+    let routed = routed.fallback(not_found).with_state(state.clone());
+    axum::Router::new()
+        .fallback_service(routed)
         .layer(middleware::from_fn_with_state(state.clone(), guard))
         .layer(middleware::map_request(discard_unread_bodies))
         .with_state(state)
@@ -191,19 +194,17 @@ async fn not_found(mut request: Request) -> Response {
     respond_status(&take_head(&mut request), 404).into_response()
 }
 
-async fn dispatch(state: AppState, on_path: Vec<&'static Route>, mut request: Request) -> Response {
+async fn wrong_method(mut request: Request) -> Response {
+    respond_status(&take_head(&mut request), 405).into_response()
+}
+
+async fn dispatch(state: AppState, route: &'static Route, mut request: Request) -> Response {
     let head = take_head(&mut request);
     #[cfg(test)]
     let _ended = state
         .gate
         .clone()
         .map(|gate| tests::RequestEnd::new(gate, format!("{} {}", head.method, head.path)));
-    let Some(route) = on_path
-        .into_iter()
-        .find(|route| route.method.name() == head.method)
-    else {
-        return respond_status(&head, 404).into_response();
-    };
     let request_body = request.into_body();
     let reply = match route.handler {
         Handler::Runtime(handle) => handle(&state, &head),
