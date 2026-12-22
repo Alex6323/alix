@@ -215,11 +215,16 @@ fn list() -> Result<()> {
         .max()
         .unwrap_or_default()
         .max("decks".len());
+    let probes: Vec<(u16, &str)> = rows
+        .iter()
+        .map(|row| (row.port, row.name.as_str()))
+        .collect();
+    let running = alix::server_probe::running_flags(&probes);
     println!(
-        "  {:<name_width$}  {:<6}  {:>5}  {:<decks_width$}  config",
-        "name", "flavor", "port", "decks"
+        "  {:<name_width$}  {:<6}  {:>5}  {:<7}  {:<decks_width$}  config",
+        "name", "flavor", "port", "state", "decks"
     );
-    for row in rows {
+    for (row, running) in rows.into_iter().zip(running) {
         let audience = match row.audience {
             Audience::Adult => "adult",
             Audience::Kids => "kids",
@@ -229,8 +234,9 @@ fn list() -> Result<()> {
         } else {
             ' '
         };
+        let state = if running { "running" } else { "stopped" };
         println!(
-            "{mark} {:<name_width$}  {audience:<6}  {:>5}  {:<decks_width$}  {}",
+            "{mark} {:<name_width$}  {audience:<6}  {:>5}  {state:<7}  {:<decks_width$}  {}",
             row.name,
             row.port,
             row.decks.display().to_string(),

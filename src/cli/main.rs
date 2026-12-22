@@ -145,7 +145,7 @@ struct BugReportArgs {
 enum ProfileCommand {
     /// Create a profile: a named config for one person's instance.
     Add(ProfileAddArgs),
-    /// List profiles (name, flavor, port, decks).
+    /// List profiles (name, flavor, port, running or stopped, decks).
     List,
     /// Rename a profile, its tutorial progress and its token file.
     Rename(ProfileRenameArgs),

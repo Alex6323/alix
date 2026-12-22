@@ -971,6 +971,96 @@ fn profile_list_marks_the_default() {
     assert!(other.starts_with("  "), "non-default row is marked: {text}");
 }
 
+fn set_profile_port(home: &Path, name: &str, port: u16) {
+    let path = test_config_dir(home)
+        .join("profiles")
+        .join(format!("{name}.toml"));
+    let text = std::fs::read_to_string(&path).unwrap();
+    let rewritten: Vec<String> = text
+        .lines()
+        .map(|line| {
+            if line.starts_with("port = ") {
+                format!("port = {port}")
+            } else {
+                line.to_string()
+            }
+        })
+        .collect();
+    std::fs::write(&path, rewritten.join("\n") + "\n").unwrap();
+}
+
+fn listed_row<'a>(text: &'a str, name: &str) -> &'a str {
+    text.lines()
+        .find(|line| line[2..].starts_with(&format!("{name} ")))
+        .unwrap_or_else(|| panic!("no row for {name}: {text}"))
+}
+
+#[test]
+fn the_listing_marks_a_running_profile_and_prints_no_token() {
+    let home = TempDir::new().unwrap();
+    add_profile(home.path(), "main", &home.path().join("main-decks"));
+    add_profile(home.path(), "other", &home.path().join("other-decks"));
+    let stopped_token = "fedcba9876543210fedcba9876543210";
+    write_token_file(home.path(), "other", stopped_token);
+    let (_server, served) = start_local_profile(home.path(), "main");
+    set_profile_port(home.path(), "main", served.port);
+
+    let out = raw_alix_env(&["profile", "list"], home.path(), &[]);
+
+    assert!(out.status.success(), "stderr: {}", stderr(&out));
+    let text = stdout(&out);
+    assert!(text.lines().next().unwrap().contains(" state "), "{text}");
+    assert!(listed_row(&text, "main").contains(" running "), "{text}");
+    assert!(listed_row(&text, "other").contains(" stopped "), "{text}");
+    let everything = format!("{text}{}", stderr(&out));
+    for token in [served.token.as_str(), stopped_token] {
+        assert!(
+            !everything.contains(token),
+            "a token is printed: {everything}"
+        );
+    }
+}
+
+#[test]
+fn the_listing_calls_a_port_held_by_another_program_not_running() {
+    use std::io::{BufRead, Write};
+
+    let home = TempDir::new().unwrap();
+    add_profile(home.path(), "main", &home.path().join("main-decks"));
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = listener.local_addr().unwrap();
+    set_profile_port(home.path(), "main", address.port());
+    let other_program = std::thread::spawn(move || {
+        let (mut stream, _) = listener.accept().unwrap();
+        let mut reader = std::io::BufReader::new(stream.try_clone().unwrap());
+        let mut request_line = String::new();
+        reader.read_line(&mut request_line).unwrap();
+        let mut line = String::new();
+        while reader.read_line(&mut line).unwrap() > 0 && line != "\r\n" {
+            line.clear();
+        }
+        let body = "hello";
+        let _ = write!(
+            stream,
+            "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+            body.len()
+        );
+        request_line
+    });
+
+    let out = raw_alix_env(&["profile", "list"], home.path(), &[]);
+
+    drop(std::net::TcpStream::connect(address));
+    let request_line = other_program.join().unwrap();
+    assert_eq!(
+        "GET /health HTTP/1.1\r\n", request_line,
+        "the probe reached the port"
+    );
+    assert!(out.status.success(), "stderr: {}", stderr(&out));
+    let text = stdout(&out);
+    assert!(listed_row(&text, "main").contains(" stopped "), "{text}");
+}
+
 #[test]
 fn removed_forms_fail_in_the_parser_without_a_hint() {
     let home = TempDir::new().unwrap();

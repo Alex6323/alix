@@ -102,6 +102,8 @@ pub mod review;
 pub mod scheduler;
 #[cfg(feature = "full")]
 pub mod serve;
+#[cfg(feature = "full")]
+pub mod server_probe;
 pub mod session;
 #[cfg(feature = "full")]
 pub mod share;

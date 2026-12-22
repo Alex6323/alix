@@ -81,8 +81,12 @@ alix profile remove tim
   refused. The first profile added becomes the default. A name cannot be
   empty, contain `/`, `\`, `.`, or `:`, be one of `add`, `list`, `rename`,
   `remove`, and `default`, or belong to an existing profile.
-- `alix profile list`: each profile's name, audience, port, decks root, and
-  file, with a `*` on the default.
+- `alix profile list`: each profile's name, audience, port, state, decks
+  root, and file, with a `*` on the default. The state is `running` when the
+  profile's port on this machine answers `GET /health` naming alix and that
+  profile, and `stopped` otherwise, including when another program holds the
+  port. The check sends no token, and the listing prints none. All profiles
+  are checked at once, each given 300 ms to connect and 300 ms to answer.
 - `alix profile <name>`: launch that profile. Its first start mints the
   profile's pairing token into a token file; every later start reuses it, so
   a phone's pairing and a bookmarked URL survive restarts (see

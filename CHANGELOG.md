@@ -19,6 +19,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- `alix profile list` gains a state column: `running` when the profile's
+  port on this machine answers `/health` for that profile, `stopped`
+  otherwise. It sends and prints no token.
+
 - Alix now launches only named profiles. `alix profile add` records an
   absolute decks root, port, audience, and token; bare `alix` launches the
   default profile, and `alix profile <name>` launches a named one. The old
