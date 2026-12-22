@@ -1262,27 +1262,6 @@ impl Config {
     }
 }
 
-pub fn profile_decks_root_in(config_folder: &Path, name: &str) -> Result<PathBuf> {
-    validate_profile_name(name)?;
-    let path = profile_file_in(config_folder, name);
-    let table = read_config_table(&path)?;
-    let raw: RawProfileConfig = toml::Value::Table(table)
-        .try_into()
-        .with_context(|| format!("in {}", path.display()))?;
-    let decks_root = raw
-        .decks_root
-        .with_context(|| format!("profile `{name}` in {} has no `decks_root`", path.display()))?;
-    let decks_root = expand_profile_decks_root(&decks_root)
-        .with_context(|| format!("profile `{name}` in {}", path.display()))?;
-    if !decks_root.is_absolute() {
-        bail!(
-            "profile `{name}` in {}: `decks_root` must be an absolute path",
-            path.display()
-        );
-    }
-    Ok(decks_root)
-}
-
 pub fn refuse_workspace_as_decks_root(decks_root: &Path) -> Result<()> {
     if crate::workspace::has_manifest(decks_root) {
         bail!(

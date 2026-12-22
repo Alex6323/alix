@@ -720,7 +720,9 @@ mod tests {
         let loaded = Config::load_profile_in(temp.path(), "timmy").unwrap();
         assert_eq!(
             decks.clone(),
-            alix::config::profile_decks_root_in(temp.path(), "timmy").unwrap()
+            alix::config::select_profile_in(temp.path(), Some("timmy"), None)
+                .unwrap()
+                .decks_root
         );
         assert_eq!(7002, loaded.serve.port);
         assert_eq!(Audience::Kids, loaded.serve.audience);
@@ -772,7 +774,9 @@ mod tests {
 
         assert_eq!(
             alias,
-            alix::config::profile_decks_root_in(temp.path(), "main").unwrap()
+            alix::config::select_profile_in(temp.path(), Some("main"), None)
+                .unwrap()
+                .decks_root
         );
     }
 
