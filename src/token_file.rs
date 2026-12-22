@@ -60,6 +60,28 @@ pub fn read_token_in(data_folder: &Path, profile: &str) -> Result<Option<String>
     }
 }
 
+pub fn every_token_in(data_folder: &Path) -> Result<Vec<String>, TokenFileError> {
+    let folder = data_folder.join(TOKENS_FOLDER);
+    let unreadable = |source| TokenFileError::Unreadable {
+        path: folder.clone(),
+        source,
+    };
+    let entries = match fs::read_dir(&folder) {
+        Ok(entries) => entries,
+        Err(error) if error.kind() == ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(source) => return Err(unreadable(source)),
+    };
+    let mut tokens = Vec::new();
+    for entry in entries {
+        let entry = entry.map_err(unreadable)?;
+        let Some(profile) = entry.file_name().to_str().map(str::to_string) else {
+            return Err(TokenFileError::Malformed { path: entry.path() });
+        };
+        tokens.extend(read_token_in(data_folder, &profile)?);
+    }
+    Ok(tokens)
+}
+
 fn mint_token_file(data_folder: &Path, profile: &str) -> Result<String, TokenFileError> {
     let path = token_file_in(data_folder, profile);
     let unreadable = |source| TokenFileError::Unreadable {

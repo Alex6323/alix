@@ -479,13 +479,19 @@ The endpoint is under the existing `/api/*` token guard and returns
 Alix has no submission or upload path. The user must inspect and attach it.
 
 The archive includes bounded current logs and their one rollover, version,
-build commit, and platform data, a config rendered after recursively removing every `token`,
-`prompt`, and `extra` key, and deck counts keyed by a SHA-256 hash of the stable
+build commit, and platform data, a config rendered after recursively removing every
+`prompt` and `extra` key, and deck counts keyed by a SHA-256 hash of the stable
 deck ID. By default it includes no deck text. `--include-deck <path>` adds only
 that deck verbatim, including its card text and authored notes, and names it in
 `report.md`. Personal sidecars, prompts, and responses are always excluded.
-Every generated text passes through one redactor that removes configured token
-values, the home path, and the home directory's user name. Structured logs
+Every generated text, config included, passes through one redactor that removes
+token values, the home path, and the home directory's user name. `alix
+bug-report` redacts the value of every token file in the data directory and
+fails, naming the file, when one does not read
+(`a_bug_report_holds_both_config_files` and
+`a_token_file_that_does_not_read_fails_the_bug_report_naming_it`,
+`tests/cli.rs`); `GET /api/bug-report`, which bundles only its own server's
+log, redacts that server's token. Structured logs
 admit only known-safe fields; a newly added field is excluded until reviewed.
 The archive remains potentially identifying through stable deck and card
 hashes and operational history, which is why user review remains required.
@@ -781,7 +787,7 @@ safe or accurate.
 | A broad `cite:` root exposes unrelated files | No root is inferred; the grant must be explicit. | Keep `cite:` roots as narrow as practical and inspect the workspace `[cite]` table. |
 | Syncthing or another tool creates concurrent same-deck progress writes | Per-deck atomic replacement, revision checks, writer warnings, and conflict-file detection. | Different decks are independent; for one deck, keep one active writer, resolve conflict copies manually, and back up before recovery. |
 | Sharing leaks personal state | Share filters it; receive strips it again. | Frozen excerpts and ordinary deck contents are still intentionally shared. |
-| A support archive leaks credentials or unintended learning content | Token and prompt keys are dropped, generated text is redacted, deck identities are hashed, and personal sidecars are never read into the archive. `--include-deck` deliberately includes the one named deck verbatim. Deterministic tests open and inspect every archive entry. | Stable hashes, operational history, and any explicitly included deck can identify a learner or subject. Review the local archive before attaching it. |
+| A support archive leaks credentials or unintended learning content | Prompt keys are dropped, token values are redacted from every generated text, deck identities are hashed, and personal sidecars are never read into the archive. `--include-deck` deliberately includes the one named deck verbatim. Deterministic tests open and inspect every archive entry. | Stable hashes, operational history, and any explicitly included deck can identify a learner or subject. Review the local archive before attaching it. |
 | Ordinary Markdown resembles a deck | Discovery requires a valid opening-frontmatter `id` (`deck-<token>`); the retired `alix-id` is an ordinary unknown key that lints and grants nothing, and automatic stamping refuses an uninitialized file without writing. | Run `alix deck init <file>` only for an intended deck. Doctor reports deck-like files that remain ignored. |
 | A numeric source range slides onto unrelated text | Every complete citation fingerprints the normalized excerpt and source consumers fail closed on a mismatch. | Review doctor findings before using explicit locator repair; fingerprints detect drift but do not prove semantic support. |
 | A received ZIP attempts path traversal | The `zip` crate's extraction rejects unsafe enclosed paths and link targets that leave the destination; alix itself refuses a received archive carrying any link entry before extracting it, and again before the sanitizer walks and before anything is moved; receive then strips personal-state files. | Treat the archive and external transfer tool as untrusted; inspect received content before opening or enabling AI. |

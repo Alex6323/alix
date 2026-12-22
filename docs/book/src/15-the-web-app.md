@@ -459,7 +459,8 @@ it yourself.
 The web archive contains the log of the profile's server and its one rollover; the
 CLI collects every profile's server log so it does not have to guess which server had
 the bug. The archive also contains version and platform details, copies of the
-profile's settings files with every token and AI prompt override removed, and per-deck
+profile's settings files with every AI prompt override removed and every token value
+redacted, and per-deck
 counts keyed only by a SHA-256 hash of the stable deck ID. Home-directory and
 user names are redacted. By default, no deck text is included. The CLI's explicit
 `--include-deck <path>` option adds that one deck verbatim, including card text

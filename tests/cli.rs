@@ -2782,31 +2782,7 @@ fn no_question_writes_to_stdout() {
     let added_profile =
         std::fs::read_to_string(test_config_dir(added_home.path()).join("profiles/main.toml"))
             .unwrap();
-    let normalized_profile = |text: &str| {
-        let mut token_lines = 0;
-        let normalized = text
-            .lines()
-            .map(|line| {
-                let Some(token) = line
-                    .strip_prefix("token = \"")
-                    .and_then(|line| line.strip_suffix('"'))
-                else {
-                    return line.to_string();
-                };
-                token_lines += 1;
-                assert_eq!(32, token.len(), "{line}");
-                assert!(token.chars().all(|c| c.is_ascii_hexdigit()), "{line}");
-                "token = \"<32 hex>\"".to_string()
-            })
-            .collect::<Vec<_>>()
-            .join("\n");
-        assert_eq!(1, token_lines, "{text}");
-        normalized
-    };
-    assert_eq!(
-        normalized_profile(&added_profile),
-        normalized_profile(&first_profile)
-    );
+    assert_eq!(added_profile, first_profile);
     assert_eq!(
         "main\n",
         std::fs::read_to_string(test_config_dir(home.path()).join("profiles/default")).unwrap()
@@ -6976,13 +6952,22 @@ fn a_bug_report_holds_both_config_files() {
     )
     .unwrap();
     let config_path = test_config_dir(home.path()).join("config.toml");
+    let main_token = "0123456789abcdef0123456789abcdef";
+    let other_token = "fedcba9876543210fedcba9876543210";
     install_profile_fixture(
         home.path(),
         "main",
         &decks,
-        "[serve]\ntoken = \"live-token-123456\"\n",
+        &format!("[ai]\nmodel = \"{main_token}\"\n"),
     );
-    std::fs::write(&config_path, "# shared settings\n").unwrap();
+    add_profile(home.path(), "other", &home.path().join("other-decks"));
+    write_token_file(home.path(), "main", main_token);
+    write_token_file(home.path(), "other", other_token);
+    std::fs::write(
+        &config_path,
+        format!("# shared settings\n[ai]\nmodel = \"{other_token}\"\n"),
+    )
+    .unwrap();
 
     let output = alix_env(
         &["bug-report", "--out", reports.to_str().unwrap()],
@@ -7006,8 +6991,17 @@ fn a_bug_report_holds_both_config_files() {
         zip.by_name("config.profile.toml").is_ok(),
         "profile config missing"
     );
+    let mut entries = String::new();
+    for index in 0..zip.len() {
+        let mut entry = zip.by_index(index).unwrap();
+        entries.push_str(&entry.name().unwrap());
+        entries.push('\n');
+        std::io::Read::read_to_string(&mut entry, &mut entries).unwrap();
+    }
+    assert!(entries.contains("[ai]"), "{entries}");
     for private in [
-        "live-token-123456",
+        main_token,
+        other_token,
         "private-name",
         "private-front",
         "private-back",
@@ -7017,6 +7011,10 @@ fn a_bug_report_holds_both_config_files() {
                 .windows(private.len())
                 .any(|window| window == private.as_bytes()),
             "archive leaked {private:?}"
+        );
+        assert!(
+            !entries.contains(private),
+            "an archive entry leaked {private:?}"
         );
     }
 
@@ -7038,7 +7036,7 @@ fn a_bug_report_holds_both_config_files() {
         log_paths: &[],
         include_deck: None,
         home: home.path(),
-        tokens: &["live-token-123456".to_string()],
+        tokens: &[main_token.to_string(), other_token.to_string()],
         now_ms,
     })
     .unwrap();
@@ -12794,6 +12792,88 @@ fn test_data_dir(home: &Path) -> PathBuf {
 
 fn test_token_file(home: &Path, profile: &str) -> PathBuf {
     test_data_dir(home).join("tokens").join(profile)
+}
+
+fn write_token_file(home: &Path, profile: &str, content_token: &str) {
+    let path = test_token_file(home, profile);
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(&path, format!("token = \"{content_token}\"\n")).unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600)).unwrap();
+    }
+}
+
+#[test]
+fn profile_add_writes_no_token_line() {
+    let home = TempDir::new().unwrap();
+    add_profile(home.path(), "main", &home.path().join("decks"));
+
+    let profile =
+        std::fs::read_to_string(test_config_dir(home.path()).join("profiles/main.toml")).unwrap();
+
+    assert!(
+        !profile
+            .lines()
+            .any(|line| line.trim_start().starts_with("token")),
+        "{profile}"
+    );
+    assert!(!test_token_file(home.path(), "main").exists());
+}
+
+#[test]
+fn a_profile_file_with_a_token_line_is_an_unknown_key() {
+    let home = TempDir::new().unwrap();
+    let decks = home.path().join("decks");
+    std::fs::create_dir(&decks).unwrap();
+    install_profile_fixture(
+        home.path(),
+        "main",
+        &decks,
+        "[serve]\ntoken = \"0123456789abcdef0123456789abcdef\"\n",
+    );
+
+    let out = raw_alix_env(&["config"], home.path(), &[]);
+
+    assert!(!out.status.success(), "{}", stdout(&out));
+    assert!(
+        stderr(&out).contains("unknown field `token`"),
+        "{}",
+        stderr(&out)
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn a_token_file_that_does_not_read_fails_the_bug_report_naming_it() {
+    let home = TempDir::new().unwrap();
+    let decks = home.path().join("decks");
+    let reports = home.path().join("reports");
+    std::fs::create_dir_all(&decks).unwrap();
+    add_profile(home.path(), "main", &decks);
+    add_profile(home.path(), "other", &home.path().join("other-decks"));
+    write_token_file(home.path(), "main", "0123456789abcdef0123456789abcdef");
+    let broken = test_token_file(home.path(), "other");
+    std::fs::write(&broken, "not a token\n").unwrap();
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&broken, std::fs::Permissions::from_mode(0o600)).unwrap();
+    }
+
+    let out = raw_alix_env(
+        &["bug-report", "--out", reports.to_str().unwrap()],
+        home.path(),
+        &[],
+    );
+
+    assert!(!out.status.success(), "{}", stdout(&out));
+    assert!(
+        stderr(&out).contains(broken.to_str().unwrap()),
+        "{}",
+        stderr(&out)
+    );
+    assert!(!reports.exists() || std::fs::read_dir(&reports).unwrap().next().is_none());
 }
 
 fn local_profile_command(home: &Path, profile: &str) -> Command {

@@ -149,13 +149,11 @@ fn create_profile_at_profiles_dir(
             conflict.first.folder.display()
         );
     }
-    let token = crate::launch::generate_token()?;
     fs::create_dir_all(&decks_root)
         .with_context(|| format!("cannot create {}", decks_root.display()))?;
     let audience = if kids { "kids" } else { "adult" };
-    let toml = format!(
-        "decks_root = {decks:?}\n\n[serve]\nport = {port}\naudience = \"{audience}\"\ntoken = \"{token}\"\n"
-    );
+    let toml =
+        format!("decks_root = {decks:?}\n\n[serve]\nport = {port}\naudience = \"{audience}\"\n");
 
     fs::create_dir_all(dir).with_context(|| format!("cannot create {}", dir.display()))?;
     write_atomic(&path, &toml)?;
@@ -726,7 +724,6 @@ mod tests {
         );
         assert_eq!(7002, loaded.serve.port);
         assert_eq!(Audience::Kids, loaded.serve.audience);
-        assert!(loaded.serve.token.is_some_and(|token| !token.is_empty()));
         assert!(add_in(&dir, &args, &config).is_err());
 
         assert_eq!(

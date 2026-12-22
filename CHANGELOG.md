@@ -75,6 +75,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   longer used, so a phone paired with it pairs again once. To replace a
   token, delete its file and restart.
 
+- A profile file no longer holds a token: `alix profile add` writes none, and
+  a profile file with a `token` line under `[serve]` fails to load as an
+  unknown key. `alix bug-report` redacts the value of every token file from
+  everything it bundles, settings files included, and stops, naming the file,
+  when a token file does not read.
+
 ### Fixed
 
 - `alix stats`, `alix list`, and `alix reset` on a plain folder now include

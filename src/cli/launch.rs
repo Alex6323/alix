@@ -24,13 +24,6 @@ fn serve_addr(port: Option<u16>, local: bool, config: &Config) -> SocketAddr {
     SocketAddr::from((ip, port.unwrap_or(config.serve.port)))
 }
 
-pub(crate) fn generate_token() -> Result<String> {
-    let mut buf = [0u8; 16];
-    getrandom::getrandom(&mut buf)
-        .map_err(|e| anyhow::anyhow!("could not generate a serve pairing token: {e}"))?;
-    Ok(buf.iter().map(|b| format!("{b:02x}")).collect())
-}
-
 fn log_settings(config: &Config, targets: &[alix::log::Target]) -> alix::log::Settings {
     alix::log::Settings {
         max_bytes: config.log.max_bytes,
@@ -213,22 +206,6 @@ mod tests {
             serve_addr(Some(0), false, &config).ip()
         );
         assert_eq!(Ipv4Addr::LOCALHOST, serve_addr(Some(0), true, &config).ip());
-    }
-
-    #[test]
-    fn generated_tokens_are_distinct_128_bit_lowercase_hex() {
-        let first = generate_token().unwrap();
-        let second = generate_token().unwrap();
-        for token in [&first, &second] {
-            assert_eq!(32, token.len(), "{token}");
-            assert!(
-                token
-                    .chars()
-                    .all(|ch| ch.is_ascii_digit() || ('a'..='f').contains(&ch)),
-                "{token}"
-            );
-        }
-        assert_ne!(first, second);
     }
 
     #[test]

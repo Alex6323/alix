@@ -75,8 +75,8 @@ alix profile remove tim
   create a profile. A missing name or decks root is asked for in the
   terminal; without a terminal both must be given. The decks root is created
   if it does not exist, and the profile file is written with that folder, a
-  port, the audience (`--kids` for the kids frontend, adult without it), and
-  a random pairing token. Without `--port` the profile gets the lowest port
+  port, and the audience (`--kids` for the kids frontend, adult without it);
+  the pairing token is minted at the profile's first start. Without `--port` the profile gets the lowest port
   from 7777 that no other profile holds; a `--port` another profile holds is
   refused. The first profile added becomes the default. A name cannot be
   empty, contain `/`, `\`, `.`, or `:`, be one of `add`, `list`, `rename`,
@@ -390,11 +390,13 @@ and the limit ([how big a topic may be](12-the-ai-exam.md#how-big-a-topic-may-be
   See [Configuration](16-configuration.md#the-two-settings-files).
 - `alix bug-report [--out <dir>] [--include-deck <path>] [--profile <name>]`: write a local ZIP
   containing the bounded diagnostic logs, platform, version, and build
-  commit details, the profile's settings files without tokens or AI prompt guidance (the shared
+  commit details, the profile's settings files without AI prompt guidance (the shared
   file as `config.toml`, the profile's own as `config.profile.toml`, so the
   profile's name is not in the file list), and hashed
   deck identities with aggregate counts. Every included file is plain
-  text. No deck content is included by default. `--include-deck` adds exactly
+  text, and the value of every token file is redacted from all of it; a
+  token file that does not read stops the report, naming the file. No deck
+  content is included by default. `--include-deck` adds exactly
   the named deck verbatim, including its card text and authored notes, and
   names it in `report.md`. Personal sidecars, prompts, and responses always
   stay out. The command never uploads or sends the archive; review it before

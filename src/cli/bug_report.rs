@@ -4,11 +4,12 @@ use anyhow::{Context, Result};
 use crate::BugReportArgs;
 
 pub(crate) fn bug_report_cmd(args: BugReportArgs, selection: &ProfileSelection) -> Result<()> {
-    let config = &selection.config;
     let root = &selection.decks_root;
     let home = directories::BaseDirs::new().context("cannot determine the home directory")?;
     let log_paths = alix::log::log_paths()?;
-    let tokens = config.serve.token.iter().cloned().collect::<Vec<String>>();
+    let data_folder =
+        alix::token_file::data_folder().context("cannot determine the alix data directory")?;
+    let tokens = alix::token_file::every_token_in(&data_folder)?;
     let bundle = alix::bug_report::write_bundle_with(&BundleOptions {
         root,
         out_dir: &args.out,

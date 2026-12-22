@@ -517,7 +517,6 @@ pub enum Audience {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ServeConfig {
     pub port: u16,
-    pub token: Option<String>,
     pub audience: Audience,
 }
 
@@ -525,7 +524,6 @@ impl Default for ServeConfig {
     fn default() -> Self {
         Self {
             port: 7777,
-            token: None,
             audience: Audience::default(),
         }
     }
@@ -810,7 +808,6 @@ struct RawAi {
 #[serde(deny_unknown_fields)]
 struct RawServe {
     port: Option<u16>,
-    token: Option<String>,
     audience: Option<Audience>,
 }
 
@@ -1140,7 +1137,6 @@ impl Config {
         if let Some(port) = raw.serve.port {
             serve.port = port;
         }
-        serve.token = raw.serve.token;
         if let Some(audience) = raw.serve.audience {
             serve.audience = audience;
         }

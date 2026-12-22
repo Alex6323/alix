@@ -65,7 +65,7 @@ pub fn write_bundle_with(options: &BundleOptions<'_>) -> Result<Bundle> {
                 options.out_dir.display()
             )
         })?;
-    let mut tokens = options.tokens.to_vec();
+    let tokens = options.tokens;
     let safe_configs = options
         .config_files
         .iter()
@@ -80,10 +80,7 @@ pub fn write_bundle_with(options: &BundleOptions<'_>) -> Result<Bundle> {
             } else {
                 PathBuf::from(name)
             };
-            Some(
-                read_safe_config(path, &mut tokens)
-                    .map(|config| config.map(|config| (staged, config))),
-            )
+            Some(read_safe_config(path).map(|config| config.map(|config| (staged, config))))
         })
         .collect::<Result<Vec<_>>>()?
         .into_iter()
@@ -94,7 +91,7 @@ pub fn write_bundle_with(options: &BundleOptions<'_>) -> Result<Bundle> {
         options.log_paths,
         &stage.path().join("log"),
         options.home,
-        &tokens,
+        tokens,
     )?;
     if let Some(deck) = &included_deck {
         fs::write(stage.path().join("deck.md"), &deck.bytes)
@@ -124,11 +121,11 @@ pub fn write_bundle_with(options: &BundleOptions<'_>) -> Result<Bundle> {
         &stage.path().join("report.md"),
         &report,
         options.home,
-        &tokens,
+        tokens,
     )?;
 
     for (path, config) in safe_configs {
-        write_redacted(&stage.path().join(path), &config, options.home, &tokens)?;
+        write_redacted(&stage.path().join(path), &config, options.home, tokens)?;
     }
 
     let decks = deck_inventory
@@ -145,7 +142,7 @@ pub fn write_bundle_with(options: &BundleOptions<'_>) -> Result<Bundle> {
         &stage.path().join("decks.txt"),
         &format!("{decks}\n"),
         options.home,
-        &tokens,
+        tokens,
     )?;
 
     let mut temporary = tempfile::NamedTempFile::new_in(options.out_dir)
@@ -232,7 +229,7 @@ fn timestamp(now_ms: u64) -> Result<String> {
     Ok(instant.format("%Y%m%dT%H%M%SZ").to_string())
 }
 
-fn read_safe_config(path: &Path, tokens: &mut Vec<String>) -> Result<Option<String>> {
+fn read_safe_config(path: &Path) -> Result<Option<String>> {
     let text = match fs::read_to_string(path) {
         Ok(text) => text,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
@@ -242,28 +239,22 @@ fn read_safe_config(path: &Path, tokens: &mut Vec<String>) -> Result<Option<Stri
     };
     let mut value: toml::Value =
         toml::from_str(&text).with_context(|| format!("cannot safely read {}", path.display()))?;
-    drop_private_config_fields(&mut value, tokens);
+    drop_private_config_fields(&mut value);
     Ok(Some(toml::to_string_pretty(&value)?))
 }
 
-fn drop_private_config_fields(value: &mut toml::Value, tokens: &mut Vec<String>) {
+fn drop_private_config_fields(value: &mut toml::Value) {
     match value {
         toml::Value::Table(table) => {
-            if let Some(value) = table.remove("token")
-                && let toml::Value::String(token) = value
-                && !token.is_empty()
-            {
-                tokens.push(token);
-            }
             table.remove("prompt");
             table.remove("extra");
             for (_, value) in table.iter_mut() {
-                drop_private_config_fields(value, tokens);
+                drop_private_config_fields(value);
             }
         }
         toml::Value::Array(values) => {
             for value in values {
-                drop_private_config_fields(value, tokens);
+                drop_private_config_fields(value);
             }
         }
         _ => {}
@@ -579,7 +570,7 @@ mod tests {
         let config = profiles.join("lena.toml");
         std::fs::write(
             &config,
-            "decks_root = \"/home/alex/decks\"\n[serve]\ntoken = \"live-token-123456\"\nport = 7777\n",
+            "decks_root = \"/home/alex/decks\"\n[serve]\nport = 7777\n[ai]\nmodel = \"live-token-123456\"\n",
         )
         .unwrap();
         let log = dir.path().join("alix-profile.log");
@@ -649,7 +640,6 @@ mod tests {
             "a sync failure's class and whole message survive the allowlist: {text}"
         );
         assert!(text.contains("decks_root = \"~/decks\""), "{text}");
-        assert!(!text.contains("token ="), "{text}");
         assert!(text.contains("cards=1"), "{text}");
     }
 
@@ -692,28 +682,23 @@ mod tests {
     }
 
     #[test]
-    fn private_config_keys_are_dropped_at_every_depth_and_only_real_tokens_are_kept() {
+    fn private_config_keys_are_dropped_at_every_depth() {
         let mut value: toml::Value = toml::from_str(
-            "token = \"top-token\"\n\
-             prompt = \"top-prompt\"\n\
-             [serve]\ntoken = \"\"\nport = 7777\n\
+            "prompt = \"top-prompt\"\n\
+             [serve]\nport = 7777\n\
              [deep.nested]\nextra = \"nested-extra\"\nkeep = 1\n\
-             [[backends]]\ntoken = \"array-token\"\nprompt = \"array-prompt\"\nname = \"a\"\n\
+             [[backends]]\nprompt = \"array-prompt\"\nname = \"a\"\n\
              [[backends]]\nextra = \"array-extra\"\nname = \"b\"\n",
         )
         .unwrap();
-        let mut tokens = Vec::new();
-        drop_private_config_fields(&mut value, &mut tokens);
+        drop_private_config_fields(&mut value);
         let text = toml::to_string(&value).unwrap();
 
         for private in [
-            "top-token",
             "top-prompt",
             "nested-extra",
-            "array-token",
             "array-prompt",
             "array-extra",
-            "token",
             "prompt",
             "extra",
         ] {
@@ -722,11 +707,6 @@ mod tests {
         for kept in ["port = 7777", "keep = 1", "name = \"a\"", "name = \"b\""] {
             assert!(text.contains(kept), "dropped {kept:?}: {text}");
         }
-        assert_eq!(
-            vec!["top-token".to_string(), "array-token".to_string()],
-            tokens,
-            "non-empty tokens are collected for redaction, the empty one is not"
-        );
     }
 
     #[test]
@@ -781,16 +761,12 @@ mod tests {
         let unreadable = dir.path().join("a-directory");
         std::fs::create_dir(&unreadable).unwrap();
         let out = dir.path().join("out.log");
-        let mut tokens = Vec::new();
 
         assert!(
-            read_safe_config(&missing, &mut tokens).unwrap().is_none(),
+            read_safe_config(&missing).unwrap().is_none(),
             "missing config"
         );
-        assert!(
-            read_safe_config(&unreadable, &mut tokens).is_err(),
-            "unreadable config"
-        );
+        assert!(read_safe_config(&unreadable).is_err(), "unreadable config");
         assert!(
             !copy_log(&missing, &out, dir.path(), &[]).unwrap(),
             "missing log"
