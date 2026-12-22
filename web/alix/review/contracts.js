@@ -22,6 +22,14 @@ export function isStudyState(value) {
   return isReviewState(value) || isTraceSessionState(value);
 }
 
+export function isBrowseState(value) {
+  return isRecord(value) && value.phase === "browse" && Array.isArray(value.cards);
+}
+
+export function isStateRead(value) {
+  return isStudyState(value) || isBrowseState(value);
+}
+
 export function hasPhase(value) {
   return isRecord(value) && typeof value.phase === "string";
 }
@@ -30,6 +38,7 @@ export function validatorFor(path) {
   const route = String(path).split("?", 1)[0];
   switch (route) {
     case "/api/state":
+      return isStateRead;
     case "/api/select":
     case "/api/deselect":
     case "/api/grade":

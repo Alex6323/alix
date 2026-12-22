@@ -107,3 +107,11 @@ test("every walk route validates the shape it returns", () => {
   }
   assert.equal(validatorFor("/api/walk/leave")(picker), true, "leave returns the picker StateDto");
 });
+
+test("the state read accepts a browse payload and the mutations do not", () => {
+  const browse = { phase: "browse", label: "pictures", cards: [] };
+  assert.equal(validatorFor("/api/state")(browse), true, "/api/state accepts a BrowseDto");
+  assert.equal(validatorFor("/api/state")({ phase: "browse", label: "x" }), false, "/api/state rejects a browse without cards");
+  assert.equal(validatorFor("/api/state")({ kind: "review", phase: "select" }), true, "/api/state still accepts a StateDto");
+  assert.equal(validatorFor("/api/grade")(browse), false, "/api/grade rejects a BrowseDto");
+});

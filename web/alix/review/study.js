@@ -134,7 +134,12 @@ export function createStudy({
     const resumeWalk = walkMarked();
     return api("/api/state").then(s => {
       if (s.phase !== "browse") browsing = null;
-      if (s.phase === "browse") { browsing = { cards: s.cards, label: s.label, i: 0 }; state = s; rerender(); }
+      if (s.phase === "browse") {
+        const sameDeck = browsing && browsing.label === s.label && browsing.cards.length === s.cards.length;
+        browsing = { cards: s.cards, label: s.label, i: sameDeck ? browsing.i : 0 };
+        state = s;
+        rerender();
+      }
       else if (s.phase === "select" && resumeWalk) return api("/api/walk").then(apply, () => apply(s));
       else apply(s);
     });

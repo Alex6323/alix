@@ -186,6 +186,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   of the search field: the field now shrinks to the space the bar has
   left.
 
+- Reloading the web page while browsing a deck shows the browse again. The
+  page rejected the browse answer the server gives on reload, so it stayed
+  blank and kept asking. A browse whose pictures are re-read after a server
+  restart keeps its place in the deck.
+
 - In a light theme the web app's input fields (search, answer, tutor
   question, exam answer, deadline, augment guidance) were drawn with the
   dark themes' dark wash. They now take a light wash there.

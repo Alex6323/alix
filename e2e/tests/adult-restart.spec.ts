@@ -1,4 +1,6 @@
 // Playwright's fixed web servers cannot restart, so this test starts its own.
+import fs from "node:fs";
+import path from "node:path";
 import type { Page } from "@playwright/test";
 import { testWithoutPageErrors as test, expect, E2E_TOKEN, adultDeckRow } from "./helpers";
 import { RestartableServer, writePictureWorkspace } from "./restartable-server";
@@ -87,5 +89,57 @@ test("a page open across a restart reloads its pictures", async ({ page }) => {
     expect(uncaught, "no uncaught page error").toEqual([]);
   } finally {
     await server.stop();
+  }
+});
+
+async function openGalleryBrowse(page: Page, address: string) {
+  await page.goto(address, { waitUntil: "domcontentloaded" });
+  await adultDeckRow(page, "Gallery").click();
+  await adultDeckRow(page, "pictures").hover();
+  await page.keyboard.press("b");
+  await expect(page.locator("#stage img")).toHaveJSProperty("naturalWidth", 1);
+}
+
+test("a fresh browse in tab two lets the stale picture in tab one recover", async ({ page, context }) => {
+  const server = new RestartableServer("adult-restart", 7785);
+  writePictureWorkspace(server.decks);
+  const second = await context.newPage();
+  try {
+    await server.start();
+    await openGalleryBrowse(page, `${server.baseURL}/?token=${E2E_TOKEN}`);
+    await server.restart();
+    await openGalleryBrowse(second, server.baseURL);
+    await second.keyboard.press("ArrowRight");
+    await expect(second.locator("#stage img")).toHaveJSProperty("naturalWidth", 1);
+    const current = await second.locator("#stage img").getAttribute("src");
+    const asked = pictureQuestions(page);
+    const state = page.waitForResponse("**/api/state");
+    await page.keyboard.press("ArrowRight");
+    const data = await (await state).json();
+    expect(asked.map(r => r.status)).toEqual([410]);
+    expect(data.phase).toBe("browse");
+    expect(data.cards[1].images[0].src).toBe(current);
+    await expect(page.locator("#stage img")).toHaveJSProperty("naturalWidth", 1, { timeout: 2000 });
+    await expect(page.locator("#stage img")).toHaveAttribute("src", current!);
+  } finally {
+    await second.close();
+    await server.stop();
+    fs.rmSync(path.join(server.decks, "gallery"), { recursive: true, force: true });
+  }
+});
+
+test("reloading a picture browse shows a card instead of repeating startup", async ({ page }) => {
+  const server = new RestartableServer("adult-restart", 7785);
+  writePictureWorkspace(server.decks);
+  try {
+    await server.start();
+    await openGalleryBrowse(page, `${server.baseURL}/?token=${E2E_TOKEN}`);
+    const reads = stateReads(page);
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await expect.soft(page.locator("#stage img")).toHaveJSProperty("naturalWidth", 1, { timeout: 2000 });
+    expect(reads).toEqual([200]);
+  } finally {
+    await server.stop();
+    fs.rmSync(path.join(server.decks, "gallery"), { recursive: true, force: true });
   }
 });
