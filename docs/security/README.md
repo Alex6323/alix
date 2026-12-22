@@ -312,8 +312,8 @@ request, writing the answer) is asynchronous.
 Every body a handler uses goes through one capped collector (`collect_capped`,
 `src/serve/body.rs`). It refuses a declared length over the cap before
 collecting, and otherwise refuses at the first data frame that would exceed
-the cap, without adding that frame to its buffer, and a body that ends before its declared length is refused as over the
-cap. Every body the server does not read (a route that takes none, a wrong
+the cap, without adding that frame to its buffer; a body that ends before its
+declared length is refused as incomplete. Every body the server does not read (a route that takes none, a wrong
 method, an unknown path, a 401, 403 or 503, a body refused for its size) is
 read and discarded in the background from the moment the server drops it
 (which can be before the answer is built), until it ends, until the frame that
@@ -833,7 +833,7 @@ safe or accurate.
 | --- | --- | --- |
 | Another LAN device discovers Alix | LAN is the default; `/api/*` needs the profile's random token. `--local` binds only loopback. | Use only a trusted LAN or put Alix behind a VPN/TLS reverse proxy. Replace a disclosed token by deleting its token file and restarting. |
 | A page on another site sends requests to the local server from the learner's browser | Every `/api/*` request with an `Origin` that is not the request's own `Host` is refused with 403 before routing; no CORS headers are sent, so a preflight fails. | DNS rebinding reaches the page shell and `/img/<key>`, which are not checked: the rebound page's `Origin` and `Host` agree. Its `/api/*` requests still need the token. |
-| Pairing token leaks through a URL | API accepts a bearer header after bootstrap. | Treat the URL as a credential; do not publish screenshots, history, logs, or bookmarks containing it. |
+| Pairing token leaks through a URL | `/api/*` reads the token only from a bearer header; the web page reads the launch link's token once, keeps it in the browser, and removes it from the address. | Treat the URL as a credential; do not publish screenshots, history, logs, or bookmarks containing it. |
 | A paired sync client targets the wrong library or stale progress | The root header is checked before body and document reads; the per-deck revision is compared on the Study owner thread; conflicts write nothing and return the current revision. | A valid token still authorizes bulk entry export and progress replacement for its root. Review the explicit conflict choice and keep independent backups. |
 | A paired client removes the wrong library row | Removal resolves only catalog-owned names, refuses active sessions, previews the exact Alix-owned set, and reports partial failures without disclosing host paths. | The token authorizes irreversible deletion. Verify the typed name and preview, keep independent backups, and run `alix doctor` after a partial failure. |
 | A deck or page attempts prompt injection | Headless AI runs use explicit tool grants; live source reads require a declared `cite:` root (a trace build reads the first one, local or URL, `CitationRoots::first`; workspace update reads the first local one, `CitationRoots::first_local`; both in `src/cite.rs`). | Provider enforcement varies. Review sources and do not enable source access for untrusted workspaces. |
@@ -937,6 +937,12 @@ The most relevant deterministic checks currently live beside their controls:
   file's form, mode, minting after the bind, reuse, and failed starts;
 - `src/serve/respond.rs` and `src/serve/body.rs`: constant-time token
   comparison, and the capped body collector with its discard bound;
+- `tests/api.rs`: picture keys differ between two starts, and a key that is
+  not current answers 410;
+- `e2e/tests/adult-token.spec.ts`, `e2e/tests/kids-token.spec.ts`, and
+  `e2e/tests/adult-downloads.spec.ts`: the web clients keep the token per
+  browser, leave no tokened entry in the page's history, and download without
+  a token in any address;
 - `src/log.rs` and `tests/cli.rs`: local-only bounded logging, content and
   name exclusion, and per-instance file separation;
 - `src/bug_report.rs`, `tests/cli.rs`, and `tests/api.rs`: bundle redaction,

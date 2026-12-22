@@ -125,9 +125,11 @@ so is every client.
   `X-Alix-Study-Revision` or a hint the current item cannot open. `401` =
   bad/missing token. `403` = a request with a foreign `Origin` (§2, `RefusalDto`), or an
   adult-only endpoint (§4.5) called while `[serve] audience = "kids"`. `404` = unknown
-  route or image. `405` = a known path called with a method it does not
-  take; the `Allow` header lists the methods it takes (a read-only GET
-  route also takes HEAD, §3.1). `503` = a background owner thread is gone and the server is
+  route, or a current picture key whose file does not read. `405` = a known
+  path called with a method it does not take; the `Allow` header lists the
+  methods it takes (a read-only GET route also takes HEAD, §3.1). `410` = a
+  picture key that is not current (§5 Images). `413` = a declared body over
+  the route's cap (§3.1). `503` = a background owner thread is gone and the server is
   draining; the request was fine, so it is the one error worth retrying as-is.
   Clients should not assume other bodies stay empty forever; a JSON
   `{"error": ...}` body may be added pre-1.0.
@@ -808,7 +810,10 @@ platform data folder answers 503. A kids audience gets `403`.
 
 Statuses: every `/api/*` endpoint can additionally return 401 (token) and 403
 (foreign `Origin`, §2); both are omitted below. `/health` is not guarded and
-answers neither.
+answers neither. Every path answers 405 to a method it does not take, and
+every route that reads a body answers 413 past its cap and 400 to a body
+shorter than its declared length (§3.1); the tables name these only where a
+route's own cap is worth stating.
 
 ### Meta & config
 
