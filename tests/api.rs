@@ -4337,6 +4337,40 @@ fn a_picture_under_a_folder_whose_name_is_not_utf8_serves_its_file() {
 }
 
 #[test]
+fn an_icon_listed_while_a_review_is_open_serves_its_file() {
+    const GIF: &[u8] = b"GIF89a\x01\0\x01\0";
+    let (base, _guard) = spawn_test_server_fixture(TEST_TOKEN, |dir| {
+        let workspace = dir.join("gallery");
+        std::fs::create_dir_all(workspace.join("decks")).unwrap();
+        std::fs::create_dir_all(workspace.join("assets")).unwrap();
+        std::fs::write(workspace.join("alix.toml"), "title = \"Gallery\"\n").unwrap();
+        std::fs::write(workspace.join("assets/icon.png"), GIF).unwrap();
+        std::fs::write(
+            workspace.join("decks/one.md"),
+            "---\nformat-version: 1\nid: \"deck-gallery\"\n---\n## q\na\n<!-- id: card-g1 -->\n",
+        )
+        .unwrap();
+    });
+    let selected = post_json(&base, "/api/select", r#"{"deck":"gallery/one.md"}"#);
+    assert_eq!(
+        200, selected.status,
+        "precondition: a review session is open"
+    );
+    let list = get_json(&base, "/api/decks");
+    let icon = list["workspaces"]
+        .as_array()
+        .and_then(|rows| rows.iter().find(|row| row["name"] == "gallery"))
+        .and_then(|row| row["icon"].as_str())
+        .unwrap_or_else(|| panic!("the workspace row has an icon: {list}"))
+        .to_string();
+    assert_eq!(
+        200,
+        http_without_token(&base, "GET", &icon, &[], &[]).status,
+        "the icon address the listing just handed out, while a review is open"
+    );
+}
+
+#[test]
 fn two_launches_give_one_picture_two_keys_and_a_path_hash_answers_410() {
     const GIF: &[u8] = b"GIF89a\x01\0\x01\0";
     let (first, guard) = spawn_test_server_fixture(TEST_TOKEN, |dir| {

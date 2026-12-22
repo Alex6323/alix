@@ -284,9 +284,9 @@ secret and the picture's path, the secret being 128 random bits from the
 operating system drawn at every start, held in memory and never written to
 disk or to a log (no log line records a request path); a key therefore comes
 only from an API response, which needs the token. A key answers only while
-its picture belongs to the active session or, with no session, to the last
-deck listing, and any other key answers 410 with an empty body, telling the
-requester only that the key is not current; a current key whose file is
+its picture belongs to the active session or to the last deck listing, and
+any other key answers 410 with an empty body, telling the requester only
+that the key is not current; a current key whose file is
 missing answers 404 (`two_launches_give_one_picture_two_keys_and_a_path_hash_answers_410`,
 `a_current_picture_key_whose_file_is_missing_answers_404_and_an_unknown_key_410`,
 `tests/api.rs`). A leaked address (a screenshot, the browser's history or

@@ -33,11 +33,13 @@ pub(in crate::serve) fn get_img(
     let catalog = &state.catalog;
     let name = &head.path["/img/".len()..];
     match study.image_path(name.to_string()) {
-        Some(ImageSource::Active(path)) => serve_image_path(head, path.as_deref()),
-        Some(ImageSource::NoActive) => match catalog.launcher_icon(name.to_string()) {
-            Some(path) => serve_image_path(head, path.as_deref()),
-            None => respond_status(head, 503),
-        },
+        Some(ImageSource::Active(Some(path))) => serve_image_path(head, Some(&path)),
+        Some(ImageSource::Active(None) | ImageSource::NoActive) => {
+            match catalog.launcher_icon(name.to_string()) {
+                Some(path) => serve_image_path(head, path.as_deref()),
+                None => respond_status(head, 503),
+            }
+        }
         None => respond_status(head, 503),
     }
 }

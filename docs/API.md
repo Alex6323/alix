@@ -1035,9 +1035,9 @@ double `POST`.
 `<key>` is 16 lowercase hex characters, opaque to clients; the URLs arrive
 inside `CardDto.images[]` / `images_back[]` `src`, in `diagram` content units'
 `src` (see ContentUnitDto), and `DeckItemDto.icon`. A key answers only while
-its picture belongs to the active session or, with no session, to the last
-deck listing. Any other key (one from an earlier start, a wrong one, or one
-never issued) answers **410** with an empty body, which says only that the key
+its picture belongs to the active session or to the last deck listing. Any
+other key (one from an earlier start, a wrong one, or one never issued)
+answers **410** with an empty body, which says only that the key
 is not current; a client re-reads the response that carried it. A current key
 whose file is missing or unreadable answers **404** with an empty body; the
 address stays right, so re-reading would bring back the same address. Keys
