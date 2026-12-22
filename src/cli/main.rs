@@ -914,7 +914,7 @@ fn select_or_create_profile(
 ) -> Result<config::ProfileSelection> {
     let folder = config_folder()?;
     if let Some(name) = flag
-        && !config::profile_file_in(&folder, name).exists()
+        && !config::path_is_present(&config::profile_file_in(&folder, name))?
     {
         return config::select_profile_in(&folder, flag, path);
     }

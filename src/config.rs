@@ -1192,7 +1192,7 @@ impl Config {
         validate_profile_name(name)?;
         let shared_path = shared_file_in(config_folder);
         let profile_path = profile_file_in(config_folder, name);
-        let shared = if shared_path.exists() {
+        let shared = if path_is_present(&shared_path)? {
             Some(read_config_table(&shared_path)?)
         } else {
             None
@@ -1378,9 +1378,22 @@ pub struct ProfileSelection {
     pub config_files: Vec<PathBuf>,
 }
 
+pub fn path_is_present(path: &Path) -> Result<bool> {
+    path.try_exists()
+        .with_context(|| format!("cannot check whether {} exists", path.display()))
+}
+
+pub fn path_is_file(path: &Path) -> Result<bool> {
+    match std::fs::metadata(path) {
+        Ok(metadata) => Ok(metadata.is_file()),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(false),
+        Err(error) => Err(error).with_context(|| format!("cannot check {}", path.display())),
+    }
+}
+
 fn profile_paths_in(config_folder: &Path) -> Result<Vec<PathBuf>> {
     let dir = config_folder.join("profiles");
-    if !dir.exists() {
+    if !path_is_present(&dir)? {
         return Ok(Vec::new());
     }
     let mut paths = Vec::new();
@@ -1388,10 +1401,10 @@ fn profile_paths_in(config_folder: &Path) -> Result<Vec<PathBuf>> {
         std::fs::read_dir(&dir).with_context(|| format!("cannot read {}", dir.display()))?
     {
         let path = entry?.path();
-        if path.is_file()
-            && path
-                .extension()
-                .is_some_and(|extension| extension == "toml")
+        if path
+            .extension()
+            .is_some_and(|extension| extension == "toml")
+            && path_is_file(&path)?
         {
             paths.push(path);
         }
@@ -1407,11 +1420,11 @@ pub fn profiles_exist_in(config_folder: &Path) -> Result<bool> {
 fn selection_in(config_folder: &Path, name: &str) -> Result<ProfileSelection> {
     validate_profile_name(name)?;
     let profile_file = profile_file_in(config_folder, name);
-    if !profile_file.exists() {
+    if !path_is_present(&profile_file)? {
         bail!("no profile `{name}` (looked in {})", profile_file.display());
     }
     let shared_file = shared_file_in(config_folder);
-    let shared = if shared_file.exists() {
+    let shared = if path_is_present(&shared_file)? {
         Some(read_config_table(&shared_file)?)
     } else {
         None
@@ -1437,7 +1450,7 @@ fn selection_from_tables(
     let (config, decks_root) =
         Config::from_profile_tables(&shared_file, shared, &profile_file, &name, profile)?;
     let mut config_files = Vec::new();
-    if shared_file.exists() {
+    if path_is_present(&shared_file)? {
         config_files.push(shared_file);
     }
     config_files.push(profile_file);
@@ -1453,13 +1466,13 @@ pub fn profile_folders_for_diagnosis_in(
     config_folder: &Path,
 ) -> Result<(Vec<ProfileFolder>, Vec<String>)> {
     let shared_file = shared_file_in(config_folder);
-    let shared = if shared_file.exists() {
-        match read_config_table(&shared_file) {
+    let shared = match path_is_present(&shared_file) {
+        Ok(true) => match read_config_table(&shared_file) {
             Ok(table) => Some(table),
             Err(error) => return Ok((Vec::new(), vec![format!("{error:#}")])),
-        }
-    } else {
-        None
+        },
+        Ok(false) => None,
+        Err(error) => return Ok((Vec::new(), vec![format!("{error:#}")])),
     };
     let mut folders = Vec::new();
     let mut errors = Vec::new();
@@ -1502,7 +1515,7 @@ fn profile_selections_in(config_folder: &Path) -> Result<Vec<ProfileSelection>> 
         return Ok(Vec::new());
     }
     let shared_file = shared_file_in(config_folder);
-    let shared = if shared_file.exists() {
+    let shared = if path_is_present(&shared_file)? {
         Some(read_config_table(&shared_file)?)
     } else {
         None
@@ -1667,7 +1680,7 @@ pub fn select_profile_for_doctor_file_in(
 ) -> Result<Option<ProfileSelection>> {
     if let Some(name) = flag {
         let profile_file = profile_file_in(config_folder, name);
-        if !profile_file.exists() {
+        if !path_is_present(&profile_file)? {
             bail!("no profile `{name}` (looked in {})", profile_file.display());
         }
     }
@@ -1695,7 +1708,7 @@ pub fn select_profile_in(
 ) -> Result<ProfileSelection> {
     if let Some(name) = flag {
         let profile_file = profile_file_in(config_folder, name);
-        if !profile_file.exists() {
+        if !path_is_present(&profile_file)? {
             bail!("no profile `{name}` (looked in {})", profile_file.display());
         }
     }
@@ -1719,11 +1732,11 @@ pub fn select_profile_in(
         return selection_in(config_folder, name);
     }
     let marker = config_folder.join("profiles/default");
-    if marker.exists() {
+    if path_is_present(&marker)? {
         let name = std::fs::read_to_string(&marker)
             .with_context(|| format!("cannot read {}", marker.display()))?;
         let name = name.trim();
-        if !name.is_empty() && profile_file_in(config_folder, name).exists() {
+        if !name.is_empty() && path_is_present(&profile_file_in(config_folder, name))? {
             return selection_in(config_folder, name);
         }
     }
@@ -1737,7 +1750,7 @@ pub fn select_profile_from_hint_in(
 ) -> Result<ProfileSelection> {
     if let Some(name) = flag {
         let profile_file = profile_file_in(config_folder, name);
-        if !profile_file.exists() {
+        if !path_is_present(&profile_file)? {
             bail!("no profile `{name}` (looked in {})", profile_file.display());
         }
     }
@@ -1755,13 +1768,13 @@ pub fn select_profile_from_hint_in(
         Some(name) => name.to_string(),
         None => {
             let marker = config_folder.join("profiles/default");
-            if !marker.exists() {
+            if !path_is_present(&marker)? {
                 bail!("no default profile; set one with `alix profile default <name>`");
             }
             let name = std::fs::read_to_string(&marker)
                 .with_context(|| format!("cannot read {}", marker.display()))?;
             let name = name.trim();
-            if name.is_empty() || !profile_file_in(config_folder, name).exists() {
+            if name.is_empty() || !path_is_present(&profile_file_in(config_folder, name))? {
                 bail!("no default profile; set one with `alix profile default <name>`");
             }
             name.to_string()
@@ -1794,7 +1807,7 @@ pub fn select_profile_for_diagnosis_in(
     };
     validate_profile_name(&name)?;
     let profile_file = profile_file_in(config_folder, &name);
-    if !profile_file.exists() {
+    if !path_is_present(&profile_file)? {
         if flag.is_none() {
             bail!("no default profile; set one with `alix profile default <name>`");
         }
@@ -1817,7 +1830,7 @@ pub fn select_profile_for_diagnosis_in(
     let config = Config::default();
     let shared_file = shared_file_in(config_folder);
     let mut config_files = Vec::new();
-    if shared_file.exists() {
+    if path_is_present(&shared_file)? {
         config_files.push(shared_file);
     }
     config_files.push(profile_file);

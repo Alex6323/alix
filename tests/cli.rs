@@ -14654,3 +14654,37 @@ fn pair_reports_an_output_write_failure() {
         stderr(&out)
     );
 }
+
+#[cfg(unix)]
+#[test]
+fn pair_distinguishes_an_inaccessible_profile_from_a_missing_one() {
+    let home = TempDir::new().unwrap();
+    add_profile(home.path(), "main", &home.path().join("decks"));
+    let file = test_config_dir(home.path()).join("profiles/main.toml");
+    let Some(out) =
+        profile_command_with_lookup_denied(home.path(), &file, &["profile", "pair", "main"])
+    else {
+        return;
+    };
+    assert!(file.is_file());
+    assert!(!out.status.success());
+    let error = stderr(&out);
+    assert!(!error.contains("no profile `main`"), "{error}");
+    assert!(error.contains("main.toml"), "{error}");
+}
+
+#[cfg(unix)]
+#[test]
+fn an_inaccessible_profile_is_not_a_first_run() {
+    let home = TempDir::new().unwrap();
+    add_profile(home.path(), "main", &home.path().join("decks"));
+    let file = test_config_dir(home.path()).join("profiles/main.toml");
+    let Some(out) = profile_command_with_lookup_denied(home.path(), &file, &[]) else {
+        return;
+    };
+    assert!(file.is_file());
+    assert!(!out.status.success());
+    let error = stderr(&out);
+    assert!(!error.contains("no profile yet"), "{error}");
+    assert!(error.contains("profiles"), "{error}");
+}
