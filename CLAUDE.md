@@ -541,6 +541,15 @@ to this codebase. When in doubt, mirror the surrounding code.
   on the project's own gates (fit gate, north star, the NOT-list, soundness); then prosecute
   the rebuttals back (steelman the alternative). A spec isn't "locked" until it has survived
   one. Cheap, and it catches mis-founded designs before a build pays for them.
+- **Every spec, ADR, and plan says whether the orchestrator applies** (user rule,
+  2026-12-22). Each carries its own section naming, per task, whether the dual-agent
+  orchestrator (`orchestrator/`, see its README) builds it, in which mode, and why or
+  why not. Asymmetric mode (one agent implements, the other writes the property tests
+  without seeing the code) is the default wherever it fits: it needs an exact compilable
+  Rust contract in the spec, so it suits library logic with a frozen interface and not
+  transport moves, UI, wiring, docs, or refactors. "Not used" is a stated decision with
+  its reason, never an omission. A run fast-forwards its base branch when it lands:
+  point it at a scratch base, never at `main`.
 - **A doc for fresh readers gets a context-free read before it's called delivered** (user
   rule, 2026-07-19). Hand the doc ALONE to a fresh agent with one question: "list every
   term or claim you cannot resolve from this document alone"; fix what it lists. The target
