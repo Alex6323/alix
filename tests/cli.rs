@@ -2389,7 +2389,7 @@ fn law_bare_doctor_skips_every_check_whose_settings_did_not_load() {
             "{label}: {text}"
         );
         assert!(
-            line(&text, "! backend  skipped: the settings do not load")
+            line(&text, "! backend  skipped: the profile does not load")
                 && !line(&text, "✓ backend")
                 && !line(&text, "✗ backend"),
             "{label}: the backend check must not run on stand-in settings: {text}"
@@ -2423,8 +2423,8 @@ fn law_bare_doctor_skips_every_check_whose_settings_did_not_load() {
         );
         let text = format!("{}{}", stdout(&flags), stderr(&flags));
         for skipped in [
-            "! grading  skipped: the settings do not load",
-            "! backends skipped: the settings do not load",
+            "! grading  skipped: the profile does not load",
+            "! backends skipped: the profile does not load",
         ] {
             assert!(line(&text, skipped), "{label}: missing `{skipped}`: {text}");
         }
@@ -2434,7 +2434,7 @@ fn law_bare_doctor_skips_every_check_whose_settings_did_not_load() {
         );
         assert_eq!(
             root_loads,
-            line(&text, "! sources  skipped: the settings do not load"),
+            line(&text, "! sources  skipped: the profile does not load"),
             "{label}: {text}"
         );
         assert_eq!(
@@ -13132,7 +13132,7 @@ fn doctor_repair_sources_refreezes_a_drifted_source_only_when_asked() {
     let text = format!("{}{}", stdout(&out), stderr(&out));
     assert!(
         text.lines()
-            .any(|line| line.starts_with("! sources  skipped: the settings do not load")),
+            .any(|line| line.starts_with("! sources  skipped: the profile does not load")),
         "settings that do not load: the source checks are skipped: {text}"
     );
     assert!(

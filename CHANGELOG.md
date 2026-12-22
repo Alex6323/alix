@@ -30,7 +30,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Bare `alix doctor` on a profile whose settings files do not load reports
   the file once and skips every check that reads a setting (the backend, the
   workspace source checks, `--repair-sources`, `--backends`, `--grading`)
-  with a `skipped: the settings do not load` line. It no longer checks the
+  with a `skipped: the profile does not load` line. It no longer checks the
   built-in default backend in place of the configured one.
 
 - `alix deck generate` and `alix deck import` refuse an output name that is a

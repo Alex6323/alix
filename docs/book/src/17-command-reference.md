@@ -407,7 +407,7 @@ and the limit ([how big a topic may be](12-the-ai-exam.md#how-big-a-topic-may-be
   profile's settings files do not load, bare `alix doctor` still runs: it
   reports the file and its error once, and every check that would read a
   setting (the backend, the workspace source checks, `--repair-sources`,
-  `--backends`, `--grading`) is skipped with a `skipped: the settings do not
+  `--backends`, `--grading`) is skipped with a `skipped: the profile does not
   load` line instead of running on built-in defaults; with a decks root that
   does not load, the checks of the decks folder are skipped the same way.
   Name a **deck

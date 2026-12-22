@@ -1913,7 +1913,7 @@ fn is_loadable_decks_root(root: &Path) -> bool {
         && !alix::workspace::has_manifest(root)
 }
 
-const SETTINGS_DO_NOT_LOAD: &str = "the settings do not load";
+const PROFILE_DOES_NOT_LOAD: &str = "the profile does not load";
 
 pub(crate) fn doctor_cmd(
     args: DoctorArgs,
@@ -1933,7 +1933,7 @@ pub(crate) fn doctor_cmd(
         None => Some(selection.map_or(&default_config, |selection| &selection.config)),
     };
     if let Some(path) = &args.dir {
-        let config = settings.context(SETTINGS_DO_NOT_LOAD)?;
+        let config = settings.context(PROFILE_DOES_NOT_LOAD)?;
         if path.is_file() {
             repairs.run(std::slice::from_ref(path), Some(&config.exam))?;
             return check(vec![path.clone()], drift, config.exam.clone());
@@ -2000,7 +2000,7 @@ pub(crate) fn doctor_cmd(
             findings.push(finding);
         }
         if settings.is_none() {
-            findings.push(doctor::skipped("sources", SETTINGS_DO_NOT_LOAD));
+            findings.push(doctor::skipped("sources", PROFILE_DOES_NOT_LOAD));
         }
     } else {
         findings.push(doctor::skipped("decks", "the decks root does not load"));
@@ -2012,7 +2012,7 @@ pub(crate) fn doctor_cmd(
             "the AI features (tutor, exam, generate)",
             "install it and log in — or switch `[ask] backend` in the config",
         ),
-        None => doctor::skipped("backend", SETTINGS_DO_NOT_LOAD),
+        None => doctor::skipped("backend", PROFILE_DOES_NOT_LOAD),
     });
     findings.push(doctor::check_binary(
         "share",
@@ -2063,7 +2063,7 @@ pub(crate) fn doctor_cmd(
         println!();
         match settings {
             Some(config) => alix::backend::health::check(&config.ask, args.all_backends)?,
-            None => println!("! backends skipped: {SETTINGS_DO_NOT_LOAD}"),
+            None => println!("! backends skipped: {PROFILE_DOES_NOT_LOAD}"),
         }
     }
     // Probe outcomes never flip the exit code: they're a spot check on the
@@ -2072,7 +2072,7 @@ pub(crate) fn doctor_cmd(
         println!();
         match settings {
             Some(config) => grading_spot_check(config)?,
-            None => println!("! grading  skipped: {SETTINGS_DO_NOT_LOAD}"),
+            None => println!("! grading  skipped: {PROFILE_DOES_NOT_LOAD}"),
         }
     }
     if failed {
