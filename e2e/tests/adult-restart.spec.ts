@@ -11,6 +11,30 @@ function stateReads(page: Page): number[] {
   return reads;
 }
 
+function pictureQuestions(page: Page): { path: string; status: number }[] {
+  const asked: { path: string; status: number }[] = [];
+  page.on("response", (response) => {
+    const path = new URL(response.url()).pathname;
+    if (path.startsWith("/img/") && response.request().resourceType() === "fetch") {
+      asked.push({ path, status: response.status() });
+    }
+  });
+  return asked;
+}
+
+function failPicture(page: Page, src: string) {
+  return page.evaluate(
+    (address) =>
+      new Promise((resolve) => {
+        const img = document.createElement("img");
+        img.addEventListener("error", resolve);
+        img.src = address;
+        document.body.appendChild(img);
+      }),
+    src,
+  );
+}
+
 test("a page open across a restart reloads its pictures", async ({ page }) => {
   const server = new RestartableServer("adult-restart", 7785);
   writePictureWorkspace(server.decks);
@@ -35,6 +59,7 @@ test("a page open across a restart reloads its pictures", async ({ page }) => {
     expect(stale.status(), `launch 2 refuses launch 1's address ${pictureBefore}`).toBe(410);
 
     const reads = stateReads(page);
+    const asked = pictureQuestions(page);
     await page.keyboard.press("ArrowRight");
     const back = page.getByRole("button", { name: /^Back/ });
     await expect(back, "launch 2: the page re-read the server and left the browse for the picker").toBeVisible();
@@ -43,19 +68,21 @@ test("a page open across a restart reloads its pictures", async ({ page }) => {
     const iconAfter = await galleryIcon.getAttribute("src");
     expect(iconAfter, "the icon has launch 2's address").not.toBe(iconBefore);
     expect(reads, "one re-read, and the stored token still works").toEqual([200]);
+    expect(asked, "the page asked the failed picture's address once and heard 410").toHaveLength(1);
+    expect(asked[0].status, "the question's answer").toBe(410);
 
-    await page.evaluate(
-      (src) =>
-        new Promise((resolve) => {
-          const img = document.createElement("img");
-          img.addEventListener("error", resolve);
-          img.src = src;
-          document.body.appendChild(img);
-        }),
-      `${pictureBefore}?v=1`,
-    );
+    await failPicture(page, `${asked[0].path}?v=2`);
     await page.evaluate(() => fetch("/health"));
-    expect(reads, "a second stale picture in the same page load re-reads nothing").toEqual([200]);
+    expect(reads, "the same failed address again re-reads nothing").toEqual([200]);
+    expect(asked, "and is not asked again").toHaveLength(1);
+
+    await server.restart();
+    await failPicture(page, `${iconAfter}?v=2`);
+    await expect
+      .poll(() => galleryIcon.getAttribute("src"), { message: "launch 3: the icon has a new address" })
+      .not.toBe(iconAfter);
+    await expect(galleryIcon, "launch 3: the icon loads").toHaveJSProperty("naturalWidth", 1);
+    expect(reads, "a second restart under the same page: one more re-read").toEqual([200, 200]);
     await expect(page.locator("#tokengate"), "no pairing gate").toBeHidden();
     expect(uncaught, "no uncaught page error").toEqual([]);
   } finally {

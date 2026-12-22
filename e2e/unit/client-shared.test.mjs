@@ -76,30 +76,70 @@ for (const [client, module, api] of CLIENTS) {
     }
   });
 
-  test(`${client}: a picture error refetches the deck data once per page load`, () => {
-    let refetches = 0;
-    const recover = module.createPictureRecovery({ refetch: () => refetches++ });
-
-    recover(pictureError("http://127.0.0.1:7777/img/0123456789abcdef"));
-    assert.equal(refetches, 1, "the first stale picture refetches");
-    recover(pictureError("http://127.0.0.1:7777/img/fedcba9876543210"));
-    assert.equal(refetches, 1, "a second picture error in the same page load does not");
+  test(`${client}: a picture error re-reads only for an address the server no longer knows`, async () => {
+    for (const [label, answer, expected] of [
+      ["an unknown key (410)", async () => 410, 1],
+      ["a current key whose file is missing (404)", async () => 404, 0],
+      ["a picture that loads on a second try (200)", async () => 200, 0],
+      ["a network failure", async () => { throw new TypeError("Failed to fetch"); }, 0],
+    ]) {
+      const asked = [];
+      let rereads = 0;
+      const recover = module.createPictureRecovery({
+        probe: (address) => { asked.push(address); return answer(); },
+        refetch: () => rereads++,
+      });
+      await recover(pictureError("http://127.0.0.1:7777/img/0123456789abcdef?v=1"));
+      assert.deepEqual(asked, ["/img/0123456789abcdef"], `${label}: the address is asked once, without its query`);
+      assert.equal(rereads, expected, `${label}: re-reads`);
+    }
   });
 
-  test(`${client}: an error that is not an /img picture neither refetches nor spends the one refetch`, () => {
-    let refetches = 0;
-    const recover = module.createPictureRecovery({ refetch: () => refetches++ });
+  test(`${client}: each failed address is asked once, so a re-read cannot loop`, async () => {
+    const asked = [];
+    let rereads = 0;
+    const recover = module.createPictureRecovery({
+      probe: async (address) => { asked.push(address); return 410; },
+      refetch: () => rereads++,
+    });
 
-    for (const [label, event] of [
-      ["a data address", pictureError("data:image/png;base64,AAAA")],
-      ["another path", pictureError("http://127.0.0.1:7777/fonts/x.woff2")],
-      ["a script element", pictureError("http://127.0.0.1:7777/img/0123456789abcdef", "SCRIPT")],
-      ["an event with no target", {}],
+    await recover(pictureError("http://127.0.0.1:7777/img/0123456789abcdef"));
+    await recover(pictureError("http://127.0.0.1:7777/img/0123456789abcdef"));
+    assert.deepEqual([asked.length, rereads], [1, 1], "the same address twice: one question, one re-read");
+    await recover(pictureError("http://127.0.0.1:7777/img/fedcba9876543210"));
+    assert.deepEqual([asked.length, rereads], [2, 2], "a new stale address after a second restart: one more");
+  });
+
+  test(`${client}: an address whose question failed on the network is asked again on its next error`, async () => {
+    let fail = true;
+    let rereads = 0;
+    const recover = module.createPictureRecovery({
+      probe: async () => { if (fail) throw new TypeError("Failed to fetch"); return 410; },
+      refetch: () => rereads++,
+    });
+
+    await recover(pictureError("http://127.0.0.1:7777/img/0123456789abcdef"));
+    assert.equal(rereads, 0, "no re-read while the server is unreachable");
+    fail = false;
+    await recover(pictureError("http://127.0.0.1:7777/img/0123456789abcdef"));
+    assert.equal(rereads, 1, "the next error asks again");
+  });
+
+  test(`${client}: an error that is not an /img picture asks nothing`, async () => {
+    const asked = [];
+    const recover = module.createPictureRecovery({
+      probe: async (address) => { asked.push(address); return 410; },
+      refetch: () => {},
+    });
+
+    for (const event of [
+      pictureError("data:image/png;base64,AAAA"),
+      pictureError("http://127.0.0.1:7777/fonts/x.woff2"),
+      pictureError("http://127.0.0.1:7777/img/0123456789abcdef", "SCRIPT"),
+      {},
     ]) {
-      recover(event);
-      assert.equal(refetches, 0, `${label}: no refetch`);
+      await recover(event);
     }
-    recover(pictureError("http://127.0.0.1:7777/img/0123456789abcdef"));
-    assert.equal(refetches, 1, "the next stale picture still refetches");
+    assert.deepEqual(asked, []);
   });
 }

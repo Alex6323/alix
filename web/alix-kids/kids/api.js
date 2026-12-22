@@ -6,16 +6,19 @@ export class KidsApiError extends Error {
   }
 }
 
-export function createPictureRecovery({ refetch }) {
-  let used = false;
+export function createPictureRecovery({ probe, refetch }) {
+  const asked = new Set();
   return function recoverPicture(event) {
     const target = event && event.target;
-    if (used || !target || target.tagName !== "IMG") return;
-    let path;
-    try { path = new URL(target.src).pathname; } catch (_) { return; }
-    if (!path.startsWith("/img/")) return;
-    used = true;
-    refetch();
+    if (!target || target.tagName !== "IMG") return;
+    let address;
+    try { address = new URL(target.src).pathname; } catch (_) { return; }
+    if (!address.startsWith("/img/") || asked.has(address)) return;
+    asked.add(address);
+    return probe(address).then(
+      (status) => { if (status === 410) refetch(); },
+      () => { asked.delete(address); },
+    );
   };
 }
 

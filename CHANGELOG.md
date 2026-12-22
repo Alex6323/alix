@@ -148,10 +148,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   it; on a shared computer, clear the site's data to remove it.
 
 - A web page left open across a server restart re-reads the server's state
-  the first time one of its pictures fails to load, at most once per page
-  load. A session does not survive a restart: the adult app returns to the
-  deck list, the kids app re-reads its boxes, or, in a session, shows its
-  "not ready" screen with a Home button.
+  when one of its pictures fails to load because its address is no longer
+  current (410), once per failed address, so every later restart recovers
+  too. A picture whose file is missing changes nothing: the card stays
+  revealed and browsing keeps its place. A session does not survive a
+  restart: the adult app returns to the deck list, the kids app re-reads its
+  boxes, or, in a session, shows its "not ready" screen with a Home button.
 
 ### Fixed
 

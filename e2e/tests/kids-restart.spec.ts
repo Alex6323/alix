@@ -33,6 +33,19 @@ test("a kids page open across a restart reloads its box pictures", async ({ page
       .not.toBe(iconBefore);
     await expect(boxIcon, "launch 2: the box icon loads").toHaveJSProperty("naturalWidth", 1);
     expect(listings, "one re-read of the boxes, with the stored token").toEqual([200]);
+    const iconAfter = await boxIcon.getAttribute("src");
+
+    await server.restart();
+    await page.evaluate((src) => {
+      const img = document.createElement("img");
+      img.src = src;
+      document.getElementById("stage")!.appendChild(img);
+    }, `${iconAfter}?v=2`);
+    await expect
+      .poll(() => boxIcon.getAttribute("src"), { message: "launch 3: the box icon has a new address" })
+      .not.toBe(iconAfter);
+    await expect(boxIcon, "launch 3: the box icon loads").toHaveJSProperty("naturalWidth", 1);
+    expect(listings, "a second restart under the same page: one more re-read").toEqual([200, 200]);
     await expect(page.locator("#tokengate"), "no pairing gate").toBeHidden();
     expect(uncaught, "no uncaught page error").toEqual([]);
   } finally {

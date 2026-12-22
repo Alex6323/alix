@@ -482,5 +482,8 @@ function boot() {
     return study.load();
   }).catch(() => setTimeout(boot, 500));
 }
-document.addEventListener("error", createPictureRecovery({ refetch: () => study.load().catch(() => {}) }), true);
+document.addEventListener("error", createPictureRecovery({
+  probe: (address) => fetch(address, { cache: "no-store" }).then((response) => response.status),
+  refetch: () => study.load().catch(() => {}),
+}), true);
 boot();
