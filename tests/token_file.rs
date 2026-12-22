@@ -158,7 +158,6 @@ impl Scratch {
             assert!(display.contains(&location), "{display}");
             if kind != Failure::Unreadable {
                 let debug = format!("{error:?}");
-                assert!(debug.contains(&location), "{debug}");
                 for message in [display, debug] {
                     assert!(!message.contains(SENTINEL));
                     for run in bytes.windows(32).filter(|run| is_token(run)) {
@@ -418,4 +417,24 @@ mod unix {
             check_mode(mode, format!("bad = \"{token}\" # {SENTINEL}").as_bytes(), None);
         }
     }
+}
+
+#[test]
+fn display_names_the_path_literally_even_where_debug_escapes_it() {
+    let mut scratch = Scratch::new();
+    #[cfg(unix)]
+    scratch.data.push("Course \"A\"");
+    #[cfg(not(unix))]
+    scratch.data.push("Course A");
+    scratch.seed("main", b"");
+    let path = scratch.path("main");
+
+    let error = read_token_in(&scratch.data, "main").unwrap_err();
+
+    assert!(
+        matches!(&error, TokenFileError::Malformed { path: reported } if *reported == path),
+        "{error:?}"
+    );
+    let display = error.to_string();
+    assert!(display.contains(&path.display().to_string()), "{display}");
 }
