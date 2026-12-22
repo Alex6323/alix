@@ -1472,15 +1472,17 @@ pub fn profile_folders_for_diagnosis_in(
             .and_then(|name| name.to_str())
             .context("a profile filename is not valid UTF-8")?
             .to_string();
-        let selection = read_config_table(&profile_file).and_then(|profile| {
-            selection_from_tables(
-                config_folder,
-                name.clone(),
-                profile_file.clone(),
-                shared.clone(),
-                profile,
-            )
-        });
+        let selection = validate_profile_name(&name)
+            .and_then(|()| read_config_table(&profile_file))
+            .and_then(|profile| {
+                selection_from_tables(
+                    config_folder,
+                    name.clone(),
+                    profile_file.clone(),
+                    shared.clone(),
+                    profile,
+                )
+            });
         match selection {
             Ok(selection) => folders.push(ProfileFolder {
                 name,
@@ -2582,6 +2584,22 @@ mod tests {
             [selected[0].name.as_str(), selected[1].name.as_str()]
         );
         assert_eq!(expected, take_config_read_counts(), "two-path selection");
+    }
+
+    #[test]
+    fn the_profile_folder_check_reports_a_file_named_after_a_reserved_name() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("root");
+        std::fs::create_dir_all(&root).unwrap();
+        write_profile_fixture(dir.path(), None, "list", &profile_text(&root, None));
+
+        let (folders, errors) = profile_folders_for_diagnosis_in(dir.path()).unwrap();
+
+        assert!(folders.is_empty(), "{folders:?}");
+        assert_eq!(
+            vec![format!("{:#}", validate_profile_name("list").unwrap_err())],
+            errors
+        );
     }
 
     #[test]
