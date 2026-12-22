@@ -14,4 +14,6 @@ fits the codebase and re-export as needed: an independently written suite
 imports those names from the crate root and cannot see your module layout.
 
 Write tests first for library and error-path behavior. Run `make check` while
-iterating and `make gate` before stopping. Finish with a concise result summary.
+iterating and before stopping. Do not run `make gate` or any mutation testing:
+the orchestrator runs the gate itself after this phase. Finish with a concise
+result summary.
