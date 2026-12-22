@@ -338,8 +338,8 @@ check and a sketch have nothing to hide. The next card always starts shown.
 
 The AI features come along too: the [tutor](10-tutor.md), the
 [AI exam](12-the-ai-exam.md), and [traces](13-trace-decks.md) all have a web
-surface, each running its model call on a background thread while the page polls,
-so the single-threaded server never blocks.
+surface, each running its model call on a background thread while the page
+polls, so the session stays responsive while the model works.
 
 ## Draw input
 
@@ -425,6 +425,13 @@ token stays in that browser until the server refuses it; on a shared computer,
 clear the site's data in the browser to remove it. `--local` binds `127.0.0.1` (this machine only) for that
 launch; the token is still required, and the printed address carries it
 (`http://127.0.0.1:<port>/?token=…`).
+
+A page left open while its server restarts keeps its token, but not its
+session. Picture addresses change with every start: when a picture fails
+because its address is no longer current, the page reads the server's state
+again, and the adult app returns to the deck list while the kids app reads
+its boxes again. A picture whose file is missing shows as broken and changes
+nothing else: a revealed answer stays revealed and browsing keeps its place.
 
 That holds from the first run on: the server is reachable by every device on
 the network it starts on, guarded by the token alone. AI requests run the

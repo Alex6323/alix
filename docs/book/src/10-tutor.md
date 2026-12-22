@@ -18,8 +18,7 @@ panel without leaving the session: type a question, **Send**, **Make this a note
 name) as context, and you can ask "why is that the answer?", "what's a
 simpler way to see this?", or anything else, and follow up. The server runs
 the model CLI on a background thread and the page polls for the reply, so
-the single-threaded server never blocks and the session stays responsive
-while it works.
+the session stays responsive while it works.
 
 In the web panel, `Enter` inserts a newline and `Shift-Enter` sends. Closing a
 tutor that contains a conversation moves the caret out of the chat box and
