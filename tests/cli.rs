@@ -3169,7 +3169,7 @@ fn law_an_unowned_path_gets_one_refusal_with_or_without_profiles() {
         }
         assert_eq!(
             profiles_exist,
-            home.path().join("alix/profiles").exists(),
+            test_config_dir(home.path()).join("profiles").exists(),
             "an unowned path must create no profile"
         );
     }
