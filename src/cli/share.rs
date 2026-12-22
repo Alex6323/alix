@@ -82,6 +82,7 @@ pub(crate) fn receive_cmd(args: ReceiveArgs, selection: &ProfileSelection) -> Re
         .unwrap_or("received")
         .to_string();
     alix::share::refuse_received_link(&got, &name)?;
+    alix::share::refuse_received_manifest(&got, &name)?;
 
     if got.is_dir() && !alix::share::is_deck_bundle(&got) {
         if args.workspace.is_some() {

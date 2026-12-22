@@ -7637,6 +7637,32 @@ fn a_missing_zip_named_code_still_uses_the_wormhole_receive_path() {
 }
 
 #[test]
+fn receive_refuses_a_lone_workspace_manifest_and_the_profile_still_loads() {
+    let home = TempDir::new().unwrap();
+    let decks_root = home.path().join("decks");
+    add_profile(home.path(), "main", &decks_root);
+    let src = TempDir::new().unwrap();
+    let manifest = write(src.path(), "alix.toml", "title = \"x\"\n");
+    let zip_path = src.path().join("manifest.zip");
+    alix::share::zip_to(Path::new(&manifest), &zip_path).unwrap();
+
+    let out = alix_env(&["receive", zip_path.to_str().unwrap()], home.path(), &[]);
+
+    assert!(
+        !out.status.success() && stderr(&out).contains("is a workspace's manifest"),
+        "{}{}",
+        stdout(&out),
+        stderr(&out)
+    );
+    assert!(
+        !decks_root.join("alix.toml").exists(),
+        "the manifest landed in the decks root"
+    );
+    let config = alix_env(&["config"], home.path(), &[]);
+    assert!(config.status.success(), "stderr: {}", stderr(&config));
+}
+
+#[test]
 fn receive_a_zip_deck_lands_in_the_profile_root() {
     let home = TempDir::new().unwrap();
     let decks_root = home.path().join("decks");

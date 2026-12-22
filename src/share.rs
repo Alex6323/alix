@@ -643,6 +643,16 @@ pub fn refuse_received_link(path: &Path, shown: &str) -> Result<()> {
     Ok(())
 }
 
+pub fn refuse_received_manifest(path: &Path, shown: &str) -> Result<()> {
+    if shown == crate::workspace::MANIFEST && !path.is_dir() {
+        bail!(
+            "the received `{shown}` is a workspace's manifest, not a deck or a workspace \
+             folder; ask the sender for the folder that holds it"
+        );
+    }
+    Ok(())
+}
+
 fn received_link_error(shown: &str) -> anyhow::Error {
     anyhow::anyhow!(
         "the received archive carries `{shown}` as a link rather than a file, and alix lands \
@@ -1192,6 +1202,7 @@ pub fn land_received(tmp: &Path, dest_dir: &Path) -> Result<(String, Vec<String>
         .unwrap_or("received")
         .to_string();
     refuse_received_link(&got, &name)?;
+    refuse_received_manifest(&got, &name)?;
     if is_deck_bundle(&got) {
         return land_deck_bundle(&got, dest_dir);
     }
@@ -2668,6 +2679,31 @@ mod tests {
         std::fs::write(dest.join("a.txt"), "old").unwrap();
         assert!(land_received(&tmp, &dest).is_err());
         assert_eq!("old", std::fs::read_to_string(dest.join("a.txt")).unwrap());
+    }
+
+    #[test]
+    fn a_lone_received_manifest_is_refused_and_a_folder_holding_one_lands() {
+        let base = tempfile::tempdir().unwrap();
+        let tmp = base.path().join("tmp");
+        let dest = base.path().join("dest");
+        std::fs::create_dir_all(&tmp).unwrap();
+        std::fs::create_dir_all(&dest).unwrap();
+        std::fs::write(tmp.join("alix.toml"), "title = \"x\"\n").unwrap();
+
+        let error = land_received(&tmp, &dest).unwrap_err();
+
+        assert!(
+            format!("{error:#}").contains("is a workspace's manifest"),
+            "{error:#}"
+        );
+        assert!(!dest.join("alix.toml").exists(), "the manifest landed");
+
+        std::fs::remove_file(tmp.join("alix.toml")).unwrap();
+        std::fs::create_dir_all(tmp.join("course/decks")).unwrap();
+        std::fs::write(tmp.join("course/alix.toml"), "title = \"x\"\n").unwrap();
+        let (landed, _) = land_received(&tmp, &dest).unwrap();
+        assert_eq!("course", landed);
+        assert!(dest.join("course/alix.toml").is_file());
     }
 
     #[test]

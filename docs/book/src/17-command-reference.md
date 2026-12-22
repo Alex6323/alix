@@ -376,6 +376,7 @@ and the limit ([how big a topic may be](12-the-ai-exam.md#how-big-a-topic-may-be
   the sender's side are stripped on arrival, and an archive carrying a symbolic
   link is refused before anything lands, so the sender cannot decide what
   appears in your decks root: ask them for one that carries the file itself.
+  A lone `alix.toml` is refused as well; a workspace arrives as its folder.
 
 ## Config & health
 

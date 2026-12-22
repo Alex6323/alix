@@ -704,6 +704,18 @@ dependence on whether the extraction directory and the decks directory shared a
 filesystem. The command-line folder clobber refusal is pinned by
 `receive_a_zip_folder_refuses_to_clobber_an_existing_dest` (`tests/cli.rs`).
 
+A decks root is never itself a workspace, and a profile whose root holds an
+`alix.toml` does not load. A received lone file named `alix.toml` would land
+in the decks root and stop that profile, and every command that loads all
+profiles, until the file was deleted by hand. `receive` and the server's
+landing (`share::refuse_received_manifest`) refuse it; a folder that holds a
+manifest still lands as a workspace. Pinned by
+`receive_refuses_a_lone_workspace_manifest_and_the_profile_still_loads`
+(`tests/cli.rs`) and
+`a_lone_received_manifest_is_refused_and_a_folder_holding_one_lands`
+(`src/share.rs`). Not examined as routes to a manifest in a root: the paired
+sync and the mobile bridge.
+
 A paired pull from the desktop applies the same refusal before extraction:
 `paired::unpack` scans every archive entry and names any link before it
 writes a single file into its staging directory (Codex found that it used
