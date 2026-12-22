@@ -14448,3 +14448,105 @@ fn terminal_tests_pass_under_a_temp_folder_with_a_space() {
         stderr(&out)
     );
 }
+
+// Run only with a real lookup denial. A privileged test runner can still
+// search a directory despite a missing execute bit.
+#[cfg(unix)]
+fn profile_command_with_lookup_denied(home: &Path, path: &Path, args: &[&str]) -> Option<Output> {
+    use std::os::unix::fs::PermissionsExt;
+    let parent = path.parent().unwrap();
+    let original = std::fs::metadata(parent).unwrap().permissions();
+    std::fs::set_permissions(parent, std::fs::Permissions::from_mode(0o400)).unwrap();
+    let blocked = path
+        .try_exists()
+        .is_err_and(|e| e.kind() == std::io::ErrorKind::PermissionDenied);
+    let result = blocked.then(|| raw_alix_env(args, home, &[]));
+    std::fs::set_permissions(parent, original).unwrap();
+    if !blocked {
+        eprintln!("skipped: the runner could search the directory with no execute bit");
+    }
+    result
+}
+
+#[cfg(unix)]
+#[test]
+fn rename_does_not_treat_an_inaccessible_token_folder_as_empty() {
+    let home = TempDir::new().unwrap();
+    add_profile(home.path(), "main", &home.path().join("decks"));
+    let profiles = test_config_dir(home.path()).join("profiles");
+    let file = test_token_file(home.path(), "main");
+    let dest = test_token_file(home.path(), "study");
+    write_token_file(home.path(), "main", "0123456789abcdef0123456789abcdef");
+    let Some(out) = profile_command_with_lookup_denied(
+        home.path(),
+        &file,
+        &["profile", "rename", "main", "study"],
+    ) else {
+        return;
+    };
+    let old_config = profiles.join("main.toml").is_file();
+    let new_config = profiles.join("study.toml").is_file();
+    let default = std::fs::read_to_string(profiles.join("default")).unwrap();
+    let old_token = file.is_file();
+    let new_token = dest.is_file();
+    println!(
+        "exit {:?}, config old/new {old_config}/{new_config}, default {default:?}, token file old/new {old_token}/{new_token}",
+        out.status.code()
+    );
+    assert!(
+        !out.status.success(),
+        "rename reported success after an I/O error left the token behind"
+    );
+    assert!(old_config && !new_config && old_token && !new_token);
+    assert_eq!(default.trim(), "main");
+}
+
+#[cfg(unix)]
+fn check_unavailable_tutorial(rename: bool) {
+    let home = TempDir::new().unwrap();
+    add_profile(home.path(), "main", &home.path().join("decks"));
+    let profiles = test_config_dir(home.path()).join("profiles");
+    let tutorial = test_state_dir(home.path()).join("tutorial/profiles/main");
+    std::fs::create_dir_all(&tutorial).unwrap();
+    std::fs::write(tutorial.join("progress"), b"saved").unwrap();
+    let file = test_token_file(home.path(), "main");
+    write_token_file(home.path(), "main", "0123456789abcdef0123456789abcdef");
+    let args = if rename {
+        ["profile", "rename", "main", "study"]
+    } else {
+        ["profile", "remove", "main", "--yes"]
+    };
+    let Some(out) = profile_command_with_lookup_denied(home.path(), &tutorial, &args) else {
+        return;
+    };
+    let progress = tutorial.join("progress").is_file();
+    let old = profiles.join("main.toml").is_file();
+    let new = profiles.join("study.toml").is_file();
+    let old_token = file.is_file();
+    let new_token = test_token_file(home.path(), "study").is_file();
+    println!(
+        "exit {:?}, config old/new {old}/{new}, tutorial stayed {progress}, token file old/new {old_token}/{new_token}",
+        out.status.code()
+    );
+    assert!(
+        !out.status.success(),
+        "{} silently skipped unavailable tutorial progress",
+        args[1]
+    );
+    assert!(
+        progress && old_token && !new_token,
+        "a failed tutorial step must stop before the token step"
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn rename_reports_unavailable_tutorial_progress() {
+    check_unavailable_tutorial(true);
+}
+
+#[cfg(unix)]
+#[test]
+fn remove_reports_unavailable_tutorial_progress() {
+    check_unavailable_tutorial(false);
+}

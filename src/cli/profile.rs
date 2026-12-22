@@ -87,7 +87,7 @@ fn profile_add_identity(
 fn validate_profile_before_root(config_folder: &Path, name: &str, port: Option<u16>) -> Result<()> {
     validate_profile_name(name)?;
     let path = config_path_in(&config_folder.join("profiles"), name);
-    if path.exists() {
+    if is_present(&path)? {
         bail!("profile `{name}` already exists; remove it first");
     }
     if let Some(port) = port
@@ -159,7 +159,7 @@ fn create_profile_at_profiles_dir(
     fs::create_dir_all(dir).with_context(|| format!("cannot create {}", dir.display()))?;
     write_atomic(&path, &toml)?;
     let marker = default_marker_in(dir);
-    if !marker.exists() {
+    if !is_present(&marker)? {
         write_atomic(&marker, &format!("{name}\n"))?;
     }
     Ok(())
@@ -192,17 +192,7 @@ fn list() -> Result<()> {
         println!("no profiles yet; create one with `alix profile add <name>`");
         return Ok(());
     }
-    let marker = default_marker_in(&dir);
-    let default = if marker.exists() {
-        Some(
-            fs::read_to_string(&marker)
-                .with_context(|| format!("cannot read {}", marker.display()))?
-                .trim()
-                .to_string(),
-        )
-    } else {
-        None
-    };
+    let default = read_default_in(&dir)?;
 
     let name_width = rows
         .iter()
@@ -271,16 +261,16 @@ fn profile_rows_in(dir: &Path) -> Result<Vec<ProfileRow>> {
 }
 
 fn profile_paths_in(dir: &Path) -> Result<Vec<PathBuf>> {
-    if !dir.exists() {
+    if !is_present(dir)? {
         return Ok(Vec::new());
     }
     let mut paths = Vec::new();
     for entry in fs::read_dir(dir).with_context(|| format!("cannot read {}", dir.display()))? {
         let path = entry?.path();
-        if path.is_file()
-            && path
-                .extension()
-                .is_some_and(|extension| extension == "toml")
+        if path
+            .extension()
+            .is_some_and(|extension| extension == "toml")
+            && is_file(&path)?
         {
             paths.push(path);
         }
@@ -378,17 +368,21 @@ fn rename_in(
             )
         })?;
     let destination = config_path_in(&profiles, new);
-    if destination.exists() {
+    if is_present(&destination)? {
         bail!("profile `{new}` already exists");
     }
     let token_file = alix::token_file::token_file_in(data_folder, old);
     let renamed_token_file = alix::token_file::token_file_in(data_folder, new);
-    if renamed_token_file.exists() {
+    if is_present(&renamed_token_file)? {
         bail!(
             "the token file {} already exists",
             renamed_token_file.display()
         );
     }
+    let has_token_file = is_present(&token_file)?;
+    let tutorial = alix::tutorial::base_dir(state_folder, old);
+    let has_tutorial = is_present(&tutorial)?;
+    let renames_default = read_default_in(&profiles)?.as_deref() == Some(old);
 
     fs::rename(&source, &destination).with_context(|| {
         format!(
@@ -398,8 +392,7 @@ fn rename_in(
         )
     })?;
 
-    let tutorial = alix::tutorial::base_dir(state_folder, old);
-    if tutorial.exists() {
+    if has_tutorial {
         let renamed_tutorial = alix::tutorial::base_dir(state_folder, new);
         fs::rename(&tutorial, &renamed_tutorial).with_context(|| {
             format!(
@@ -410,11 +403,11 @@ fn rename_in(
         })?;
     }
 
-    if read_default_in(&profiles)?.as_deref() == Some(old) {
+    if renames_default {
         write_atomic(&default_marker_in(&profiles), &format!("{new}\n"))?;
     }
 
-    if token_file.exists() {
+    if has_token_file {
         fs::rename(&token_file, &renamed_token_file).with_context(|| {
             format!(
                 "profile `{old}` is renamed to `{new}`, but its token file {} could not be \
@@ -436,27 +429,27 @@ fn remove_in(
 ) -> Result<()> {
     validate_profile_name(name)?;
     let path = config_path_in(dir, name);
-    if !path.exists() {
+    if !is_present(&path)? {
         bail!("no profile `{name}` (looked in {})", path.display());
     }
+    let removes_default = read_default_in(dir)?.as_deref() == Some(name);
+    let tutorial = alix::tutorial::base_dir(data_root, name);
+    let has_tutorial = is_present(&tutorial)?;
+    let token_file = alix::token_file::token_file_in(data_folder, name);
+    let has_token_file = is_present(&token_file)?;
     if !confirm(
         &format!("Delete profile `{name}`, its tutorial progress and its token file?"),
         yes,
     )? {
         return Ok(());
     }
-    let removes_default = read_default_in(dir)?.as_deref() == Some(name);
-    let tutorial = alix::tutorial::base_dir(data_root, name);
-    if tutorial.exists() {
+    if has_tutorial {
         fs::remove_dir_all(&tutorial)
             .with_context(|| format!("cannot remove {}", tutorial.display()))?;
     }
-    let token_file = alix::token_file::token_file_in(data_folder, name);
-    match fs::remove_file(&token_file) {
-        Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
-            return Err(error).with_context(|| format!("cannot remove {}", token_file.display()));
-        }
-        _ => {}
+    if has_token_file {
+        fs::remove_file(&token_file)
+            .with_context(|| format!("cannot remove {}", token_file.display()))?;
     }
     fs::remove_file(&path).with_context(|| format!("cannot remove {}", path.display()))?;
     if removes_default {
@@ -519,7 +512,7 @@ fn default_cmd(args: ProfileDefaultArgs) -> Result<()> {
 fn default_cmd_in(dir: &Path, args: ProfileDefaultArgs) -> Result<()> {
     let marker = default_marker_in(dir);
     if args.clear {
-        if marker.exists() {
+        if is_present(&marker)? {
             fs::remove_file(&marker)
                 .with_context(|| format!("cannot remove {}", marker.display()))?;
         }
@@ -530,7 +523,7 @@ fn default_cmd_in(dir: &Path, args: ProfileDefaultArgs) -> Result<()> {
     if let Some(name) = args.name {
         validate_profile_name(&name)?;
         let path = config_path_in(dir, &name);
-        if !path.exists() {
+        if !is_present(&path)? {
             bail!("no profile `{name}` (looked in {})", path.display());
         }
         fs::create_dir_all(dir).with_context(|| format!("cannot create {}", dir.display()))?;
@@ -548,7 +541,7 @@ fn default_cmd_in(dir: &Path, args: ProfileDefaultArgs) -> Result<()> {
 
 fn read_default_in(dir: &Path) -> Result<Option<String>> {
     let marker = default_marker_in(dir);
-    if !marker.exists() {
+    if !is_present(&marker)? {
         return Ok(None);
     }
     let name =
@@ -558,6 +551,19 @@ fn read_default_in(dir: &Path) -> Result<Option<String>> {
         Ok(None)
     } else {
         Ok(Some(name.to_string()))
+    }
+}
+
+fn is_present(path: &Path) -> Result<bool> {
+    path.try_exists()
+        .with_context(|| format!("cannot check whether {} exists", path.display()))
+}
+
+fn is_file(path: &Path) -> Result<bool> {
+    match fs::metadata(path) {
+        Ok(metadata) => Ok(metadata.is_file()),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(false),
+        Err(error) => Err(error).with_context(|| format!("cannot check {}", path.display())),
     }
 }
 
