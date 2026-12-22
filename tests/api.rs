@@ -14706,3 +14706,19 @@ fn tutorial_does_not_restart_when_existing_progress_cannot_be_looked_up() {
         "denied lookup returned card {returned:?}, restored access resumed at {resumed}"
     );
 }
+
+#[test]
+fn a_repeated_query_key_is_refused_only_when_the_route_reads_it() {
+    let (base, guard) = spawn_test_server();
+    let status =
+        |query: &str| http(&base, "GET", &format!("/api/sync/pull?{query}"), &[], &[]).status;
+    let single = status("entry=sample.md&tag=one");
+    let repeated_entry = status("entry=sample.md&entry=sample.md");
+    let repeated_tag = status("entry=sample.md&tag=one&tag=two");
+    drop(guard);
+    assert_eq!(
+        (200, 400, 200),
+        (single, repeated_entry, repeated_tag),
+        "an unread key once, the read key twice, an unread key twice"
+    );
+}

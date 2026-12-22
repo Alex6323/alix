@@ -26,7 +26,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Query values are decoded as a form: `+` is now a space, as `%20` is, on
   sync pull, sync push, share and every other route that reads a query; a
-  literal plus is sent as `%2B`. A query that names a key twice answers 400;
+  literal plus is sent as `%2B`. A query that names a key the route reads
+  twice answers 400, and a key it does not read is ignored;
   a malformed escape does not refuse the query, and the route answers as it
   does for a name it does not know.
 

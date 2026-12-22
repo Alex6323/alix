@@ -92,8 +92,9 @@ so is every client.
 
 - JSON keys are the Rust field names verbatim; no renaming layer.
 - **Query values are decoded as a form:** `%XX` escapes and `+` as a space,
-  on every route that reads a query. A query that names a key twice answers
-  400. An escape that is not two hex digits, or one that cuts a UTF-8
+  on every route that reads a query. A query that names a key the route
+  reads twice answers 400; a key the route does not read is ignored, named
+  once or twice. An escape that is not two hex digits, or one that cuts a UTF-8
   character, does not refuse the query: the route answers as it does for a
   name it does not know (`?sitting=%GG` on `GET /api/remote/exam/carried`
   answers 404; sync pull, sync push, share ZIP and receive ZIP answer 400).

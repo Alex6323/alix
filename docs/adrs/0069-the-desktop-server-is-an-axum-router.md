@@ -85,7 +85,8 @@ evidence; this record is that replacement for the transport only.
   state (the thirteen that can answer HEAD with 405; `docs/API.md` §3.1
   lists them). The guard runs before routing,
   so its refusals carry no `Allow` header; query values are decoded as a
-  form, so `+` is a space, and a key named twice answers 400.
+  form, so `+` is a space, and a key the route reads named twice answers
+  400 (a key it does not read is ignored).
 - `tiny_http`'s own log records, which went nowhere, are gone with it.
 - On Windows an abandoned pull can leave its temporary folder. This is a
   named roadmap item, not handled.
