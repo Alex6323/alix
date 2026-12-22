@@ -326,24 +326,7 @@ pub(crate) fn profile_folders_in(dir: &Path) -> Result<Vec<ProfileFolder>> {
 pub(crate) fn profile_folders_for_diagnosis_in(
     dir: &Path,
 ) -> Result<(Vec<ProfileFolder>, Vec<String>)> {
-    let mut folders = Vec::new();
-    let mut errors = Vec::new();
-    for path in profile_paths_in(dir)? {
-        let name = path
-            .file_stem()
-            .and_then(|name| name.to_str())
-            .context("a profile filename is not valid UTF-8")?
-            .to_string();
-        let config_folder = dir.parent().unwrap_or(dir);
-        match alix::config::select_profile_in(config_folder, Some(&name), None) {
-            Ok(selection) => folders.push(ProfileFolder {
-                name,
-                folder: selection.decks_root,
-            }),
-            Err(error) => errors.push(format!("{error:#}")),
-        }
-    }
-    Ok((folders, errors))
+    alix::config::profile_folders_for_diagnosis_in(dir.parent().unwrap_or(dir))
 }
 
 fn remove(name: &str, yes: bool) -> Result<()> {

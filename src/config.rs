@@ -1446,6 +1446,51 @@ fn selection_from_tables(
     })
 }
 
+pub fn profile_folders_for_diagnosis_in(
+    config_folder: &Path,
+) -> Result<(Vec<ProfileFolder>, Vec<String>)> {
+    let shared_file = shared_file_in(config_folder);
+    let shared = if shared_file.exists() {
+        match read_config_table(&shared_file) {
+            Ok(table) => Some(table),
+            Err(error) => return Ok((Vec::new(), vec![format!("{error:#}")])),
+        }
+    } else {
+        None
+    };
+    let mut folders = Vec::new();
+    let mut errors = Vec::new();
+    for profile_file in profile_paths_in(config_folder)? {
+        let name = profile_file
+            .file_stem()
+            .and_then(|name| name.to_str())
+            .context("a profile filename is not valid UTF-8")?
+            .to_string();
+        let selection = read_config_table(&profile_file).and_then(|profile| {
+            selection_from_tables(
+                config_folder,
+                name.clone(),
+                profile_file.clone(),
+                shared.clone(),
+                profile,
+            )
+        });
+        match selection {
+            Ok(selection) => folders.push(ProfileFolder {
+                name,
+                folder: selection.decks_root,
+            }),
+            Err(error) => {
+                let error = format!("{error:#}");
+                if !errors.contains(&error) {
+                    errors.push(error);
+                }
+            }
+        }
+    }
+    Ok((folders, errors))
+}
+
 fn profile_selections_in(config_folder: &Path) -> Result<Vec<ProfileSelection>> {
     let profile_paths = profile_paths_in(config_folder)?;
     if profile_paths.is_empty() {
@@ -2531,6 +2576,60 @@ mod tests {
             [selected[0].name.as_str(), selected[1].name.as_str()]
         );
         assert_eq!(expected, take_config_read_counts(), "two-path selection");
+    }
+
+    #[test]
+    fn the_profile_folder_check_reads_each_config_file_once() {
+        let dir = tempfile::tempdir().unwrap();
+        let first = dir.path().join("first");
+        let second = dir.path().join("second");
+        std::fs::create_dir_all(&first).unwrap();
+        std::fs::create_dir_all(&second).unwrap();
+        write_profile_fixture(
+            dir.path(),
+            Some("[review]\nmax_session = 17\n"),
+            "first",
+            &profile_text(&first, None),
+        );
+        write_profile_fixture(dir.path(), None, "second", &profile_text(&second, None));
+        write_profile_fixture(dir.path(), None, "third", "decks_root = \"decks\"\n");
+
+        take_config_read_counts();
+        let (folders, errors) = profile_folders_for_diagnosis_in(dir.path()).unwrap();
+
+        assert_eq!(
+            std::collections::BTreeMap::from([
+                (shared_file_in(dir.path()), 1),
+                (profile_file_in(dir.path(), "first"), 1),
+                (profile_file_in(dir.path(), "second"), 1),
+                (profile_file_in(dir.path(), "third"), 1),
+            ]),
+            take_config_read_counts()
+        );
+        assert_eq!(
+            vec!["first", "second"],
+            folders
+                .iter()
+                .map(|folder| folder.name.as_str())
+                .collect::<Vec<_>>()
+        );
+        assert_eq!(1, errors.len(), "{errors:?}");
+        assert!(
+            errors[0].contains("profile `third`") && errors[0].contains("absolute path"),
+            "{errors:?}"
+        );
+
+        std::fs::write(shared_file_in(dir.path()), "nonsense = 1\n").unwrap();
+        let (folders, errors) = profile_folders_for_diagnosis_in(dir.path()).unwrap();
+        assert!(folders.is_empty(), "{folders:?}");
+        assert_eq!(
+            1,
+            errors
+                .iter()
+                .filter(|error| error.contains("nonsense"))
+                .count(),
+            "a broken shared file is reported once, not once per profile: {errors:?}"
+        );
     }
 
     #[test]
