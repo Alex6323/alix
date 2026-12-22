@@ -276,7 +276,8 @@ To cut one:
    as the desktop release: investigate any failure rather than rerunning until
    chance produces green.
 4. **Workspace-open timing:** re-run the device session recorded in
-   `docs/release-records/2026-09-09-workspace-open-timing.md`: `make apk PROFILE=1`,
+   `docs/release-records/2026-09-09-workspace-open-timing.md` (which names the
+   switch as it was called then, `PROFILE=1`): `make apk TIMING=1`,
    install that build on a real phone
    (`adb install -r mobile/alix/build/app/outputs/flutter-apk/app-release.apk`,
    which keeps the phone's decks and progress), collect the `members` rows

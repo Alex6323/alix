@@ -416,17 +416,17 @@ shape-eval:
 run:
 	cargo run -- $(ARGS)
 
-# Run the web frontend: the in-browser deck picker. WEB_PROFILE selects a
-# named profile; empty means the default, e.g. `WEB_PROFILE=study make web`.
-WEB_PROFILE_ARGS = $(if $(WEB_PROFILE),profile $(WEB_PROFILE),)
+# Run the web frontend: the in-browser deck picker. PROFILE selects a
+# named profile; empty means the default, e.g. `PROFILE=study make web`.
+PROFILE_ARGS = $(if $(PROFILE),profile $(PROFILE),)
 web:
-	cargo run -- --port 7780 --local $(WEB_PROFILE_ARGS)
+	cargo run -- --port 7780 --local $(PROFILE_ARGS)
 
 # `web` with per-request timings mirrored to stderr, the diagnostic net for
 # {#server-subresource-stall}: when a page load hangs, the timing decides
 # whether the stuck request ever left tiny_http's connection reader.
 web-debug:
-	cargo run -- --port 7780 --local --log http $(WEB_PROFILE_ARGS)
+	cargo run -- --port 7780 --local --log http $(PROFILE_ARGS)
 
 # The mobile siblings of `web`: run the alix mobile app (mobile/alix) on a
 # phone or tablet emulator (booting that AVD first if needed; the script
@@ -434,10 +434,10 @@ web-debug:
 # desktop window (fastest loop: hot reload, no emulator). flutter compiles the
 # embedded Rust core through cargokit either way. Needs the frb toolchain and,
 # for the emulators, ANDROID_HOME (see docs/dev/frb-bridge-setup.md).
-# PROFILE=1 adds --dart-define=ALIX_PROFILE=true: the picker prints one
+# TIMING=1 adds --dart-define=ALIX_PROFILE=true: the picker prints one
 # `alix-profile` line per listing call (docs/release-records/*workspace-open-timing*).
 ALIX_COMMIT = $(shell c=$$(git rev-parse --short=12 HEAD 2>/dev/null) && { git diff --quiet HEAD || c=$$c-dirty; echo $$c; })
-FLUTTER_DEFINES = $(if $(PROFILE),--dart-define=ALIX_PROFILE=true,) --dart-define=ALIX_COMMIT=$(ALIX_COMMIT)
+FLUTTER_DEFINES = $(if $(TIMING),--dart-define=ALIX_PROFILE=true,) --dart-define=ALIX_COMMIT=$(ALIX_COMMIT)
 phone:
 	@ALIX_FLUTTER_ARGS="$(FLUTTER_DEFINES)" sh scripts/mobile-run.sh alix_phone
 tablet:

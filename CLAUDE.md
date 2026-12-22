@@ -131,7 +131,7 @@ it.
 | `make shape-eval` | Costed LLM release gate: does `docs/include/deck-authoring-guide.md` actually steer the deck generator? Deterministic tests prove the rule reaches the prompt; only this proves it steers. Never CI. |
 | `make calibrate` | Real-backend grader calibration (claude, codex, copilot; `tests/calibrate.rs`, costed): before every desktop/mobile release and after touching `grade_*`. |
 | `make run ARGS="stats mydeck.md"` | Run the binary with args. |
-| `make web` | Web frontend: the default profile on port 7780, this machine only; `WEB_PROFILE=<name> make web` serves a named profile. |
+| `make web` | Web frontend: the default profile on port 7780, this machine only; `PROFILE=<name> make web` serves a named profile. |
 | `make web-debug` | `web` + `--log http`: per-request timings are recorded and mirrored to stderr. `at=` is when the request was popped (ms since start), `took=` how long it was held, and `w=` which worker. A late `at=` means the request waited to be read; a large `took=` means the handler was slow. The `{#server-subresource-stall}` net. |
 | `make phone` / `make tablet` / `make desktop` | Run the alix mobile app on the phone/tablet emulator (boots the AVD if needed) or as a native Linux window (fastest loop). |
 | `make frb-check` | Assert the frb toolchain-alignment invariants (version pins, template patches, NDK); fails on drift. |

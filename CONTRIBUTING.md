@@ -107,7 +107,7 @@ install that exact version with
 | `make coverage` | Coverage report (`cargo-llvm-cov`, HTML). |
 | `make calibrate` | Real-backend grader calibration (claude, codex, copilot; costed): before every desktop/mobile release and after touching `grade_*`. |
 | `make run ARGS="stats mydeck.md"` | Run the binary. |
-| `make web` | Web frontend: the default profile on port 7780, bound to this machine only (`--local`). `WEB_PROFILE=study make web` serves the profile `study` instead; `make web-debug` adds `--log http`. |
+| `make web` | Web frontend: the default profile on port 7780, bound to this machine only (`--local`). `PROFILE=study make web` serves the profile `study` instead; `make web-debug` adds `--log http`. |
 | `make book` | Serve the mdBook manual live. |
 | `make e2e` | Playwright smoke suite for the alix web clients (Node; needs a browser download the first time). |
 

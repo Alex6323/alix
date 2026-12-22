@@ -298,23 +298,40 @@ fn version_prints_the_version_and_the_build_commit() {
 fn make_web_launches_the_selected_or_default_profile() {
     let makefile = include_str!("../Makefile");
     assert!(
-        makefile.contains("WEB_PROFILE_ARGS = $(if $(WEB_PROFILE),profile $(WEB_PROFILE),)"),
-        "the web target must omit the named-profile arguments when WEB_PROFILE is empty"
+        makefile.contains("PROFILE_ARGS = $(if $(PROFILE),profile $(PROFILE),)"),
+        "the web target must omit the named-profile arguments when PROFILE is empty"
     );
     assert!(
-        makefile.contains("cargo run -- --port 7780 --local $(WEB_PROFILE_ARGS)"),
-        "the web target must use WEB_PROFILE_ARGS"
+        makefile.contains("cargo run -- --port 7780 --local $(PROFILE_ARGS)"),
+        "the web target must use PROFILE_ARGS"
     );
     assert!(
-        makefile.contains("cargo run -- --port 7780 --local --log http $(WEB_PROFILE_ARGS)"),
-        "the web-debug target must use WEB_PROFILE_ARGS"
+        makefile.contains("cargo run -- --port 7780 --local --log http $(PROFILE_ARGS)"),
+        "the web-debug target must use PROFILE_ARGS"
     );
     assert!(
-        makefile.contains("WEB_PROFILE=study make web")
+        makefile.contains("PROFILE=study make web")
             && !makefile.contains("make web ARGS=")
-            && makefile.contains("FLUTTER_DEFINES = $(if $(PROFILE)"),
-        "the web target must not reuse Flutter's PROFILE switch"
+            && makefile.contains("FLUTTER_DEFINES = $(if $(TIMING)"),
+        "PROFILE names the profile; the Flutter timing switch is TIMING"
     );
+    for (variable, value, timed) in [("TIMING", "1", true), ("PROFILE", "study", false)] {
+        let dry_run = Command::new("make")
+            .args(["--no-print-directory", "-n", "desktop"])
+            .env_remove("TIMING")
+            .env_remove("PROFILE")
+            .env(variable, value)
+            .current_dir(env!("CARGO_MANIFEST_DIR"))
+            .output()
+            .unwrap();
+        assert!(dry_run.status.success(), "{}", stderr(&dry_run));
+        assert_eq!(
+            timed,
+            stdout(&dry_run).contains("--dart-define=ALIX_PROFILE=true"),
+            "{variable}={value}: {}",
+            stdout(&dry_run)
+        );
+    }
 
     let home = TempDir::new().unwrap();
     let main_root = home.path().join("main-decks");
@@ -334,7 +351,8 @@ fn make_web_launches_the_selected_or_default_profile() {
     ] {
         let dry_run = Command::new("make")
             .args(["--no-print-directory", "-n", "web"])
-            .env("WEB_PROFILE", profile)
+            .env_remove("TIMING")
+            .env("PROFILE", profile)
             .current_dir(env!("CARGO_MANIFEST_DIR"))
             .output()
             .unwrap();
@@ -345,7 +363,7 @@ fn make_web_launches_the_selected_or_default_profile() {
             .split_once(" -- ")
             .expect("the dry-run command must contain cargo's argument separator");
         let arguments = arguments.split_whitespace().collect::<Vec<_>>();
-        assert_eq!(expected, arguments, "WEB_PROFILE={profile:?}");
+        assert_eq!(expected, arguments, "PROFILE={profile:?}");
 
         let run_port = free_local_port();
         let mut run_arguments = arguments
