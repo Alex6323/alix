@@ -1344,9 +1344,14 @@ mod tests {
         fs::create_dir_all(&profiles).unwrap();
         fs::write(config_path_in(&profiles, "rename"), "rename\n").unwrap();
 
-        let error = rename_in(&config_folder, &temp.path().join("state"), "rename", "study")
-            .unwrap_err()
-            .to_string();
+        let error = rename_in(
+            &config_folder,
+            &temp.path().join("state"),
+            "rename",
+            "study",
+        )
+        .unwrap_err()
+        .to_string();
 
         assert!(error.contains("reserved"), "{error}");
         assert!(config_path_in(&profiles, "rename").exists());

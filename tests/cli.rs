@@ -1894,7 +1894,12 @@ fn law_every_profile_flag_command_changes_only_requested_or_default_profile() {
             "{args:?}: the report's profile file names {rejected}: {profile_config}"
         );
         assert!(
-            !(0..zip.len()).any(|index| zip.by_index(index).unwrap().name().unwrap().starts_with("profiles/")),
+            !(0..zip.len()).any(|index| zip
+                .by_index(index)
+                .unwrap()
+                .name()
+                .unwrap()
+                .starts_with("profiles/")),
             "{args:?}: a profile's name is in the file list"
         );
     }
