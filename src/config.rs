@@ -1776,9 +1776,8 @@ pub fn select_profile_from_hint_in(
         .with_context(|| format!("no profile `{name}`"))
 }
 
-/// Selects enough of a profile for `doctor` to report a configuration error.
-/// Unlike normal selection, this deliberately falls back to default settings
-/// when layering fails; no other command may continue past an invalid config.
+/// For `doctor` after normal selection failed: the returned settings are
+/// the built-in defaults, never the profile's.
 pub fn select_profile_for_diagnosis_in(
     config_folder: &Path,
     flag: Option<&str>,
@@ -1818,7 +1817,7 @@ pub fn select_profile_for_diagnosis_in(
         .ok()
         .filter(|root| root.is_absolute())
         .unwrap_or_else(|| PathBuf::from(decks_root));
-    let config = Config::load_profile_in(config_folder, &name).unwrap_or_default();
+    let config = Config::default();
     let shared_file = shared_file_in(config_folder);
     let mut config_files = Vec::new();
     if shared_file.exists() {
