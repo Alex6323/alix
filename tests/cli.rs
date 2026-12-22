@@ -2010,6 +2010,124 @@ fn bare_doctor_with_an_invalid_default_root_names_no_placeholder() {
 }
 
 #[test]
+fn law_bare_doctor_skips_every_check_whose_settings_did_not_load() {
+    let line = |text: &str, start: &str| text.lines().any(|line| line.starts_with(start));
+    for (label, profile_file, shared_file, broken, root_loads) in [
+        (
+            "a relative root in the profile file",
+            "decks_root = \"decks\"\n".to_string(),
+            None,
+            "`decks_root` must be an absolute path",
+            false,
+        ),
+        (
+            "an unknown key in the shared file",
+            String::new(),
+            Some("nonsense = 1\n"),
+            "unknown field `nonsense`",
+            true,
+        ),
+        (
+            "an unknown key in the profile file",
+            "[ask]\nbogus = 1\n".to_string(),
+            None,
+            "unknown field `bogus`",
+            true,
+        ),
+    ] {
+        let home = TempDir::new().unwrap();
+        let root = home.path().join("root");
+        add_profile(home.path(), "main", &root);
+        let config_dir = test_config_dir(home.path());
+        let main_file = config_dir.join("profiles/main.toml");
+        let profile_text = if profile_file.starts_with("decks_root") {
+            profile_file
+        } else {
+            format!(
+                "decks_root = {:?}\n{profile_file}",
+                root.canonicalize().unwrap()
+            )
+        };
+        std::fs::write(&main_file, profile_text).unwrap();
+        if let Some(shared) = shared_file {
+            std::fs::write(config_dir.join("config.toml"), shared).unwrap();
+        }
+        let crlf_deck = "---\r\ntitle: T\r\n---\r\n## q\r\na\r\n";
+        let deck = root.join("crlf.md");
+        std::fs::write(&deck, crlf_deck).unwrap();
+
+        let doctor = raw_alix_env(&["doctor"], home.path(), &[]);
+        let text = format!("{}{}", stdout(&doctor), stderr(&doctor));
+        assert!(!doctor.status.success(), "{label}: {text}");
+        assert!(line(&text, "✗ config"), "{label}: {text}");
+        assert_eq!(
+            1,
+            text.matches(broken).count(),
+            "{label}: the broken setting must be reported once: {text}"
+        );
+        assert!(
+            text.contains("correct that file and run `alix doctor` again")
+                && !text.contains("fix or remove the offending key"),
+            "{label}: {text}"
+        );
+        assert!(
+            line(&text, "! backend  skipped: the settings do not load")
+                && !line(&text, "✓ backend")
+                && !line(&text, "✗ backend"),
+            "{label}: the backend check must not run on stand-in settings: {text}"
+        );
+        assert_eq!(
+            !root_loads,
+            line(&text, "! decks    skipped: the decks root does not load"),
+            "{label}: {text}"
+        );
+        assert_eq!(
+            root_loads,
+            text.lines()
+                .any(|line| line.contains(" decks ") && line.contains("folders/workspaces")),
+            "{label}: the decks check runs exactly when the root loads: {text}"
+        );
+        assert!(
+            text.lines().any(|line| line.contains(" share ")),
+            "{label}: a check that reads no setting must still run: {text}"
+        );
+
+        let flags = raw_alix_env(
+            &[
+                "doctor",
+                "--grading",
+                "--backends",
+                "--repair-sources",
+                "--normalize",
+            ],
+            home.path(),
+            &[("PATH", "")],
+        );
+        let text = format!("{}{}", stdout(&flags), stderr(&flags));
+        for skipped in [
+            "! grading  skipped: the settings do not load",
+            "! backends skipped: the settings do not load",
+        ] {
+            assert!(line(&text, skipped), "{label}: missing `{skipped}`: {text}");
+        }
+        assert!(
+            !text.contains("grading spot-check:"),
+            "{label}: no model call may be made on stand-in settings: {text}"
+        );
+        assert_eq!(
+            root_loads,
+            line(&text, "! sources  skipped: the settings do not load"),
+            "{label}: {text}"
+        );
+        assert_eq!(
+            root_loads,
+            std::fs::read_to_string(&deck).unwrap() != crlf_deck,
+            "{label}: a repair that reads no setting runs exactly when the root loads: {text}"
+        );
+    }
+}
+
+#[test]
 fn doctor_touches_no_folder_for_a_profile_whose_root_does_not_load() {
     let home = TempDir::new().unwrap();
     let root = home.path().join("root");

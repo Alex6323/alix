@@ -966,17 +966,23 @@ fn doctor_command(args: DoctorArgs) -> Result<()> {
         let folder = config_folder()?;
         let selection =
             config::select_profile_for_doctor_file_in(&folder, args.profile.as_deref(), path)?;
-        return doctor::doctor_cmd(args, selection.as_ref());
+        return doctor::doctor_cmd(args, selection.as_ref(), None);
     }
-    let selection = match select_or_create_profile(args.profile.as_deref(), args.dir.as_deref()) {
-        Ok(selection) => selection,
-        Err(error) if args.dir.is_none() => {
-            config::select_profile_for_diagnosis_in(&config_folder()?, args.profile.as_deref())
-                .map_err(|_| error)?
-        }
-        Err(error) => return Err(error),
-    };
-    doctor::doctor_cmd(args, Some(&selection))
+    let (selection, settings_error) =
+        match select_or_create_profile(args.profile.as_deref(), args.dir.as_deref()) {
+            Ok(selection) => (selection, None),
+            Err(error) if args.dir.is_none() => {
+                match config::select_profile_for_diagnosis_in(
+                    &config_folder()?,
+                    args.profile.as_deref(),
+                ) {
+                    Ok(selection) => (selection, Some(format!("{error:#}"))),
+                    Err(_) => return Err(error),
+                }
+            }
+            Err(error) => return Err(error),
+        };
+    doctor::doctor_cmd(args, Some(&selection), settings_error.as_deref())
 }
 
 fn config_cmd(args: ConfigArgs, selection: Option<&config::ProfileSelection>) -> Result<()> {

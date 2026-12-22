@@ -49,6 +49,24 @@ impl Finding {
     }
 }
 
+const CONFIG_REMEDY: &str = "correct that file and run `alix doctor` again";
+
+pub fn config_finding(load_error: Option<&str>) -> Finding {
+    match load_error {
+        None => Finding::ok("config", "loads fine"),
+        Some(error) => Finding::bad("config", Status::Fail, error, CONFIG_REMEDY),
+    }
+}
+
+pub fn skipped(name: &'static str, reason: &str) -> Finding {
+    Finding {
+        name,
+        status: Status::Warn,
+        detail: format!("skipped: {reason}"),
+        remedy: None,
+    }
+}
+
 /// The one check that must not assume the config loads (unlike every other
 /// alix command).
 pub fn check_config(paths: &[PathBuf]) -> (Finding, Config) {
@@ -67,14 +85,9 @@ pub fn check_config(paths: &[PathBuf]) -> (Finding, Config) {
         }
     };
     match loaded {
-        Ok(config) => (Finding::ok("config", "loads fine"), config),
+        Ok(config) => (config_finding(None), config),
         Err(e) => (
-            Finding::bad(
-                "config",
-                Status::Fail,
-                format!("{e:#}"),
-                "fix or remove the offending key in the config file (`alix config` shows the active one)",
-            ),
+            Finding::bad("config", Status::Fail, format!("{e:#}"), CONFIG_REMEDY),
             Config::default(),
         ),
     }

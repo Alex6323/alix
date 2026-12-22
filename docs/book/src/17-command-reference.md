@@ -394,7 +394,14 @@ and the limit ([how big a topic may be](12-the-ai-exam.md#how-big-a-topic-may-be
   health checks, a one-line remedy per problem: the settings files parse, the
   profile's local log path is named, the progress store is readable,
   the decks root scans, and the backend CLI, the `share` helper (`wormhole`),
-  and the `diagrams` renderer (`sekien`) are on your PATH. Name a **deck
+  and the `diagrams` renderer (`sekien`) are on your PATH. When the
+  profile's settings files do not load, bare `alix doctor` still runs: it
+  reports the file and its error once, and every check that would read a
+  setting (the backend, the workspace source checks, `--repair-sources`,
+  `--backends`, `--grading`) is skipped with a `skipped: the settings do not
+  load` line instead of running on built-in defaults; with a decks root that
+  does not load, the checks of the decks folder are skipped the same way.
+  Name a **deck
   file** instead to lint it in depth (syntax and named-field `at:` locators);
   that form runs the
   deck lint only, none of the environment rows, and is the one command that

@@ -38,6 +38,7 @@ struct Report {
     notes: Vec<String>,
     drift: DriftChecks,
     exam: ExamConfig,
+    skip_source_findings: bool,
     linked: HashSet<PathBuf>,
 }
 
@@ -251,6 +252,9 @@ fn deck_findings(path: &Path, report: &mut Report) {
 }
 
 fn deck_source_findings(deck: &Deck, report: &mut Report) {
+    if report.skip_source_findings {
+        return;
+    }
     let Some(root) = workspace::root_for_deck(&deck.path) else {
         return;
     };
@@ -1085,7 +1089,7 @@ fn audit_owned_root(
     }
 }
 
-fn workspace_findings(dir: &Path, drift: DriftChecks, exam: &ExamConfig) -> Report {
+fn workspace_findings(dir: &Path, drift: DriftChecks, exam: Option<&ExamConfig>) -> Report {
     let mut report = Report::new(drift);
     for root in alix::workspace::roots_under(dir) {
         let nested = findings_in(&root, drift, exam);
@@ -1115,9 +1119,10 @@ fn workspace_manifest_findings(dir: &Path, report: &mut Report) {
     }
 }
 
-fn findings_in(dir: &Path, drift: DriftChecks, exam: &ExamConfig) -> Report {
+fn findings_in(dir: &Path, drift: DriftChecks, exam: Option<&ExamConfig>) -> Report {
     let mut report = Report {
-        exam: exam.clone(),
+        exam: exam.cloned().unwrap_or_default(),
+        skip_source_findings: exam.is_none(),
         ..Report::new(drift)
     };
     workspace_manifest_findings(dir, &mut report);
@@ -1779,14 +1784,14 @@ impl Repairs {
             || self.comment_order
     }
 
-    fn run(self, paths: &[PathBuf], exam: &ExamConfig) -> Result<()> {
+    fn run(self, paths: &[PathBuf], exam: Option<&ExamConfig>) -> Result<()> {
         if self.normalize {
             normalize_decks(paths)?;
         }
         if self.cite_locators {
             repair_cite_locators(paths)?;
         }
-        if self.sources {
+        if let Some(exam) = exam.filter(|_| self.sources) {
             repair_sources(paths, self.keep_results, exam)?;
         }
         if self.positions {
@@ -1907,9 +1912,12 @@ fn is_loadable_decks_root(root: &Path) -> bool {
             .any(|component| component == std::path::Component::ParentDir)
 }
 
+const SETTINGS_DO_NOT_LOAD: &str = "the settings do not load";
+
 pub(crate) fn doctor_cmd(
     args: DoctorArgs,
     selection: Option<&alix::config::ProfileSelection>,
+    settings_error: Option<&str>,
 ) -> Result<()> {
     use alix::doctor::{self, Status};
     let repair_after_explicit_path = repair_after_explicit_path(args.dir.as_deref());
@@ -1918,23 +1926,28 @@ pub(crate) fn doctor_cmd(
         cite_locators: args.warn_on_cite_locator_drift,
         sources: args.warn_on_source_drift,
     };
-    let config_files = selection.map_or(&[][..], |selection| selection.config_files.as_slice());
-    let (config_finding, _) = doctor::check_config(config_files);
     let default_config = alix::config::Config::default();
-    let config = selection.map_or(&default_config, |selection| &selection.config);
+    let settings = match settings_error {
+        Some(_) => None,
+        None => Some(selection.map_or(&default_config, |selection| &selection.config)),
+    };
     if let Some(path) = &args.dir {
+        let config = settings.context(SETTINGS_DO_NOT_LOAD)?;
         if path.is_file() {
-            repairs.run(std::slice::from_ref(path), &config.exam)?;
+            repairs.run(std::slice::from_ref(path), Some(&config.exam))?;
             return check(vec![path.clone()], drift, config.exam.clone());
         }
         if alix::workspace::is_workspace(path) {
             if repairs.any() {
-                repairs.run(&alix::workspace::diagnosable_deck_files(path), &config.exam)?;
+                repairs.run(
+                    &alix::workspace::diagnosable_deck_files(path),
+                    Some(&config.exam),
+                )?;
             }
             check(vec![path.clone()], drift, config.exam.clone())?;
         }
     }
-    let mut findings = vec![config_finding];
+    let mut findings = vec![doctor::config_finding(settings_error)];
     let instance = selection
         .map(|selection| selection.name.as_str())
         .context("cannot determine the profile name")?;
@@ -1953,7 +1966,7 @@ pub(crate) fn doctor_cmd(
     if root_loads && repairs.any() && repair_after_explicit_path {
         repairs.run(
             &alix::workspace::diagnosable_deck_files(&decks_root),
-            &config.exam,
+            settings.map(|config| &config.exam),
         )?;
     }
     if root_loads && args.remove_backup_files {
@@ -1979,22 +1992,27 @@ pub(crate) fn doctor_cmd(
             }
         }
     }
-    if !root_loads {
-        println!("! decks    skipped: the decks root does not load");
-    }
     if root_loads {
         findings.push(doctor::check_store(store_path));
         findings.push(doctor::check_decks(&decks_root));
         if let Some(finding) = doctor::check_backups(&decks_root) {
             findings.push(finding);
         }
+        if settings.is_none() {
+            findings.push(doctor::skipped("sources", SETTINGS_DO_NOT_LOAD));
+        }
+    } else {
+        findings.push(doctor::skipped("decks", "the decks root does not load"));
     }
-    findings.push(doctor::check_binary(
-        "backend",
-        &config.ask.command,
-        "the AI features (tutor, exam, generate)",
-        "install it and log in — or switch `[ask] backend` in the config",
-    ));
+    findings.push(match settings {
+        Some(config) => doctor::check_binary(
+            "backend",
+            &config.ask.command,
+            "the AI features (tutor, exam, generate)",
+            "install it and log in — or switch `[ask] backend` in the config",
+        ),
+        None => doctor::skipped("backend", SETTINGS_DO_NOT_LOAD),
+    });
     findings.push(doctor::check_binary(
         "share",
         "wormhole",
@@ -2025,7 +2043,9 @@ pub(crate) fn doctor_cmd(
     if args.dir.is_none() {
         let mut report = Report::default();
         for error in profile_folder_errors(&crate::profile::profiles_dir()?)? {
-            report.error(error);
+            if settings_error.map(str::trim) != Some(error.trim()) {
+                report.error(error);
+            }
         }
         if report.render() {
             failed = true;
@@ -2033,18 +2053,26 @@ pub(crate) fn doctor_cmd(
     }
     // A standalone deck-file target returned above and skips this: it stays
     // dedup-blind by design.
-    if root_loads && workspace_findings(&decks_root, drift, &config.exam).render() {
+    if root_loads
+        && workspace_findings(&decks_root, drift, settings.map(|config| &config.exam)).render()
+    {
         failed = true;
     }
     if args.backends || args.all_backends {
         println!();
-        alix::backend::health::check(&config.ask, args.all_backends)?;
+        match settings {
+            Some(config) => alix::backend::health::check(&config.ask, args.all_backends)?,
+            None => println!("! backends skipped: {SETTINGS_DO_NOT_LOAD}"),
+        }
     }
     // Probe outcomes never flip the exit code: they're a spot check on the
     // model, not a broken setup. Only an infrastructure error fails the run.
     if args.grading {
         println!();
-        grading_spot_check(config)?;
+        match settings {
+            Some(config) => grading_spot_check(config)?,
+            None => println!("! grading  skipped: {SETTINGS_DO_NOT_LOAD}"),
+        }
     }
     if failed {
         bail!("doctor found problems (✗ above)");
@@ -2177,7 +2205,11 @@ mod tests {
     fn doctor_names_the_copy_of_a_topic_id_shared_by_two_decks() {
         let dir = tempfile::tempdir().unwrap();
         let (one, two) = topic_pair(dir.path());
-        let report = findings_in(dir.path(), DriftChecks::default(), &ExamConfig::default());
+        let report = findings_in(
+            dir.path(),
+            DriftChecks::default(),
+            Some(&ExamConfig::default()),
+        );
         let errors = topic_errors(&report);
         assert_eq!(1, errors.len(), "one error per finding: {errors:?}");
         for site in [
@@ -2215,7 +2247,11 @@ mod tests {
         let (one, _) = topic_pair(dir.path());
         let deck = Deck::load(&one).unwrap();
         let refusal = alix::topic::duplicated_topics(&deck, Some(dir.path()))[0].to_string();
-        let report = findings_in(dir.path(), DriftChecks::default(), &ExamConfig::default());
+        let report = findings_in(
+            dir.path(),
+            DriftChecks::default(),
+            Some(&ExamConfig::default()),
+        );
         assert_eq!(vec![&refusal], topic_errors(&report), "cross-deck");
 
         let single = tempfile::tempdir().unwrap();
@@ -2268,7 +2304,7 @@ mod tests {
              refreezes it"
         );
         let report_of = |target: &str, drift: DriftChecks| match target {
-            "workspace" => findings_in(ws, drift, &ExamConfig::default()),
+            "workspace" => findings_in(ws, drift, Some(&ExamConfig::default())),
             _ => check_report(vec![deck.clone()], drift, ExamConfig::default()),
         };
         for target in ["workspace", "deck file"] {
@@ -3312,7 +3348,7 @@ mod tests {
         } else {
             alix::workspace::diagnosable_deck_files(target)
         };
-        if let Err(error) = repairs.run(&paths, &ExamConfig::default()) {
+        if let Err(error) = repairs.run(&paths, Some(&ExamConfig::default())) {
             report.error(format!("{error:#}"));
             return report;
         }
@@ -3333,7 +3369,8 @@ mod tests {
                 return report;
             }
         }
-        let nested = workspace_findings(target, DriftChecks::default(), &ExamConfig::default());
+        let nested =
+            workspace_findings(target, DriftChecks::default(), Some(&ExamConfig::default()));
         report.errors.extend(nested.errors);
         report.warnings.extend(nested.warnings);
         report
@@ -3570,7 +3607,11 @@ mod tests {
         store.get_or_insert("card-orphan");
         store.save().unwrap();
 
-        let report = workspace_findings(dir.path(), DriftChecks::default(), &ExamConfig::default());
+        let report = workspace_findings(
+            dir.path(),
+            DriftChecks::default(),
+            Some(&ExamConfig::default()),
+        );
 
         assert!(
             report
@@ -3586,14 +3627,22 @@ mod tests {
     fn a_root_progress_directory_is_ignored_like_any_unknown_directory() {
         let dir = tempfile::tempdir().unwrap();
         std::fs::create_dir(dir.path().join("unknown")).unwrap();
-        let before = workspace_findings(dir.path(), DriftChecks::default(), &ExamConfig::default());
+        let before = workspace_findings(
+            dir.path(),
+            DriftChecks::default(),
+            Some(&ExamConfig::default()),
+        );
 
         let path = dir.path().join("progress/deck-stray.json");
         let mut store = alix::store::Store::open_deck(&path, "deck-stray", "stray.md").unwrap();
         store.get_or_insert("card-stray");
         store.save().unwrap();
 
-        let after = workspace_findings(dir.path(), DriftChecks::default(), &ExamConfig::default());
+        let after = workspace_findings(
+            dir.path(),
+            DriftChecks::default(),
+            Some(&ExamConfig::default()),
+        );
         assert_eq!(before.errors, after.errors, "unknown directory errors");
         assert_eq!(
             before.warnings, after.warnings,
@@ -3617,16 +3666,22 @@ mod tests {
                 false,
             ),
         ] {
-            let before =
-                workspace_findings(dir.path(), DriftChecks::default(), &ExamConfig::default());
+            let before = workspace_findings(
+                dir.path(),
+                DriftChecks::default(),
+                Some(&ExamConfig::default()),
+            );
             let path = progress.join(name);
             if directory {
                 std::fs::create_dir(&path).unwrap();
             } else {
                 std::fs::write(&path, "not json").unwrap();
             }
-            let after =
-                workspace_findings(dir.path(), DriftChecks::default(), &ExamConfig::default());
+            let after = workspace_findings(
+                dir.path(),
+                DriftChecks::default(),
+                Some(&ExamConfig::default()),
+            );
             assert_eq!(before.errors, after.errors, "{pattern}: doctor errors");
             assert_eq!(
                 before.warnings, after.warnings,
@@ -3635,7 +3690,11 @@ mod tests {
             assert_eq!(before.notes, after.notes, "{pattern}: doctor notes");
         }
 
-        let report = workspace_findings(dir.path(), DriftChecks::default(), &ExamConfig::default());
+        let report = workspace_findings(
+            dir.path(),
+            DriftChecks::default(),
+            Some(&ExamConfig::default()),
+        );
         let findings = report
             .warnings
             .iter()
@@ -3680,11 +3739,15 @@ mod tests {
             [
                 (
                     format!("{label}, the workspace"),
-                    workspace_findings(dir.path(), DriftChecks::default(), &ExamConfig::default()),
+                    workspace_findings(
+                        dir.path(),
+                        DriftChecks::default(),
+                        Some(&ExamConfig::default()),
+                    ),
                 ),
                 (
                     format!("{label}, its decks folder"),
-                    findings_in(&decks, DriftChecks::default(), &ExamConfig::default()),
+                    findings_in(&decks, DriftChecks::default(), Some(&ExamConfig::default())),
                 ),
                 (
                     format!("{label}, one member deck"),
@@ -3739,7 +3802,11 @@ mod tests {
         let elsewhere = tempfile::tempdir().unwrap();
         symlink(elsewhere.path(), dir.path().join("sources")).unwrap();
 
-        let report = workspace_findings(dir.path(), DriftChecks::default(), &ExamConfig::default());
+        let report = workspace_findings(
+            dir.path(),
+            DriftChecks::default(),
+            Some(&ExamConfig::default()),
+        );
 
         std::fs::set_permissions(&member, std::fs::Permissions::from_mode(0o600)).unwrap();
         assert!(
@@ -3773,7 +3840,11 @@ mod tests {
         let elsewhere = tempfile::tempdir().unwrap();
         symlink(elsewhere.path(), dir.path().join("sources/deck-unowned")).unwrap();
 
-        let report = workspace_findings(dir.path(), DriftChecks::default(), &ExamConfig::default());
+        let report = workspace_findings(
+            dir.path(),
+            DriftChecks::default(),
+            Some(&ExamConfig::default()),
+        );
 
         std::fs::set_permissions(&member, std::fs::Permissions::from_mode(0o600)).unwrap();
         assert!(
@@ -3800,7 +3871,11 @@ mod tests {
         std::fs::create_dir_all(dir.path().join("assets/deck-zz")).unwrap();
         std::fs::create_dir_all(dir.path().join("sources/deck-yy")).unwrap();
 
-        let report = workspace_findings(dir.path(), DriftChecks::default(), &ExamConfig::default());
+        let report = workspace_findings(
+            dir.path(),
+            DriftChecks::default(),
+            Some(&ExamConfig::default()),
+        );
 
         let mut orphan: Vec<&String> = report
             .warnings
@@ -3834,7 +3909,11 @@ mod tests {
         );
         std::fs::create_dir_all(dir.path().join("sources/deck-m0")).unwrap();
 
-        let report = workspace_findings(dir.path(), DriftChecks::default(), &ExamConfig::default());
+        let report = workspace_findings(
+            dir.path(),
+            DriftChecks::default(),
+            Some(&ExamConfig::default()),
+        );
 
         assert!(
             !report
@@ -3867,7 +3946,11 @@ mod tests {
         let elsewhere = tempfile::tempdir().unwrap();
         std::os::unix::fs::symlink(elsewhere.path(), dir.path().join("sources/deck-m0")).unwrap();
 
-        let report = workspace_findings(dir.path(), DriftChecks::default(), &ExamConfig::default());
+        let report = workspace_findings(
+            dir.path(),
+            DriftChecks::default(),
+            Some(&ExamConfig::default()),
+        );
 
         assert!(
             report
@@ -3904,7 +3987,11 @@ mod tests {
             "the linked orphan blocks sharing: {share_error:#}"
         );
 
-        let report = workspace_findings(dir.path(), DriftChecks::default(), &ExamConfig::default());
+        let report = workspace_findings(
+            dir.path(),
+            DriftChecks::default(),
+            Some(&ExamConfig::default()),
+        );
         let findings = report
             .warnings
             .iter()
@@ -3946,7 +4033,11 @@ mod tests {
             "the linked assets root blocks sharing: {share_error:#}"
         );
 
-        let report = workspace_findings(dir.path(), DriftChecks::default(), &ExamConfig::default());
+        let report = workspace_findings(
+            dir.path(),
+            DriftChecks::default(),
+            Some(&ExamConfig::default()),
+        );
         let findings = report
             .warnings
             .iter()
@@ -3979,7 +4070,11 @@ mod tests {
         let original = std::fs::metadata(&assets).unwrap().permissions();
         std::fs::set_permissions(&assets, std::fs::Permissions::from_mode(0o000)).unwrap();
 
-        let report = workspace_findings(dir.path(), DriftChecks::default(), &ExamConfig::default());
+        let report = workspace_findings(
+            dir.path(),
+            DriftChecks::default(),
+            Some(&ExamConfig::default()),
+        );
         let stage = tempfile::tempdir().unwrap();
         let share =
             alix::share::stage_path(dir.path(), stage.path(), alix::share::SourcesPolicy::Carry);
@@ -4009,7 +4104,11 @@ mod tests {
             .save()
             .unwrap();
 
-        let report = workspace_findings(dir.path(), DriftChecks::default(), &ExamConfig::default());
+        let report = workspace_findings(
+            dir.path(),
+            DriftChecks::default(),
+            Some(&ExamConfig::default()),
+        );
 
         assert!(
             report
@@ -4028,7 +4127,11 @@ mod tests {
         std::fs::create_dir(&nested).unwrap();
         w(&nested, "loose.md", "## q\na\n");
 
-        let report = workspace_findings(dir.path(), DriftChecks::default(), &ExamConfig::default());
+        let report = workspace_findings(
+            dir.path(),
+            DriftChecks::default(),
+            Some(&ExamConfig::default()),
+        );
 
         assert!(
             report
@@ -4142,8 +4245,11 @@ mod tests {
                     "{name}: explicit doctor errors were {:?}",
                     explicit.errors
                 );
-                let bare =
-                    workspace_findings(root.path(), DriftChecks::default(), &ExamConfig::default());
+                let bare = workspace_findings(
+                    root.path(),
+                    DriftChecks::default(),
+                    Some(&ExamConfig::default()),
+                );
                 assert!(
                     bare.errors
                         .iter()
@@ -4644,10 +4750,10 @@ printf ']}}'
             config_files: vec![config_dir.join("config.toml"), profiles.join("test.toml")],
         };
 
-        doctor_cmd(args(false), Some(&selection)).unwrap();
+        doctor_cmd(args(false), Some(&selection), None).unwrap();
         assert_eq!(before, std::fs::read_to_string(&deck).unwrap());
 
-        doctor_cmd(args(true), Some(&selection)).unwrap();
+        doctor_cmd(args(true), Some(&selection), None).unwrap();
         let repaired = std::fs::read_to_string(&deck).unwrap();
         assert_ne!(before, repaired);
         assert!(repaired.contains("fingerprint: "), "{repaired}");
@@ -4724,7 +4830,7 @@ printf ']}}'
         }
         store.save().unwrap();
 
-        let report = workspace_findings(ws, DriftChecks::default(), &ExamConfig::default());
+        let report = workspace_findings(ws, DriftChecks::default(), Some(&ExamConfig::default()));
 
         let warnings = report.warnings.join("\n");
         assert!(
@@ -4747,7 +4853,11 @@ printf ']}}'
             "---\nformat-version: 1\nid: deck-misplaced\n---\n## q <!-- id: card-q1 -->\na\n",
         );
 
-        let report = workspace_findings(dir.path(), DriftChecks::default(), &ExamConfig::default());
+        let report = workspace_findings(
+            dir.path(),
+            DriftChecks::default(),
+            Some(&ExamConfig::default()),
+        );
         assert!(
             report
                 .warnings
@@ -4772,7 +4882,11 @@ printf ']}}'
         .unwrap();
         let before = std::fs::read(&path).unwrap();
 
-        let report = workspace_findings(dir.path(), DriftChecks::default(), &ExamConfig::default());
+        let report = workspace_findings(
+            dir.path(),
+            DriftChecks::default(),
+            Some(&ExamConfig::default()),
+        );
 
         assert!(
             report.errors.join("\n").contains("live `at:` citation"),
@@ -4799,7 +4913,11 @@ printf ']}}'
         )
         .unwrap();
 
-        let report = workspace_findings(dir.path(), DriftChecks::default(), &ExamConfig::default());
+        let report = workspace_findings(
+            dir.path(),
+            DriftChecks::default(),
+            Some(&ExamConfig::default()),
+        );
 
         assert!(
             report
@@ -4828,7 +4946,11 @@ printf ']}}'
         )
         .unwrap();
 
-        let report = workspace_findings(dir.path(), DriftChecks::default(), &ExamConfig::default());
+        let report = workspace_findings(
+            dir.path(),
+            DriftChecks::default(),
+            Some(&ExamConfig::default()),
+        );
 
         assert!(
             report
@@ -5332,7 +5454,7 @@ printf ']}}'
         store.get_or_insert("card-parent1");
         store.save().unwrap();
 
-        let report = workspace_findings(dir, DriftChecks::default(), &ExamConfig::default());
+        let report = workspace_findings(dir, DriftChecks::default(), Some(&ExamConfig::default()));
         assert!(
             report.errors.is_empty(),
             "the fixture itself must be clean: {:?}",
@@ -5427,7 +5549,7 @@ printf ']}}'
         store.set_last_launch("orphan-owner", alix::depth::Launch::Recall);
         store.save().unwrap();
 
-        let report = workspace_findings(dir, DriftChecks::default(), &ExamConfig::default());
+        let report = workspace_findings(dir, DriftChecks::default(), Some(&ExamConfig::default()));
         let errors = report.errors.join("\n");
         let warnings = report.warnings.join("\n");
 
@@ -5494,7 +5616,7 @@ printf ']}}'
         );
         w(dir, "notes.md", "one\n");
 
-        let report = workspace_findings(dir, DriftChecks::default(), &ExamConfig::default());
+        let report = workspace_findings(dir, DriftChecks::default(), Some(&ExamConfig::default()));
 
         assert!(
             !report
@@ -5534,7 +5656,11 @@ printf ']}}'
         );
         w(dir.path(), ".alix/progress/deck-deck1.json.bak", "{}");
 
-        let report = workspace_findings(dir.path(), DriftChecks::default(), &ExamConfig::default());
+        let report = workspace_findings(
+            dir.path(),
+            DriftChecks::default(),
+            Some(&ExamConfig::default()),
+        );
         let warnings = report.warnings.join("\n");
 
         assert!(warnings.contains("orphaned augmentation document"));
@@ -5556,7 +5682,11 @@ printf ']}}'
             r#"{"version":1,"deck_id":"mathdeck","subject":"math.md","revision":1,"cards":{},"records":{},"writer":null}"#,
         );
 
-        let report = workspace_findings(dir.path(), DriftChecks::default(), &ExamConfig::default());
+        let report = workspace_findings(
+            dir.path(),
+            DriftChecks::default(),
+            Some(&ExamConfig::default()),
+        );
 
         assert!(
             report
@@ -5598,7 +5728,11 @@ printf ']}}'
              ## q\na\n<!-- id: card-card1 -->\n",
         );
 
-        let report = workspace_findings(dir.path(), DriftChecks::default(), &ExamConfig::default());
+        let report = workspace_findings(
+            dir.path(),
+            DriftChecks::default(),
+            Some(&ExamConfig::default()),
+        );
 
         assert!(
             report.warnings.iter().any(|warning| warning
@@ -5621,7 +5755,11 @@ printf ']}}'
             "---\nformat-version: 1\nid: \"deck-3nmmy2qkrw2trvvrmbm7ajry9t\"\n---\n## q\na\n<!-- id: card-4jkya9q3m8z0tw5v9y2b4n6d8f -->\n",
         );
 
-        let report = workspace_findings(dir.path(), DriftChecks::default(), &ExamConfig::default());
+        let report = workspace_findings(
+            dir.path(),
+            DriftChecks::default(),
+            Some(&ExamConfig::default()),
+        );
 
         assert!(
             report.warnings.is_empty() && report.errors.is_empty(),
@@ -5797,7 +5935,7 @@ printf ']}}'
         store.get_or_insert("card-draft1");
         store.save().unwrap();
 
-        let report = workspace_findings(dir, DriftChecks::default(), &ExamConfig::default());
+        let report = workspace_findings(dir, DriftChecks::default(), Some(&ExamConfig::default()));
         assert!(
             report.errors.is_empty(),
             "the fixture itself must be clean: {:?}",
