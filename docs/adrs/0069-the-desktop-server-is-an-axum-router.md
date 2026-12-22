@@ -33,9 +33,15 @@ evidence; this record is that replacement for the transport only.
   (accept, idle keep-alive, reading the request, writing and streaming the
   answer) is asynchronous. The page shell and static assets make no owner
   call and are answered on the runtime.
-- One layer around every route checks `Origin` and the token, and answers
-  503 once an owner has failed. It runs before any body byte is read. A
-  second, outer layer discards every request body the server did not read.
+- One layer in front of the routing answers 503 once an owner has failed,
+  then checks `Origin`, then the token. It runs before any body byte is
+  read, and because it runs before routing, its refusals carry nothing the
+  routing adds (no `Allow` header). A second, outer layer discards every
+  request body the server did not read.
+- A known path called with a method it does not take answers 405 with an
+  `Allow` header. A GET route answers HEAD only when its handler cannot
+  change state; the others answer HEAD with 405. Query values are decoded
+  by axum's `Query` as a form, so `+` is a space.
 - A request body is collected by one capped type before the handler's
   blocking thread starts. A declared length over the cap is refused without
   reading. Every body the server does not read (a route that takes none, a
@@ -155,9 +161,48 @@ Tests naming the decision:
   and `slow_idle_connections_do_not_prevent_a_fresh_request`
   (`tests/api.rs`);
 - `law_review_server_sync_push_cap_accepts_its_boundary_and_refuses_one_more`,
-  `law_every_request_body_read_in_the_server_goes_through_the_capped_reader`
+  `law_every_request_body_read_in_the_server_goes_through_the_capped_reader`,
+  `law_every_post_route_answers_a_body_past_its_cap_without_reading_on`
   and `every_pull_carries_its_content_length_whatever_its_size`
+  (`tests/api.rs`), and
+  `law_a_leased_download_states_its_exact_length_and_is_never_chunked`
+  (`src/serve/tests.rs`);
+- `law_a_refusal_carries_nothing_the_routing_adds`,
+  `law_every_known_path_answers_a_method_it_does_not_take_with_405_and_its_allow`,
+  `law_a_read_only_get_route_answers_head_like_get_and_a_state_changing_one_refuses_it`
+  and
+  `law_head_on_every_read_only_get_route_neither_writes_nor_takes_a_pending_tutor_note`
+  (`tests/api.rs`), and
+  `a_wrong_method_answers_503_without_allow_once_an_owner_has_failed`
+  (`src/serve/tests.rs`);
+- `law_a_plus_and_a_percent_twenty_both_decode_to_a_space`,
+  `law_a_malformed_query_answers_its_pinned_status` and
+  `a_repeated_query_key_is_refused_only_when_the_route_reads_it`
   (`tests/api.rs`).
+
+## Evidence
+
+Measured on this build (commit `f11af18f`), 2026-12-22, debug build, on one
+32-core Linux machine with a load average of about 1.6 to 1.7 at the time.
+These are single runs, not a benchmark distribution.
+
+- Idle connections: a server for a one-deck profile in a temporary home,
+  then a Python process holding 500 open TCP connections to it that send
+  nothing; two seconds later the server process had 8 threads (also 8
+  before the connections were opened), and one `GET /api/decks` with the
+  token answered 200 in 2 to 3 ms. Three runs, the same thread count each
+  time.
+- Burst: `cargo test --test api` running
+  `a_burst_of_connections_to_a_fresh_server_is_answered_within_two_seconds`
+  (five rounds of eight simultaneous connections to a freshly started
+  server) together with `slow_idle_connections_do_not_prevent_a_fresh_request`
+  finished in 0.07 to 0.11 s over three runs.
+
+For comparison, the `tiny_http` server this replaces was measured on
+2026-12-09 (a debug build of the main branch of that day, the same
+idle-connection method): 511 threads with 500 idle connections. The burst
+test, at that time with a 10 s bound, passed on it only with the pump
+thread in place.
 
 ## Reversal
 

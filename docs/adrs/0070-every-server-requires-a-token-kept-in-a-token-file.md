@@ -58,6 +58,16 @@ proxies in front of a tokenless server and keeps two security modes.
   token in the browser's `localStorage` for the page's origin and download
   files by `fetch` with the header, so no request address after the launch
   link carries it.
+- `alix profile pair <name>` prints the same pairing block from the token
+  file, whether or not the server runs; it never creates the file.
+- `GET /health` stays outside the token and the `Origin` check, so
+  `alix profile list` can tell a running profile from a stopped one without
+  sending the token. It answers only `{"app":"alix","profile":"<name>"}`.
+- `/img/<key>` stays outside the token, because an `<img>` element sends no
+  header. A key is the first 8 bytes of SHA-256 over a secret of 128 random
+  bits drawn at every start and the picture's path, so it comes only from an
+  API response and changes with every start. A key that is not current
+  answers 410; a current key whose file does not read answers 404.
 
 ## Consequences
 
@@ -121,9 +131,26 @@ launch wiring, which have no frozen interface.
   `two_starts_of_one_profile_end_with_one_token_both_accept` and
   `the_first_run_profile_gets_its_token_at_its_first_start`
   (`tests/cli.rs`);
+- `a_profile_file_with_a_token_line_is_an_unknown_key`,
+  `profile_add_writes_no_token_line`,
+  `rename_moves_the_token_file_and_the_token_still_works` and
+  `remove_deletes_the_token_file` (`tests/cli.rs`);
 - `the_launch_link_serves_the_page_and_an_api_request_with_only_a_query_token_is_refused`
   (`tests/api.rs`), and the Playwright specs `adult-token.spec.ts`,
-  `kids-token.spec.ts` and `adult-downloads.spec.ts`.
+  `kids-token.spec.ts` and `adult-downloads.spec.ts`;
+- `pair_prints_the_address_the_server_accepts`,
+  `pair_on_a_stopped_profile_says_it_is_not_running`,
+  `pair_on_a_profile_never_started_fails_and_mints_nothing` and
+  `the_listing_marks_a_running_profile_and_prints_no_token`
+  (`tests/cli.rs`);
+- `health_answers_app_and_profile_without_the_token_and_no_version` and
+  `health_answers_200_to_a_foreign_origin` (`tests/api.rs`);
+- `an_image_key_is_sixteen_lowercase_hex_and_changes_with_the_secret_and_the_path`
+  (`src/serve/tests.rs`),
+  `two_launches_give_one_picture_two_keys_and_a_path_hash_answers_410` and
+  `a_current_picture_key_whose_file_is_missing_answers_404_and_an_unknown_key_410`
+  (`tests/api.rs`), and the Playwright specs `adult-restart.spec.ts`,
+  `kids-restart.spec.ts` and `adult-missing-picture.spec.ts`.
 
 ## Reversal
 
