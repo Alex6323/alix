@@ -45,7 +45,7 @@ not part of this file: it lives in a token file of its own (see
 [Pairing a device](19-pairing.md#the-pairing-token)). You rarely write this
 file by hand: [`alix profile add`](17-command-reference.md#profiles) creates
 it. A profile name cannot be empty, contain `/`, `\`, `.`, or `:`, or be
-one of `add`, `list`, `rename`, `remove`, and `default`.
+one of `add`, `list`, `rename`, `remove`, `pair`, and `default`.
 
 One profile is the **default**: the one bare `alix` serves and the one a
 command falls back to when nothing else selects a profile. The first profile

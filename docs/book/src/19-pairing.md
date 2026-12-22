@@ -60,7 +60,9 @@ building against it.
 ## Pairing the mobile app
 
 On your computer, run `alix` (or `alix profile <name>`) without `--local` and
-note the pairing URL it prints. On the [mobile app](18-the-mobile-app.md):
+note the pairing URL it prints. `alix profile pair <name>` prints the same
+URL, QR code, and token again from the token file, whether or not the
+profile is running. On the [mobile app](18-the-mobile-app.md):
 
 1. Open the deck list's menu (the ⋮ button), then **Settings**, and tap
    **Connected devices**.

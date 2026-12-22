@@ -17,6 +17,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   port. It names the profile to anything that can reach the port and nothing
   more.
 
+- `alix profile pair <name>` prints a profile's pairing URL, QR code, and
+  token from its token file, the same block its start prints, and says when
+  the profile is not running. On a profile that was never started it fails
+  and creates nothing. `pair` is now a reserved profile name.
+
 ### Changed
 
 - `alix profile list` gains a state column: `running` when the profile's

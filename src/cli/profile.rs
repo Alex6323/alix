@@ -32,6 +32,7 @@ pub(crate) fn run(cmd: ProfileCommand, launch: LaunchArgs) -> Result<()> {
         ProfileCommand::List => list(),
         ProfileCommand::Rename(args) => rename(&args.old, &args.new),
         ProfileCommand::Remove(args) => remove(&args.name, args.yes),
+        ProfileCommand::Pair(args) => pair(&args.name),
         ProfileCommand::Default(args) => default_cmd(args),
         ProfileCommand::Launch(args) => launch_named(args, launch),
     }
@@ -464,6 +465,50 @@ fn remove_in(
     }
     println!("removed profile `{name}`");
     Ok(())
+}
+
+fn pair(name: &str) -> Result<()> {
+    validate_profile_name(name)?;
+    let config_folder = profiles_dir()?
+        .parent()
+        .context("cannot determine the alix config directory")?
+        .to_path_buf();
+    let port = alix::config::select_profile_in(&config_folder, Some(name), None)?
+        .config
+        .serve
+        .port;
+    let data_folder =
+        alix::token_file::data_folder().context("cannot determine the alix data directory")?;
+    let Some(token) = alix::token_file::read_token_in(&data_folder, name)? else {
+        bail!("profile `{name}` has no token yet; start it once");
+    };
+    let running = alix::server_probe::is_running(port, name);
+    write_pair(
+        &mut std::io::stdout().lock(),
+        name,
+        port,
+        crate::launch::local_lan_ip(),
+        &token,
+        running,
+    );
+    Ok(())
+}
+
+pub(crate) fn write_pair(
+    out: &mut dyn Write,
+    name: &str,
+    port: u16,
+    lan_ip: Option<std::net::IpAddr>,
+    token: &str,
+    running: bool,
+) {
+    crate::launch::write_pairing_block(out, port, lan_ip, token);
+    if !running {
+        let _ = writeln!(
+            out,
+            "profile `{name}` is not running; start it with `alix profile {name}`"
+        );
+    }
 }
 
 fn default_cmd(args: ProfileDefaultArgs) -> Result<()> {

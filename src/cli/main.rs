@@ -151,6 +151,8 @@ enum ProfileCommand {
     Rename(ProfileRenameArgs),
     /// Delete a profile's config, tutorial progress and token file.
     Remove(ProfileNameArgs),
+    /// Print a profile's pairing address and QR code from its token file.
+    Pair(ProfilePairArgs),
     /// Set, show (no name), or clear (--clear) the default profile that bare `alix` launches.
     Default(ProfileDefaultArgs),
     /// Launch the named profile (bound to the LAN with its stored token).
@@ -160,7 +162,7 @@ enum ProfileCommand {
 
 #[derive(Args)]
 struct ProfileAddArgs {
-    /// The profile name (also the config filename). Not add/list/rename/remove/default.
+    /// The profile name (also the config filename). Not add/list/rename/remove/pair/default.
     name: Option<String>,
     /// The decks root this profile owns.
     #[arg(long)]
@@ -188,6 +190,11 @@ struct ProfileNameArgs {
     /// Skip the confirmation prompt.
     #[arg(short = 'y', long)]
     yes: bool,
+}
+
+#[derive(Args)]
+struct ProfilePairArgs {
+    name: String,
 }
 
 #[derive(Args)]

@@ -1,5 +1,6 @@
 use std::{
-    net::{Ipv4Addr, SocketAddr},
+    io::Write,
+    net::{IpAddr, Ipv4Addr, SocketAddr},
     path::Path,
 };
 
@@ -108,22 +109,29 @@ pub(crate) fn launch(args: LaunchArgs, selection: ProfileSelection) -> Result<()
 // server must not die because the consumer of its stdout went away
 // (`alix | head`, a pipe closed after reading the URL line).
 macro_rules! say {
-    ($($arg:tt)*) => {{
-        use std::io::Write;
-        let _ = writeln!(std::io::stdout(), $($arg)*);
+    ($out:expr, $($arg:tt)*) => {{
+        let _ = writeln!($out, $($arg)*);
     }};
 }
 
 fn announce(addr: SocketAddr, lan: bool, token: &str, root: &Path) -> serve::PairInfo {
-    announce_with(addr, lan, lan.then(local_lan_ip).flatten(), token, root)
+    announce_with(
+        &mut std::io::stdout().lock(),
+        addr,
+        lan,
+        lan.then(local_lan_ip).flatten(),
+        token,
+        root,
+    )
 }
 
 /// The host lookup is the caller's, so the pairing URL is decided by a value
 /// rather than by whatever the machine's routing table answers.
 fn announce_with(
+    out: &mut dyn Write,
     addr: SocketAddr,
     lan: bool,
-    lan_ip: Option<std::net::IpAddr>,
+    lan_ip: Option<IpAddr>,
     token: &str,
     root: &Path,
 ) -> serve::PairInfo {
@@ -139,27 +147,54 @@ fn announce_with(
             lan: false,
         },
     };
-    say!("alix {}", alix::long_version());
+    say!(out, "alix {}", alix::long_version());
     match (lan, lan_ip) {
         (true, Some(ip)) => {
-            say!("Serving {root} at http://{ip}:{port}");
-            say!("On another device, open in a browser (or scan):");
-            say!("  {}", pair.url);
-            print_qr(&pair.url);
-            say!("Or pair the app with:  host {ip}  port {port}  token {token}");
+            say!(out, "Serving {root} at http://{ip}:{port}");
+            write_pairing_block(out, port, lan_ip, token);
         }
         (true, None) => {
-            say!("Serving {root} on all interfaces, port {port}.");
-            say!("On another device, open in a browser:");
-            say!("  http://<this-machine's-IP>:{port}/?token={token}");
-            say!("Or pair the app with:  host <this-machine's-IP>  port {port}  token {token}");
+            say!(out, "Serving {root} on all interfaces, port {port}.");
+            write_pairing_block(out, port, lan_ip, token);
         }
         (false, _) => {
-            say!("Serving {root} at {} Open it in your browser.", pair.url)
+            say!(
+                out,
+                "Serving {root} at {} Open it in your browser.",
+                pair.url
+            )
         }
     }
-    say!("Press Ctrl-C to stop.");
+    say!(out, "Press Ctrl-C to stop.");
     pair
+}
+
+pub(crate) fn write_pairing_block(
+    out: &mut dyn Write,
+    port: u16,
+    lan_ip: Option<IpAddr>,
+    token: &str,
+) {
+    match lan_ip {
+        Some(ip) => {
+            let url = format!("http://{ip}:{port}/?token={token}");
+            say!(out, "On another device, open in a browser (or scan):");
+            say!(out, "  {url}");
+            write_qr(out, &url);
+            say!(
+                out,
+                "Or pair the app with:  host {ip}  port {port}  token {token}"
+            );
+        }
+        None => {
+            say!(out, "On another device, open in a browser:");
+            say!(out, "  http://<this-machine's-IP>:{port}/?token={token}");
+            say!(
+                out,
+                "Or pair the app with:  host <this-machine's-IP>  port {port}  token {token}"
+            );
+        }
+    }
 }
 
 fn abbreviate_home(path: &Path) -> String {
@@ -177,7 +212,7 @@ fn abbreviate_home(path: &Path) -> String {
 // table via a live UDP socket, which is not deterministic across CI network
 // sandboxes even with a server harness.
 #[cfg_attr(coverage_nightly, coverage(off))]
-pub(crate) fn local_lan_ip() -> Option<std::net::IpAddr> {
+pub(crate) fn local_lan_ip() -> Option<IpAddr> {
     let socket = std::net::UdpSocket::bind(("0.0.0.0", 0)).ok()?;
     socket.connect(("8.8.8.8", 80)).ok()?;
     Some(socket.local_addr().ok()?.ip())
@@ -185,10 +220,9 @@ pub(crate) fn local_lan_ip() -> Option<std::net::IpAddr> {
 
 /// Silently skipped when the text is too long; the printed URL above still works.
 #[cfg_attr(coverage_nightly, coverage(off))]
-fn print_qr(text: &str) {
+fn write_qr(out: &mut dyn Write, text: &str) {
     if let Some(q) = alix::qr::terminal_blocks(text) {
-        use std::io::Write;
-        let _ = write!(std::io::stdout(), "{q}");
+        let _ = write!(out, "{q}");
     }
 }
 
@@ -220,7 +254,10 @@ mod tests {
         if std::env::var_os("ALIX_QR_OUTPUT_CHILD").is_none() {
             return;
         }
-        print_qr("http://127.0.0.1:4321/?token=0123456789abcdef");
+        write_qr(
+            &mut std::io::stdout(),
+            "http://127.0.0.1:4321/?token=0123456789abcdef",
+        );
     }
 
     #[test]
@@ -270,6 +307,27 @@ mod tests {
     }
 
     #[test]
+    fn the_launch_and_pair_print_the_same_pairing_block() {
+        let addr = SocketAddr::from(([0, 0, 0, 0], 7780));
+        let root = Path::new("/tmp/decks");
+        for lan_ip in [Some(IpAddr::V4(Ipv4Addr::new(192, 168, 1, 42))), None] {
+            let mut launch = Vec::new();
+            announce_with(&mut launch, addr, true, lan_ip, "tok", root);
+            let mut pair = Vec::new();
+            crate::profile::write_pair(&mut pair, "main", 7780, lan_ip, "tok", true);
+
+            let (launch, pair) = (
+                String::from_utf8(launch).unwrap(),
+                String::from_utf8(pair).unwrap(),
+            );
+            assert!(
+                pair.contains("token tok") && launch.contains(&pair),
+                "{lan_ip:?}: the launch printed\n{launch}\nand pair printed\n{pair}"
+            );
+        }
+    }
+
+    #[test]
     fn the_pairing_url_follows_the_supplied_host_address() {
         use std::net::{IpAddr, Ipv4Addr, SocketAddr};
         let addr = SocketAddr::from(([127, 0, 0, 1], 7780));
@@ -277,12 +335,12 @@ mod tests {
         let lan_ip = Some(IpAddr::V4(Ipv4Addr::new(192, 168, 1, 42)));
 
         // A token and a resolved address pair over the LAN.
-        let paired = announce_with(addr, true, lan_ip, "tok", root);
+        let paired = announce_with(&mut Vec::new(), addr, true, lan_ip, "tok", root);
         assert_eq!("http://192.168.1.42:7780/?token=tok", paired.url);
         assert!(paired.lan);
 
         // No address resolved: fall back to loopback rather than inventing one.
-        let unresolved = announce_with(addr, true, None, "tok", root);
+        let unresolved = announce_with(&mut Vec::new(), addr, true, None, "tok", root);
         assert_eq!("http://127.0.0.1:7780/?token=tok", unresolved.url);
         assert!(!unresolved.lan);
     }

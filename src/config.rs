@@ -1342,7 +1342,8 @@ pub fn profiles_dir() -> Option<PathBuf> {
     directories::ProjectDirs::from("", "", "alix").map(|dirs| dirs.config_dir().join("profiles"))
 }
 
-pub const RESERVED_PROFILE_NAMES: [&str; 5] = ["add", "list", "rename", "remove", "default"];
+pub const RESERVED_PROFILE_NAMES: [&str; 6] =
+    ["add", "list", "rename", "remove", "pair", "default"];
 
 pub fn validate_profile_name(name: &str) -> Result<()> {
     if name.is_empty() || name.contains(['/', '\\', '.', ':']) {
@@ -2833,7 +2834,7 @@ mod tests {
             (
                 "default",
                 Some(
-                    "`default` is a reserved profile command; pick another name (reserved: add, list, rename, remove, default)",
+                    "`default` is a reserved profile command; pick another name (reserved: add, list, rename, remove, pair, default)",
                 ),
             ),
         ];

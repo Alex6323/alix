@@ -1061,6 +1061,135 @@ fn the_listing_calls_a_port_held_by_another_program_not_running() {
     assert!(listed_row(&text, "main").contains(" stopped "), "{text}");
 }
 
+fn paired_port_and_token(text: &str) -> (u16, String) {
+    let line = text
+        .lines()
+        .find(|line| line.starts_with("Or pair the app with:"))
+        .unwrap_or_else(|| panic!("no pairing line: {text}"));
+    let words: Vec<&str> = line.split_whitespace().collect();
+    let after =
+        |key: &str| words[words.iter().position(|word| *word == key).unwrap() + 1].to_string();
+    (after("port").parse().unwrap(), after("token"))
+}
+
+fn every_path_under(root: &Path) -> Vec<PathBuf> {
+    let mut paths = Vec::new();
+    let mut pending = vec![root.to_path_buf()];
+    while let Some(folder) = pending.pop() {
+        for entry in std::fs::read_dir(&folder).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                pending.push(path.clone());
+            }
+            paths.push(path);
+        }
+    }
+    paths.sort();
+    paths
+}
+
+#[test]
+fn pair_prints_the_address_the_server_accepts() {
+    let home = TempDir::new().unwrap();
+    add_profile(home.path(), "main", &home.path().join("main-decks"));
+    let (_server, served) = start_local_profile(home.path(), "main");
+    set_profile_port(home.path(), "main", served.port);
+
+    let out = raw_alix_env(&["profile", "pair", "main"], home.path(), &[]);
+
+    assert!(out.status.success(), "stderr: {}", stderr(&out));
+    let text = stdout(&out);
+    let (port, token) = paired_port_and_token(&text);
+    assert_eq!(served.port, port, "{text}");
+    assert_eq!(
+        "HTTP/1.1 200",
+        version_status(port, Some(&token), "/api/version"),
+        "the printed token on the printed port: {text}"
+    );
+    assert!(
+        text.contains(&format!(":{port}/?token={token}")),
+        "the tokened address: {text}"
+    );
+    assert!(!text.contains("not running"), "{text}");
+}
+
+#[test]
+fn pair_on_a_stopped_profile_says_it_is_not_running() {
+    let home = TempDir::new().unwrap();
+    add_profile(home.path(), "main", &home.path().join("main-decks"));
+    let token = "0123456789abcdef0123456789abcdef";
+    write_token_file(home.path(), "main", token);
+    let free = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    set_profile_port(home.path(), "main", free.local_addr().unwrap().port());
+    drop(free);
+
+    let out = raw_alix_env(&["profile", "pair", "main"], home.path(), &[]);
+
+    assert!(out.status.success(), "stderr: {}", stderr(&out));
+    let text = stdout(&out);
+    assert_eq!(token, paired_port_and_token(&text).1, "{text}");
+    assert!(
+        text.contains("profile `main` is not running; start it with `alix profile main`"),
+        "{text}"
+    );
+}
+
+#[test]
+fn pair_on_a_profile_never_started_fails_and_mints_nothing() {
+    let home = TempDir::new().unwrap();
+    add_profile(home.path(), "main", &home.path().join("main-decks"));
+    let before = every_path_under(home.path());
+
+    let out = raw_alix_env(&["profile", "pair", "main"], home.path(), &[]);
+
+    assert!(!out.status.success(), "stdout: {}", stdout(&out));
+    assert!(
+        stderr(&out).contains("profile `main` has no token yet; start it once"),
+        "{}",
+        stderr(&out)
+    );
+    assert_eq!(before, every_path_under(home.path()), "pair created a path");
+}
+
+#[test]
+fn pair_is_a_reserved_profile_name() {
+    let home = TempDir::new().unwrap();
+    let decks = home.path().join("decks");
+
+    let out = raw_alix_env(
+        &[
+            "profile",
+            "add",
+            "pair",
+            "--decks-root",
+            decks.to_str().unwrap(),
+        ],
+        home.path(),
+        &[],
+    );
+
+    assert!(!out.status.success(), "stdout: {}", stdout(&out));
+    assert!(
+        stderr(&out).contains("`pair` is a reserved profile command"),
+        "{}",
+        stderr(&out)
+    );
+}
+
+#[test]
+fn pair_without_a_name_is_a_parser_error() {
+    let home = TempDir::new().unwrap();
+
+    let out = raw_alix_env(&["profile", "pair"], home.path(), &[]);
+
+    assert_eq!(Some(2), out.status.code(), "stderr: {}", stderr(&out));
+    assert!(
+        stderr(&out).contains("required arguments were not provided"),
+        "{}",
+        stderr(&out)
+    );
+}
+
 #[test]
 fn removed_forms_fail_in_the_parser_without_a_hint() {
     let home = TempDir::new().unwrap();
