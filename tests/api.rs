@@ -59,11 +59,44 @@ impl HttpResp {
     }
 }
 
+const TEST_TOKEN: &str = "0123456789abcdef0123456789abcdef";
+
+fn push_default_authorization(head: &mut String, headers: &[(&str, &str)]) {
+    if !headers
+        .iter()
+        .any(|(name, _)| name.eq_ignore_ascii_case("authorization"))
+    {
+        head.push_str(&format!("Authorization: Bearer {TEST_TOKEN}\r\n"));
+    }
+}
+
 /// Sends one HTTP/1.1 request over a fresh `TcpStream` and parses the
 /// response. `Connection: close` is always sent, so the server closes the
 /// socket after replying and a plain `read_to_end` captures the whole
 /// response without needing to track `Content-Length` on the way in.
+/// Carries the test token unless `headers` brings its own `Authorization`.
 fn http(base: &str, method: &str, path: &str, headers: &[(&str, &str)], body: &[u8]) -> HttpResp {
+    send_http(base, method, path, headers, body, true)
+}
+
+fn http_without_token(
+    base: &str,
+    method: &str,
+    path: &str,
+    headers: &[(&str, &str)],
+    body: &[u8],
+) -> HttpResp {
+    send_http(base, method, path, headers, body, false)
+}
+
+fn send_http(
+    base: &str,
+    method: &str,
+    path: &str,
+    headers: &[(&str, &str)],
+    body: &[u8],
+    default_token: bool,
+) -> HttpResp {
     let host = base
         .strip_prefix("http://")
         .expect("spawn_test_server's base is always an http:// URL");
@@ -72,6 +105,9 @@ fn http(base: &str, method: &str, path: &str, headers: &[(&str, &str)], body: &[
     let mut head = format!("{method} {path} HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n");
     for (name, value) in headers {
         head.push_str(&format!("{name}: {value}\r\n"));
+    }
+    if default_token {
+        push_default_authorization(&mut head, headers);
     }
     head.push_str(&format!("Content-Length: {}\r\n\r\n", body.len()));
     stream
@@ -106,6 +142,7 @@ fn http_with_declared_length(
     for (name, value) in headers {
         head.push_str(&format!("{name}: {value}\r\n"));
     }
+    push_default_authorization(&mut head, headers);
     head.push_str(&format!("Content-Length: {declared_length}\r\n\r\n"));
     stream.write_all(head.as_bytes()).unwrap();
     stream.write_all(body).unwrap();
@@ -305,9 +342,10 @@ fn review_options(base: &str, auth: Option<String>) -> ReviewOptions {
 /// Spins up a real `run_review` server on an OS-assigned loopback port,
 /// backed by a temp store and [`FIXTURE_DECK`], and returns its base URL
 /// (`http://127.0.0.1:<port>`) plus a [`Guard`] that stops it on drop. `/api/*`
-/// is open (no token) — see [`spawn_test_server_with`] for a guarded instance.
+/// requires [`TEST_TOKEN`], which [`http`] sends — see [`spawn_test_server_with`]
+/// for a server with another token.
 fn spawn_test_server() -> (String, Guard) {
-    spawn_test_server_with(None)
+    spawn_test_server_with(Some(TEST_TOKEN))
 }
 
 /// Like [`spawn_test_server`], but requires `token` (when `Some`) on `/api/*`,
@@ -330,7 +368,7 @@ fn spawn_test_server_fixture(token: Option<&str>, extra: impl FnOnce(&Path)) -> 
 /// tolerant of unreadable documents), not for the fixture decks, for tests
 /// whose fixture damages a progress document before the server starts.
 fn spawn_test_server_booted(extra: impl FnOnce(&Path)) -> (String, Guard) {
-    spawn_test_server_impl(None, extra, |dir| {
+    spawn_test_server_impl(Some(TEST_TOKEN), extra, |dir| {
         alix::assemble::open_store_tolerant(Some(state_root(dir))).unwrap()
     })
 }
@@ -466,7 +504,7 @@ it reads line two\n\
 <!-- id: card-t2 -->\n";
 const TRACE_SOURCE: &str = "first\nsecond\nthird\n";
 
-/// Richer than [`spawn_test_server`]: the same open (no-token) server, but its
+/// Richer than [`spawn_test_server`]: the same server, but its
 /// decks dir also carries the choice fixture twice — `choice.md` (seen, no
 /// cached distractors, for the augment-generation tests) and `choice-armed.md`
 /// (seen
@@ -562,7 +600,7 @@ fn launch_full_server(
         .expect("bound to a loopback IP")
         .port();
     let base = format!("http://127.0.0.1:{port}");
-    let mut opts = review_options(&base, None);
+    let mut opts = review_options(&base, Some(TEST_TOKEN.to_string()));
     if let Some(cmd) = ask_command {
         opts.cfg.ask.command = cmd.to_str().unwrap().to_string();
     }
@@ -894,7 +932,7 @@ fn with_empty_path<R>(dir: &Path, f: impl FnOnce() -> R) -> R {
 fn version_reports_the_profile_for_every_server() {
     for profile in ["main", "study"] {
         let (base, _guard) = spawn_test_server_impl_with(
-            None,
+            Some(TEST_TOKEN),
             |_dir| {},
             open_instance_store,
             |_dir, options| {
@@ -1090,7 +1128,8 @@ fn zip_entry(body: &[u8], name: &str) -> Vec<u8> {
 #[test]
 fn sync_carries_sources_and_never_the_roots_file() {
     let mut copy = String::new();
-    let (base, _guard) = spawn_test_server_fixture(None, |dir| copy = write_frozen_workspace(dir));
+    let (base, _guard) =
+        spawn_test_server_fixture(Some(TEST_TOKEN), |dir| copy = write_frozen_workspace(dir));
     let manifest_rel = format!("sources/{FROZEN_DECK_ID}/manifest.toml");
     let copy_rel = format!("sources/{FROZEN_DECK_ID}/{copy}");
     let roots_rel = format!("sources/{FROZEN_DECK_ID}/manifest.local.toml");
@@ -1143,7 +1182,8 @@ fn sync_carries_sources_and_never_the_roots_file() {
 #[test]
 fn share_zip_omits_sources_unless_asked_and_never_sends_the_roots_file() {
     let mut copy = String::new();
-    let (base, _guard) = spawn_test_server_fixture(None, |dir| copy = write_frozen_workspace(dir));
+    let (base, _guard) =
+        spawn_test_server_fixture(Some(TEST_TOKEN), |dir| copy = write_frozen_workspace(dir));
 
     let omitted = http(&base, "GET", "/api/share/zip?deck=frozen", &[], &[]);
     assert_eq!(200, omitted.status);
@@ -1390,7 +1430,7 @@ fn law_review_server_sync_push_cap_accepts_its_boundary_and_refuses_one_more() {
 
 #[test]
 fn sync_push_refuses_a_deck_id_served_by_two_entries_as_ambiguous() {
-    let (base, guard) = spawn_test_server_fixture(None, |dir| {
+    let (base, guard) = spawn_test_server_fixture(Some(TEST_TOKEN), |dir| {
         std::fs::write(
             dir.join("alias.md"),
             "---\nformat-version: 1\nid: deck-sample\n---\n## alias\na\n<!-- id: card-alias -->\n",
@@ -1423,7 +1463,7 @@ fn external_recent_entry_is_absent_from_sync_and_its_deck_push_is_not_found() {
     )
     .unwrap();
     let external_for_fixture = external.clone();
-    let (base, guard) = spawn_test_server_fixture(None, move |dir| {
+    let (base, guard) = spawn_test_server_fixture(Some(TEST_TOKEN), move |dir| {
         let mut recent = RecentDecks::load(recent_path(dir));
         recent.record(&[external_for_fixture], 1);
         recent.save().unwrap();
@@ -1460,7 +1500,7 @@ fn external_recent_entry_is_absent_from_sync_and_its_deck_push_is_not_found() {
 fn simultaneous_sync_pushes_have_one_winner_with_and_without_a_document() {
     for (step, existing_revision, pulled) in [("absent", None, "none"), ("existing", Some(5), "5")]
     {
-        let (base, guard) = spawn_test_server_fixture(None, |dir| {
+        let (base, guard) = spawn_test_server_fixture(Some(TEST_TOKEN), |dir| {
             if let Some(revision) = existing_revision {
                 let path = progress_root(dir).join("deck-sample.json");
                 std::fs::create_dir_all(path.parent().unwrap()).unwrap();
@@ -1703,7 +1743,7 @@ fn accepted_sync_push_is_the_base_of_the_next_desktop_grade() {
 
 #[test]
 fn accepted_sync_push_and_progress_restore_are_a_conflict_visible_round_trip() {
-    let (base, guard) = spawn_test_server_fixture(None, |dir| {
+    let (base, guard) = spawn_test_server_fixture(Some(TEST_TOKEN), |dir| {
         let progress = progress_root(dir).join("deck-sample.json");
         std::fs::create_dir_all(progress.parent().unwrap()).unwrap();
         let mut document: serde_json::Value =
@@ -1835,7 +1875,7 @@ fn select_fixture(base: &str) -> HttpResp {
 
 #[test]
 fn a_rejected_exam_start_keeps_the_active_progress_store() {
-    let (base, guard) = spawn_test_server_fixture(None, write_animals_workspace);
+    let (base, guard) = spawn_test_server_fixture(Some(TEST_TOKEN), write_animals_workspace);
     assert_eq!(200, select_fixture(&base).status);
 
     let progress = progress_root(guard.dir()).join("deck-sample.json");
@@ -1915,7 +1955,7 @@ fn an_active_workspace_listing_reads_the_progress_owner_projection() {
             .clone()
     }
 
-    let (base, guard) = spawn_test_server_fixture(None, write_animals_workspace);
+    let (base, guard) = spawn_test_server_fixture(Some(TEST_TOKEN), write_animals_workspace);
     let selected = post_json(&base, "/api/select", r#"{"deck":"animals/one.md"}"#);
     assert_eq!(200, selected.status);
     assert_eq!(200, post_gated(&base, "/api/introduce", "{}").status);
@@ -1956,7 +1996,7 @@ fn an_inactive_workspace_listing_reads_the_progress_owner_projection() {
             .clone()
     }
 
-    let (base, guard) = spawn_test_server_fixture(None, write_animals_workspace);
+    let (base, guard) = spawn_test_server_fixture(Some(TEST_TOKEN), write_animals_workspace);
     let selected = post_json(&base, "/api/select", r#"{"deck":"animals/one.md"}"#);
     assert_eq!(200, selected.status);
     assert_eq!(200, post_gated(&base, "/api/introduce", "{}").status);
@@ -1998,7 +2038,7 @@ fn a_reset_reaches_the_listing_past_the_retained_workspace_snapshot() {
             .clone()
     }
 
-    let (base, _guard) = spawn_test_server_fixture(None, write_animals_workspace);
+    let (base, _guard) = spawn_test_server_fixture(Some(TEST_TOKEN), write_animals_workspace);
     let selected = post_json(&base, "/api/select", r#"{"deck":"animals/one.md"}"#);
     assert_eq!(200, selected.status);
     assert_eq!(200, post_gated(&base, "/api/introduce", "{}").status);
@@ -2061,7 +2101,7 @@ fn a_reset_reaches_the_listing_past_the_retained_workspace_snapshot() {
 /// the served root: a misresolved destination silently misfiles the deck.
 #[test]
 fn importing_into_a_named_workspace_lands_in_that_workspace() {
-    let (base, guard) = spawn_test_server_fixture(None, write_animals_workspace);
+    let (base, guard) = spawn_test_server_fixture(Some(TEST_TOKEN), write_animals_workspace);
     let resp = post_json(
         &base,
         "/api/import",
@@ -2087,7 +2127,7 @@ fn importing_into_a_named_workspace_lands_in_that_workspace() {
 /// the placed file is removed, never kept half-imported.
 #[test]
 fn importing_a_malformed_deck_is_refused_and_leaves_no_file() {
-    let (base, guard) = spawn_test_server_fixture(None, write_animals_workspace);
+    let (base, guard) = spawn_test_server_fixture(Some(TEST_TOKEN), write_animals_workspace);
     let resp = post_json(
         &base,
         "/api/import",
@@ -2105,7 +2145,7 @@ fn importing_a_malformed_deck_is_refused_and_leaves_no_file() {
 /// leaves every folder member without status.
 #[test]
 fn a_folder_members_row_reads_the_served_root_store() {
-    let (base, _guard) = spawn_test_server_fixture(None, |dir| {
+    let (base, _guard) = spawn_test_server_fixture(Some(TEST_TOKEN), |dir| {
         let folder = dir.join("animals");
         std::fs::create_dir_all(&folder).unwrap();
         std::fs::write(
@@ -2421,7 +2461,7 @@ fn a_foreign_workspaces_damaged_sibling_stays_red_after_selecting_a_healthy_memb
 /// only finished sessions.
 #[test]
 fn selecting_a_workspace_member_records_it_in_recent() {
-    let (base, guard) = spawn_test_server_fixture(None, write_animals_workspace);
+    let (base, guard) = spawn_test_server_fixture(Some(TEST_TOKEN), write_animals_workspace);
     let selected = post_json(&base, "/api/select", r#"{"deck":"animals/one.md"}"#);
     assert_eq!(200, selected.status);
 
@@ -2440,7 +2480,7 @@ fn selecting_a_workspace_member_records_it_in_recent() {
 
 #[test]
 fn browsing_a_workspace_member_leaves_recent_untouched() {
-    let (base, guard) = spawn_test_server_fixture(None, write_animals_workspace);
+    let (base, guard) = spawn_test_server_fixture(Some(TEST_TOKEN), write_animals_workspace);
     let browsed = post_json(&base, "/api/browse", r#"{"deck":"animals/one.md"}"#);
     assert_eq!(200, browsed.status, "browse");
 
@@ -3291,7 +3331,7 @@ fn write_animals_workspace(dir: &Path) {
 
 #[test]
 fn get_api_decks_lists_a_workspace_with_its_member_decks() {
-    let (base, _guard) = spawn_test_server_fixture(None, write_animals_workspace);
+    let (base, _guard) = spawn_test_server_fixture(Some(TEST_TOKEN), write_animals_workspace);
 
     let resp = http(&base, "GET", "/api/decks", &[], &[]);
 
@@ -3339,7 +3379,7 @@ fn titled_row(base: &str) -> Option<serde_json::Value> {
 
 #[test]
 fn an_unchanged_deck_is_served_from_cache_not_reparsed() {
-    let (base, guard) = spawn_test_server_fixture(None, write_titled_deck);
+    let (base, guard) = spawn_test_server_fixture(Some(TEST_TOKEN), write_titled_deck);
     let row = titled_row(&base).expect("titled.md lists before the overwrite");
     assert_eq!("Original Title", row["label"], "row: {row}");
 
@@ -3369,7 +3409,7 @@ fn an_unchanged_deck_is_served_from_cache_not_reparsed() {
 
 #[test]
 fn a_changed_deck_is_reparsed_on_the_next_listing() {
-    let (base, guard) = spawn_test_server_fixture(None, write_titled_deck);
+    let (base, guard) = spawn_test_server_fixture(Some(TEST_TOKEN), write_titled_deck);
     let row = titled_row(&base).expect("titled.md lists initially");
     assert_eq!("Original Title", row["label"], "row: {row}");
 
@@ -3411,7 +3451,7 @@ fn a_changed_deck_is_reparsed_on_the_next_listing() {
 /// `select_rejects_a_folder_of_decks` in `src/assemble.rs`.
 #[test]
 fn every_member_deck_name_from_api_decks_is_selectable() {
-    let (base, _guard) = spawn_test_server_fixture(None, write_animals_workspace);
+    let (base, _guard) = spawn_test_server_fixture(Some(TEST_TOKEN), write_animals_workspace);
 
     let decks_resp = http(&base, "GET", "/api/decks", &[], &[]);
     let body: serde_json::Value = serde_json::from_slice(&decks_resp.body).unwrap();
@@ -3455,7 +3495,7 @@ fn every_member_deck_name_from_api_decks_is_selectable() {
 /// so the 400 here comes from `select`'s own "is a folder" bail.
 #[test]
 fn a_workspace_row_name_is_not_selectable() {
-    let (base, _guard) = spawn_test_server_fixture(None, write_animals_workspace);
+    let (base, _guard) = spawn_test_server_fixture(Some(TEST_TOKEN), write_animals_workspace);
 
     let decks_resp = http(&base, "GET", "/api/decks", &[], &[]);
     let body: serde_json::Value = serde_json::from_slice(&decks_resp.body).unwrap();
@@ -3481,7 +3521,7 @@ fn a_workspace_row_name_is_not_selectable() {
 /// (`run_review` → `cfg.instance_store` → `assemble::store_for`).
 #[test]
 fn grading_a_workspace_member_writes_the_workspace_store_not_the_instance_store() {
-    let (base, guard) = spawn_test_server_fixture(None, write_animals_workspace);
+    let (base, guard) = spawn_test_server_fixture(Some(TEST_TOKEN), write_animals_workspace);
     let ws_store =
         alix::state::UserFiles::new(guard.dir().join("animals")).progress_for("deck-animalone");
     assert!(!ws_store.exists(), "no review has happened yet");
@@ -3668,7 +3708,7 @@ fn get_api_doctor_returns_200_with_doctor_rows() {
 fn api_doctor_reports_a_bad_value_in_either_config_file() {
     for bad_file in ["shared", "profile"] {
         let (base, _guard) = spawn_test_server_impl_with(
-            None,
+            Some(TEST_TOKEN),
             |_dir| {},
             open_instance_store,
             |dir, options| {
@@ -3887,7 +3927,7 @@ fn get_api_pair_returns_200_with_the_pairing_url() {
 fn a_missing_bearer_token_yields_401_with_an_empty_body() {
     let (base, _guard) = spawn_test_server_with(Some("secret"));
 
-    let resp = http(&base, "GET", "/api/state", &[], &[]);
+    let resp = http_without_token(&base, "GET", "/api/state", &[], &[]);
 
     assert_eq!(401, resp.status);
     assert!(resp.body.is_empty(), "body: {:?}", resp.body);
@@ -3912,7 +3952,7 @@ fn the_correct_bearer_token_is_accepted() {
 fn a_query_token_is_accepted_as_a_fallback_when_no_bearer_is_sent() {
     let (base, _guard) = spawn_test_server_with(Some("secret"));
 
-    let resp = http(&base, "GET", "/api/state?token=secret", &[], &[]);
+    let resp = http_without_token(&base, "GET", "/api/state?token=secret", &[], &[]);
 
     assert_eq!(200, resp.status);
 }
@@ -3969,7 +4009,7 @@ fn get_api_nope_yields_404() {
 fn get_root_returns_the_html_shell_with_revalidation_metadata() {
     let (base, _guard) = spawn_test_server_with(Some("secret"));
 
-    let resp = http(&base, "GET", "/", &[], &[]);
+    let resp = http_without_token(&base, "GET", "/", &[], &[]);
 
     assert_eq!(200, resp.status);
     assert_eq!(
@@ -3996,7 +4036,7 @@ fn adult_and_shared_assets_are_public_no_cache_and_allowlisted() {
             "boot()",
         ),
     ] {
-        let resp = http(&base, "GET", path, &[], &[]);
+        let resp = http_without_token(&base, "GET", path, &[], &[]);
         assert_eq!(200, resp.status, "path: {path}");
         assert_eq!(
             Some(content_type),
@@ -4031,7 +4071,7 @@ fn adult_and_shared_assets_are_public_no_cache_and_allowlisted() {
             include_str!("../web/shared/alix-logo.js"),
         ),
     ] {
-        let resp = http(&base, "GET", path, &[], &[]);
+        let resp = http_without_token(&base, "GET", path, &[], &[]);
         assert_eq!(200, resp.status, "path: {path}");
         assert_eq!(
             Some(content_type),
@@ -4046,7 +4086,7 @@ fn adult_and_shared_assets_are_public_no_cache_and_allowlisted() {
         assert_eq!(body.as_bytes(), resp.body, "path: {path}");
     }
 
-    let resp = http(&base, "GET", "/review/nope.js", &[], &[]);
+    let resp = http_without_token(&base, "GET", "/review/nope.js", &[], &[]);
     assert_eq!(404, resp.status);
     assert!(resp.body.is_empty(), "body: {:?}", resp.body);
 }
@@ -4063,7 +4103,7 @@ fn kids_assets_are_public_no_cache_and_allowlisted() {
             "createKidsPicker",
         ),
     ] {
-        let resp = http(&base, "GET", path, &[], &[]);
+        let resp = http_without_token(&base, "GET", path, &[], &[]);
         assert_eq!(200, resp.status, "path: {path}");
         assert_eq!(
             Some(content_type),
@@ -4081,7 +4121,7 @@ fn kids_assets_are_public_no_cache_and_allowlisted() {
         );
     }
 
-    let resp = http(&base, "GET", "/kids/nope.js", &[], &[]);
+    let resp = http_without_token(&base, "GET", "/kids/nope.js", &[], &[]);
     assert_eq!(404, resp.status);
     assert!(resp.body.is_empty(), "body: {:?}", resp.body);
 }
@@ -4090,7 +4130,7 @@ fn kids_assets_are_public_no_cache_and_allowlisted() {
 fn font_route_returns_the_vendored_bytes_with_immutable_metadata() {
     let (base, _guard) = spawn_test_server_with(Some("secret"));
 
-    let resp = http(&base, "GET", "/fonts/ibm-plex-sans-400.woff2", &[], &[]);
+    let resp = http_without_token(&base, "GET", "/fonts/ibm-plex-sans-400.woff2", &[], &[]);
 
     assert_eq!(200, resp.status);
     assert_eq!(Some("font/woff2"), resp.header("Content-Type"));
@@ -4114,7 +4154,7 @@ fn get_img_with_an_unknown_key_yields_404() {
 #[test]
 fn image_route_returns_the_registered_file_bytes_and_type() {
     const GIF: &[u8] = b"GIF89a\x01\0\x01\0";
-    let (base, _guard) = spawn_test_server_fixture(None, |dir| {
+    let (base, _guard) = spawn_test_server_fixture(Some(TEST_TOKEN), |dir| {
         std::fs::write(dir.join("pixel.gif"), GIF).unwrap();
         std::fs::write(
             dir.join("image.md"),
@@ -4176,7 +4216,7 @@ fn post_api_browse_serializes_card_images_as_lists_with_alt() {
                             ![a moon](moon.png)\n![](crescent.png)\n<!-- id: card-bi1 -->\n\n\
                             ## Front image\n![the sun](sun.png)\n\n\
                             ---\nThe sun\n<!-- id: card-fi1 -->\n";
-    let (base, _guard) = spawn_test_server_fixture(None, |dir| {
+    let (base, _guard) = spawn_test_server_fixture(Some(TEST_TOKEN), |dir| {
         std::fs::write(dir.join("images.md"), IMG_DECK).unwrap();
     });
 
@@ -4330,7 +4370,7 @@ fn post_api_deck_drawer_with_an_unknown_deck_still_returns_the_empty_default_dto
 /// deck the learner never sees.
 #[test]
 fn post_api_deck_drawer_applies_a_workspace_manifests_defaults() {
-    let (base, _guard) = spawn_test_server_fixture(None, |dir| {
+    let (base, _guard) = spawn_test_server_fixture(Some(TEST_TOKEN), |dir| {
         let members = dir.join("reversible").join("decks");
         std::fs::create_dir_all(&members).unwrap();
         std::fs::write(
@@ -4366,7 +4406,7 @@ fn post_api_deck_drawer_applies_a_workspace_manifests_defaults() {
 
 #[test]
 fn a_picker_row_applies_its_workspace_manifests_defaults() {
-    let (base, _guard) = spawn_test_server_fixture(None, |dir| {
+    let (base, _guard) = spawn_test_server_fixture(Some(TEST_TOKEN), |dir| {
         let members = dir.join("reversible").join("decks");
         std::fs::create_dir_all(&members).unwrap();
         std::fs::write(
@@ -4446,7 +4486,7 @@ fn post_api_reset_with_an_unknown_deck_yields_400() {
 
 #[test]
 fn removal_preview_names_workspace_stakes_without_exposing_host_paths() {
-    let (base, guard) = spawn_test_server_fixture(None, write_animals_workspace);
+    let (base, guard) = spawn_test_server_fixture(Some(TEST_TOKEN), write_animals_workspace);
     assert_eq!(
         200,
         post_json(&base, "/api/select", r#"{"deck":"animals/one.md"}"#).status
@@ -4503,7 +4543,7 @@ fn removal_is_rejected_while_a_study_session_is_active() {
 
 #[test]
 fn removing_a_workspace_preserves_unowned_source_files_and_refreshes_the_catalog() {
-    let (base, guard) = spawn_test_server_fixture(None, |dir| {
+    let (base, guard) = spawn_test_server_fixture(Some(TEST_TOKEN), |dir| {
         write_animals_workspace(dir);
         std::fs::write(dir.join("animals/source.txt"), "keep\n").unwrap();
         std::fs::write(dir.join("animals/decks/notes.md"), "keep\n").unwrap();
@@ -4547,7 +4587,7 @@ fn removing_a_workspace_preserves_unowned_source_files_and_refreshes_the_catalog
 
 #[test]
 fn removing_a_workspace_member_drops_the_retained_progress_snapshot() {
-    let (base, guard) = spawn_test_server_fixture(None, write_animals_workspace);
+    let (base, guard) = spawn_test_server_fixture(Some(TEST_TOKEN), write_animals_workspace);
     let member = guard.dir().join("animals/decks/one.md");
     let original = std::fs::read(&member).unwrap();
     assert_eq!(
@@ -4631,7 +4671,7 @@ fn a_partial_removal_returns_safe_completed_and_failed_artifacts() {
 
 #[test]
 fn removal_rejects_unknown_and_plain_folder_targets() {
-    let (base, _guard) = spawn_test_server_fixture(None, |dir| {
+    let (base, _guard) = spawn_test_server_fixture(Some(TEST_TOKEN), |dir| {
         let folder = dir.join("plain");
         std::fs::create_dir_all(&folder).unwrap();
         std::fs::write(folder.join("deck.md"), FIXTURE_DECK).unwrap();
@@ -4767,7 +4807,7 @@ fn post_api_check_derives_orderedness_from_the_mode_not_the_client() {
     // A `reveal: line` deck at Reconstruct renders TypeLine: the check is
     // position-sensitive by the server's own derivation alone; the request
     // carries no ordering flag.
-    let (base, _guard) = spawn_test_server_fixture(None, |dir| {
+    let (base, _guard) = spawn_test_server_fixture(Some(TEST_TOKEN), |dir| {
         std::fs::write(
             dir.join("steps.md"),
             "---\nformat-version: 1\nid: \"deck-steps\"\n---\n## steps\none\ntwo\n<!-- reveal: line -->\n<!-- id: card-st1 -->\n",
@@ -5687,7 +5727,7 @@ fn ending_a_session_flushes_every_session_mutation_kind() {
 
 #[test]
 fn selecting_the_next_deck_flushes_the_previous_session() {
-    let (base, guard) = spawn_test_server_fixture(None, |dir| {
+    let (base, guard) = spawn_test_server_fixture(Some(TEST_TOKEN), |dir| {
         std::fs::write(
             dir.join("other.md"),
             "---\nformat-version: 1\nid: \"deck-other\"\n---\n## 7 + 7\n14\n<!-- id: card-o1 -->\n",
@@ -5790,7 +5830,7 @@ fn post_api_augment_open_with_an_unknown_deck_yields_400() {
 
 #[test]
 fn a_rejected_augment_open_keeps_the_active_progress_store() {
-    let (base, guard) = spawn_test_server_fixture(None, |dir| {
+    let (base, guard) = spawn_test_server_fixture(Some(TEST_TOKEN), |dir| {
         let workspace = dir.join("dupes");
         let decks = workspace.join("decks");
         std::fs::create_dir_all(&decks).unwrap();
@@ -6396,7 +6436,7 @@ fn strings_under(value: &serde_json::Value, skip: &[&str], out: &mut Vec<String>
 
 #[test]
 fn a_blank_card_is_served_with_its_masked_front_and_no_hidden_text_before_reveal() {
-    let (base, _guard) = spawn_test_server_fixture(None, |dir| {
+    let (base, _guard) = spawn_test_server_fixture(Some(TEST_TOKEN), |dir| {
         std::fs::write(
             dir.join("cloze.md"),
             "---\nformat-version: 1\nid: \"deck-regionfixture0000000000\"\n---\n\n## The lunate sits beside the hamate\n<!-- blank: span hidden=\"lunate\" b:a1b2c3 -->\n<!-- blank: span hidden=\"hamate\" b:d4e5f6 -->\n<!-- id: card-regionfixture000000000000 -->\n",
@@ -6461,7 +6501,7 @@ fn a_blank_card_is_served_with_its_masked_front_and_no_hidden_text_before_reveal
 /// divider, and answer stay in the file for the re-exposed plain card.
 #[test]
 fn removing_a_region_card_via_the_api_keeps_the_parent_block() {
-    let (base, guard) = spawn_test_server_fixture(None, |dir| {
+    let (base, guard) = spawn_test_server_fixture(Some(TEST_TOKEN), |dir| {
         std::fs::write(
             dir.join("regions.md"),
             "---\nformat-version: 1\nid: \"deck-regionfixture0000000000\"\n---\n\n## anatomy\n![](hand.png)\n<!-- blank: rect x=1 y=1 width=2 height=2 hidden=\"lunate\" b:a1b2c3 -->\n> [!NOTE]\n> carpals\n<!-- id: card-regionfixture000000000000 -->\n",
@@ -7226,7 +7266,7 @@ fn receiving_a_zip_that_carries_a_link_is_refused_and_deletes_nothing() {
 fn bug_report_download_is_token_guarded_private_and_identical_to_the_library_bundle() {
     let (base, guard) = spawn_test_server_with(Some("secret"));
 
-    let unauthorized = http(&base, "GET", "/api/bug-report", &[], &[]);
+    let unauthorized = http_without_token(&base, "GET", "/api/bug-report", &[], &[]);
     assert_eq!(401, unauthorized.status);
 
     let response = http(
@@ -7623,6 +7663,7 @@ fn post_stalled(
     for (name, value) in headers {
         head.push_str(&format!("{name}: {value}\r\n"));
     }
+    push_default_authorization(&mut head, headers);
     head.push_str(&format!("Content-Length: {declared}\r\n\r\n"));
     stream.write_all(head.as_bytes()).unwrap();
     stream.write_all(sent).unwrap();
@@ -9324,7 +9365,7 @@ fn opening_a_walk_ends_an_active_augment_session() {
 #[test]
 fn a_walked_items_image_is_served_while_walking() {
     const GIF: &[u8] = b"GIF89a\x01\0\x01\0";
-    let (base, _guard) = spawn_test_server_fixture(None, |dir| {
+    let (base, _guard) = spawn_test_server_fixture(Some(TEST_TOKEN), |dir| {
         std::fs::write(dir.join("pixel.gif"), GIF).unwrap();
         std::fs::write(
             dir.join("image.md"),
@@ -9436,7 +9477,7 @@ fn post_api_share_surfaces_an_install_hint_when_wormhole_is_not_on_path() {
 fn post_api_share_reports_the_sources_it_left_out_and_carries_them_when_asked() {
     let empty = TempDir::new().unwrap();
     with_empty_path(empty.path(), || {
-        let (base, _guard) = spawn_test_server_fixture(None, |dir| {
+        let (base, _guard) = spawn_test_server_fixture(Some(TEST_TOKEN), |dir| {
             write_frozen_workspace(dir);
         });
 
@@ -9591,7 +9632,7 @@ fn spawn_kids_server() -> (String, Guard) {
         .expect("bound to a loopback IP")
         .port();
     let base = format!("http://127.0.0.1:{port}");
-    let opts = review_options(&base, None);
+    let opts = review_options(&base, Some(TEST_TOKEN.to_string()));
     let opts = ReviewOptions {
         audience: Audience::Kids,
         cfg: AssembleConfig {
@@ -9768,7 +9809,7 @@ fn ask_card_draft_and_create_are_refused_for_a_kids_audience() {
 /// off a real workspace after each write.
 #[test]
 fn workspace_deadline_set_and_clear_round_trip_through_the_file_and_the_decks_readout() {
-    let (base, guard) = spawn_test_server_fixture(None, write_workspace_fixture);
+    let (base, guard) = spawn_test_server_fixture(Some(TEST_TOKEN), write_workspace_fixture);
 
     // Set: 200, the file carries the key, and the refreshed decks payload
     // (returned inline, no second fetch needed) carries the readout.
@@ -9852,7 +9893,7 @@ fn workspace_deadline_set_and_clear_round_trip_through_the_file_and_the_decks_re
 /// (`Resolved::Many`), so both fall into the same 400 as a malformed date.
 #[test]
 fn workspace_deadline_rejects_a_plain_deck_row_and_an_unknown_name() {
-    let (base, _guard) = spawn_test_server_fixture(None, write_workspace_fixture);
+    let (base, _guard) = spawn_test_server_fixture(Some(TEST_TOKEN), write_workspace_fixture);
 
     let resp = post_json(
         &base,
@@ -9877,7 +9918,7 @@ fn workspace_deadline_rejects_a_plain_deck_row_and_an_unknown_name() {
 /// this is the one that actually exercises it.
 #[test]
 fn workspace_deadline_rejects_a_plain_folder_that_is_not_a_workspace() {
-    let (base, guard) = spawn_test_server_fixture(None, |dir| {
+    let (base, guard) = spawn_test_server_fixture(Some(TEST_TOKEN), |dir| {
         write_workspace_fixture(dir);
         write_plain_folder_fixture(dir);
     });
@@ -9900,7 +9941,7 @@ fn workspace_deadline_rejects_a_plain_folder_that_is_not_a_workspace() {
 /// `null`) would be visible as a silent clear instead of just a bad status.
 #[test]
 fn workspace_deadline_with_a_missing_date_key_is_a_400_not_a_silent_clear() {
-    let (base, guard) = spawn_test_server_fixture(None, write_workspace_fixture);
+    let (base, guard) = spawn_test_server_fixture(Some(TEST_TOKEN), write_workspace_fixture);
 
     let resp = post_json(
         &base,
@@ -9924,7 +9965,7 @@ fn workspace_deadline_with_a_missing_date_key_is_a_400_not_a_silent_clear() {
 /// must surface that as 500, not silently swallow it into a 200 or a 400.
 #[test]
 fn workspace_deadline_returns_500_when_the_local_manifest_has_a_non_table_review_key() {
-    let (base, guard) = spawn_test_server_fixture(None, write_workspace_fixture);
+    let (base, guard) = spawn_test_server_fixture(Some(TEST_TOKEN), write_workspace_fixture);
     std::fs::write(guard.dir().join("ws/alix.local.toml"), "review = 5\n").unwrap();
 
     let resp = post_json(
@@ -11327,7 +11368,7 @@ fn remote_exam_start_refuses_each_deck_with_no_exam_with_409() {
 fn remote_endpoints_require_the_token_like_the_rest_of_the_api() {
     let (base, _guard) = spawn_test_server_with(Some("secret"));
 
-    let resp = http(
+    let resp = http_without_token(
         &base,
         "POST",
         "/api/remote/ask",
@@ -11349,7 +11390,7 @@ fn remote_endpoints_require_the_token_like_the_rest_of_the_api() {
     );
     assert_ne!(401, resp.status, "body: {:?}", resp.body);
 
-    let resp = http(
+    let resp = http_without_token(
         &base,
         "POST",
         "/api/remote/ask/note",
@@ -11371,7 +11412,7 @@ fn remote_endpoints_require_the_token_like_the_rest_of_the_api() {
     );
     assert_ne!(401, resp.status, "body: {:?}", resp.body);
 
-    let resp = http(
+    let resp = http_without_token(
         &base,
         "POST",
         "/api/remote/generate",
@@ -11403,7 +11444,7 @@ fn remote_endpoints_require_the_token_like_the_rest_of_the_api() {
         ("POST", "/api/remote/exam/grading/remediate"),
         ("POST", "/api/remote/exam/grading/close"),
     ] {
-        let resp = http(
+        let resp = http_without_token(
             &base,
             method,
             path,
@@ -11654,7 +11695,9 @@ fn keep_alive_get(base: &str, path: &str, timeout: Duration) -> Result<u16, Stri
     stream
         .set_read_timeout(Some(timeout))
         .map_err(|e| format!("set_read_timeout: {e}"))?;
-    let req = format!("GET {path} HTTP/1.1\r\nHost: {host}\r\n\r\n");
+    let req = format!(
+        "GET {path} HTTP/1.1\r\nHost: {host}\r\nAuthorization: Bearer {TEST_TOKEN}\r\n\r\n"
+    );
     stream
         .write_all(req.as_bytes())
         .map_err(|e| format!("write: {e}"))?;
@@ -12167,7 +12210,7 @@ fn one_unparseable_deck_is_left_out_without_disabling_healthy_sync_routes() {
 
 #[test]
 fn percent_encoded_space_and_unicode_names_resolve_for_pull_and_share() {
-    let (base, _guard) = spawn_test_server_fixture(None, |dir| {
+    let (base, _guard) = spawn_test_server_fixture(Some(TEST_TOKEN), |dir| {
         for (name, deck_id, card_id) in [
             (
                 "German Verbs.md",
@@ -12247,7 +12290,7 @@ fn large_fixture_deck() -> String {
 
 #[test]
 fn every_pull_carries_its_content_length_whatever_its_size() {
-    let (base, guard) = spawn_test_server_fixture(None, |dir| {
+    let (base, guard) = spawn_test_server_fixture(Some(TEST_TOKEN), |dir| {
         std::fs::write(dir.join("large.md"), large_fixture_deck()).unwrap();
     });
     for (entry, above_threshold) in [("sample.md", false), ("large.md", true)] {
@@ -12309,7 +12352,7 @@ fn law_opening_any_picker_session_ends_an_active_augment_session() {
 
 #[test]
 fn an_opened_hint_turns_the_next_pass_into_partial_and_names_only_the_current_card() {
-    let (base, _guard) = spawn_test_server_fixture(None, |dir| {
+    let (base, _guard) = spawn_test_server_fixture(Some(TEST_TOKEN), |dir| {
         std::fs::write(
             dir.join("hinted.md"),
             "---\nformat-version: 1\nid: \"deck-hinted\"\n---\n## Capital of France?\n> [!TIP]\n> A river city.\n\n---\nParis\n<!-- id: card-h1 -->\n",
@@ -12358,7 +12401,7 @@ fn an_opened_hint_turns_the_next_pass_into_partial_and_names_only_the_current_ca
 
 #[test]
 fn a_tracked_launch_marks_the_graded_review_with_its_confidence_and_the_deck_remembers_tracking() {
-    let (base, guard) = spawn_test_server_fixture(None, |dir| {
+    let (base, guard) = spawn_test_server_fixture(Some(TEST_TOKEN), |dir| {
         std::fs::write(
             dir.join("tracked.md"),
             "---\nformat-version: 1\nid: \"deck-tracked\"\n---\n## Capital of France?\nParis\n<!-- id: card-t1 -->\n",
@@ -13471,7 +13514,7 @@ fn folder_bytes(root: &Path) -> Vec<(PathBuf, Vec<u8>)> {
 #[test]
 fn a_cross_site_simple_request_is_refused_and_changes_nothing() {
     for content_type in ["text/plain", "application/x-www-form-urlencoded"] {
-        let (base, guard) = spawn_test_server_fixture(None, |dir| {
+        let (base, guard) = spawn_test_server_fixture(Some(TEST_TOKEN), |dir| {
             std::fs::write(
                 dir.join("throwaway.md"),
                 FIXTURE_DECK.replace("deck-sample", "deck-throwaway"),

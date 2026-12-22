@@ -27,6 +27,8 @@ use crate::{
     trace::{Delta, TraceSession},
 };
 
+const TEST_TOKEN: &str = "0123456789abcdef0123456789abcdef";
+
 #[test]
 fn query_parameters_decode_space_and_unicode_percent_octets() {
     assert_eq!(
@@ -149,7 +151,7 @@ fn sync_push_handler_commits_once_on_the_study_owner_thread() {
         ai: config.ai,
         generate: config.generate,
         audience: config.serve.audience,
-        auth: None,
+        auth: Some(TEST_TOKEN.to_string()),
         profile: "test".to_string(),
         config_files: vec![],
         log_path: None,
@@ -181,7 +183,7 @@ fn sync_push_handler_commits_once_on_the_study_owner_thread() {
     let mut stream = std::net::TcpStream::connect(address).unwrap();
     write!(
         stream,
-        "POST /api/sync/push?deck={deck_id} HTTP/1.1\r\nHost: 127.0.0.1\r\nX-Alix-Root: {root_id}\r\nX-Alix-Pulled-Revision: none\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+        "POST /api/sync/push?deck={deck_id} HTTP/1.1\r\nHost: 127.0.0.1\r\nAuthorization: Bearer {TEST_TOKEN}\r\nX-Alix-Root: {root_id}\r\nX-Alix-Pulled-Revision: none\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
         body.len()
     )
     .unwrap();
@@ -258,7 +260,7 @@ fn law_review_server_lives_until_it_is_unblocked() {
         ai: config.ai,
         generate: config.generate,
         audience,
-        auth: None,
+        auth: Some(TEST_TOKEN.to_string()),
         profile: "test".to_string(),
         config_files: vec![],
         log_path: Some(std::path::PathBuf::from("/state/alix-test.log")),
