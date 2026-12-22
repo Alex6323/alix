@@ -503,7 +503,7 @@ fn profile_add_rejects_existing_name_and_used_port_before_asking_for_a_root() {
                 "-q",
                 "-e",
                 "-c",
-                &format!("$ALIX_BIN {command}"),
+                &format!("\"$ALIX_BIN\" {command}"),
                 "/dev/null",
             ])
             .env("ALIX_BIN", env!("CARGO_BIN_EXE_alix"))
@@ -2734,7 +2734,8 @@ fn no_question_writes_to_stdout() {
     std::fs::set_permissions(&runner, std::fs::Permissions::from_mode(0o755)).unwrap();
 
     let mut child = Command::new("script")
-        .args(["-q", "-e", "-c", runner.to_str().unwrap(), "/dev/null"])
+        .args(["-q", "-e", "-c", "\"$ALIX_RUNNER\"", "/dev/null"])
+        .env("ALIX_RUNNER", &runner)
         .env("ALIX_BIN", env!("CARGO_BIN_EXE_alix"))
         .env("CAPTURE", &capture)
         .env("HOME", home.path())
@@ -5253,7 +5254,8 @@ fn reset_all_declined_in_a_terminal_preserves_the_seeded_store() {
     std::fs::set_permissions(&runner, std::fs::Permissions::from_mode(0o755)).unwrap();
 
     let mut child = Command::new("script")
-        .args(["-q", "-e", "-c", runner.to_str().unwrap(), "/dev/null"])
+        .args(["-q", "-e", "-c", "\"$ALIX_RUNNER\"", "/dev/null"])
+        .env("ALIX_RUNNER", &runner)
         .env("ALIX_BIN", env!("CARGO_BIN_EXE_alix"))
         .env("HOME", dir.path())
         .env("XDG_CONFIG_HOME", dir.path())
@@ -5316,7 +5318,8 @@ fn a_declined_reset_keeps_the_unreadable_document_it_would_have_removed() {
     std::fs::set_permissions(&runner, std::fs::Permissions::from_mode(0o755)).unwrap();
 
     let mut child = Command::new("script")
-        .args(["-q", "-e", "-c", runner.to_str().unwrap(), "/dev/null"])
+        .args(["-q", "-e", "-c", "\"$ALIX_RUNNER\"", "/dev/null"])
+        .env("ALIX_RUNNER", &runner)
         .env("ALIX_BIN", env!("CARGO_BIN_EXE_alix"))
         .env("ALIX_TARGET", &ws)
         .env("HOME", dir.path())
@@ -5395,7 +5398,8 @@ fn a_failed_unreadable_document_removal_does_not_partially_reset_readable_member
     std::fs::set_permissions(&runner, std::fs::Permissions::from_mode(0o755)).unwrap();
 
     let mut child = Command::new("script")
-        .args(["-q", "-e", "-c", runner.to_str().unwrap(), "/dev/null"])
+        .args(["-q", "-e", "-c", "\"$ALIX_RUNNER\"", "/dev/null"])
+        .env("ALIX_RUNNER", &runner)
         .env("ALIX_BIN", env!("CARGO_BIN_EXE_alix"))
         .env("ALIX_TARGET", &ws)
         .env("HOME", dir.path())
@@ -5680,7 +5684,8 @@ fn a_dormant_only_deck_reset_prompt_counts_the_schedule_it_will_delete() {
     std::fs::set_permissions(&runner, std::fs::Permissions::from_mode(0o755)).unwrap();
 
     let mut child = Command::new("script")
-        .args(["-q", "-e", "-c", runner.to_str().unwrap(), "/dev/null"])
+        .args(["-q", "-e", "-c", "\"$ALIX_RUNNER\"", "/dev/null"])
+        .env("ALIX_RUNNER", &runner)
         .env("ALIX_BIN", env!("CARGO_BIN_EXE_alix"))
         .env("ALIX_DECK", &deck)
         .env("HOME", dir.path())
@@ -13229,7 +13234,8 @@ fn the_first_run_profile_gets_its_token_at_its_first_start() {
     .unwrap();
     std::fs::set_permissions(&runner, std::fs::Permissions::from_mode(0o755)).unwrap();
     let mut child = Command::new("script")
-        .args(["-q", "-e", "-c", runner.to_str().unwrap(), "/dev/null"])
+        .args(["-q", "-e", "-c", "\"$ALIX_RUNNER\"", "/dev/null"])
+        .env("ALIX_RUNNER", &runner)
         .env("ALIX_BIN", env!("CARGO_BIN_EXE_alix"))
         .env("HOME", home.path())
         .env("XDG_CONFIG_HOME", home.path())
@@ -14177,5 +14183,35 @@ fn the_printed_guide_fits_its_size_budget() {
         out.stdout.len() <= budget,
         "the printed guide is {} bytes, over the {budget} budget",
         out.stdout.len()
+    );
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn terminal_tests_pass_under_a_temp_folder_with_a_space() {
+    let parent = TempDir::new().unwrap();
+    let spaced = parent.path().join("local temp");
+    std::fs::create_dir(&spaced).unwrap();
+    let terminal_tests = [
+        "no_question_writes_to_stdout",
+        "reset_all_declined_in_a_terminal_preserves_the_seeded_store",
+        "a_declined_reset_keeps_the_unreadable_document_it_would_have_removed",
+        "a_failed_unreadable_document_removal_does_not_partially_reset_readable_members",
+        "a_dormant_only_deck_reset_prompt_counts_the_schedule_it_will_delete",
+        "the_first_run_profile_gets_its_token_at_its_first_start",
+    ];
+
+    let out = Command::new(std::env::current_exe().unwrap())
+        .env("TMPDIR", &spaced)
+        .arg("--exact")
+        .args(terminal_tests)
+        .output()
+        .unwrap();
+
+    assert!(
+        stdout(&out).contains(&format!("{} passed", terminal_tests.len())),
+        "terminal tests under a spaced temp folder: {}\n{}",
+        stdout(&out),
+        stderr(&out)
     );
 }
