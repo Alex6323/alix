@@ -233,11 +233,19 @@ function isHome() {
 
 function load() {
   return api("/api/decks")
-    .then((next) => { deckList = next; loadError = false; })
+    .then((next) => { deckList = next; loadError = false; rebind(); })
     .catch(() => {
       ({ deckList, loadError } = kidsCatalogFailed({ deckList, loadError }));
     })
     .finally(() => { if (isVisible()) rerender(); });
+}
+
+function rebind() {
+  if (!currentBox) return;
+  const boxes = (deckList && deckList.workspaces) || [];
+  currentBox = boxes.find((b) => b.name === currentBox.name) || null;
+  if (!currentBox) currentDeck = null;
+  else if (currentDeck) currentDeck = (currentBox.members || []).find((m) => m.name === currentDeck.name) || null;
 }
 
 function renderPicker() {

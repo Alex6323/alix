@@ -34,6 +34,7 @@ function findClass(node, className) {
 }
 
 function pickerHarness(catalog) {
+  const listing = { catalog };
   const document = { createElement: (tag) => new Node(tag) };
   const stage = new Node("main");
   const actionbar = new Node("nav");
@@ -50,14 +51,14 @@ function pickerHarness(catalog) {
     picker.render();
   };
   picker = createKidsPicker({
-    api: async () => catalog,
+    api: async () => listing.catalog,
     post: (body) => body,
     openStudy: () => {},
     rerender,
     isVisible: () => true,
     ui: { actionbar, document, el, mascot: () => new Node("div"), stage },
   });
-  return { picker, stage };
+  return { picker, stage, actionbar, listing };
 }
 
 test("kids catalog failure preserves the previous catalog and becomes retryable", () => {
@@ -188,4 +189,31 @@ test("a box with a deck that fails to load asks for a grown-up on every surface"
     ],
     "an unreadable deck document must not look complete, new, or launchable",
   );
+});
+
+test("an open box and deck follow a new listing by name, and a box that is gone returns home", async () => {
+  const deck = { name: "animals/facts.md", label: "Facts", reviewable_recognize: true, reviewable_recall: true };
+  const box = (icon, members = [deck]) => ({ name: "animals", label: "Animals", icon, reviewable: true, members });
+  const run = pickerHarness({ workspaces: [box("/img/old")] });
+  await run.picker.load();
+  findClass(run.stage, "box").listeners.get("click")();
+
+  run.listing.catalog = { workspaces: [box("/img/new")] };
+  await run.picker.load();
+  assert.equal(findClass(run.stage, "hero-icon").src, "/img/new", "the open box shows the new listing's icon");
+
+  findClass(run.stage, "deck-row").listeners.get("click")();
+  run.listing.catalog = { workspaces: [box("/img/newer")] };
+  await run.picker.load();
+  assert.equal(findClass(run.stage, "launch-icon").src, "/img/newer", "the launch screen shows the new listing's icon");
+
+  run.listing.catalog = { workspaces: [box("/img/newer", [])] };
+  await run.picker.load();
+  assert.equal(findClass(run.stage, "launch"), null, "a deck that is gone returns to its box");
+  assert.notEqual(findClass(run.stage, "box-detail"), null, "the box stays open");
+
+  run.listing.catalog = { workspaces: [{ ...box("/img/x"), name: "plants", label: "Plants" }] };
+  await run.picker.load();
+  assert.equal(run.picker.isHome(), true, "a box that is gone returns home");
+  assert.notEqual(findClass(run.stage, "box-grid"), null, "home lists the remaining boxes");
 });

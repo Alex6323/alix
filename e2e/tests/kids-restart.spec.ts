@@ -1,4 +1,6 @@
 // Playwright's fixed web servers cannot restart, so this test starts its own.
+import fs from "node:fs";
+import path from "node:path";
 import { testWithoutPageErrors as test, expect, E2E_TOKEN } from "./helpers";
 import { RestartableServer, writePictureWorkspace } from "./restartable-server";
 
@@ -50,5 +52,40 @@ test("a kids page open across a restart reloads its box pictures", async ({ page
     expect(uncaught, "no uncaught page error").toEqual([]);
   } finally {
     await server.stop();
+  }
+});
+
+test("an open box uses the new icon after a second tab lists it", async ({ page, context }) => {
+  const server = new RestartableServer("kids-restart", 7786);
+  writePictureWorkspace(server.decks);
+  let release!: () => void;
+  const held = new Promise<void>(resolve => { release = resolve; });
+  const second = await context.newPage();
+  try {
+    await server.start();
+    await page.route("**/img/*", async r => { await held; await r.continue(); });
+    await page.goto(`${server.baseURL}/?token=${E2E_TOKEN}`, { waitUntil: "domcontentloaded" });
+    const box = page.locator(".box", { hasText: "Gallery" });
+    const old = await box.locator("img").getAttribute("src");
+    await box.click();
+    const hero = page.locator(".hero-icon");
+    await expect(hero).toHaveAttribute("src", old!);
+    fs.writeFileSync(path.join(server.decks, "gallery/assets/icon.svg"),
+      '<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect width="8" height="8"/></svg>');
+    await second.goto(server.baseURL);
+    const fresh = second.locator(".box", { hasText: "Gallery" }).locator("img");
+    await expect(fresh).toHaveJSProperty("naturalWidth", 8);
+    const current = await fresh.getAttribute("src");
+    expect(current).not.toBe(old);
+    const relisted = page.waitForResponse("**/api/decks");
+    release();
+    const data = await (await relisted).json();
+    expect(data.workspaces.find((w: { name: string }) => w.name === "gallery").icon).toBe(current);
+    await expect(hero).toHaveAttribute("src", current!, { timeout: 2000 });
+  } finally {
+    release();
+    await second.close();
+    await server.stop();
+    fs.rmSync(path.join(server.decks, "gallery"), { recursive: true, force: true });
   }
 });
