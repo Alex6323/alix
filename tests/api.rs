@@ -4371,6 +4371,41 @@ fn an_icon_listed_while_a_review_is_open_serves_its_file() {
 }
 
 #[test]
+fn an_icon_gone_from_the_last_listing_answers_410() {
+    const GIF: &[u8] = b"GIF89a\x01\0\x01\0";
+    let (base, guard) = spawn_test_server_fixture(TEST_TOKEN, |dir| {
+        let workspace = dir.join("gallery");
+        std::fs::create_dir_all(workspace.join("decks")).unwrap();
+        std::fs::create_dir_all(workspace.join("assets")).unwrap();
+        std::fs::write(workspace.join("alix.toml"), "title = \"Gallery\"\n").unwrap();
+        std::fs::write(workspace.join("assets/icon.png"), GIF).unwrap();
+        std::fs::write(
+            workspace.join("decks/one.md"),
+            "---\nformat-version: 1\nid: \"deck-gallery\"\n---\n## q\na\n<!-- id: card-g1 -->\n",
+        )
+        .unwrap();
+    });
+    let list = get_json(&base, "/api/decks");
+    let icon = list["workspaces"]
+        .as_array()
+        .and_then(|rows| rows.iter().find(|row| row["name"] == "gallery"))
+        .and_then(|row| row["icon"].as_str())
+        .unwrap_or_else(|| panic!("the workspace row has an icon: {list}"))
+        .to_string();
+    std::fs::remove_dir_all(guard.dir().join("gallery")).unwrap();
+    let relisted = get_json(&base, "/api/decks");
+    assert!(
+        !relisted.to_string().contains(&icon),
+        "precondition: the last listing no longer carries {icon}: {relisted}"
+    );
+    assert_eq!(
+        410,
+        http_without_token(&base, "GET", &icon, &[], &[]).status,
+        "an icon key absent from the last deck listing, with no session"
+    );
+}
+
+#[test]
 fn two_launches_give_one_picture_two_keys_and_a_path_hash_answers_410() {
     const GIF: &[u8] = b"GIF89a\x01\0\x01\0";
     let (first, guard) = spawn_test_server_fixture(TEST_TOKEN, |dir| {

@@ -489,7 +489,7 @@ impl CatalogState {
             decks_root: self.decks_root.clone(),
             recent: self.recent.clone(),
             cache: self.cache.clone(),
-            launcher_icons: self.launcher_icons.clone(),
+            launcher_icons: HashMap::new(),
             image_keys: self.config.image_keys.clone(),
             review_cfg: self.config.review_cfg,
         }))
