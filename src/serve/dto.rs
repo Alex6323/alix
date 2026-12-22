@@ -1,8 +1,8 @@
-use std::{collections::HashSet, path::Path};
+use std::collections::HashSet;
 
 use serde::{Deserialize, Serialize};
 
-use super::{Browsing, Examining, Reviewing, Tracing, Walking, catalog::ImageKeys};
+use super::{Browsing, Examining, Reviewing, Tracing, Walking, catalog::PictureAddresses};
 use crate::{
     answer::{Input, Mode, mode_name},
     augment::AugmentCache,
@@ -1302,7 +1302,11 @@ pub(super) fn browse_payload(browsing: Option<&Browsing>) -> BrowseDto {
                     .cards
                     .iter()
                     .map(|card| {
-                        card_dto(&b.keys, CardView::project(card, &mut projector), card.id())
+                        card_dto(
+                            &b.keys.for_card(card),
+                            CardView::project(card, &mut projector),
+                            card.id(),
+                        )
                     })
                     .collect(),
             }
@@ -1368,7 +1372,7 @@ pub(super) fn review_state(
     // serve-held context.
     let s = review::state(session, store, &r.augment, &r.source_bases, None);
     let card_with_citation = s.card.zip(session.current()).map(|(view, c)| {
-        let mut dto = card_dto(&r.keys, view, c.id());
+        let mut dto = card_dto(&r.keys.for_card(c), view, c.id());
         // A cache can hold several like-named topologies (decks sharing a
         // store); the card id disambiguates which one actually applies.
         if let Some(name) = &r.topology_name
@@ -1478,7 +1482,11 @@ pub(super) fn walk_dto(w: &Walking, study_revision: u64, save_error: Option<&str
     let question = session.question();
     let mut projector = DisplayProjector::default();
     let card_dto = card.map(|c| {
-        let mut dto = card_dto(&w.keys, CardView::project(c, &mut projector), c.id());
+        let mut dto = card_dto(
+            &w.keys.for_card(c),
+            CardView::project(c, &mut projector),
+            c.id(),
+        );
         dto.citations = review::resolve_citations(c, Some(&w.info.source_base))
             .into_iter()
             .map(citation_dto)
@@ -1593,7 +1601,7 @@ pub(super) fn deck_drawer_dto(
 /// projection reads it directly); over HTTP it becomes the same opaque
 /// `/img/<key>` URL every card image uses.
 fn web_units(
-    keys: &ImageKeys,
+    keys: &PictureAddresses,
     units: Vec<crate::render::ContentUnit>,
 ) -> Vec<crate::render::ContentUnit> {
     units
@@ -1607,7 +1615,7 @@ fn web_units(
                 regions,
                 revealed_alt,
             } => crate::render::ContentUnit::Diagram {
-                src: keys.address(Path::new(&src)),
+                src: keys.address(&src),
                 width,
                 height,
                 alt,
@@ -1619,9 +1627,9 @@ fn web_units(
         .collect()
 }
 
-pub(super) fn card_dto(keys: &ImageKeys, view: CardView, id: Option<String>) -> CardDto {
+pub(super) fn card_dto(keys: &PictureAddresses, view: CardView, id: Option<String>) -> CardDto {
     let img_dto = |i: &review::ImageView| ImageDto {
-        src: keys.address(Path::new(&i.src)),
+        src: keys.address(&i.src),
         alt: i.alt.clone(),
         regions: i.regions.clone(),
         crop: i.crop.clone(),

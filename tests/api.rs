@@ -4299,6 +4299,43 @@ fn image_route_returns_the_registered_file_bytes_and_type() {
     assert_eq!(GIF, image.body);
 }
 
+#[cfg(unix)]
+#[test]
+fn a_picture_under_a_folder_whose_name_is_not_utf8_serves_its_file() {
+    use std::os::unix::ffi::OsStrExt;
+    const GIF: &[u8] = b"GIF89a\x01\0\x01\0";
+    let dir = tempfile::Builder::new()
+        .prefix(std::ffi::OsStr::from_bytes(b"alix-\xe9t\xe9-"))
+        .tempdir()
+        .unwrap();
+    std::fs::write(dir.path().join("sample.md"), FIXTURE_DECK).unwrap();
+    std::fs::write(dir.path().join("pixel.gif"), GIF).unwrap();
+    std::fs::write(
+        dir.path().join("image.md"),
+        "---\nformat-version: 1\nid: \"deck-image\"\n---\n\
+         ## Pixel\n![pixel](pixel.gif)\n<!-- id: card-pixel -->\n",
+    )
+    .unwrap();
+    let (base, server, handle) =
+        launch_over(dir.path(), TEST_TOKEN, open_instance_store, |_, _| {});
+    let _guard = Guard {
+        server,
+        handle: Some(handle),
+        dir,
+    };
+    let browse = post_json(&base, "/api/browse", r#"{"deck":"image.md"}"#);
+    let body: serde_json::Value = serde_json::from_slice(&browse.body).unwrap();
+    let address = body["cards"][0]["images_back"][0]["src"]
+        .as_str()
+        .unwrap_or_else(|| panic!("the picture has an address: {body}"))
+        .to_string();
+    assert_eq!(
+        200,
+        http_without_token(&base, "GET", &address, &[], &[]).status,
+        "the address the browse handed out for its own picture ({address})"
+    );
+}
+
 #[test]
 fn two_launches_give_one_picture_two_keys_and_a_path_hash_answers_410() {
     const GIF: &[u8] = b"GIF89a\x01\0\x01\0";

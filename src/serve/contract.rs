@@ -687,7 +687,7 @@ fn walkdto_front_phase_wire_shape() {
         kind: "walk",
         phase: "front",
         card: Some(card_dto(
-            &ImageKeys::from_secret([0; 16]),
+            &ImageKeys::from_secret([0; 16]).without_card(),
             crate::review::CardView::from(&cards[0]),
             Some("card-9w2c7xkq4m".to_string()),
         )),
@@ -988,7 +988,7 @@ fn carddto_with_topic_wire_shape() {
         "# *Ownership* rules\n\nBorrowing has rules.\n\n```rust\nlet x = 1;\n```\n\n## q\na\n";
     let cards = crate::parser::parse_str("t", text).expect("the fixture parses");
     let dto = card_dto(
-        &ImageKeys::from_secret([0; 16]),
+        &ImageKeys::from_secret([0; 16]).without_card(),
         crate::review::CardView::from(&cards[0]),
         Some("card-9w2c7xkq4m".to_string()),
     );
@@ -1092,7 +1092,7 @@ fn carddto_topic_bare_math_is_one_display_sentence() {
     let text = "# Formula\n\n$$\nx^2 + y^2\n$$\n\n## q\na\n";
     let cards = crate::parser::parse_str("t", text).expect("the fixture parses");
     let dto = card_dto(
-        &ImageKeys::from_secret([0; 16]),
+        &ImageKeys::from_secret([0; 16]).without_card(),
         crate::review::CardView::from(&cards[0]),
         None,
     );
@@ -1111,7 +1111,7 @@ fn carddto_topic_bare_math_is_one_display_sentence() {
 #[test]
 fn carddto_wire_shape() {
     let dto = card_dto(
-        &ImageKeys::from_secret([0; 16]),
+        &ImageKeys::from_secret([0; 16]).without_card(),
         crate::review::CardView {
             front: "Pick a city:\n- [x] Paris\n- [ ] Rome".to_string(),
             front_runs: crate::inline::parse_inline("Pick a city:\n- [x] **Paris**\n- [ ] Rome"),
@@ -3139,7 +3139,7 @@ fn carddto_diagram_wire_shape() {
         &mut crate::inline::DisplayProjector::default(),
     );
     let dto = super::dto::card_dto(
-        &ImageKeys::from_secret([0; 16]),
+        &ImageKeys::from_secret([0; 16]).without_card(),
         view,
         Some("card-9w2c7xkq4m".to_string()),
     );
@@ -3183,7 +3183,7 @@ fn carddto_blank_front_diagram_wire_shape() {
     let view =
         crate::review::CardView::project(card, &mut crate::inline::DisplayProjector::default());
     let dto = super::dto::card_dto(
-        &ImageKeys::from_secret([0; 16]),
+        &ImageKeys::from_secret([0; 16]).without_card(),
         view,
         Some("card-9w2c7xkq4m".to_string()),
     );
@@ -3265,7 +3265,7 @@ fn carddto_masked_front_diagram_wire_shape() {
     let view =
         crate::review::CardView::project(card, &mut crate::inline::DisplayProjector::default());
     let dto = super::dto::card_dto(
-        &ImageKeys::from_secret([0; 16]),
+        &ImageKeys::from_secret([0; 16]).without_card(),
         view,
         Some("card-9w2c7xkq4m".to_string()),
     );
@@ -3321,7 +3321,7 @@ fn carddto_blank_wire_shape() {
         &mut crate::inline::DisplayProjector::default(),
     );
     let dto = super::dto::card_dto(
-        &ImageKeys::from_secret([0; 16]),
+        &ImageKeys::from_secret([0; 16]).without_card(),
         view,
         Some("card-9w2c7xkq4m-ba1b2c3".to_string()),
     );
@@ -3417,7 +3417,7 @@ fn every_carddto_carries_answer_steps_covering_its_back_exactly_once() {
         let cards = crate::parser::parse_str("t.md", &format!("## q\n{back}\n"))
             .unwrap_or_else(|e| panic!("{back:?} parses: {e}"));
         let dto = card_dto(
-            &ImageKeys::from_secret([0; 16]),
+            &ImageKeys::from_secret([0; 16]).without_card(),
             crate::review::CardView::from(&cards[0]),
             None,
         );
@@ -3471,7 +3471,7 @@ fn every_badge_reaches_the_wire_as_its_own_lowercase_name() {
         let cards = crate::parser::parse_str("t.md", &deck)
             .unwrap_or_else(|e| panic!("{spelling}: the deck parses: {e}"));
         let dto = card_dto(
-            &ImageKeys::from_secret([0; 16]),
+            &ImageKeys::from_secret([0; 16]).without_card(),
             crate::review::CardView::from(&cards[0]),
             None,
         );

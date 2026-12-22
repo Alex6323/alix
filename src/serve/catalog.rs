@@ -978,6 +978,44 @@ impl ImageKeys {
     pub(super) fn address(&self, path: &Path) -> String {
         format!("/img/{}", self.key(path))
     }
+
+    pub(super) fn for_card<'a>(&'a self, card: &'a Card) -> PictureAddresses<'a> {
+        let paths = card
+            .images
+            .iter()
+            .chain(&card.images_back)
+            .map(|image| image.src.as_path())
+            .chain(
+                card.resolved_diagrams
+                    .iter()
+                    .map(|diagram| diagram.png.as_path()),
+            )
+            .map(|path| (path.display().to_string(), path))
+            .collect();
+        PictureAddresses { keys: self, paths }
+    }
+
+    #[cfg(test)]
+    pub(super) fn without_card(&self) -> PictureAddresses<'_> {
+        PictureAddresses {
+            keys: self,
+            paths: HashMap::new(),
+        }
+    }
+}
+
+// A card view names a picture by its lossy display string; the address keys
+// the card's own path, as the image allowlist does.
+pub(super) struct PictureAddresses<'a> {
+    keys: &'a ImageKeys,
+    paths: HashMap<String, &'a Path>,
+}
+
+impl PictureAddresses<'_> {
+    pub(super) fn address(&self, shown: &str) -> String {
+        let path = self.paths.get(shown).copied().unwrap_or(Path::new(shown));
+        self.keys.address(path)
+    }
 }
 
 pub(super) fn collect_images(keys: &ImageKeys, cards: &[Card]) -> HashMap<String, PathBuf> {

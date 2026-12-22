@@ -436,7 +436,11 @@ fn card_dto_structures_the_note() {
         vec![Note::plain(note.to_string())],
         1,
     );
-    let dto = card_dto(&ImageKeys::from_secret([0; 16]), (&card).into(), card.id());
+    let dto = card_dto(
+        &ImageKeys::from_secret([0; 16]).without_card(),
+        (&card).into(),
+        card.id(),
+    );
 
     assert_eq!(dto.front, "the front");
     assert_eq!(dto.back, vec!["the back".to_string()]);
@@ -463,7 +467,7 @@ fn parser_note_origins_and_multi_note_order_reach_the_wire() {
         .expect("the alert card parses");
 
     let table_dto = card_dto(
-        &ImageKeys::from_secret([0; 16]),
+        &ImageKeys::from_secret([0; 16]).without_card(),
         (&table.cards[0]).into(),
         table.cards[0].id(),
     );
@@ -475,7 +479,11 @@ fn parser_note_origins_and_multi_note_order_reach_the_wire() {
 
     let mut card = alert.cards[0].clone();
     card.notes.push(Note::plain("personal body".to_string()));
-    let dto = card_dto(&ImageKeys::from_secret([0; 16]), (&card).into(), card.id());
+    let dto = card_dto(
+        &ImageKeys::from_secret([0; 16]).without_card(),
+        (&card).into(),
+        card.id(),
+    );
     assert_eq!(2, dto.note.len(), "each source becomes its own wire note");
     assert_eq!(crate::card::Badge::Warning, dto.note[0].badge);
     assert_eq!(crate::card::Badge::Note, dto.note[1].badge);
@@ -512,7 +520,11 @@ fn card_dto_exposes_image_urls_and_registry_matches() {
         crop: None,
     }];
 
-    let dto = card_dto(&ImageKeys::from_secret([0; 16]), (&card).into(), card.id());
+    let dto = card_dto(
+        &ImageKeys::from_secret([0; 16]).without_card(),
+        (&card).into(),
+        card.id(),
+    );
     let img = &dto.images.first().expect("front image url").src;
     let img_back = &dto.images_back.first().expect("back image url").src;
     assert!(img.starts_with("/img/"));
@@ -541,7 +553,11 @@ fn plain_card_has_no_image_urls() {
         Vec::new(),
         1,
     );
-    let dto = card_dto(&ImageKeys::from_secret([0; 16]), (&card).into(), card.id());
+    let dto = card_dto(
+        &ImageKeys::from_secret([0; 16]).without_card(),
+        (&card).into(),
+        card.id(),
+    );
     assert!(dto.images.is_empty() && dto.images_back.is_empty());
     assert!(
         collect_images(
@@ -3010,62 +3026,73 @@ fn a_lan_pairing_reply_carries_a_qr_svg() {
     assert!(svg.unwrap().starts_with("<svg "));
 }
 
-/// The reachability law: the diagram unit's
-/// /img/<key> URL and the session image allowlist must agree on the key,
-/// or the PNG 404s: nothing else registers frozen rasters.
 #[cfg(unix)]
 #[test]
-fn a_frozen_diagram_is_reachable_through_the_image_allowlist() {
+fn a_frozen_diagram_is_reachable_through_the_image_allowlist_under_any_folder_name() {
+    use std::os::unix::ffi::OsStrExt;
     let _lock = crate::testutil::exec_lock();
-    let dir = tempfile::tempdir().unwrap();
-    std::fs::write(dir.path().join("alix.toml"), "").unwrap();
-    std::fs::create_dir(dir.path().join("decks")).unwrap();
-    let deck_path = dir.path().join("decks/d.md");
-    std::fs::write(
-        &deck_path,
-        "---\nformat-version: 1\nid: \"deck-diagram1\"\n---\n## q\n```mermaid\nflowchart LR\n A-->B\n```\nanswer\n",
-    )
-    .unwrap();
-    let svg = std::fs::read_to_string(
-        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/labeled-sekien.svg"),
-    )
-    .unwrap();
-    let out = dir.path().join("sekien-out");
-    std::fs::write(&out, format!("<!-- {{\"id\": 1}} -->\n{svg}")).unwrap();
-    let cli = crate::testutil::fake_cli(
-        dir.path(),
-        &format!("cat >/dev/null; cat {}; exit 0", out.display()),
-    );
-    crate::assets::freeze_member_with(&deck_path, Some(cli.to_str().unwrap())).unwrap();
-    let deck = crate::deck::Deck::load(&deck_path).unwrap();
-    let card = &deck.cards[0];
-    assert_eq!(1, card.resolved_diagrams.len(), "precondition: resolved");
+    for prefix in [&b"alix-"[..], &b"alix-\xe9t\xe9-"[..]] {
+        let label = String::from_utf8_lossy(prefix).into_owned();
+        let dir = tempfile::Builder::new()
+            .prefix(std::ffi::OsStr::from_bytes(prefix))
+            .tempdir()
+            .unwrap();
+        std::fs::write(dir.path().join("alix.toml"), "").unwrap();
+        std::fs::create_dir(dir.path().join("decks")).unwrap();
+        let deck_path = dir.path().join("decks/d.md");
+        std::fs::write(
+            &deck_path,
+            "---\nformat-version: 1\nid: \"deck-diagram1\"\n---\n## q\n```mermaid\nflowchart LR\n A-->B\n```\nanswer\n",
+        )
+        .unwrap();
+        let svg = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("tests/fixtures/labeled-sekien.svg"),
+        )
+        .unwrap();
+        let tools = tempfile::tempdir().unwrap();
+        let out = tools.path().join("sekien-out");
+        std::fs::write(&out, format!("<!-- {{\"id\": 1}} -->\n{svg}")).unwrap();
+        let cli = crate::testutil::fake_cli(
+            tools.path(),
+            &format!("cat >/dev/null; cat {}; exit 0", out.display()),
+        );
+        crate::assets::freeze_member_with(&deck_path, Some(cli.to_str().unwrap())).unwrap();
+        let deck = crate::deck::Deck::load(&deck_path).unwrap();
+        let card = &deck.cards[0];
+        assert_eq!(
+            1,
+            card.resolved_diagrams.len(),
+            "{label}: precondition: resolved"
+        );
 
-    let images = super::catalog::collect_images(&ImageKeys::from_secret([0; 16]), &deck.cards);
-    let png = &card.resolved_diagrams[0].png;
-    let key = ImageKeys::from_secret([0; 16]).key(png);
-    assert_eq!(
-        Some(png),
-        images.get(&key),
-        "the allowlist carries the raster under its key"
-    );
+        let keys = ImageKeys::from_secret([0; 16]);
+        let images = super::catalog::collect_images(&keys, &deck.cards);
+        let png = &card.resolved_diagrams[0].png;
+        let key = keys.key(png);
+        assert_eq!(
+            Some(png),
+            images.get(&key),
+            "{label}: the allowlist carries the raster under its key"
+        );
 
-    let view =
-        crate::review::CardView::project(card, &mut crate::inline::DisplayProjector::default());
-    let dto = super::dto::card_dto(&ImageKeys::from_secret([0; 16]), view, None);
-    let unit = dto
-        .back_units
-        .iter()
-        .find_map(|unit| match unit {
-            crate::render::ContentUnit::Diagram { src, .. } => Some(src.clone()),
-            _ => None,
-        })
-        .expect("the fence slot holds the diagram unit");
-    assert_eq!(
-        format!("/img/{key}"),
-        unit,
-        "the served URL and the allowlist agree on the key"
-    );
+        let view =
+            crate::review::CardView::project(card, &mut crate::inline::DisplayProjector::default());
+        let dto = super::dto::card_dto(&keys.for_card(card), view, None);
+        let unit = dto
+            .back_units
+            .iter()
+            .find_map(|unit| match unit {
+                crate::render::ContentUnit::Diagram { src, .. } => Some(src.clone()),
+                _ => None,
+            })
+            .expect("the fence slot holds the diagram unit");
+        assert_eq!(
+            format!("/img/{key}"),
+            unit,
+            "{label}: the served URL and the allowlist agree on the key"
+        );
+    }
 }
 
 /// A crumb paints every region of its topology, including cards the sitting
