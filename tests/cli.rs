@@ -1858,14 +1858,14 @@ fn law_every_profile_flag_command_changes_only_requested_or_default_profile() {
         (
             vec!["bug-report", "--profile", "x"],
             home.path().join("reports-x"),
-            "profiles/x.toml",
-            "profiles/y.toml",
+            "x-root",
+            "y-root",
         ),
         (
             vec!["bug-report"],
             home.path().join("reports-y"),
-            "profiles/y.toml",
-            "profiles/x.toml",
+            "y-root",
+            "x-root",
         ),
     ] {
         let mut args = args;
@@ -1879,13 +1879,23 @@ fn law_every_profile_flag_command_changes_only_requested_or_default_profile() {
             .unwrap()
             .path();
         let mut zip = zip::ZipArchive::new(std::fs::File::open(archive).unwrap()).unwrap();
+        let mut profile_config = String::new();
+        std::io::Read::read_to_string(
+            &mut zip.by_name("config.profile.toml").unwrap(),
+            &mut profile_config,
+        )
+        .unwrap();
         assert!(
-            zip.by_name(selected).is_ok(),
-            "{args:?}: missing {selected}"
+            profile_config.contains(selected),
+            "{args:?}: the report's profile file is not the one rooted at {selected}: {profile_config}"
         );
         assert!(
-            zip.by_name(rejected).is_err(),
-            "{args:?}: included {rejected}"
+            !profile_config.contains(rejected),
+            "{args:?}: the report's profile file names {rejected}: {profile_config}"
+        );
+        assert!(
+            !(0..zip.len()).any(|index| zip.by_index(index).unwrap().name().unwrap().starts_with("profiles/")),
+            "{args:?}: a profile's name is in the file list"
         );
     }
 
@@ -6552,7 +6562,7 @@ fn a_bug_report_holds_both_config_files() {
     let mut zip = zip::ZipArchive::new(std::io::Cursor::new(&bytes)).unwrap();
     assert!(zip.by_name("config.toml").is_ok(), "shared config missing");
     assert!(
-        zip.by_name("profiles/main.toml").is_ok(),
+        zip.by_name("config.profile.toml").is_ok(),
         "profile config missing"
     );
     for private in [
