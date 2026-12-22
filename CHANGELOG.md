@@ -55,7 +55,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   body shorter than its declared `Content-Length` is refused with the route's
   over-cap status (413 on sync push). A body the server does not read (a
   route that takes none, a wrong method, an unknown path, a 401, 403 or 503,
-  a body refused for its size) is discarded after the answer, until it ends,
+  a body refused for its size) is discarded in the background, until it ends,
   until the frame that reaches 128 MiB, or for 30 seconds; the connection
   stays usable unless a bound stopped the discard. A handler panic is kept
   even when its client has gone. Every fixed-size response carries

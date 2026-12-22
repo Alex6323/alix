@@ -127,8 +127,11 @@ so is every client.
   `POST /api/sync/push`, 413).
 - **Unread bodies.** Every request body the server does not read (a route
   that takes none, a wrong method, an unknown path, a 401, 403 or 503, a body
-  refused for its size) is read and discarded after the answer, until it
-  ends, until the frame that reaches 128 MiB, or for 30 seconds. When the
+  refused for its size) is read and discarded in the background from the
+  moment the server drops it, which can be before the answer is built,
+  until it ends, until the frame that reaches 128 MiB, or for 30 seconds.
+  So a client that sent `Expect: 100-continue` can be told to send a body
+  the server is about to refuse or ignore. When the
   body ended, the connection stays usable for the next request; when a bound
   stopped the discard, the connection is closed.
 - **Headers before the body.** `POST /api/sync/push` checks its headers
@@ -147,7 +150,7 @@ so is every client.
 - **Behaviour of the HTTP layer that no test pins.** An absolute-form request
   target (`GET http://host/api/decks HTTP/1.1`) is routed and guarded by its
   path. Some request-target bytes are refused with 400 before any handler
-  runs. A request refused on its declared length gets no `100 Continue`. A
+  runs. A
   connection that never finishes its request head stays open and holds a
   shutdown open.
 - **Shutdown** waits for open connections and running handlers without a

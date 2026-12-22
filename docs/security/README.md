@@ -252,13 +252,14 @@ completion on a blocking thread, so a client that disconnects does not cut a
 handler short. Connection handling (accepting, idle connections, reading the
 request, writing the answer) is asynchronous.
 
-Every request body is read through one capped collector (`collect_capped`,
-`src/serve/body.rs`), which stops one byte past its cap whatever length the
-client declares. A declared length over the cap is refused without reading the
-body, and a body that ends before its declared length is refused as over the
+Every body a handler uses goes through one capped collector (`collect_capped`,
+`src/serve/body.rs`). It refuses a declared length over the cap before
+collecting, and otherwise refuses at the first data frame that would exceed
+the cap, without adding that frame to its buffer, and a body that ends before its declared length is refused as over the
 cap. Every body the server does not read (a route that takes none, a wrong
 method, an unknown path, a 401, 403 or 503, a body refused for its size) is
-read and discarded after the answer, until it ends, until the frame that
+read and discarded in the background from the moment the server drops it
+(which can be before the answer is built), until it ends, until the frame that
 reaches 128 MiB, or for 30 seconds; the connection stays usable when the body
 ended and is closed when a bound stopped the discard. A second, outer layer
 does this; the `Origin` and token checks still run before any body byte is

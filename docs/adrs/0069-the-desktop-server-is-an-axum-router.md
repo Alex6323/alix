@@ -40,7 +40,8 @@ evidence; this record is that replacement for the transport only.
   blocking thread starts. A declared length over the cap is refused without
   reading. Every body the server does not read (a route that takes none, a
   wrong method, an unknown path, a 401, 403 or 503, a body refused for its
-  size) is read and discarded after the answer, until it ends, until the
+  size) is read and discarded in the background from the moment the server
+  drops it, which can be before the answer is built, until it ends, until the
   frame that reaches 128 MiB, or for 30 seconds. When the body ended, the
   connection stays usable; when a bound stopped the discard, it is closed.
   Sync push checks its headers before collecting
@@ -78,8 +79,7 @@ evidence; this record is that replacement for the transport only.
   every fixed-size response carries `Content-Length` and none is chunked;
   no `Server` header; `--log http` loses `w=` and `took=` ends when the
   response head is built; an absolute-form request target is routed by its
-  path; some request-target bytes are refused with 400; no `100 Continue`
-  on an early refusal.
+  path; some request-target bytes are refused with 400.
 - `tiny_http`'s own log records, which went nowhere, are gone with it.
 - On Windows an abandoned pull can leave its temporary folder. This is a
   named roadmap item, not handled.
@@ -113,7 +113,7 @@ repository, and pre-1.0 alix keeps no earlier behaviour.
 
 The checks keep their order: `Origin`, then the token, then the body cap,
 then the handler, and the first two run before any body byte is read. A
-body the server does not read is discarded after the answer, until it ends,
+body the server does not read is discarded in the background, until it ends,
 until the frame that reaches 128 MiB, or for 30 seconds per connection, which
 `docs/security/README.md` records as a resource limit. New dependencies pass
 `make deps-check`.
