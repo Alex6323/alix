@@ -168,14 +168,23 @@ pub(in crate::serve) fn get_remote_exam(
     }
 }
 
+#[derive(serde::Deserialize)]
+struct CarriedQuery {
+    sitting: Option<String>,
+}
+
 pub(in crate::serve) fn get_remote_exam_carried(
     state: &AppState,
     head: &RequestHead,
     _request_body: CappedBody,
 ) -> Reply {
     let jobs = &state.jobs;
-    let Some(sitting) = query_param(&head.target, "sitting") else {
-        return respond_status(head, 400);
+    let sitting = match query::<CarriedQuery>(head) {
+        Ok(CarriedQuery {
+            sitting: Some(sitting),
+        }) => sitting,
+        Ok(CarriedQuery { sitting: None }) => return respond_status(head, 400),
+        Err(reply) => return reply,
     };
     match jobs.remote_exam_carried(sitting) {
         None => respond_status(head, 503),

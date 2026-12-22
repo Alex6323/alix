@@ -66,14 +66,26 @@ pub(in crate::serve) fn get_sync_entries(
     }
 }
 
+#[derive(serde::Deserialize)]
+struct PullQuery {
+    entry: Option<String>,
+}
+
+#[derive(serde::Deserialize)]
+struct PushQuery {
+    deck: Option<String>,
+}
+
 pub(in crate::serve) fn get_sync_pull(
     state: &AppState,
     head: &RequestHead,
     _request_body: CappedBody,
 ) -> Reply {
     let catalog = &state.catalog;
-    let Some(name) = query_param(&head.target, "entry").filter(|name| !name.is_empty()) else {
-        return respond_status(head, 400);
+    let name = match query::<PullQuery>(head) {
+        Ok(PullQuery { entry: Some(name) }) if !name.is_empty() => name,
+        Ok(_) => return respond_status(head, 400),
+        Err(reply) => return reply,
     };
     let snapshot = match catalog.sync_snapshot() {
         None => {
@@ -163,8 +175,12 @@ pub(in crate::serve) fn post_sync_push(
     let Some(bytes) = request_body.into_bytes() else {
         return respond_status(head, 413);
     };
-    let Some(deck_id) = query_param(&head.target, "deck").filter(|id| !id.is_empty()) else {
-        return respond_status(head, 400);
+    let deck_id = match query::<PushQuery>(head) {
+        Ok(PushQuery {
+            deck: Some(deck_id),
+        }) if !deck_id.is_empty() => deck_id,
+        Ok(_) => return respond_status(head, 400),
+        Err(reply) => return reply,
     };
     let document = match crate::store::ValidatedDeckDocument::parse(&bytes, &deck_id) {
         Ok(document) => document,

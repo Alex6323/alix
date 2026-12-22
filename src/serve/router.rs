@@ -174,7 +174,10 @@ async fn guard(State(state): State<AppState>, mut request: Request, next: Next) 
     if !is_authorized(
         &head.path,
         head.header("Authorization"),
-        query_param(&head.target, "token").as_deref(),
+        query::<TokenQuery>(&head)
+            .ok()
+            .and_then(|parameters| parameters.token)
+            .as_deref(),
         &state.shared.auth,
     ) {
         return respond_status(&head, 401).into_response();

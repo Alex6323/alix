@@ -155,15 +155,31 @@ pub(in crate::serve) fn post_share_close(
     }
 }
 
+#[derive(serde::Deserialize)]
+struct ShareZipQuery {
+    deck: Option<String>,
+    with_sources: Option<String>,
+}
+
+#[derive(serde::Deserialize)]
+struct ReceiveZipQuery {
+    dest: Option<String>,
+}
+
 pub(in crate::serve) fn get_share_zip(
     state: &AppState,
     head: &RequestHead,
     _request_body: CappedBody,
 ) -> Reply {
     let catalog = &state.catalog;
-    let name = query_param(&head.target, "deck");
-    let with_sources = query_param(&head.target, "with_sources")
-        .is_some_and(|value| value == "1" || value == "true");
+    let ShareZipQuery {
+        deck: name,
+        with_sources,
+    } = match query(head) {
+        Ok(parameters) => parameters,
+        Err(reply) => return reply,
+    };
+    let with_sources = with_sources.is_some_and(|value| value == "1" || value == "true");
     let path = match &name {
         None => catalog.decks_root(),
         Some(n) => catalog.resolve_path(n.clone()).flatten(),
@@ -247,7 +263,10 @@ pub(in crate::serve) fn post_receive_zip(
 ) -> Reply {
     let catalog = &state.catalog;
     let jobs = &state.jobs;
-    let dest_name = query_param(&head.target, "dest");
+    let ReceiveZipQuery { dest: dest_name } = match query(head) {
+        Ok(parameters) => parameters,
+        Err(reply) => return reply,
+    };
     let Some(bytes) = request_body.into_bytes() else {
         return respond_status(head, 400);
     };

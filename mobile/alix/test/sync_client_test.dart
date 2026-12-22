@@ -364,12 +364,12 @@ void main() {
       );
 
       test(
-        'percent-encodes the entry name in the raw query, never '
-        'form-encoding a space as +',
+        'sends the entry name in the standard query encoding, a space and '
+        'a plus both coming back as written',
         () async {
-          String? seenRawQuery;
+          String? seenEntry;
           final s = await startServer((request) async {
-            seenRawQuery = request.uri.query;
+            seenEntry = request.uri.queryParameters['entry'];
             await request.drain<void>();
             request.response.contentLength = 0;
             await request.response.close();
@@ -379,10 +379,7 @@ void main() {
 
           await client.pull('German Verbs+C++.md', targetFile());
 
-          // request.uri.query is the raw wire query, still percent-encoded;
-          // request.uri.queryParameters would decode both %XX and a literal
-          // +, hiding the bug this test exists to catch.
-          expect(seenRawQuery, 'entry=German%20Verbs%2BC%2B%2B.md');
+          expect(seenEntry, 'German Verbs+C++.md');
         },
       );
 

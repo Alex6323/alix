@@ -30,31 +30,6 @@ use crate::{
 const TEST_TOKEN: &str = "0123456789abcdef0123456789abcdef";
 
 #[test]
-fn query_parameters_decode_space_and_unicode_percent_octets() {
-    assert_eq!(
-        Some("German Verbs.md".to_string()),
-        query_param("/api/sync/pull?entry=German%20Verbs.md", "entry")
-    );
-    assert_eq!(
-        Some("日本語.md".to_string()),
-        query_param(
-            "/api/sync/pull?entry=%E6%97%A5%E6%9C%AC%E8%AA%9E.md",
-            "entry"
-        )
-    );
-    assert_eq!(
-        None,
-        query_param("/api/sync/pull?entry=%E6%97", "entry"),
-        "invalid UTF-8 is not a name"
-    );
-    assert_eq!(
-        None,
-        query_param("/api/sync/pull?entry=%GG", "entry"),
-        "invalid percent escapes are not a name"
-    );
-}
-
-#[test]
 fn pulled_revision_header_accepts_only_the_canonical_advancable_grammar() {
     assert_eq!(Some(None), parse_pulled_revision(Some("none")));
     assert_eq!(Some(Some(0)), parse_pulled_revision(Some("0")));

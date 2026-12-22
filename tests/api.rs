@@ -12405,6 +12405,209 @@ fn percent_encoded_space_and_unicode_names_resolve_for_pull_and_share() {
     }
 }
 
+#[test]
+fn law_a_plus_and_a_percent_twenty_both_decode_to_a_space() {
+    let (base, _guard) = spawn_test_server_fixture(TEST_TOKEN, |dir| {
+        std::fs::write(
+            dir.join("German Verbs.md"),
+            "---\nformat-version: 1\nid: deck-germ0000000000000000000a\n---\n## q\na\n<!-- id: card-germ0000000000000000000a -->\n",
+        )
+        .unwrap();
+    });
+    let root_id = sync_root_id(&base);
+    let push_headers = [
+        ("X-Alix-Root", root_id.as_str()),
+        ("X-Alix-Pulled-Revision", "none"),
+    ];
+    let mut failures = Vec::new();
+    for (label, method, template, headers, body) in [
+        (
+            "pull",
+            "GET",
+            "/api/sync/pull?entry=German{space}Verbs.md",
+            &[][..],
+            Vec::new(),
+        ),
+        (
+            "share zip",
+            "GET",
+            "/api/share/zip?deck=German{space}Verbs.md",
+            &[][..],
+            Vec::new(),
+        ),
+        (
+            "push",
+            "POST",
+            "/api/sync/push?deck={space}deck-germ0000000000000000000a",
+            &push_headers[..],
+            sync_document("deck-germ0000000000000000000a", "phone"),
+        ),
+    ] {
+        let answers: Vec<(u16, Option<String>)> = ["%20", "+"]
+            .iter()
+            .map(|space| {
+                let resp = http(
+                    &base,
+                    method,
+                    &template.replace("{space}", space),
+                    headers,
+                    &body,
+                );
+                (
+                    resp.status,
+                    resp.header("Content-Length").map(str::to_string),
+                )
+            })
+            .collect();
+        let resolved = label != "push";
+        if answers[0] != answers[1] || (answers[0].0 == 200) != resolved {
+            failures.push(format!(
+                "{label}: %20 answered {:?}, + answered {:?}",
+                answers[0], answers[1]
+            ));
+        }
+    }
+    assert!(failures.is_empty(), "{failures:#?}");
+}
+
+type MalformedQueryRow<'a> = (
+    &'a str,
+    &'a str,
+    &'a str,
+    &'a [(&'a str, &'a str)],
+    &'a [u8],
+    u16,
+);
+
+#[test]
+fn law_a_malformed_query_answers_its_pinned_status() {
+    let (base, _guard) = spawn_test_server();
+    let root_id = sync_root_id(&base);
+    let push_headers = [
+        ("X-Alix-Root", root_id.as_str()),
+        ("X-Alix-Pulled-Revision", "none"),
+    ];
+    let document = sync_document("deck-sample", "phone");
+    let rows: Vec<MalformedQueryRow> = vec![
+        (
+            "pull, a bad escape",
+            "GET",
+            "/api/sync/pull?entry=%GG",
+            &[],
+            &[],
+            400,
+        ),
+        (
+            "pull, cut UTF-8",
+            "GET",
+            "/api/sync/pull?entry=%E6%97",
+            &[],
+            &[],
+            400,
+        ),
+        (
+            "pull, the key twice",
+            "GET",
+            "/api/sync/pull?entry=sample.md&entry=sample.md",
+            &[],
+            &[],
+            400,
+        ),
+        (
+            "push, a bad escape",
+            "POST",
+            "/api/sync/push?deck=%GG",
+            &push_headers,
+            &document,
+            400,
+        ),
+        (
+            "push, the key twice",
+            "POST",
+            "/api/sync/push?deck=deck-sample&deck=deck-sample",
+            &push_headers,
+            &document,
+            400,
+        ),
+        (
+            "share zip, a bad escape",
+            "GET",
+            "/api/share/zip?deck=%GG",
+            &[],
+            &[],
+            400,
+        ),
+        (
+            "share zip, the key twice",
+            "GET",
+            "/api/share/zip?deck=sample.md&deck=sample.md",
+            &[],
+            &[],
+            400,
+        ),
+        (
+            "receive zip, a bad escape",
+            "POST",
+            "/api/receive/zip?dest=%GG",
+            &[],
+            b"not a zip",
+            400,
+        ),
+        (
+            "carried exam, a bad escape",
+            "GET",
+            "/api/remote/exam/carried?sitting=%GG",
+            &[],
+            &[],
+            404,
+        ),
+        (
+            "carried exam, the key twice",
+            "GET",
+            "/api/remote/exam/carried?sitting=a&sitting=b",
+            &[],
+            &[],
+            400,
+        ),
+    ];
+    let mut failures = Vec::new();
+    for (label, method, path, headers, body, expected) in rows {
+        let status = http(&base, method, path, headers, body).status;
+        if status != expected {
+            failures.push(format!(
+                "{label}: {method} {path} answered {status}, pinned {expected}"
+            ));
+        }
+    }
+    assert!(failures.is_empty(), "{failures:#?}");
+}
+
+#[test]
+fn a_query_the_guard_cannot_read_carries_no_token() {
+    let (base, _guard) = spawn_test_server();
+
+    let read = http_without_token(
+        &base,
+        "GET",
+        &format!("/api/version?token={TEST_TOKEN}"),
+        &[],
+        &[],
+    );
+    let unreadable = http_without_token(
+        &base,
+        "GET",
+        &format!("/api/version?token={TEST_TOKEN}&token={TEST_TOKEN}"),
+        &[],
+        &[],
+    );
+
+    assert_eq!(
+        (200, 401),
+        (read.status, unreadable.status),
+        "(the token once, the token twice)"
+    );
+}
+
 /// A deck whose pull ZIP exceeds 32768 bytes:
 /// forty answers of xorshift-generated hex, incompressible enough that the
 /// deflated archive stays far above the threshold.

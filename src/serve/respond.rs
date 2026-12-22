@@ -59,30 +59,18 @@ pub(super) fn ct_eq(a: &[u8], b: &[u8]) -> bool {
     a.iter().zip(b).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
 }
 
-pub(super) fn query_param(url: &str, key: &str) -> Option<String> {
-    let (_, query) = url.split_once('?')?;
-    query.split('&').find_map(|pair| {
-        let (k, v) = pair.split_once('=')?;
-        (k == key).then(|| decode_query_component(v))?
-    })
+pub(super) fn query<T: serde::de::DeserializeOwned>(head: &RequestHead) -> Result<T, Reply> {
+    head.target
+        .parse::<axum::http::Uri>()
+        .ok()
+        .and_then(|uri| axum::extract::Query::<T>::try_from_uri(&uri).ok())
+        .map(|axum::extract::Query(parameters)| parameters)
+        .ok_or_else(|| respond_status(head, 400))
 }
 
-fn decode_query_component(value: &str) -> Option<String> {
-    let bytes = value.as_bytes();
-    let mut decoded = Vec::with_capacity(bytes.len());
-    let mut index = 0;
-    while index < bytes.len() {
-        if bytes[index] == b'%' {
-            let hex = bytes.get(index + 1..index + 3)?;
-            let digits = std::str::from_utf8(hex).ok()?;
-            decoded.push(u8::from_str_radix(digits, 16).ok()?);
-            index += 3;
-        } else {
-            decoded.push(bytes[index]);
-            index += 1;
-        }
-    }
-    String::from_utf8(decoded).ok()
+#[derive(serde::Deserialize)]
+pub(super) struct TokenQuery {
+    pub(super) token: Option<String>,
 }
 
 pub(super) fn content_type(path: &Path) -> &'static str {

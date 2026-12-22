@@ -339,19 +339,12 @@ class HttpSyncClient implements SyncClient {
   final ServerConfig config;
   final HttpClient _client;
 
-  // Uri(queryParameters:) form-encodes a space as `+`, but the desktop
-  // decodes only `%XX` (a `+` stays a literal plus there), so a pull of an
-  // entry whose name has a space answers 400. Uri.encodeComponent encodes
-  // a space as %20 and a literal `+` as %2B, matching what the desktop
-  // decodes back.
   Uri _uri(String path, [Map<String, String>? query]) => Uri(
         scheme: config.scheme,
         host: config.host,
         port: config.port,
         path: path,
-        query: query?.entries
-            .map((e) => '${Uri.encodeComponent(e.key)}=${Uri.encodeComponent(e.value)}')
-            .join('&'),
+        queryParameters: query,
       );
 
   void _authorize(HttpClientRequest request) {

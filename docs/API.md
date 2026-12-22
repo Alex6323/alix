@@ -91,6 +91,13 @@ so is every client.
 ## 3. Conventions
 
 - JSON keys are the Rust field names verbatim; no renaming layer.
+- **Query values are decoded as a form:** `%XX` escapes and `+` as a space,
+  on every route that reads a query. A query that names a key twice answers
+  400. An escape that is not two hex digits, or one that cuts a UTF-8
+  character, does not refuse the query: the route answers as it does for a
+  name it does not know (`?sitting=%GG` on `GET /api/remote/exam/carried`
+  answers 404; sync pull, sync push, share ZIP and receive ZIP answer 400).
+  A `?token=` the server cannot read counts as no token.
 - **Documented keys are present by default.** Optional values serialize as
   `null` rather than being dropped ("nullable" in the tables means
   null-possible). Some keys are omitted entirely when absent instead; each
@@ -655,9 +662,9 @@ generated material as share, plus, when each exists as a regular file, that
 person's progress document, the member's `*.local.*` sidecar, and the
 entry's `alix.local.toml`. It never
 includes recent state, `.alix/sync.toml`, backups, temporary files, or conflict
-copies. External recent entries are not sync entries. Query parameter values
-are UTF-8 percent-decoded, so clients percent-encode spaces and non-ASCII entry
-names for both sync pull and share ZIP requests.
+copies. External recent entries are not sync entries. Query values are
+decoded as a form (§3), so a space in an entry name may be sent as `%20` or
+`+` for both sync pull and share ZIP requests, and a literal `+` as `%2B`.
 
 An initialized member the desktop cannot canonicalize or fully parse is named
 in its entry's `left_out` list and omitted from `members`, the pull manifest,

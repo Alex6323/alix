@@ -7,6 +7,12 @@ Release notes, so a release without its section fails loud.
 
 ## [Unreleased]
 
+### Changed
+
+- Sync builds its request addresses with the standard query encoding
+  (a space as `+`), which the desktop now decodes. It needs a desktop
+  from this release or later.
+
 ### Fixed
 
 - "Turn the gaps into cards" failed after an exam taken on the phone on

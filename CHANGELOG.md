@@ -24,6 +24,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Query values are decoded as a form: `+` is now a space, as `%20` is, on
+  sync pull, sync push, share and every other route that reads a query; a
+  literal plus is sent as `%2B`. A query that names a key twice answers 400;
+  a malformed escape does not refuse the query, and the route answers as it
+  does for a name it does not know.
+
 - A request body past its route's cap answers 413 on every route, before the
   route reads it. It used to get the route's answer to an unreadable body:
   400 on most routes, 409 on the routes that need a session first, and 200
