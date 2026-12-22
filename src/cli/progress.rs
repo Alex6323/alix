@@ -19,7 +19,7 @@ use anyhow::{Context, Result, bail};
 
 use crate::{
     DeckArgs, ResetArgs,
-    common::{confirm, expand_target, one_line},
+    common::{Target, confirm, expand_target, one_line},
 };
 
 // One depth's cell: its state label plus its due, `-` with no schedule.
@@ -48,134 +48,151 @@ fn state_label(fsrs_state: Option<u8>) -> &'static str {
 
 pub(crate) fn stats(args: DeckArgs, config: &Config) -> Result<()> {
     let now = now_ms();
-
     let target = expand_target(&args.target)?;
+    each_deck(&target, |path| stats_deck(&target, path, config, now))
+}
+
+fn each_deck(target: &Target, mut show: impl FnMut(&Path) -> Result<()>) -> Result<()> {
+    if let [only] = target.decks.as_slice() {
+        return show(only);
+    }
+    let mut failed = 0;
     for path in &target.decks {
-        let store = target.store_for_deck(path)?;
-        let deck = Deck::load(path)?;
-        let review = config.review.for_workspace(&workspace::content_root(path));
-        let scheduler = Fsrs::new(review.retention, review.introduction_cooldown_ms);
+        if let Err(error) = show(path) {
+            eprintln!("{}: {error:#}", path.display());
+            failed += 1;
+        }
+    }
+    if failed > 0 {
+        bail!("{failed} of {} decks could not be read", target.decks.len());
+    }
+    Ok(())
+}
 
-        let mut due_now = 0usize;
-        let mut due_24h = 0usize;
-        let mut due_now_reconstruct = 0usize;
-        let mut due_now_recognize = 0usize;
-        let mut reviews = 0u32;
-        let mut passes = 0u32;
-        for card in &deck.cards {
-            if let Some(state) = card.id().and_then(|id| store.progress(&id)) {
-                // Retired and never-graded cards don't count as due, but still
-                // count toward the review totals below.
-                if state.scheduled()
-                    && !alix::session::is_retired(card, &store, review.retire_after_days)
-                {
-                    let due = scheduler.due_at(state, Depth::Recall);
-                    if due <= now {
-                        due_now += 1;
-                    } else if due <= now + 86_400_000 {
-                        due_24h += 1;
-                    }
-                    if scheduler.is_due(state, Depth::Reconstruct, now) {
-                        due_now_reconstruct += 1;
-                    }
-                    if scheduler.is_due(state, Depth::Recognize, now) {
-                        due_now_recognize += 1;
-                    }
+fn stats_deck(target: &Target, path: &Path, config: &Config, now: u64) -> Result<()> {
+    let store = target.store_for_deck(path)?;
+    let deck = Deck::load(path)?;
+    let review = config.review.for_workspace(&workspace::content_root(path));
+    let scheduler = Fsrs::new(review.retention, review.introduction_cooldown_ms);
+
+    let mut due_now = 0usize;
+    let mut due_24h = 0usize;
+    let mut due_now_reconstruct = 0usize;
+    let mut due_now_recognize = 0usize;
+    let mut reviews = 0u32;
+    let mut passes = 0u32;
+    for card in &deck.cards {
+        if let Some(state) = card.id().and_then(|id| store.progress(&id)) {
+            // Retired and never-graded cards don't count as due, but still
+            // count toward the review totals below.
+            if state.scheduled()
+                && !alix::session::is_retired(card, &store, review.retire_after_days)
+            {
+                let due = scheduler.due_at(state, Depth::Recall);
+                if due <= now {
+                    due_now += 1;
+                } else if due <= now + 86_400_000 {
+                    due_24h += 1;
                 }
-                reviews += state.total_reviews;
-                passes += state.total_passes;
+                if scheduler.is_due(state, Depth::Reconstruct, now) {
+                    due_now_reconstruct += 1;
+                }
+                if scheduler.is_due(state, Depth::Recognize, now) {
+                    due_now_recognize += 1;
+                }
             }
+            reviews += state.total_reviews;
+            passes += state.total_passes;
         }
-        let deck_id = deck.deck_token.as_deref().unwrap_or_default();
-        // Personal cards count toward "due" (now and within 24h), never toward
-        // the card count below: they aren't deck content.
-        let personal = alix::assemble::personal_cards(&deck).cards;
-        due_now += personal
-            .iter()
-            .filter(|card| !alix::session::is_retired(card, &store, review.retire_after_days))
-            .filter_map(|card| card.id().and_then(|id| store.progress(&id)))
-            .filter(|state| scheduler.is_due(state, Depth::Recall, now))
-            .count();
-        // Derived, not independently counted, so the two figures can't diverge.
-        let due_now_recall = due_now;
-        due_24h += alix::session::count_due_soon(
-            &personal,
-            &store,
-            &scheduler,
-            Depth::Recall,
-            now,
-            86_400_000,
-            review.retire_after_days,
-        );
+    }
+    let deck_id = deck.deck_token.as_deref().unwrap_or_default();
+    // Personal cards count toward "due" (now and within 24h), never toward
+    // the card count below: they aren't deck content.
+    let personal = alix::assemble::personal_cards(&deck).cards;
+    due_now += personal
+        .iter()
+        .filter(|card| !alix::session::is_retired(card, &store, review.retire_after_days))
+        .filter_map(|card| card.id().and_then(|id| store.progress(&id)))
+        .filter(|state| scheduler.is_due(state, Depth::Recall, now))
+        .count();
+    // Derived, not independently counted, so the two figures can't diverge.
+    let due_now_recall = due_now;
+    due_24h += alix::session::count_due_soon(
+        &personal,
+        &store,
+        &scheduler,
+        Depth::Recall,
+        now,
+        86_400_000,
+        review.retire_after_days,
+    );
 
-        let exam_changed = alix::exam_status::exam_row(&deck, &store, Some(&personal)).exam_changed;
-        let state = match deck.state(&store) {
-            _ if store.deck_mastered(deck_id) && exam_changed => "mastered (sources changed)",
-            _ if store.deck_mastered(deck_id) => "mastered ✓",
-            _ if store.deck_passed(deck_id) && exam_changed => "passed (sources changed)",
-            _ if store.deck_passed(deck_id) => "passed ✓",
-            DeckState::NotStarted => "not started",
-            DeckState::Started => "in progress",
-            DeckState::ExamDue => "exam due",
-            DeckState::Finished => "finished ✓",
-        };
-        let ignored = match deck.ignored.len() {
-            0 => String::new(),
-            n => format!(", {n} ignored"),
-        };
+    let exam_changed = alix::exam_status::exam_row(&deck, &store, Some(&personal)).exam_changed;
+    let state = match deck.state(&store) {
+        _ if store.deck_mastered(deck_id) && exam_changed => "mastered (sources changed)",
+        _ if store.deck_mastered(deck_id) => "mastered ✓",
+        _ if store.deck_passed(deck_id) && exam_changed => "passed (sources changed)",
+        _ if store.deck_passed(deck_id) => "passed ✓",
+        DeckState::NotStarted => "not started",
+        DeckState::Started => "in progress",
+        DeckState::ExamDue => "exam due",
+        DeckState::Finished => "finished ✓",
+    };
+    let ignored = match deck.ignored.len() {
+        0 => String::new(),
+        n => format!(", {n} ignored"),
+    };
+    println!(
+        "{} ({} cards{ignored})",
+        deck.display_name(),
+        deck.cards.len()
+    );
+    println!("  state:   {state}");
+    println!("  due:     {due_now} now, {due_24h} within 24h");
+    println!("  due now (recognize):   {due_now_recognize}");
+    println!("  due now (recall):      {due_now_recall}");
+    println!("  due now (reconstruct): {due_now_reconstruct}");
+    if reviews > 0 {
         println!(
-            "{} ({} cards{ignored})",
-            deck.display_name(),
-            deck.cards.len()
+            "  reviews: {reviews} total, {:.0}% passed",
+            100.0 * passes as f64 / reviews as f64
         );
-        println!("  state:   {state}");
-        println!("  due:     {due_now} now, {due_24h} within 24h");
-        println!("  due now (recognize):   {due_now_recognize}");
-        println!("  due now (recall):      {due_now_recall}");
-        println!("  due now (reconstruct): {due_now_reconstruct}");
-        if reviews > 0 {
-            println!(
-                "  reviews: {reviews} total, {:.0}% passed",
-                100.0 * passes as f64 / reviews as f64
-            );
-        }
     }
     Ok(())
 }
 
 pub(crate) fn list(args: DeckArgs, config: &Config) -> Result<()> {
     let now = now_ms();
-
     let target = expand_target(&args.target)?;
-    for path in &target.decks {
-        let store = target.store_for_deck(path)?;
-        let deck = Deck::load(path)?;
-        let review = config.review.for_workspace(&workspace::content_root(path));
-        let scheduler = Fsrs::new(review.retention, review.introduction_cooldown_ms);
-        println!("{}", deck.display_name());
-        for card in &deck.cards {
-            let cells = match card.id().and_then(|id| store.progress(&id)) {
-                Some(state) => {
-                    // A retired card's due time is moot until `alix reset`.
-                    if alix::session::is_retired(card, &store, review.retire_after_days) {
-                        "resting".to_string()
-                    } else {
-                        [Depth::Recognize, Depth::Recall, Depth::Reconstruct]
-                            .map(|depth| {
-                                format!("{:>11}", depth_cell(state, &scheduler, depth, now))
-                            })
-                            .join("|")
-                    }
+    each_deck(&target, |path| list_deck(&target, path, config, now))
+}
+
+fn list_deck(target: &Target, path: &Path, config: &Config, now: u64) -> Result<()> {
+    let store = target.store_for_deck(path)?;
+    let deck = Deck::load(path)?;
+    let review = config.review.for_workspace(&workspace::content_root(path));
+    let scheduler = Fsrs::new(review.retention, review.introduction_cooldown_ms);
+    println!("{}", deck.display_name());
+    for card in &deck.cards {
+        let cells = match card.id().and_then(|id| store.progress(&id)) {
+            Some(state) => {
+                // A retired card's due time is moot until `alix reset`.
+                if alix::session::is_retired(card, &store, review.retire_after_days) {
+                    "resting".to_string()
+                } else {
+                    [Depth::Recognize, Depth::Recall, Depth::Reconstruct]
+                        .map(|depth| format!("{:>11}", depth_cell(state, &scheduler, depth, now)))
+                        .join("|")
                 }
-                None => format!("{0:>11}|{0:>11}|{0:>11}", "-"),
-            };
-            let front: String = one_line(&card.question_text()).chars().take(60).collect();
-            println!("  [{cells}] {front}");
-        }
-        for card in &deck.ignored {
-            let front: String = one_line(&card.question_text()).chars().take(60).collect();
-            println!("  [ignored] {front}");
-        }
+            }
+            None => format!("{0:>11}|{0:>11}|{0:>11}", "-"),
+        };
+        let front: String = one_line(&card.question_text()).chars().take(60).collect();
+        println!("  [{cells}] {front}");
+    }
+    for card in &deck.ignored {
+        let front: String = one_line(&card.question_text()).chars().take(60).collect();
+        println!("  [ignored] {front}");
     }
     Ok(())
 }

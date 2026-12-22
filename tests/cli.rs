@@ -14922,3 +14922,57 @@ fn an_abandoned_pull_releases_its_archive() {
         );
     }
 }
+
+#[cfg(unix)]
+#[test]
+fn a_denied_progress_lookup_does_not_hide_an_independent_workspace_in_list_or_stats() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let dir = TempDir::new().unwrap();
+    let root = dir.path();
+    let loose = write(root, "loose.md", VALID_DECK);
+    let members = root.join("course/decks");
+    std::fs::create_dir_all(&members).unwrap();
+    write(root, "course/alix.toml", "title = \"Course\"\n");
+    let nested = write(
+        &members,
+        "nested.md",
+        "---\nformat-version: 1\nid: deck-nested\ntitle: Nested\n---\n## nested question\nanswer\n<!-- id: card-nested -->\n",
+    );
+    for deck in [&loose, &nested] {
+        deck_store(deck).save().unwrap();
+    }
+    let progress = root.join(".alix/progress");
+    let permissions = progress.metadata().unwrap().permissions();
+    std::fs::set_permissions(&progress, std::fs::Permissions::from_mode(0o400)).unwrap();
+    let denied = progress
+        .join("deck-mathdeck.json")
+        .try_exists()
+        .is_err_and(|e| e.kind() == std::io::ErrorKind::PermissionDenied);
+    let mut wrong = Vec::new();
+    for command in ["list", "stats"] {
+        let single = alix_for(root, &[command, &nested]);
+        let folder = alix_for(root, &[command, root.to_str().unwrap()]);
+        if !single.status.success() || !stdout(&single).contains("Nested") {
+            wrong.push(format!("{command} control: {}", stderr(&single)));
+        } else if !stdout(&folder).contains("Nested")
+            || folder.status.success()
+            || !stderr(&folder).contains("loose.md")
+        {
+            wrong.push(format!(
+                "{command}: the folder view must print the healthy deck, name the failed one \
+                 on stderr and exit non-zero; got {:?}, stdout={:?}, stderr={:?}",
+                folder.status.code(),
+                stdout(&folder),
+                stderr(&folder)
+            ));
+        }
+    }
+    std::fs::set_permissions(&progress, permissions).unwrap();
+    drop(dir);
+    if !denied {
+        eprintln!("skipped: the runner can search the folder");
+        return;
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
