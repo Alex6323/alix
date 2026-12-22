@@ -7,7 +7,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type { Page } from "@playwright/test";
 import { test, expect } from "./helpers";
-import { adultDeckRow, openApp } from "./helpers";
+import { AUTHORIZATION, adultDeckRow, openApp } from "./helpers";
 
 async function skipCard(page: Page) {
   await page.locator("#kebab").click();
@@ -168,7 +168,10 @@ test("hints open one at a time, only after the server records the opening", asyn
   await start(page, "France", "Recall");
   await expect(hintChip(page), "before the reveal the chip is offered").toBeVisible();
   await expect(hintChip(page).locator(".k")).toHaveText("i");
-  const cardId = await page.evaluate(() => fetch("/api/state").then((r) => r.json()).then((s) => s.card.id));
+  const cardId = await page.evaluate(
+    (headers) => fetch("/api/state", { headers }).then((r) => r.json()).then((s) => s.card.id),
+    AUTHORIZATION,
+  );
 
   const [hintRequest] = await Promise.all([
     page.waitForRequest((request) => request.url().includes("/api/hint")),
@@ -472,7 +475,7 @@ test("a hint-free card shows no chip, and a line reveal keeps it until the last 
   await page.keyboard.press("i");
   await expect(page.locator(".topic-drawer")).toHaveCount(0);
 
-  await page.request.post("/api/deselect", { data: {} });
+  await page.request.post("/api/deselect", { data: {}, headers: AUTHORIZATION });
   await openApp(page);
   await adultDeckRow(page, "Hints Lab").click();
   await start(page, "Steps", "Recall");

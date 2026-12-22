@@ -24,6 +24,9 @@ const SRC = path.join(ROOT, "fixtures", "decks");
 const TMP = path.join(ROOT, ".tmp");
 // One scratch copy per server in playwright.config.ts.
 const CLIENTS = ["kids", "adult", "kids-graded", "adult-empty"];
+// A test fixture, not a credential: every server here listens on loopback
+// only and serves scratch copies of the committed decks.
+const E2E_TOKEN = "00112233445566778899aabbccddeeff";
 const CONFIG_FIXTURE = {
   kids: "kids.toml",
   adult: "adult.toml",
@@ -52,6 +55,9 @@ function prepareFixtures(name) {
     `decks_root = ${JSON.stringify(dest)}\n\n${settings}`,
   );
   fs.writeFileSync(path.join(profiles, "default"), `${name}\n`);
+  const tokens = path.join(clientTmp, "data", "alix", "tokens");
+  fs.mkdirSync(tokens, { recursive: true });
+  fs.writeFileSync(path.join(tokens, name), `token = "${E2E_TOKEN}"\n`, { mode: 0o600 });
   return dest;
 }
 
@@ -65,4 +71,4 @@ if (require.main === module) {
   process.stderr.write(`e2e: ${name} fixtures copied to ${dest}\n`);
 }
 
-module.exports = { prepareFixtures, CLIENTS };
+module.exports = { prepareFixtures, CLIENTS, E2E_TOKEN };

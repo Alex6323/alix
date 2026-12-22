@@ -413,14 +413,13 @@ tests. Native or alternative clients build against that file.
 alix has no accounts and no database, and speaks plain HTTP. A
 launch binds all interfaces, so every device on your network can reach it:
 at startup it prints the pairing URL with the machine's real IP, plus a
-scannable QR code, right in the terminal. Such a launch requires a **pairing
-token** on `/api/*`, so the network endpoint isn't wide open: the profile's
-`[serve] token` (every profile made by `alix profile add` or by the first-run
-question has one), a `--token` value, or, with neither, one minted for that
-run. Open the printed `…/?token=…` URL (or scan the QR) and the page
-attaches the token for you. `--local` binds `127.0.0.1` (this machine only)
-for that launch and mints no token; a token the profile or `--token` supplies
-is still required, and the printed address then carries it
+scannable QR code, right in the terminal. Every launch requires the
+profile's **pairing token** on `/api/*`, so the network endpoint isn't wide
+open. The first start of a profile mints the token into a file of its own and
+every later start reuses it (see [Pairing a device](19-pairing.md#the-pairing-token)).
+Open the printed `…/?token=…` URL (or scan the QR) and the page attaches the
+token for you. `--local` binds `127.0.0.1` (this machine only) for that
+launch; the token is still required, and the printed address carries it
 (`http://127.0.0.1:<port>/?token=…`).
 
 That holds from the first run on: the server is reachable by every device on
@@ -432,10 +431,10 @@ port lives in the profile's `[serve]` section; `--port` overrides it.
 An `/api/*` request whose `Origin` header does not name the request's own
 `Host` is refused with 403, which keeps other websites open in your browser
 from calling the server; a reverse proxy must therefore forward the browser's
-`Host` header. A server started without a token, which takes `--local` and a
-profile file that holds none,
-is not protected against DNS rebinding; start it with `--token` to close that
-(see [Security posture](19-pairing.md#security-posture)).
+`Host` header. A site that tricks your browser into treating its own name as
+your machine's address (DNS rebinding) can load the page, but not call
+`/api/*` without the token (see
+[Security posture](19-pairing.md#security-posture)).
 
 Each profile is self-contained: its own decks root with its catalog,
 shareable augmentation and assets, plus private per-deck progress and

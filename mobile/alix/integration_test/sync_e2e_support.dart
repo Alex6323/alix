@@ -74,9 +74,9 @@ void runAlix(List<String> arguments) {
   }
 }
 
-/// A running `alix --port 0 --token … profile e2e`: the desktop half of the
+/// A running `alix --port 0 --local profile e2e`: the desktop half of the
 /// end-to-end run. [start] returns only once the server has announced its
-/// port and answered `/api/version`; [stop] is safe to call twice, so a
+/// address, port and token, and answered `/api/version`; [stop] is safe to call twice, so a
 /// tearDown can always run it.
 class DesktopServer {
   DesktopServer._(this._process, this.folder, this.port, this.token, this.rootId);
@@ -97,30 +97,34 @@ class DesktopServer {
 
   static Future<DesktopServer> start({
     required String folder,
-    required String token,
     Duration limit = const Duration(seconds: 30),
   }) async {
     final process = await Process.start(
       desktopBinary().path,
-      ['--port', '0', '--token', token, '--local', 'profile', profileName],
+      ['--port', '0', '--local', 'profile', profileName],
       environment: _alixEnvironment(),
     );
-    final announced = Completer<int>();
+    final announced = Completer<(int, String)>();
     final transcript = StringBuffer();
     process.stdout.transform(utf8.decoder).listen((chunk) {
       transcript.write(chunk);
-      final match = RegExp(r'http://127\.0\.0\.1:(\d+)').firstMatch(chunk);
+      final match = RegExp(
+        r'http://127\.0\.0\.1:(\d+)/\?token=([0-9a-f]{32})',
+      ).firstMatch(transcript.toString());
       if (match != null && !announced.isCompleted) {
-        announced.complete(int.parse(match.group(1)!));
+        announced.complete((int.parse(match.group(1)!), match.group(2)!));
       }
     });
     process.stderr.transform(utf8.decoder).listen(transcript.write);
 
-    final port = await announced.future.timeout(
+    final (port, token) = await announced.future.timeout(
       limit,
       onTimeout: () {
         process.kill();
-        fail('alix never announced a port in ${limit.inSeconds}s: $transcript');
+        fail(
+          'alix never announced a tokened address in ${limit.inSeconds}s: '
+          '$transcript',
+        );
       },
     );
 

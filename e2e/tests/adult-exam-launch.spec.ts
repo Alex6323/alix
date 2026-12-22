@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { test, expect } from "./helpers";
-import { adultDeckRow, openApp } from "./helpers";
+import { AUTHORIZATION, adultDeckRow, openApp } from "./helpers";
 
 test.beforeEach(async ({ page, request }) => {
   await request.post("/api/deselect", { data: {} });
@@ -47,7 +47,7 @@ async function mockExamRows(page: Page, states: Record<string, PickerState>) {
 }
 
 async function preparingSequence(page: Page) {
-  const response = await page.request.get("/api/exam/preparing");
+  const response = await page.request.get("/api/exam/preparing", { headers: AUTHORIZATION });
   let sequence: number = (await response.json()).sequence;
   return (jobs: object[]) => ({ sequence: ++sequence, jobs });
 }

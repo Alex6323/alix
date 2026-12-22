@@ -51,8 +51,9 @@ and report if you encounter another person's data.
 
 Alix is local-first, but some optional features cross trust boundaries:
 
-- the web server binds to loopback by default; LAN mode is for a trusted local
-  network and uses plain HTTP with a bearer-style pairing token;
+- the web server binds to the local network by default (`--local` keeps it on
+  loopback), is meant for a trusted local network, and uses plain HTTP; every
+  server requires its profile's pairing token, kept in a file of its own;
 - AI features run a separately installed provider CLI and may send prompts,
   card content, cited excerpts, fetched public sources, or explicitly granted
   local source context to that provider;

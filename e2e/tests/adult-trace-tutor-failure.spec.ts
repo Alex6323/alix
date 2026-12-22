@@ -1,9 +1,9 @@
-// Deliberately uses the unextended Playwright `test`: the repro fails a request
-// on purpose, and helpers.ts's auto fixture fails any test that logs a console
-// error, which a deliberately-failed fetch always does. The assertions below
-// are the subject of the test; the console noise is not.
-import { test, expect } from "@playwright/test";
-import { adultDeckRow, openApp } from "./helpers";
+// Deliberately skips helpers.ts's page-error fixture: the repro fails a request
+// on purpose, and that fixture fails any test that logs a console error, which
+// a deliberately-failed fetch always does. The assertions below are the
+// subject of the test; the console noise is not.
+import { expect } from "@playwright/test";
+import { adultDeckRow, openApp, testWithoutPageErrors as test } from "./helpers";
 
 test.beforeEach(async ({ page, request }) => {
   await request.post("/api/deselect", { data: {} });

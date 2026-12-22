@@ -32,6 +32,8 @@ const {
   exitCodeFor,
 } = require("./runner.cjs");
 
+const { E2E_TOKEN } = require("../prepare-fixtures.cjs");
+
 const REPO_ROOT = path.join(__dirname, "..", "..");
 const SHOTS_DIR = __dirname;
 const WORK = path.join(SHOTS_DIR, ".tmp");
@@ -230,7 +232,9 @@ function waitForServer(base, timeoutMs = 60_000) {
   return (async () => {
     while (Date.now() < deadline) {
       try {
-        const res = await fetch(`${base}/api/version`);
+        const res = await fetch(`${base}/api/version`, {
+          headers: { authorization: `Bearer ${E2E_TOKEN}` },
+        });
         if (res.ok) return;
       } catch {
         // not up yet
@@ -268,6 +272,9 @@ function serverEnv(name, dir, configPath) {
     `decks_root = ${JSON.stringify(dir)}\n\n${settings}`,
   );
   fs.writeFileSync(path.join(profiles, "default"), `${name}\n`);
+  const tokens = path.join(runtime, "data", "alix", "tokens");
+  fs.mkdirSync(tokens, { recursive: true });
+  fs.writeFileSync(path.join(tokens, name), `token = "${E2E_TOKEN}"\n`, { mode: 0o600 });
   return {
     ...process.env,
     HOME: path.join(runtime, "home"),
@@ -311,12 +318,12 @@ for (const sig of ["SIGINT", "SIGTERM"]) {
 // ---- tiny JSON API client (talks straight to the running alix server) -----
 
 async function api(base, method, urlPath, body, revision) {
-  const headers = {};
+  const headers = { authorization: `Bearer ${E2E_TOKEN}` };
   if (body !== undefined) headers["content-type"] = "application/json";
   if (revision !== undefined) headers["x-alix-study-revision"] = String(revision);
   const res = await fetch(`${base}${urlPath}`, {
     method,
-    headers: Object.keys(headers).length ? headers : undefined,
+    headers,
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
   if (!res.ok) {
@@ -329,7 +336,7 @@ async function api(base, method, urlPath, body, revision) {
 // ---- theme -----------------------------------------------------------
 
 async function setTheme(page, base, id) {
-  await page.goto(`${base}/`, { waitUntil: "domcontentloaded" });
+  await page.goto(`${base}/?token=${E2E_TOKEN}`, { waitUntil: "domcontentloaded" });
   await page.evaluate((tid) => localStorage.setItem("alix-theme", tid), id);
   await page.reload({ waitUntil: "domcontentloaded" });
   await page.waitForTimeout(350);
@@ -524,7 +531,7 @@ async function shot1(page, out) {
     return false;
   }
   log("shot 1 card:", s.card.front, "-", s.keypoints.length, "keypoints");
-  await page.goto(`${DEMO_BASE}/`, { waitUntil: "domcontentloaded" });
+  await page.goto(`${DEMO_BASE}/?token=${E2E_TOKEN}`, { waitUntil: "domcontentloaded" });
   await page.waitForTimeout(400);
   // The typed target is the gradeable `line` steps only: a quotation is answer
   // content that is never typed, so joining raw `back` would type its `>`.
@@ -570,7 +577,7 @@ async function shot2(page, out) {
   while (s && s.kind === "review" && s.phase === "review" && s.introducing && guard++ < 15) {
     s = await api(DEMO_BASE, "POST", "/api/introduce", {}, s.study_revision);
   }
-  await page.goto(`${DEMO_BASE}/`, { waitUntil: "domcontentloaded" });
+  await page.goto(`${DEMO_BASE}/?token=${E2E_TOKEN}`, { waitUntil: "domcontentloaded" });
   await page.waitForTimeout(400);
   // Reveal the card first: Ask is withheld while `!fullyRevealed()`, and
   // an answer can take several steps (one per gradeable line, one per quotation
@@ -635,7 +642,7 @@ async function shot3(page, out) {
     log("FAILED shot 3: no Recognize card with multiple choices was reachable");
     return false;
   }
-  await page.goto(`${DEMO_BASE}/`, { waitUntil: "domcontentloaded" });
+  await page.goto(`${DEMO_BASE}/?token=${E2E_TOKEN}`, { waitUntil: "domcontentloaded" });
   await page.waitForTimeout(400);
   await shot(page, out, ".options .option");
   return true;
@@ -777,7 +784,7 @@ async function shot4(page, out) {
   const corpus = parseDeck(HERO_FILE);
   await api(DEMO_BASE, "POST", "/api/deselect", {}).catch(() => {});
   fabricateGraduation();
-  await page.goto(`${DEMO_BASE}/`, { waitUntil: "domcontentloaded" });
+  await page.goto(`${DEMO_BASE}/?token=${E2E_TOKEN}`, { waitUntil: "domcontentloaded" });
   await page.waitForTimeout(600);
 
   // Drive the page the way a user reaches an exam: focus the graduated deck's
@@ -843,7 +850,7 @@ async function shot5(page, out) {
   log("== shot 5: augment screen ==");
   await setTheme(page, DEMO_BASE, DEFAULT_THEME);
   await api(DEMO_BASE, "POST", "/api/deselect", {}).catch(() => {});
-  await page.goto(`${DEMO_BASE}/`, { waitUntil: "domcontentloaded" });
+  await page.goto(`${DEMO_BASE}/?token=${E2E_TOKEN}`, { waitUntil: "domcontentloaded" });
   await page.waitForTimeout(400);
   const workspaceRow = page.locator(".deckrow").filter({ hasText: "Rust book" }).first();
   await workspaceRow.click();
@@ -871,7 +878,7 @@ async function shot6(page, out) {
   // A trace isn't resumable across a hard reload the way a review session is
   // (GET /api/state only round-trips StateDto) — launch it through the real
   // picker click flow instead, same as a user would.
-  await page.goto(`${DEMO_BASE}/`, { waitUntil: "domcontentloaded" });
+  await page.goto(`${DEMO_BASE}/?token=${E2E_TOKEN}`, { waitUntil: "domcontentloaded" });
   await page.waitForTimeout(400);
   const workspaceRow = page.locator(".deckrow").filter({ hasText: "Workspace Showcase" }).first();
   await workspaceRow.click();
@@ -907,7 +914,7 @@ async function shot7(page, out) {
   log("== shot 7: picker ==");
   await setTheme(page, DEMO_BASE, DEFAULT_THEME);
   await api(DEMO_BASE, "POST", "/api/deselect", {}).catch(() => {});
-  await page.goto(`${DEMO_BASE}/`, { waitUntil: "domcontentloaded" });
+  await page.goto(`${DEMO_BASE}/?token=${E2E_TOKEN}`, { waitUntil: "domcontentloaded" });
   await page.waitForTimeout(400);
   const workspaceRow = page.locator(".deckrow").filter({ hasText: "Rust" }).first();
   await workspaceRow.click();
@@ -939,7 +946,7 @@ async function shot8(page, out) {
     log("FAILED shot 8: topology-scoped select did not return a review session");
     return false;
   }
-  await page.goto(`${DEMO_BASE}/`, { waitUntil: "domcontentloaded" });
+  await page.goto(`${DEMO_BASE}/?token=${E2E_TOKEN}`, { waitUntil: "domcontentloaded" });
   await page.waitForTimeout(400);
   const crumb = page.locator("#crumbStrip");
   if (!(await crumb.count())) {
@@ -972,7 +979,7 @@ async function shot9(page, out) {
 async function shot10(page, out) {
   log("== shot 10: kids client ==");
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto(`${KIDS_BASE}/`, { waitUntil: "domcontentloaded" });
+  await page.goto(`${KIDS_BASE}/?token=${E2E_TOKEN}`, { waitUntil: "domcontentloaded" });
   await page.waitForTimeout(500);
   const box = page.locator(".box").first();
   if (!(await box.count())) {

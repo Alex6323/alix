@@ -65,6 +65,16 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   body before they answer a missing revision header or the kids audience; see
   `docs/API.md` §3.1.
 
+- Every server now requires its profile's pairing token, `--local` launches
+  included, and the `--token` flag is gone (passing it is an unknown
+  argument). The token lives in its own file, `tokens/<profile>` in the
+  platform's data directory, minted with mode 0600 at the profile's first
+  start after the port is bound and reused on every later start. A token file
+  with other content or with group or other permission bits stops the start
+  with an error naming the file. A token set under `[serve] token` is no
+  longer used, so a phone paired with it pairs again once. To replace a
+  token, delete its file and restart.
+
 ### Fixed
 
 - `alix stats`, `alix list`, and `alix reset` on a plain folder now include

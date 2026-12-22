@@ -27,9 +27,8 @@ pub(super) fn is_authorized(
     path: &str,
     auth_header: Option<&str>,
     query_token: Option<&str>,
-    token: Option<&str>,
+    token: &str,
 ) -> bool {
-    let Some(token) = token else { return true };
     if !path.starts_with("/api/") {
         return true;
     }

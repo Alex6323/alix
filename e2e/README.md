@@ -92,9 +92,12 @@ where it is rather than fixed:
   on the page to check colours.
 - **`prefers-reduced-motion`** behavior is never exercised (no test emulates
   that media feature).
-- **The pairing-token gate** (a 401 on a LAN launch) never fires. Every
-  fixture server uses `--local` with no token so the browser can exercise the
-  API without putting a credential in the committed test configuration.
+- **The pairing-token gate** (a 401) never fires in a browser test. Every
+  fixture server runs `--local` with a token file that `prepare-fixtures.cjs`
+  writes before it starts. Its value, `E2E_TOKEN`, is a test fixture, not a
+  credential: it opens only these loopback servers over scratch copies of
+  the committed decks. Pages open with `/?token=<value>`, and the tests' own
+  API calls send it through the `request` fixture in `tests/helpers.ts`.
 - Anything AI-backed beyond the tutor (the exam, `augment`, `generate`) is
   adult-only and out of scope for kids v1 regardless, and no real call is
   made here either, for the same non-determinism reason as Ask Alix. The

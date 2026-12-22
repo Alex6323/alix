@@ -6,7 +6,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { test, expect } from "./helpers";
-import { adultDeckRow, openApp } from "./helpers";
+import { E2E_TOKEN, adultDeckRow, openApp } from "./helpers";
 
 const DECKS_DIR = path.join(__dirname, "..", ".tmp", "adult", "decks");
 const HIDDEN_DIR = `${DECKS_DIR}-hidden`;
@@ -37,7 +37,7 @@ test("a boot request that never answers still loads the picker", async ({ page }
     await route.continue();
   });
 
-  await page.goto("/");
+  await page.goto(`/?token=${E2E_TOKEN}`);
   await expect(adultDeckRow(page, "Animals")).toBeVisible({ timeout: 20000 });
 });
 

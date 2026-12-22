@@ -11,7 +11,7 @@ const TOKEN_CHARS: usize = 32;
 
 #[derive(Debug, thiserror::Error)]
 pub enum TokenFileError {
-    #[error("cannot use the token file {}: {source}", path.display())]
+    #[error("cannot use the token file {}", path.display())]
     Unreadable { path: PathBuf, source: io::Error },
     // Carries no parse error: its text would quote the secret.
     #[error("the token file {} does not hold a valid token", path.display())]
@@ -24,6 +24,10 @@ pub enum TokenFileError {
 #[serde(deny_unknown_fields)]
 struct TokenDocument {
     token: String,
+}
+
+pub fn data_folder() -> Option<PathBuf> {
+    directories::ProjectDirs::from("", "", "alix").map(|dirs| dirs.data_dir().to_path_buf())
 }
 
 pub fn token_file_in(data_folder: &Path, profile: &str) -> PathBuf {

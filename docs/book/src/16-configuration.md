@@ -35,17 +35,16 @@ decks_root = "~/decks"
 [serve]
 port = 7777
 audience = "adult"   # or "kids": which frontend `/` serves, and the tutor's voice (see 15 · The web app)
-token = "..."        # pairing token required on /api/*; 16+ characters
 ```
 
 `decks_root` is required and must be an absolute path. A leading `~` or `~/`
 stands for your home folder; `~name/` for another user's home is not
 supported, and a path containing `..` is refused. `[serve]` is optional: without `port` the server listens on 7777,
-without `audience` it serves the adult frontend, and without `token` a launch
-that is reachable from the network mints a fresh token at every start (see
-[Pairing a device](19-pairing.md)). You rarely write this file by hand:
-[`alix profile add`](17-command-reference.md#profiles) creates it, token
-included. A profile name cannot be empty, contain `/`, `\`, `.`, or `:`, or be
+and without `audience` it serves the adult frontend. The pairing token is
+not part of this file: it lives in a token file of its own (see
+[Pairing a device](19-pairing.md#the-pairing-token)). You rarely write this
+file by hand: [`alix profile add`](17-command-reference.md#profiles) creates
+it. A profile name cannot be empty, contain `/`, `\`, `.`, or `:`, or be
 one of `add`, `list`, `rename`, `remove`, and `default`.
 
 One profile is the **default**: the one bare `alix` serves and the one a

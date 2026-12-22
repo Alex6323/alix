@@ -223,23 +223,31 @@ progress is discarded rather than sent
 ### Browser and LAN client
 
 The server binds to `0.0.0.0` by default; `--local` binds only to `127.0.0.1`.
-A LAN launch generates a random 16-byte token unless a token is configured, and
-it refuses a configured or `--token` value shorter than 16 characters before
-the server binds (`a_short_pairing_token_is_refused_before_the_lan_server_binds`
-and `weak_token_validation_precedes_any_socket_bind_attempt`, `tests/cli.rs`). Guarded
-`/api/*` requests accept a bearer header or bootstrap query token and compare it
-in constant time (`src/cli/launch.rs`, `src/serve/respond.rs`).
-`GET /api/version` sits behind the same guard and reports the serving machine's
-hostname (first label only), so a paired client can name the server; a client
-without the token does not get it on a LAN launch.
+Every server requires its profile's token, local or not. The token lives in
+its own file, `<data-dir>/tokens/<profile>`, outside the decks folder and the
+profile configuration: 32 lowercase hex characters (128 random bits from the
+operating system), created after the port is bound with `create_new` and
+mode 0600 set at open, and read on every later start. A token file with other
+content, or with any group or other permission bit, stops the start with an
+error that names the file and never quotes its content; nothing repairs or
+replaces it (`src/token_file.rs`; `tests/token_file.rs`;
+`a_token_file_with_wrong_content_or_mode_fails_the_start`,
+`a_start_that_cannot_bind_mints_no_token_file`, `tests/cli.rs`). On Windows
+no mode is checked. Guarded `/api/*` requests accept a bearer header or a
+bootstrap query token and compare it in constant time
+(`src/serve/respond.rs`); every `/api` route without the token answers 401
+and changes nothing
+(`law_every_api_route_refuses_a_request_without_the_token_and_changes_nothing`,
+`tests/api.rs`). `GET /api/version` sits behind the same guard and reports
+the serving machine's hostname (first label only), so a paired client can
+name the server; a client without the token does not get it.
 
-Revoking a pairing token is a restart, and there is no revocation list. A token
-that LAN launch generated exists only for that process: stopping the server ends
-it, and the next launch prints a new one, so every paired client pairs again. A
-token configured under `[serve] token` survives restarts, so revoking it means
-editing that value in the profile's configuration (or removing the key, which
-returns the profile to a freshly generated token per launch) and restarting.
-Until the restart, anyone holding the old token keeps access.
+Revoking a pairing token means deleting the profile's token file and
+restarting: the start mints a new token, and every paired client pairs again.
+There is no revocation list and no command that replaces a token. Until the
+restart, anyone holding the old token keeps access. Two first starts of one
+profile at the same instant can race on the new file; the loser may read it
+before it is written and fail its start (a named gap, not handled).
 
 The server uses plain HTTP. The HTML/application shell and `/img/<key>` are
 intentionally unauthenticated so a browser can bootstrap; the token protects
@@ -296,9 +304,9 @@ socket and kept reading for as long as a client kept sending.
 Every `/api/*` request that carries an `Origin` header is refused with 403
 unless that header names the request's own `Host`. The check is one layer
 around every route. It runs before authorization, before any body byte is
-read, and before the handler, with or without a token. It exists because
-a tokenless loopback server authorizes every request and reads a JSON body
-under any content type: a page on another site, open in the same browser,
+read, and before the handler. It was added while a loopback server could
+run without a token, authorized every request, and read a JSON body under
+any content type: a page on another site, open in the same browser,
 could post to `http://127.0.0.1:<port>/api/...` without a preflight. Against
 the server before this check, such a request opened a session through
 `POST /api/select` and deleted a deck through `POST /api/library/remove`;
@@ -317,9 +325,10 @@ CORS headers and answers no preflight. Regression evidence:
 (`src/serve/tests.rs`).
 
 The `Host` header itself is not checked. A hostile domain that re-resolves to
-`127.0.0.1` (DNS rebinding) sends a `Host` and an `Origin` that agree, so a
-tokenless server answers its page as its own: `GET /api/decks` with
-`Host: evil.example:<port>` is answered 200. See the known gaps.
+`127.0.0.1` (DNS rebinding) sends a `Host` and an `Origin` that agree, so the
+server answers its page as its own; the page shell and `/img/<key>` are
+served to it. Every `/api/*` request still needs the token, which the rebound
+page does not have.
 
 The pairing token also authorizes paired sync. A holder can export one complete
 picker entry, including that person's progress documents, `*.local.*`
@@ -763,8 +772,8 @@ safe or accurate.
 
 | Scenario | Existing mitigation | Residual risk / operator action |
 | --- | --- | --- |
-| Another LAN device discovers Alix | LAN is the default; `/api/*` needs the profile's random token. `--local` binds only loopback. | Use only a trusted LAN or put Alix behind a VPN/TLS reverse proxy. Replace a disclosed configured token and restart. |
-| A page on another site sends requests to the local server from the learner's browser | Every `/api/*` request with an `Origin` that is not the request's own `Host` is refused with 403 before routing; no CORS headers are sent, so a preflight fails. | DNS rebinding is not refused on a tokenless server: the rebound page's `Origin` and `Host` agree. Launch with `--token` to require a token on loopback as well. The page shell and `/img/<key>` are not checked. |
+| Another LAN device discovers Alix | LAN is the default; `/api/*` needs the profile's random token. `--local` binds only loopback. | Use only a trusted LAN or put Alix behind a VPN/TLS reverse proxy. Replace a disclosed token by deleting its token file and restarting. |
+| A page on another site sends requests to the local server from the learner's browser | Every `/api/*` request with an `Origin` that is not the request's own `Host` is refused with 403 before routing; no CORS headers are sent, so a preflight fails. | DNS rebinding reaches the page shell and `/img/<key>`, which are not checked: the rebound page's `Origin` and `Host` agree. Its `/api/*` requests still need the token. |
 | Pairing token leaks through a URL | API accepts a bearer header after bootstrap. | Treat the URL as a credential; do not publish screenshots, history, logs, or bookmarks containing it. |
 | A paired sync client targets the wrong library or stale progress | The root header is checked before body and document reads; the per-deck revision is compared on the Study owner thread; conflicts write nothing and return the current revision. | A valid token still authorizes bulk entry export and progress replacement for its root. Review the explicit conflict choice and keep independent backups. |
 | A paired client removes the wrong library row | Removal resolves only catalog-owned names, refuses active sessions, previews the exact Alix-owned set, and reports partial failures without disclosing host paths. | The token authorizes irreversible deletion. Verify the typed name and preview, keep independent backups, and run `alix doctor` after a partial failure. |
@@ -785,13 +794,9 @@ safe or accurate.
   security audit log.
 - The public shell and image route are outside pairing-token authentication
   and outside the `Origin` check.
-- A server without a token does not check the `Host` header, so DNS rebinding
-  is open on a tokenless `--local` launch: a hostile domain that re-resolves to
-  `127.0.0.1` is served as the server's own page and can read every API
-  response and remove decks. Which `Host` names a tokenless server should
-  answer to is undecided (an Android emulator reaches it as `10.0.2.2`).
-  Whether current browsers' local-network protections stop this has not been
-  tested. A server with a token is not exposed this way.
+- The server does not check the `Host` header, so a rebound hostile domain
+  is served the page shell and `/img/<key>`; it cannot call `/api/*` without
+  the token.
 - The cross-site reproduction and its fix were exercised over a socket with a
   browser's headers, not with a real browser.
 - Browser security headers are not applied centrally.
@@ -866,8 +871,11 @@ The most relevant deterministic checks currently live beside their controls:
 
 - `src/serve/tests.rs`: token scope and authorization behavior, and the
   `Origin` comparison;
-- `tests/api.rs`: every `/api/` route refuses a foreign `Origin` and changes
-  nothing; every request body is read through a capped reader;
+- `tests/api.rs`: every `/api/` route refuses a foreign `Origin` and a
+  request without the token, and changes nothing; every request body is read
+  through a capped reader;
+- `src/token_file.rs`, `tests/token_file.rs`, and `tests/cli.rs`: the token
+  file's form, mode, minting after the bind, reuse, and failed starts;
 - `src/serve/respond.rs` and `src/serve/body.rs`: constant-time token
   comparison, and the capped body collector with its discard bound;
 - `src/log.rs` and `tests/cli.rs`: local-only bounded logging, content and

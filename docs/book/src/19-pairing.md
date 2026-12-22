@@ -9,28 +9,21 @@ what a paired phone can make it write is listed under
 
 ## The pairing token
 
-A server reachable from the network (every launch without `--local`) requires
-a pairing token and prints it at startup, inside the pairing URL. Where the
-token comes from decides whether a saved pairing survives a restart:
+Every server requires its profile's pairing token and prints it at startup,
+inside the pairing URL. The token lives in a file of its own,
+`tokens/<profile>` in the platform's data directory (on Linux
+`~/.local/share/alix/tokens/<profile>`), never in the decks folder or the
+profile file. The first start of a profile, after its port is bound, mints
+the token: 32 lowercase hex characters (128 random bits), in a file only your
+user can read. Every later start reads the same file, so a pairing made once
+keeps working across restarts.
 
-- A profile made by `alix profile add`, or by the question alix asks on a
-  first run, has a random token in its profile file. Every launch of that
-  profile reuses it, so a pairing made once keeps working.
-- A profile file written by hand without a token gets a fresh, random one
-  each time its server starts. If an app that paired fine yesterday suddenly
-  can't reach such a server, the token changed on the last restart. Re-pair
-  with the freshly printed URL, or pin one in the profile file:
-
-```toml
-# profiles/<name>.toml in the platform's config directory (on Linux ~/.config/alix/)
-[serve]
-token = "pick-your-own-fixed-token"
-```
-
-`--token <value>` on a launch overrides the profile's token for that run. A
-pinned token or a `--token` value must be at least 16 characters; a launch on
-the network refuses a shorter one before it binds. The token belongs in a
-profile file only: the shared `config.toml` cannot hold a `[serve]` section.
+The file holds one line, `token = "<32 lowercase hex characters>"`. A token
+file with anything else in it, or one that other users can read or write,
+stops the start with an error naming the file; alix does not repair or
+replace it. To replace a token (for example after it leaked), delete the file
+and start the profile again: the start mints a new one, and every paired
+device pairs again. There is no command that changes a token.
 
 ## What the remote surface does
 
@@ -79,8 +72,8 @@ naming what went wrong:
   `no alix answered at <host>:<port>`. The app needs the desktop's version
   reply to carry both `version` and `root_id`; a reply without either is
   treated as no answer.
-- a desktop that answers but rejects the token (most often a server that
-  restarted, and minted a fresh token, since the URL was printed):
+- a desktop that answers but rejects the token (most often a profile whose
+  token file was deleted, so its next start minted a new token):
   `alix answered but refused this token. Copy a fresh pairing URL from the server.`
 - a desktop whose root id the app cannot use:
   `this server's root id is malformed`
@@ -179,8 +172,8 @@ carries a **Re-pair** action that reopens the pairing sheet directly; the
 exam screen and the tutor sheet show the same line inside the screen instead,
 so there you follow the message's own instruction. An exam already fetched and
 your answers stay on the phone and you can keep answering; grading it needs the
-new pairing. A token stored in the profile file is what stops
-this from happening in the first place.
+new pairing. Because the token file survives restarts, this happens only
+after the token was replaced.
 
 ## Security posture
 
@@ -195,7 +188,7 @@ alix itself will not grow TLS or accounts.
 
 An `/api/*` request whose `Origin` header does not name the request's own
 `Host` is refused with 403, so a reverse proxy must forward the browser's
-`Host` header unchanged. This check does not stop DNS rebinding: a server
-started without a token (possible only with `--local`, on a profile whose
-file holds none) is not protected against it, so start it with
-`--token`.
+`Host` header unchanged. This check does not stop DNS rebinding: a site that
+tricks your browser into treating its name as your machine's address can load
+the page, but every `/api/*` request still needs the token, which that site
+does not have.

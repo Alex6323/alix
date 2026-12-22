@@ -12,7 +12,7 @@
 // would otherwise leak into the next one. `beforeEach` forces a clean slate.
 import type { Page } from "@playwright/test";
 import { test, expect } from "./helpers";
-import { adultDeckRow, openApp, pickGrade } from "./helpers";
+import { AUTHORIZATION, adultDeckRow, openApp, pickGrade } from "./helpers";
 
 async function skipCard(page: Page) {
   await page.locator("#kebab").click();
@@ -396,7 +396,10 @@ test("locking in a choice redraws only the answer, not the question", async ({ p
 test("revealed inline formatting renders as safe DOM elements", async ({ page }) => {
   // Isolation: earlier tests answered and graded wild's cards, which
   // reshapes this session's queue, so start from a clean wild.
-  const resetResponse = await page.request.post("/api/reset", { data: { deck: "animals/wild.md" } });
+  const resetResponse = await page.request.post("/api/reset", {
+    data: { deck: "animals/wild.md" },
+    headers: AUTHORIZATION,
+  });
   expect(resetResponse.ok(), "the isolation reset must land").toBeTruthy();
   // Reload after the out-of-band reset: the picker listing gates the row
   // actions and was fetched before the reset landed.
@@ -1791,7 +1794,7 @@ test("a fenced tutor answer renders as a code block", async ({ page }) => {
 
 test("leaving an unsaved tutor returns to its originating card without pulling state", async ({ page }) => {
   await openWildCram(page, "Recall");
-  const firstState = await (await page.request.get("/api/state")).json();
+  const firstState = await (await page.request.get("/api/state", { headers: AUTHORIZATION })).json();
   const beforeSkip = await page.locator(".front-text").textContent();
   await Promise.all([
     page.waitForResponse((res) => res.url().includes("/api/skip")),
@@ -1822,7 +1825,10 @@ test("leaving an unsaved tutor returns to its originating card without pulling s
 test("a revealed note matches its choice column width and text size", async ({ page }, testInfo) => {
   // Fresh deck: queue order is deck order, so the giraffe card (the only one
   // with a note) serves first regardless of what earlier tests engaged.
-  const resetResponse = await page.request.post("/api/reset", { data: { deck: "animals/wild.md" } });
+  const resetResponse = await page.request.post("/api/reset", {
+    data: { deck: "animals/wild.md" },
+    headers: AUTHORIZATION,
+  });
   expect(resetResponse.ok(), "the isolation reset must land").toBeTruthy();
   // Reload after the out-of-band reset: the picker listing gates the row
   // actions and was fetched before the reset landed.
@@ -2210,12 +2216,18 @@ test("an open topic drawer swallows every review key", async ({ page }) => {
 
   await page.getByRole("button", { name: /^Context/ }).click();
   await expect(page.locator(".topic-drawer"), "key sweep start: drawer is open").toBeVisible();
-  const before = await page.evaluate(() => fetch("/api/state").then((response) => response.json()));
+  const before = await page.evaluate(
+    (headers) => fetch("/api/state", { headers }).then((response) => response.json()),
+    AUTHORIZATION,
+  );
   for (const key of ["Space", "Control+s", "1", "2", "3", "a", "Control+x", "r", "s", "h"]) {
     await page.keyboard.press(key);
     await expect(page.locator(".topic-drawer"), `key sweep ${key}: drawer stays open`).toBeVisible();
   }
-  const after = await page.evaluate(() => fetch("/api/state").then((response) => response.json()));
+  const after = await page.evaluate(
+    (headers) => fetch("/api/state", { headers }).then((response) => response.json()),
+    AUTHORIZATION,
+  );
 
   expect(
     after.study_revision,

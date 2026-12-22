@@ -141,7 +141,7 @@ fn add_profile(home: &Path, name: &str, decks_root: &Path) -> String {
     name.to_string()
 }
 
-/// Builds a tokenless local server command after creating its fixture through
+/// Builds a local server command after creating its fixture through
 /// `profile add`; tests may then layer only the settings they exercise.
 fn profile_server_command(
     home: &Path,
@@ -244,23 +244,27 @@ impl Drop for RunningServer {
     }
 }
 
-fn take_server_port(child: &mut std::process::Child) -> u16 {
-    use std::io::BufRead;
+struct Served {
+    port: u16,
+    token: String,
+}
 
-    let stdout = child.stdout.take().expect("stdout was piped");
-    let url_line = std::io::BufReader::new(stdout)
-        .lines()
-        .map_while(Result::ok)
-        .find(|line| line.contains("http://127.0.0.1:"))
-        .expect("the server never printed its URL");
-    url_line
-        .split("http://127.0.0.1:")
-        .nth(1)
-        .and_then(|rest| {
-            let digits: String = rest.chars().take_while(char::is_ascii_digit).collect();
-            digits.parse().ok()
-        })
-        .expect("the URL line carries no port")
+fn served_at(url: &str) -> Served {
+    let (base, token) = url
+        .split_once("/?token=")
+        .expect("the printed address carries the profile token");
+    let port = base
+        .strip_prefix("http://127.0.0.1:")
+        .and_then(|value| value.parse::<u16>().ok())
+        .expect("the printed address carries a port");
+    Served {
+        port,
+        token: token.to_string(),
+    }
+}
+
+fn take_server_port(child: &mut std::process::Child) -> Served {
+    served_at(&take_server_url(child))
 }
 
 fn take_server_url(child: &mut std::process::Child) -> String {
@@ -290,14 +294,27 @@ fn take_printed_server_url(child: &mut std::process::Child) -> String {
     line[start..].split_whitespace().next().unwrap().to_string()
 }
 
-fn server_request(port: u16, method: &str, path: &str, body: &str) -> Vec<u8> {
+fn server_request(served: &Served, method: &str, path: &str, body: &str) -> Vec<u8> {
+    server_request_with(served.port, Some(&served.token), method, path, body)
+}
+
+fn server_request_with(
+    port: u16,
+    token: Option<&str>,
+    method: &str,
+    path: &str,
+    body: &str,
+) -> Vec<u8> {
     use std::io::{Read, Write};
 
+    let authorization = token
+        .map(|token| format!("Authorization: Bearer {token}\r\n"))
+        .unwrap_or_default();
     let mut stream = std::net::TcpStream::connect(("127.0.0.1", port))
         .expect("failed to connect to the served port");
     write!(
         stream,
-        "{method} {path} HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+        "{method} {path} HTTP/1.1\r\nHost: 127.0.0.1\r\n{authorization}Content-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
         body.len()
     )
     .expect("failed to send the request");
@@ -441,7 +458,7 @@ fn make_web_launches_the_selected_or_default_profile() {
         let mut server = RunningServer(child);
         let url = take_server_url(&mut server);
         assert!(url.contains(&format!(":{run_port}/")), "{url}");
-        let response = server_request(run_port, "GET", "/api/version", "");
+        let response = server_request(&served_at(&url), "GET", "/api/version", "");
         let body = response
             .split(|byte| *byte == b'\n')
             .skip_while(|line| *line != b"\r")
@@ -519,7 +536,7 @@ fn profile_network_and_tutorial_docs_match_runtime() {
         "the API manual must describe one tutorial folder per profile"
     );
     assert!(
-        api.contains("a loopback URL that still includes `?token=<t>` when a token is active"),
+        api.contains("else the loopback URL, which also carries `?token=<t>`"),
         "PairDto.url must document authentication on local launches"
     );
 }
@@ -756,19 +773,8 @@ fn the_renamed_profile_serves_and_the_old_name_is_unknown() {
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::piped());
     let mut child = RunningServer(command.spawn().expect("failed to spawn renamed profile"));
-    let url = take_server_url(&mut child);
-    let port = url
-        .split("http://127.0.0.1:")
-        .nth(1)
-        .and_then(|rest| rest.split('/').next())
-        .and_then(|port| port.parse().ok())
-        .expect("the printed URL carries a port");
-    let token = url
-        .split("?token=")
-        .nth(1)
-        .expect("the renamed profile keeps its token");
-    let path = format!("/api/version?token={token}");
-    let response = server_request(port, "GET", &path, "");
+    let served = take_server_port(&mut child);
+    let response = server_request(&served, "GET", "/api/version", "");
     let start = response
         .iter()
         .position(|byte| *byte == b'{')
@@ -782,12 +788,7 @@ fn the_renamed_profile_serves_and_the_old_name_is_unknown() {
     let json: serde_json::Value = serde_json::from_slice(body).unwrap();
     assert_eq!("study", json["profile"], "{json}");
 
-    let selected = server_request(
-        port,
-        "POST",
-        &format!("/api/select?token={token}"),
-        r#"{"deck":"d.md"}"#,
-    );
+    let selected = server_request(&served, "POST", "/api/select", r#"{"deck":"d.md"}"#);
     assert!(
         selected.starts_with(b"HTTP/1.1 200"),
         "the restarted renamed profile must serve its stored decks root: {selected:?}"
@@ -822,26 +823,17 @@ fn a_restart_serves_a_newly_configured_decks_root() {
             .stderr(std::process::Stdio::piped());
         RunningServer(command.spawn().expect("failed to spawn the profile"))
     };
-    let endpoint = |server: &mut RunningServer| {
-        let url = take_server_url(server);
-        let (base, token) = url.split_once("?token=").expect("profile URL has a token");
-        let port = base
-            .strip_prefix("http://127.0.0.1:")
-            .and_then(|value| value.trim_end_matches('/').parse::<u16>().ok())
-            .expect("profile URL has a port");
-        (port, token.to_string())
-    };
-    let select = |port: u16, token: &str, deck: &str| {
+    let select = |served: &Served, deck: &str| {
         server_request(
-            port,
+            served,
             "POST",
-            &format!("/api/select?token={token}"),
+            "/api/select",
             &format!(r#"{{"deck":"{deck}"}}"#),
         )
     };
 
     let mut running = start();
-    let (port, token) = endpoint(&mut running);
+    let served = take_server_port(&mut running);
     let profile = test_config_dir(home.path()).join("profiles/main.toml");
     let text = std::fs::read_to_string(&profile).unwrap();
     let rewritten = text
@@ -858,14 +850,14 @@ fn a_restart_serves_a_newly_configured_decks_root() {
         + "\n";
     std::fs::write(&profile, rewritten).unwrap();
 
-    assert!(select(port, &token, "first.md").starts_with(b"HTTP/1.1 200"));
-    assert!(!select(port, &token, "second.md").starts_with(b"HTTP/1.1 200"));
+    assert!(select(&served, "first.md").starts_with(b"HTTP/1.1 200"));
+    assert!(!select(&served, "second.md").starts_with(b"HTTP/1.1 200"));
     drop(running);
 
     let mut restarted = start();
-    let (port, token) = endpoint(&mut restarted);
-    assert!(select(port, &token, "second.md").starts_with(b"HTTP/1.1 200"));
-    assert!(!select(port, &token, "first.md").starts_with(b"HTTP/1.1 200"));
+    let served = take_server_port(&mut restarted);
+    assert!(select(&served, "second.md").starts_with(b"HTTP/1.1 200"));
+    assert!(!select(&served, "first.md").starts_with(b"HTTP/1.1 200"));
 }
 
 #[test]
@@ -2955,7 +2947,6 @@ fn a_launch_flag_on_another_command_is_refused_after_parsing() {
         (vec!["--port", "9"], "--port"),
         (vec!["--local"], "--local"),
         (vec!["--session", "1"], "--session"),
-        (vec!["--token", "secret"], "--token"),
         (vec!["--log", "http"], "--log"),
         (vec!["--launch-all"], "--launch-all"),
     ];
@@ -3046,11 +3037,8 @@ fn launch_flags_take_effect_on_both_launch_forms() {
             url.starts_with("http://127.0.0.1:"),
             "{form}: --local did not print a loopback address: {url}"
         );
-        let port = url
-            .strip_prefix("http://127.0.0.1:")
-            .and_then(|rest| rest.split('/').next())
-            .and_then(|port| port.parse().ok())
-            .expect("the printed loopback URL carries a port");
+        let served = served_at(&url);
+        let port = served.port;
         assert_eq!(override_port, port, "{form}: --port was ignored");
         #[cfg(target_os = "linux")]
         assert_eq!(
@@ -3071,7 +3059,7 @@ fn launch_flags_take_effect_on_both_launch_forms() {
             }
         });
 
-        let response = server_request(port, "POST", "/api/select", r#"{"deck":"d.md"}"#);
+        let response = server_request(&served, "POST", "/api/select", r#"{"deck":"d.md"}"#);
         let body = response
             .split(|byte| *byte == b'\n')
             .skip_while(|line| *line != b"\r")
@@ -11292,14 +11280,15 @@ fn sigterm_flushes_and_exits_the_server_cleanly() {
     );
 }
 
-fn exchange(port: u16, method: &str, path: &str, headers: &str, body: &str) -> (u16, String) {
+fn exchange(served: &Served, method: &str, path: &str, headers: &str, body: &str) -> (u16, String) {
     use std::io::{Read, Write};
 
-    let mut stream = std::net::TcpStream::connect(("127.0.0.1", port))
+    let mut stream = std::net::TcpStream::connect(("127.0.0.1", served.port))
         .expect("failed to connect to the served port");
     write!(
         stream,
-        "{method} {path} HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/json\r\n{headers}Content-Length: {}\r\nConnection: close\r\n\r\n{body}",
+        "{method} {path} HTTP/1.1\r\nHost: 127.0.0.1\r\nAuthorization: Bearer {}\r\nContent-Type: application/json\r\n{headers}Content-Length: {}\r\nConnection: close\r\n\r\n{body}",
+        served.token,
         body.len()
     )
     .expect("failed to send the request");
@@ -11350,16 +11339,16 @@ fn the_server_flushes_progress_on_each_stop_signal() {
                 .spawn()
                 .expect("failed to spawn the alix server"),
         );
-        let port = take_server_port(&mut child);
+        let served = take_server_port(&mut child);
 
-        let (status, _) = exchange(port, "POST", "/api/select", "", r#"{"deck":"d.md"}"#);
+        let (status, _) = exchange(&served, "POST", "/api/select", "", r#"{"deck":"d.md"}"#);
         assert_eq!(200, status, "{name}: select");
-        let (status, _) = exchange(port, "GET", "/api/version", "", "");
+        let (status, _) = exchange(&served, "GET", "/api/version", "", "");
         assert_eq!(
             200, status,
             "{name}: the catalog owner answered, so the select's recent-decks write is on disk"
         );
-        let (_, state) = exchange(port, "GET", "/api/state", "", "");
+        let (_, state) = exchange(&served, "GET", "/api/state", "", "");
         let state: serde_json::Value = serde_json::from_str(&state).unwrap();
         let revision = state["study_revision"].as_u64().unwrap();
 
@@ -11369,7 +11358,7 @@ fn the_server_flushes_progress_on_each_stop_signal() {
         let before = tree_bytes(&state_root);
         set_tree_mode(&state_root, 0o555);
         let (status, graded) = exchange(
-            port,
+            &served,
             "POST",
             "/api/grade",
             &format!("X-Alix-Study-Revision: {revision}\r\n"),
@@ -11459,7 +11448,7 @@ fn a_first_launch_creates_the_decks_folder_and_seeds_nothing() {
             .spawn()
             .expect("failed to spawn the alix server"),
     );
-    let _port = take_server_port(&mut child);
+    let _served = take_server_port(&mut child);
     child.kill().expect("failed to stop the server");
     let _ = child.wait();
 
@@ -11492,9 +11481,9 @@ fn a_profile_launch_keeps_its_own_tutorial() {
             .spawn()
             .expect("failed to spawn the alix server"),
     );
-    let port = take_server_port(&mut child);
+    let served = take_server_port(&mut child);
 
-    let response = server_request(port, "POST", "/api/tutorial", "");
+    let response = server_request(&served, "POST", "/api/tutorial", "");
     child.kill().expect("failed to stop the server");
     let _ = child.wait();
     let tutorial = test_state_dir(home.path()).join("tutorial");
@@ -11524,9 +11513,9 @@ fn selecting_a_card_writes_its_id_and_decision_to_the_normal_log() {
             .spawn()
             .expect("failed to spawn the alix server"),
     );
-    let port = take_server_port(&mut child);
+    let served = take_server_port(&mut child);
 
-    let response = server_request(port, "POST", "/api/select", r#"{"deck":"d.md"}"#);
+    let response = server_request(&served, "POST", "/api/select", r#"{"deck":"d.md"}"#);
     assert!(
         response.starts_with(b"HTTP/1.1 200"),
         "response: {response:?}"
@@ -11620,10 +11609,10 @@ fn the_verbose_log_contains_ids_but_no_learning_content_names_titles_or_paths() 
         .spawn()
         .expect("failed to spawn the alix server"),
     );
-    let port = take_server_port(&mut child);
+    let served = take_server_port(&mut child);
 
     let body = format!(r#"{{"deck":"{filename}"}}"#);
-    let response = server_request(port, "POST", "/api/select", &body);
+    let response = server_request(&served, "POST", "/api/select", &body);
     assert!(
         response.starts_with(b"HTTP/1.1 200"),
         "response: {response:?}"
@@ -11631,7 +11620,7 @@ fn the_verbose_log_contains_ids_but_no_learning_content_names_titles_or_paths() 
     let progress = dir.path().join(".alix/progress/deck-private83yq.json");
     std::fs::remove_file(&progress).unwrap();
     std::fs::create_dir(&progress).unwrap();
-    let response = server_request(port, "GET", "/api/sync/entries", "");
+    let response = server_request(&served, "GET", "/api/sync/entries", "");
     assert!(
         response.starts_with(b"HTTP/1.1 500"),
         "a progress file that is not a regular file fails the sync listing: {response:?}"
@@ -11644,7 +11633,7 @@ fn the_verbose_log_contains_ids_but_no_learning_content_names_titles_or_paths() 
     );
     std::fs::remove_dir(&progress).unwrap();
     std::fs::write(dir.path().join(".alix/sync.toml"), "root_id = 5\n").unwrap();
-    let response = server_request(port, "GET", "/api/sync/entries", "");
+    let response = server_request(&served, "GET", "/api/sync/entries", "");
     assert!(
         response.starts_with(b"HTTP/1.1 500"),
         "a corrupted root id fails the sync listing: {response:?}"
@@ -11757,10 +11746,10 @@ fn the_real_server_keeps_exactly_two_log_files_within_the_configured_cap() {
         .spawn()
         .expect("failed to spawn the alix server"),
     );
-    let port = take_server_port(&mut child);
+    let served = take_server_port(&mut child);
 
     for _ in 0..20 {
-        let response = server_request(port, "GET", "/api/version", "");
+        let response = server_request(&served, "GET", "/api/version", "");
         assert!(
             response.starts_with(b"HTTP/1.1 200"),
             "response: {response:?}"
@@ -11842,7 +11831,7 @@ fn the_http_log_prints_a_timing_line_for_a_served_request() {
             .expect("failed to spawn the alix server"),
     );
 
-    let port = take_server_port(&mut child);
+    let served = take_server_port(&mut child);
 
     let stderr = child.stderr.take().expect("stderr was piped");
     let (log_tx, log_rx) = std::sync::mpsc::channel();
@@ -11857,7 +11846,7 @@ fn the_http_log_prints_a_timing_line_for_a_served_request() {
         }
     });
 
-    server_request(port, "GET", "/", "");
+    server_request(&served, "GET", "/", "");
 
     let log_line = log_rx
         .recv_timeout(std::time::Duration::from_secs(10))
@@ -12792,83 +12781,355 @@ fn stats_and_list_report_ignored_cards_beside_the_live_ones() {
     );
 }
 
-#[test]
-fn a_short_pairing_token_is_refused_before_the_lan_server_binds() {
-    let dir = TempDir::new().unwrap();
-    let home = TempDir::new().unwrap();
-    let decks = dir.path().join("decks");
-    std::fs::create_dir(&decks).unwrap();
-    install_profile_fixture(home.path(), "main", &decks, "");
-    let out = raw_alix_env(
-        &["--token", "abc", "--port", "0", "profile", "main"],
-        home.path(),
-        &[],
-    );
-    assert!(!out.status.success(), "stdout: {}", stdout(&out));
-    assert!(
-        stderr(&out).contains("needs at least 16") && !stdout(&out).contains("token abc"),
-        "stderr: {}\nstdout: {}",
-        stderr(&out),
-        stdout(&out)
-    );
+fn test_data_dir(home: &Path) -> PathBuf {
+    #[cfg(target_os = "macos")]
+    {
+        home.join("Library/Application Support/alix")
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        home.join("alix")
+    }
+}
 
-    let profile = test_config_dir(home.path()).join("profiles/main.toml");
-    std::fs::write(
-        profile,
-        format!(
-            "decks_root = {:?}\n\n[serve]\ntoken = \"abc\"\n",
-            decks.canonicalize().unwrap()
-        ),
-    )
-    .unwrap();
-    let out = raw_alix_env(&["--port", "0", "profile", "main"], home.path(), &[]);
-    assert!(!out.status.success(), "stdout: {}", stdout(&out));
-    assert!(
-        stderr(&out).contains("needs at least 16"),
-        "stderr: {}",
-        stderr(&out)
+fn test_token_file(home: &Path, profile: &str) -> PathBuf {
+    test_data_dir(home).join("tokens").join(profile)
+}
+
+fn local_profile_command(home: &Path, profile: &str) -> Command {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_alix"));
+    command
+        .args(["--port", "0", "--local", "profile", profile])
+        .env("HOME", home)
+        .env("XDG_CONFIG_HOME", home)
+        .env("XDG_DATA_HOME", home)
+        .env("XDG_STATE_HOME", home)
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped());
+    command
+}
+
+fn start_local_profile(home: &Path, profile: &str) -> (RunningServer, Served) {
+    let mut child = RunningServer(
+        local_profile_command(home, profile)
+            .spawn()
+            .expect("failed to spawn the alix server"),
     );
+    let served = take_server_port(&mut child);
+    (child, served)
+}
+
+/// Fails the test instead of hanging when the server starts after all.
+fn start_expecting_failure(mut command: Command) -> (String, String) {
+    use std::io::{BufRead, Read};
+
+    let mut child = RunningServer(command.spawn().expect("failed to spawn the alix server"));
+    let mut printed = String::new();
+    for line in std::io::BufReader::new(child.stdout.take().expect("stdout was piped")).lines() {
+        let line = line.unwrap();
+        assert!(
+            !line.contains("http://127.0.0.1:"),
+            "the server started: {line}"
+        );
+        printed.push_str(&line);
+        printed.push('\n');
+    }
+    let mut errors = String::new();
+    child
+        .stderr
+        .take()
+        .expect("stderr was piped")
+        .read_to_string(&mut errors)
+        .unwrap();
+    assert!(!child.wait().unwrap().success(), "{printed}{errors}");
+    (printed, errors)
+}
+
+fn version_status(port: u16, token: Option<&str>, path: &str) -> String {
+    let response = server_request_with(port, token, "GET", path, "");
+    String::from_utf8_lossy(&response[..12.min(response.len())]).to_string()
 }
 
 #[cfg(unix)]
 #[test]
-fn a_local_profile_launch_prints_a_url_that_authorizes_its_api() {
+fn a_first_start_mints_the_token_file_owner_only() {
+    use std::os::unix::fs::PermissionsExt;
+
     let home = TempDir::new().unwrap();
     let decks = home.path().join("decks");
     std::fs::create_dir(&decks).unwrap();
     write(&decks, "d.md", VALID_DECK);
     add_profile(home.path(), "main", &decks);
+    let token_file = test_token_file(home.path(), "main");
+    assert!(!token_file.exists(), "profile add minted a token file");
 
+    let (_server, served) = start_local_profile(home.path(), "main");
+
+    let mode = std::fs::metadata(&token_file).unwrap().permissions().mode();
+    assert_eq!(0o600, mode & 0o777, "token file mode {mode:o}");
+    assert_eq!(
+        format!("token = \"{}\"\n", served.token),
+        std::fs::read_to_string(&token_file).unwrap(),
+        "the printed token is the one in the file"
+    );
+    let wrong = "0".repeat(32);
+    let rows = [
+        (
+            "the printed bearer token",
+            Some(served.token.as_str()),
+            "/api/version".to_string(),
+            "HTTP/1.1 200",
+        ),
+        ("no token", None, "/api/version".to_string(), "HTTP/1.1 401"),
+        (
+            "a wrong bearer token",
+            Some(wrong.as_str()),
+            "/api/version".to_string(),
+            "HTTP/1.1 401",
+        ),
+        (
+            "the printed query token",
+            None,
+            format!("/api/version?token={}", served.token),
+            "HTTP/1.1 200",
+        ),
+    ];
+    for (label, token, path, expected) in rows {
+        assert_eq!(
+            expected,
+            version_status(served.port, token, &path),
+            "{label}"
+        );
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn a_second_start_reuses_the_token() {
+    let home = TempDir::new().unwrap();
+    let decks = home.path().join("decks");
+    std::fs::create_dir(&decks).unwrap();
+    add_profile(home.path(), "main", &decks);
+
+    let (first_server, first) = start_local_profile(home.path(), "main");
+    let minted = std::fs::read(test_token_file(home.path(), "main")).unwrap();
+    drop(first_server);
+    let (_second_server, second) = start_local_profile(home.path(), "main");
+
+    assert!(first.token == second.token, "a restart changed the token");
+    assert_eq!(
+        minted,
+        std::fs::read(test_token_file(home.path(), "main")).unwrap(),
+        "a restart rewrote the token file"
+    );
+    assert_eq!(
+        "HTTP/1.1 200",
+        version_status(second.port, Some(&first.token), "/api/version")
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn deleting_the_token_file_mints_a_new_one() {
+    let home = TempDir::new().unwrap();
+    let decks = home.path().join("decks");
+    std::fs::create_dir(&decks).unwrap();
+    add_profile(home.path(), "main", &decks);
+
+    let (first_server, first) = start_local_profile(home.path(), "main");
+    drop(first_server);
+    std::fs::remove_file(test_token_file(home.path(), "main")).unwrap();
+    let (_second_server, second) = start_local_profile(home.path(), "main");
+
+    assert!(first.token != second.token, "the deleted token came back");
+    assert_eq!(
+        "HTTP/1.1 401",
+        version_status(second.port, Some(&first.token), "/api/version"),
+        "the replaced token still opens the API"
+    );
+    assert_eq!(
+        "HTTP/1.1 200",
+        version_status(second.port, Some(&second.token), "/api/version")
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn a_token_file_with_wrong_content_or_mode_fails_the_start() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let valid = "0123456789abcdef0123456789abcdef";
+    let failing: [(&str, String, u32, &str); 7] = [
+        ("an empty file", String::new(), 0o600, ""),
+        ("text that is not TOML", format!("{valid}\n"), 0o600, valid),
+        (
+            "an unknown key",
+            format!("token = \"{valid}\"\nversion = 1\n"),
+            0o600,
+            valid,
+        ),
+        (
+            "uppercase hex",
+            format!("token = \"{}\"\n", valid.to_uppercase()),
+            0o600,
+            "0123456789ABCDEF",
+        ),
+        (
+            "31 characters",
+            format!("token = \"{}\"\n", &valid[1..]),
+            0o600,
+            &valid[1..],
+        ),
+        (
+            "a mode readable by others",
+            format!("token = \"{valid}\"\n"),
+            0o644,
+            valid,
+        ),
+        (
+            "a mode writable by the group",
+            format!("token = \"{valid}\"\n"),
+            0o620,
+            valid,
+        ),
+    ];
+    for (label, content, mode, secret) in failing {
+        let home = TempDir::new().unwrap();
+        let decks = home.path().join("decks");
+        std::fs::create_dir(&decks).unwrap();
+        add_profile(home.path(), "main", &decks);
+        let token_file = test_token_file(home.path(), "main");
+        std::fs::create_dir_all(token_file.parent().unwrap()).unwrap();
+        std::fs::write(&token_file, &content).unwrap();
+        std::fs::set_permissions(&token_file, std::fs::Permissions::from_mode(mode)).unwrap();
+
+        let (printed, errors) = start_expecting_failure(local_profile_command(home.path(), "main"));
+
+        assert!(
+            errors.contains(token_file.to_str().unwrap()),
+            "{label}: the error does not name the token file: {errors}"
+        );
+        assert!(
+            secret.is_empty() || !(printed.contains(secret) || errors.contains(secret)),
+            "{label}: a failed start printed the file's value"
+        );
+        assert_eq!(
+            content,
+            std::fs::read_to_string(&token_file).unwrap(),
+            "{label}: the failed start changed the token file"
+        );
+    }
+
+    for mode in [0o600, 0o400] {
+        let home = TempDir::new().unwrap();
+        let decks = home.path().join("decks");
+        std::fs::create_dir(&decks).unwrap();
+        add_profile(home.path(), "main", &decks);
+        let token_file = test_token_file(home.path(), "main");
+        std::fs::create_dir_all(token_file.parent().unwrap()).unwrap();
+        std::fs::write(&token_file, format!("token = \"{valid}\"\n")).unwrap();
+        std::fs::set_permissions(&token_file, std::fs::Permissions::from_mode(mode)).unwrap();
+
+        let (_server, served) = start_local_profile(home.path(), "main");
+
+        assert!(
+            served.token == valid,
+            "mode {mode:o}: the file's token was not used"
+        );
+    }
+}
+
+#[test]
+fn a_start_that_cannot_bind_mints_no_token_file() {
+    let home = TempDir::new().unwrap();
+    let decks = home.path().join("decks");
+    std::fs::create_dir(&decks).unwrap();
+    add_profile(home.path(), "main", &decks);
+    let taken = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    let port = taken.local_addr().unwrap().port().to_string();
     let mut command = Command::new(env!("CARGO_BIN_EXE_alix"));
     command
-        .args(["--port", "0", "--local", "profile", "main"])
+        .args(["--port", &port, "--local", "profile", "main"])
         .env("HOME", home.path())
         .env("XDG_CONFIG_HOME", home.path())
         .env("XDG_DATA_HOME", home.path())
         .env("XDG_STATE_HOME", home.path())
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::piped());
-    let mut child = RunningServer(command.spawn().expect("failed to spawn the alix server"));
-    let url = take_server_url(&mut child);
-    let (base, token) = url
-        .split_once("?token=")
-        .expect("the printed local URL carries the profile token");
-    let port = base
-        .strip_prefix("http://127.0.0.1:")
-        .and_then(|value| value.trim_end_matches('/').parse::<u16>().ok())
-        .expect("the printed local URL carries a port");
 
-    let authorized = server_request(port, "GET", &format!("/api/version?token={token}"), "");
-    let unauthenticated = server_request(port, "GET", "/api/version", "");
+    start_expecting_failure(command);
+
+    assert!(!test_token_file(home.path(), "main").exists());
+}
+
+#[cfg(unix)]
+#[test]
+fn two_starts_of_one_profile_end_with_one_token_both_accept() {
+    let home = TempDir::new().unwrap();
+    let decks = home.path().join("decks");
+    std::fs::create_dir(&decks).unwrap();
+    add_profile(home.path(), "main", &decks);
+
+    let (_first_server, first) = start_local_profile(home.path(), "main");
+    let (_second_server, second) = start_local_profile(home.path(), "main");
+
+    assert!(first.token == second.token, "two starts minted two tokens");
+    for (label, port) in [("first", first.port), ("second", second.port)] {
+        assert_eq!(
+            "HTTP/1.1 200",
+            version_status(port, Some(&first.token), "/api/version"),
+            "{label} server"
+        );
+    }
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn the_first_run_profile_gets_its_token_at_its_first_start() {
+    use std::{io::Write, os::unix::fs::PermissionsExt, process::Stdio};
+
+    let home = TempDir::new().unwrap();
+    let runner = home.path().join("first-run.sh");
+    std::fs::write(
+        &runner,
+        "#!/bin/sh\nexec \"$ALIX_BIN\" config > /dev/null\n",
+    )
+    .unwrap();
+    std::fs::set_permissions(&runner, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let mut child = Command::new("script")
+        .args(["-q", "-e", "-c", runner.to_str().unwrap(), "/dev/null"])
+        .env("ALIX_BIN", env!("CARGO_BIN_EXE_alix"))
+        .env("HOME", home.path())
+        .env("XDG_CONFIG_HOME", home.path())
+        .env("XDG_DATA_HOME", home.path())
+        .env("XDG_STATE_HOME", home.path())
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    writeln!(child.stdin.take().unwrap()).unwrap();
+    let created = child.wait_with_output().unwrap();
     assert!(
-        authorized.starts_with(b"HTTP/1.1 200"),
-        "printed URL did not authorize the API: {}",
-        String::from_utf8_lossy(&authorized)
+        stdout(&created).contains("created profile `main`"),
+        "{}",
+        stdout(&created)
     );
+    let token_file = test_token_file(home.path(), "main");
     assert!(
-        unauthenticated.starts_with(b"HTTP/1.1 401"),
-        "profile token did not guard the API: {}",
-        String::from_utf8_lossy(&unauthenticated)
+        !token_file.exists(),
+        "the first-run question minted a token"
+    );
+
+    let (_server, served) = start_local_profile(home.path(), "main");
+
+    assert_eq!(
+        format!("token = \"{}\"\n", served.token),
+        std::fs::read_to_string(&token_file).unwrap()
+    );
+    assert_eq!(
+        "HTTP/1.1 200",
+        version_status(served.port, Some(&served.token), "/api/version")
     );
 }
 

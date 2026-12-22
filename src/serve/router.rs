@@ -31,7 +31,7 @@ pub(super) struct AppState {
 
 pub(super) struct Shared {
     pub(super) audience: Audience,
-    pub(super) auth: Option<String>,
+    pub(super) auth: String,
     pub(super) pair: PairInfo,
     pub(super) keys: ReviewKeys,
     pub(super) picker_keys: PickerKeysDto,
@@ -171,7 +171,7 @@ async fn guard(State(state): State<AppState>, mut request: Request, next: Next) 
         &head.path,
         head.header("Authorization"),
         query_param(&head.target, "token").as_deref(),
-        state.shared.auth.as_deref(),
+        &state.shared.auth,
     ) {
         return respond_status(&head, 401).into_response();
     }

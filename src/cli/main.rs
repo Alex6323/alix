@@ -47,11 +47,6 @@ struct LaunchArgs {
     #[arg(long)]
     local: bool,
 
-    /// Pairing token required on `/api/*`. Defaults to a value auto-generated
-    /// (and printed) for a LAN launch.
-    #[arg(long)]
-    token: Option<String>,
-
     /// Cards a single sitting serves (default: the `[review] max_session`
     /// config key, else 10). Its new-card share is `[review]
     /// new_cards_percent`.
@@ -765,10 +760,7 @@ fn main() -> Result<()> {
     match command {
         None => {
             if launch_args.launch_all {
-                if launch_args.port.is_some()
-                    || launch_args.session.is_some()
-                    || launch_args.token.is_some()
-                {
+                if launch_args.port.is_some() || launch_args.session.is_some() {
                     bail!("per-server launch flags cannot be used with `--launch-all`");
                 }
                 profile::launch_all(launch_args.local, &launch_args.log)
@@ -890,8 +882,6 @@ fn reject_launch_flags(launch: &LaunchArgs) -> Result<()> {
         Some("--local")
     } else if launch.session.is_some() {
         Some("--session")
-    } else if launch.token.is_some() {
-        Some("--token")
     } else if !launch.log.is_empty() {
         Some("--log")
     } else if launch.launch_all {

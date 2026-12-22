@@ -219,7 +219,7 @@ fn law_review_server_lives_until_it_is_stopped() {
         ai: config.ai,
         generate: config.generate,
         audience,
-        auth: Some(TEST_TOKEN.to_string()),
+        auth: TEST_TOKEN.to_string(),
         profile: "test".to_string(),
         config_files: vec![],
         log_path: Some(std::path::PathBuf::from("/state/alix-test.log")),
@@ -275,12 +275,6 @@ fn write_initialized(path: &Path, text: &str) {
 }
 
 #[test]
-fn unconfigured_token_leaves_everything_open() {
-    assert!(is_authorized("/api/decks", None, None, None));
-    assert!(is_authorized("/", None, None, None));
-}
-
-#[test]
 fn an_origin_is_the_servers_own_only_when_its_authority_equals_the_host() {
     let rows: [(Option<&str>, Option<&str>, bool); 13] = [
         (None, Some("127.0.0.1:7777"), true),
@@ -333,7 +327,7 @@ fn tutor_url_source_context_requires_a_fetch_capable_grant() {
 
 #[test]
 fn token_guards_only_the_api() {
-    let t = Some("secret");
+    let t = "secret";
     assert!(is_authorized("/", None, None, t));
     assert!(is_authorized("/img/deadbeef", None, None, t));
     assert!(is_authorized("/theme.css", None, None, t));
@@ -3485,7 +3479,7 @@ fn test_options(dir: &Path, address: SocketAddr) -> ReviewOptions {
         ai: config.ai,
         generate: config.generate,
         audience: config.serve.audience,
-        auth: Some(TEST_TOKEN.to_string()),
+        auth: TEST_TOKEN.to_string(),
         profile: "test".to_string(),
         config_files: vec![],
         log_path: None,

@@ -22,7 +22,7 @@ pub(in crate::serve) fn get_bug_report(
         let stage = tempfile::tempdir()?;
         let home = directories::BaseDirs::new()
             .ok_or_else(|| anyhow!("cannot determine the home directory"))?;
-        let tokens = auth.iter().cloned().collect::<Vec<_>>();
+        let tokens = std::slice::from_ref(auth);
         let log_paths = log_path.iter().cloned().collect::<Vec<_>>();
         let bundle = crate::bug_report::write_bundle_with(&crate::bug_report::BundleOptions {
             root: report_root,
@@ -31,7 +31,7 @@ pub(in crate::serve) fn get_bug_report(
             log_paths: &log_paths,
             include_deck: None,
             home: home.home_dir(),
-            tokens: &tokens,
+            tokens,
             now_ms: crate::time::now_ms(),
         })?;
         let filename = bundle

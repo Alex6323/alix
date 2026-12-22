@@ -11,7 +11,7 @@ use alix::{
     state::UserFiles,
     workspace,
 };
-use anyhow::{Context, Result, bail};
+use anyhow::{Context, Result};
 
 use crate::LaunchArgs;
 
@@ -22,34 +22,6 @@ fn serve_addr(port: Option<u16>, local: bool, config: &Config) -> SocketAddr {
         Ipv4Addr::UNSPECIFIED
     };
     SocketAddr::from((ip, port.unwrap_or(config.serve.port)))
-}
-
-/// Fails closed: if a LAN launch needs a token but generation fails, this errors
-/// rather than leaving the network API open.
-const MIN_LAN_TOKEN_CHARS: usize = 16;
-
-fn resolve_serve_token(
-    cli: Option<String>,
-    local: bool,
-    config: &Config,
-) -> Result<Option<String>> {
-    if let Some(t) = cli
-        .or_else(|| config.serve.token.clone())
-        .filter(|t| !t.is_empty())
-    {
-        let chars = t.chars().count();
-        if !local && chars < MIN_LAN_TOKEN_CHARS {
-            bail!(
-                "the pairing token has {chars} characters; a LAN launch needs at least \
-                 {MIN_LAN_TOKEN_CHARS} (drop `--token` and `[serve] token` to have one minted)"
-            );
-        }
-        return Ok(Some(t));
-    }
-    if !local {
-        return Ok(Some(generate_token()?));
-    }
-    Ok(None)
 }
 
 pub(crate) fn generate_token() -> Result<String> {
@@ -83,7 +55,6 @@ pub(crate) fn launch(args: LaunchArgs, selection: ProfileSelection) -> Result<()
     let recent = RecentDecks::load(UserFiles::new(&user_root).recent());
     let instance_store = Some(user_root);
     let store = assemble::open_store_tolerant(instance_store.clone())?;
-    let token = resolve_serve_token(args.token.clone(), args.local, &config)?;
     let addr = serve_addr(args.port, args.local, &config);
     // Bind before announcing: a taken port errors here rather than after printing a success URL.
     let listener = serve::bind(addr)?;
@@ -91,6 +62,9 @@ pub(crate) fn launch(args: LaunchArgs, selection: ProfileSelection) -> Result<()
     // the assigned port instead of an unreachable `:0` URL.
     let addr = listener.local_addr();
     serve::stop_on_signals(listener.stop_handle())?;
+    let data_folder =
+        alix::token_file::data_folder().context("cannot determine the alix data directory")?;
+    let token = alix::token_file::load_or_mint_token_in(&data_folder, &name)?;
     let pacing = assemble::Pacing {
         max_session: args
             .session
@@ -108,7 +82,7 @@ pub(crate) fn launch(args: LaunchArgs, selection: ProfileSelection) -> Result<()
             decks_root.join(".alix").display()
         )
     })?;
-    let pair = announce(addr, !args.local, token.as_deref(), &decks_root);
+    let pair = announce(addr, !args.local, &token, &decks_root);
     let tutorial_base =
         alix::tutorial::data_root().map(|root| alix::tutorial::base_dir(&root, &name));
 
@@ -147,7 +121,7 @@ macro_rules! say {
     }};
 }
 
-fn announce(addr: SocketAddr, lan: bool, token: Option<&str>, root: &Path) -> serve::PairInfo {
+fn announce(addr: SocketAddr, lan: bool, token: &str, root: &Path) -> serve::PairInfo {
     announce_with(addr, lan, lan.then(local_lan_ip).flatten(), token, root)
 }
 
@@ -157,45 +131,35 @@ fn announce_with(
     addr: SocketAddr,
     lan: bool,
     lan_ip: Option<std::net::IpAddr>,
-    token: Option<&str>,
+    token: &str,
     root: &Path,
 ) -> serve::PairInfo {
     let root = abbreviate_home(root);
     let port = addr.port();
-    let pair = match (token, lan_ip) {
-        (Some(t), Some(ip)) => serve::PairInfo {
-            url: format!("http://{ip}:{port}/?token={t}"),
+    let pair = match lan_ip {
+        Some(ip) => serve::PairInfo {
+            url: format!("http://{ip}:{port}/?token={token}"),
             lan: true,
         },
-        (Some(t), None) => serve::PairInfo {
-            url: format!("http://127.0.0.1:{port}/?token={t}"),
-            lan: false,
-        },
-        (None, _) => serve::PairInfo {
-            url: format!("http://127.0.0.1:{port}/"),
+        None => serve::PairInfo {
+            url: format!("http://127.0.0.1:{port}/?token={token}"),
             lan: false,
         },
     };
     say!("alix {}", alix::long_version());
-    match (lan, token) {
-        (true, Some(t)) => match lan_ip {
-            Some(ip) => {
-                say!("Serving {root} at http://{ip}:{port}");
-                say!("On another device, open in a browser (or scan):");
-                say!("  {}", pair.url);
-                print_qr(&pair.url);
-                say!("Or pair the app with:  host {ip}  port {port}  token {t}");
-            }
-            None => {
-                say!("Serving {root} on all interfaces, port {port}.");
-                say!("On another device, open in a browser:");
-                say!("  http://<this-machine's-IP>:{port}/?token={t}");
-                say!("Or pair the app with:  host <this-machine's-IP>  port {port}  token {t}");
-            }
-        },
+    match (lan, lan_ip) {
+        (true, Some(ip)) => {
+            say!("Serving {root} at http://{ip}:{port}");
+            say!("On another device, open in a browser (or scan):");
+            say!("  {}", pair.url);
+            print_qr(&pair.url);
+            say!("Or pair the app with:  host {ip}  port {port}  token {token}");
+        }
         (true, None) => {
             say!("Serving {root} on all interfaces, port {port}.");
-            say!("warning: no authentication — anyone on your network can reach this.");
+            say!("On another device, open in a browser:");
+            say!("  http://<this-machine's-IP>:{port}/?token={token}");
+            say!("Or pair the app with:  host <this-machine's-IP>  port {port}  token {token}");
         }
         (false, _) => {
             say!("Serving {root} at {} Open it in your browser.", pair.url)
@@ -242,17 +206,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn serve_token_is_generated_only_when_exposed() {
-        let cfg = Config::default();
-        assert_eq!(resolve_serve_token(None, true, &cfg).unwrap(), None);
-        assert!(
-            resolve_serve_token(None, false, &cfg)
-                .unwrap()
-                .is_some_and(|t| !t.is_empty())
-        );
-    }
-
-    #[test]
     fn a_launch_binds_every_interface_unless_local() {
         let config = Config::default();
         assert_eq!(
@@ -260,38 +213,6 @@ mod tests {
             serve_addr(Some(0), false, &config).ip()
         );
         assert_eq!(Ipv4Addr::LOCALHOST, serve_addr(Some(0), true, &config).ip());
-    }
-
-    #[test]
-    fn an_explicit_token_shorter_than_sixteen_characters_is_refused_only_on_the_lan() {
-        let long = "sixteen-chars-ok";
-        let sixteen_multibyte = "äöüäöüäöüäöüäöüä";
-        let rows = [
-            ("abc", true, true),
-            ("abc", false, false),
-            ("fifteen-chars-x", false, false),
-            (long, false, true),
-            (sixteen_multibyte, false, true),
-        ];
-        for (token, local, accepted) in rows {
-            let mut cfg = Config::default();
-            cfg.serve.token = Some(token.to_string());
-            for (label, cli, config) in [
-                ("cli", Some(token.to_string()), &Config::default()),
-                ("config", None, &cfg),
-            ] {
-                let result = resolve_serve_token(cli, local, config);
-                match (accepted, result) {
-                    (true, Ok(Some(t))) => assert_eq!(token, t, "{label} {token:?} local={local}"),
-                    (false, Err(error)) => assert!(
-                        error.to_string().contains("needs at least 16")
-                            && !error.to_string().contains(token),
-                        "{label} {token:?} local={local}: {error}"
-                    ),
-                    (_, other) => panic!("{label} {token:?} local={local}: {other:?}"),
-                }
-            }
-        }
     }
 
     #[test]
@@ -339,16 +260,10 @@ mod tests {
 
     #[test]
     fn announce_local_only_returns_a_loopback_pair_that_preserves_its_token() {
-        // lan=false never touches local_lan_ip/print_qr, so this is
-        // deterministic regardless of token.
         let addr = SocketAddr::from((Ipv4Addr::LOCALHOST, 4321));
         let root = Path::new("/tmp/does-not-need-to-exist");
 
-        let no_token = announce(addr, false, None, root);
-        assert_eq!(no_token.url, "http://127.0.0.1:4321/");
-        assert!(!no_token.lan);
-
-        let with_token = announce(addr, false, Some("abc"), root);
+        let with_token = announce(addr, false, "abc", root);
         assert_eq!(with_token.url, "http://127.0.0.1:4321/?token=abc");
         assert!(!with_token.lan);
     }
@@ -385,18 +300,13 @@ mod tests {
         let lan_ip = Some(IpAddr::V4(Ipv4Addr::new(192, 168, 1, 42)));
 
         // A token and a resolved address pair over the LAN.
-        let paired = announce_with(addr, true, lan_ip, Some("tok"), root);
+        let paired = announce_with(addr, true, lan_ip, "tok", root);
         assert_eq!("http://192.168.1.42:7780/?token=tok", paired.url);
         assert!(paired.lan);
 
         // No address resolved: fall back to loopback rather than inventing one.
-        let unresolved = announce_with(addr, true, None, Some("tok"), root);
+        let unresolved = announce_with(addr, true, None, "tok", root);
         assert_eq!("http://127.0.0.1:7780/?token=tok", unresolved.url);
         assert!(!unresolved.lan);
-
-        // An address without a token is not a pairing URL either.
-        let tokenless = announce_with(addr, true, lan_ip, None, root);
-        assert_eq!("http://127.0.0.1:7780/", tokenless.url);
-        assert!(!tokenless.lan);
     }
 }

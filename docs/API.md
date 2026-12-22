@@ -31,11 +31,17 @@ so is every client.
 ## 1. Connecting
 
 - Default bind: `0.0.0.0`, port `7777` (profile `[serve] port`, `--port`).
-  Every profile created by `alix profile add` has a random pairing token.
-  `--local` binds only `127.0.0.1`; without a configured or command-line
-  token, that local server is open.
-- A LAN launch with no stored token auto-generates one (16 random bytes,
-  hex). Startup prints the pairing URL and triple:
+  `--local` binds only `127.0.0.1`. Every server requires its profile's
+  pairing token, local or not.
+- The token lives in its own file, `<data-dir>/tokens/<profile>` (Linux:
+  `~/.local/share/alix/tokens/<profile>`): TOML with the single key
+  `token`, 32 lowercase hex characters (128 random bits), mode 0600 on
+  unix. The first start of a profile mints it after the port is bound;
+  every later start reads it. A token file with any other content, or
+  with a group or other permission bit set, stops the start with an
+  error naming the file; nothing repairs it. Deleting the file and
+  restarting replaces the token. A LAN start prints the pairing URL and
+  triple:
 
   ```
   On another device, open in a browser:
@@ -59,13 +65,11 @@ so is every client.
 
 ## 2. Authentication
 
-- With no token configured on a `--local` launch, everything is open.
-- With a token (`--token`, profile `[serve] token`, or LAN auto-generation), **only
-  `/api/*` is guarded**. The page shell (`/`, `/theme.css`, `/theme.js`,
-  `/alix-logo.js`, the composed `/review.css`, `/review.js`, `/kids.css`,
-  `/kids.js`, and `/fonts/<name>.woff2`) and `/img/<key>` stay open — the
-  browser must bootstrap from
-  the `?token=` URL, and `<img>` tags cannot send headers. Treat `/img` URLs as
+- Every server has a token, and **only `/api/*` is guarded**. The page
+  shell (`/`, `/theme.css`, `/theme.js`, `/alix-logo.js`, the composed
+  `/review.css`, `/review.js`, `/kids.css`, `/kids.js`, and
+  `/fonts/<name>.woff2`) and `/img/<key>` stay open: the browser must
+  bootstrap from the `?token=` URL, and `<img>` tags cannot send headers. Treat `/img` URLs as
   unauthenticated on the LAN by design.
 - Present the token either way (checked in this order):
   1. `Authorization: Bearer <token>` header — preferred for native clients;
@@ -1544,7 +1548,7 @@ reach this instance, and a QR of it to scan.
 
 | Key | Type | Meaning |
 |---|---|---|
-| `url` | string | The pairing URL (`http://<lan-ip>:<port>/?token=<t>` when reachable off-device, else a loopback URL that still includes `?token=<t>` when a token is active). |
+| `url` | string | The pairing URL (`http://<lan-ip>:<port>/?token=<t>` when reachable off-device, else the loopback URL, which also carries `?token=<t>`). |
 | `svg` | string? | A complete, self-contained inline `<svg>` element encoding `url` as a QR code — safe to inject directly into the page. Rendered black-on-white deliberately (scannability over theme-matching). `null` on a localhost-only instance, since there's nothing another device could reach. |
 | `lan` | bool | Whether this instance is reachable off-device (mirrors `svg`'s presence). |
 

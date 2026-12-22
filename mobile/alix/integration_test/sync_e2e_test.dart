@@ -37,7 +37,6 @@ import 'sync_e2e_support.dart';
 
 const _phoneDevice = 'e2e-phone';
 const _seedDevice = 'e2e-desktop-seed';
-const _token = '0123456789abcdef0123456789abcdef';
 const _keepPhonePrefix = "Keep the phone's progress";
 
 void main() {
@@ -97,10 +96,7 @@ void main() {
       );
       final seededRevision = seeded!['revision'] as int;
 
-      final server = await DesktopServer.start(
-        folder: desktop.path,
-        token: _token,
-      );
+      final server = await DesktopServer.start(folder: desktop.path);
       addTearDown(server.stop);
       final pairedDir = sync_bridge.pairedRootDirFor(
         support: support.path,
@@ -119,7 +115,7 @@ void main() {
         ServerConfig(
           host: '127.0.0.1',
           port: server.port,
-          token: _token,
+          token: server.token,
           rootId: server.rootId,
         ),
         support: support,

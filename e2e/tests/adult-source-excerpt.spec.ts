@@ -1,5 +1,5 @@
 import { test, expect } from "./helpers";
-import { adultDeckRow, openApp } from "./helpers";
+import { AUTHORIZATION, adultDeckRow, openApp } from "./helpers";
 
 test.beforeEach(async ({ page, request }) => {
   await request.post("/api/deselect", { data: {} });
@@ -37,7 +37,10 @@ test("fact citations use the editor-style source panel", async ({ page }) => {
 });
 
 test("visible source scrollbars use the active theme", async ({ page }) => {
-  const resetResponse = await page.request.post("/api/reset", { data: { deck: "animals/source-fact.md" } });
+  const resetResponse = await page.request.post("/api/reset", {
+    data: { deck: "animals/source-fact.md" },
+    headers: AUTHORIZATION,
+  });
   expect(resetResponse.ok(), "the isolation reset must land").toBeTruthy();
   // The reset happened behind the already-loaded picker: reload so the
   // listing (which gates Learn/Depth…) reflects the reset deck, not the

@@ -19,7 +19,7 @@ are all reached from the web picker rather than as their own commands (see
 [the web app](15-the-web-app.md)).
 
 The launch flags override the profile for one launch: `--port`, `--local`
-(bind this machine only), and `--token` ([the web app](15-the-web-app.md)),
+(bind this machine only, [the web app](15-the-web-app.md)),
 `--session N` (cards per sitting, overriding the `[review] max_session`
 setting; unrelated to the AI backend's own `--session-id`), and
 `--log http,select` (enable verbose file records and mirror the named targets
@@ -83,16 +83,17 @@ alix profile remove tim
   `remove`, and `default`, or belong to an existing profile.
 - `alix profile list`: each profile's name, audience, port, decks root, and
   file, with a `*` on the default.
-- `alix profile <name>`: launch that profile. It reuses the token written
-  when the profile was added, so a phone's pairing and a bookmarked URL
-  survive restarts.
+- `alix profile <name>`: launch that profile. Its first start mints the
+  profile's pairing token into a token file; every later start reuses it, so
+  a phone's pairing and a bookmarked URL survive restarts (see
+  [Pairing a device](19-pairing.md#the-pairing-token)).
 - `alix profile default [<name>]`: show the default, or set it to `<name>`;
   `--clear` unsets it. With profiles but no default, bare `alix` fails and
   names this command.
 - `alix --launch-all`: start every profile in the foreground, each on its
   own port. Ctrl-C or closing the terminal stops them together. `--local`
-  and `--log` apply to every server; `--port`, `--session`, and `--token`
-  name one server's value and are refused here.
+  and `--log` apply to every server; `--port` and `--session` name one
+  server's value and are refused here.
 - `alix profile rename <old> <new>`: rename the profile file, move the
   profile's tutorial progress with it, and keep it the default when it was.
   The decks root is not touched. Refused when `<new>` exists or either name

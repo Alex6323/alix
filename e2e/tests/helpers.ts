@@ -7,6 +7,10 @@
 // logged. A test doesn't have to remember to opt in.
 import { test as base, expect, type Locator, type Page } from "@playwright/test";
 
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+export const { E2E_TOKEN } = require("../prepare-fixtures.cjs") as { E2E_TOKEN: string };
+export const AUTHORIZATION = { Authorization: `Bearer ${E2E_TOKEN}` };
+
 type Fixtures = {
   pageErrors: string[];
 };
@@ -33,7 +37,7 @@ type Fixtures = {
 // every assertion auto-waits, so they must not gate on webfont delivery. That
 // removes a cold-start flake source. It is not a fix for anything.
 export async function openApp(page: Page): Promise<void> {
-  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await page.goto(`/?token=${E2E_TOKEN}`, { waitUntil: "domcontentloaded" });
 }
 
 export function kidsDeckRow(page: Page, name: string): Locator {
@@ -55,7 +59,17 @@ export async function pickGrade(page: Page, grade: "Missed it" | "Partly" | "Got
   return next;
 }
 
-export const test = base.extend<Fixtures>({
+// Only the test's own API calls carry the token; the page keeps its own, so a
+// client that forgets to send it still fails.
+export const testWithoutPageErrors = base.extend({
+  request: async ({ playwright, baseURL }, use) => {
+    const request = await playwright.request.newContext({ baseURL, extraHTTPHeaders: AUTHORIZATION });
+    await use(request);
+    await request.dispose();
+  },
+});
+
+export const test = testWithoutPageErrors.extend<Fixtures>({
   // eslint-disable-next-line no-empty-pattern
   pageErrors: [
     async ({ page }, use) => {

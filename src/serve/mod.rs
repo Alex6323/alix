@@ -143,7 +143,7 @@ pub struct ReviewOptions {
     pub ai: AiConfig,
     pub generate: GenerateDeckConfig,
     pub audience: Audience,
-    pub auth: Option<String>,
+    pub auth: String,
     pub profile: String,
     pub config_files: Vec<PathBuf>,
     pub log_path: Option<PathBuf>,
