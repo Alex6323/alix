@@ -147,10 +147,7 @@ fn resolve(deck: &str, decks_root: &Path) -> Result<PathBuf> {
 fn resolve_owned(deck: &str, selection: &ProfileSelection) -> Result<PathBuf> {
     let path = resolve(deck, &selection.decks_root)?;
     if !alix::config::path_is_in_decks_root(&selection.decks_root, &path)? {
-        bail!(
-            "`{}` is not inside any profile's decks root",
-            path.display()
-        );
+        return Err(alix::config::unowned_path_error(&path, true));
     }
     Ok(path)
 }

@@ -2695,6 +2695,51 @@ fn port_with_launch_all_is_refused() {
 }
 
 #[test]
+fn law_an_unowned_path_gets_one_refusal_with_or_without_profiles() {
+    let outside = tempfile::tempdir().unwrap();
+    let loose = write(outside.path(), "loose.md", VALID_DECK);
+    let workspace = outside.path().join("course");
+    std::fs::create_dir_all(workspace.join("decks")).unwrap();
+    std::fs::write(workspace.join("alix.toml"), "").unwrap();
+    let member = write(&workspace.join("decks"), "member.md", VALID_DECK);
+    let suggested = outside.path().display().to_string();
+
+    for profiles_exist in [false, true] {
+        let home = TempDir::new().unwrap();
+        if profiles_exist {
+            add_profile(home.path(), "main", &home.path().join("owned"));
+        }
+        for (label, path) in [("a loose deck", &loose), ("a workspace member", &member)] {
+            let out = raw_alix_env(&["stats", path], home.path(), &[]);
+            let message = stderr(&out);
+            let step = format!("{label}, profiles_exist={profiles_exist}: {message}");
+            assert!(!out.status.success(), "{step}");
+            assert!(
+                message.contains("is not inside any profile's decks root"),
+                "{step}"
+            );
+            assert!(
+                message.contains(&format!(
+                    "`alix profile add <name> --decks-root {suggested}`"
+                )),
+                "the hint must name the folder a profile would need: {step}"
+            );
+            assert_eq!(
+                profiles_exist,
+                message.contains("or move it into a decks root (`alix profile list` shows them)"),
+                "moving is offered only where a decks root exists: {step}"
+            );
+            assert!(!message.contains("no profile yet"), "{step}");
+        }
+        assert_eq!(
+            profiles_exist,
+            home.path().join("alix/profiles").exists(),
+            "an unowned path must create no profile"
+        );
+    }
+}
+
+#[test]
 fn an_unowned_path_is_refused_but_doctor_on_an_unowned_deck_runs() {
     let home = TempDir::new().unwrap();
     let owned = home.path().join("owned");

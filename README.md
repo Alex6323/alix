@@ -64,7 +64,7 @@ alix
 ```
 
 alix keeps your decks in one folder, the decks root, owned by a named
-profile. The first command that needs a profile asks in the terminal where
+profile. Bare `alix`, or the first command run without a path, asks in the terminal where
 that folder should be (Enter accepts `~/decks`) and creates the profile
 `main` for it; without a terminal it asks nothing and fails, naming
 `alix profile add`. The source you generate from can be anywhere. `alix`

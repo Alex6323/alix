@@ -118,7 +118,11 @@ select no profile.
    root contains that path. Symbolic links are resolved on both sides before
    comparing. A path inside no decks root is refused, with a message saying
    it is not inside any profile's decks root; the default profile is not
-   used in its place, and `--profile` does not change that.
+   used in its place, and `--profile` does not change that. The message
+   names the two ways out: create a profile over the path's folder with
+   `alix profile add`, or move the file into a decks root that exists
+   (`alix profile list` shows them). The refusal is the same on a machine
+   with no profile yet, where only the first way is offered.
 2. **A command run without one** uses `--profile <name>` when given, else
    the default profile.
 3. With profiles but no default set, a command at step 2 without
@@ -153,8 +157,8 @@ profile at all.
 ## The first run
 
 alix creates no profile on its own and assumes no folder. While no profile
-exists, bare `alix` and every command that needs a profile ask one question
-in the terminal: the decks root, offering `decks` in your home folder
+exists, bare `alix` and every command run without a path to work on ask one
+question in the terminal: the decks root, offering `decks` in your home folder
 (`~/decks`) as the answer on Enter. alix then creates the profile `main` over
 that folder, exactly as `alix profile add main --decks-root <answer>` would
 (the folder is created if missing, and `main` becomes the default), prints
@@ -166,8 +170,9 @@ pipe) nothing is asked: the command fails and names `alix profile add`.
 `alix profile <name>` asks nothing either, and fails because no such profile
 exists. `alix doctor <deck file>` needs no profile and creates none.
 
-A first command that names a path outside the folder just answered still
-creates the profile, then is refused because that path lies in no decks root.
+A command run with a path to work on asks nothing and creates no profile:
+with no profile on the machine its path lies in no decks root, so it is
+refused as rule 1 above says.
 
 ## Key bindings
 

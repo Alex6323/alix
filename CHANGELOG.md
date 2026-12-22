@@ -17,7 +17,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   were removed; `--decks-root` names the replacement add option and
   `--profile` selects a profile on commands that support explicit selection.
   The profile key is now `decks_root` rather than `decks_dir`, and path
-  commands refuse a target that no profile's decks root owns.
+  commands refuse a target that no profile's decks root owns, naming
+  `alix profile add` for the target's folder and, where a profile exists,
+  moving the file into a decks root. The refusal is the same when no
+  profile exists yet; only commands run without a path ask the first-run
+  question.
   Servers bind to the LAN by default; `--local` opts into loopback-only use.
 
 - Configuration is split between shared `config.toml` settings and each

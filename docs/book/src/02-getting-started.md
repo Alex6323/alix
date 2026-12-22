@@ -53,7 +53,7 @@ alix profile add main --decks-root ~/decks
 
 This creates `~/decks` if it does not exist and makes `main`, the first
 profile, the default one. Any folder works; this chapter uses `~/decks`. If
-you skip the step, the first command that needs a profile asks in the
+you skip the step, bare `alix` or the first command run without a path asks in the
 terminal where the decks root should be, offering `~/decks` on Enter, and
 creates `main` over the folder you name in the same way. Run from a script
 with no terminal, such a command asks nothing and fails, naming

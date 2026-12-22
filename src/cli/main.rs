@@ -807,11 +807,11 @@ fn main() -> Result<()> {
                 Ok(std::io::stdout().lock().write_all(guide.as_bytes())?)
             }
             DeckAction::Copy(args) => {
-                select_or_create_profiles(&[&args.deck, &args.workspace])?;
+                select_profiles_for_paths(&[&args.deck, &args.workspace])?;
                 deck::copy_cmd(args)
             }
             DeckAction::Move(args) => {
-                select_or_create_profiles(&[&args.deck, &args.workspace])?;
+                select_profiles_for_paths(&[&args.deck, &args.workspace])?;
                 deck::move_cmd(args)
             }
             DeckAction::Augment(args) => {
@@ -917,14 +917,14 @@ fn select_or_create_profile(
     {
         return config::select_profile_in(&folder, flag, path);
     }
-    create_first_profile_if_needed(&folder)?;
+    if path.is_none() {
+        create_first_profile_if_needed(&folder)?;
+    }
     config::select_profile_in(&folder, flag, path)
 }
 
-fn select_or_create_profiles(paths: &[&Path]) -> Result<Vec<config::ProfileSelection>> {
-    let folder = config_folder()?;
-    create_first_profile_if_needed(&folder)?;
-    config::select_profiles_for_paths_in(&folder, paths)
+fn select_profiles_for_paths(paths: &[&Path]) -> Result<Vec<config::ProfileSelection>> {
+    config::select_profiles_for_paths_in(&config_folder()?, paths)
 }
 
 fn create_first_profile_if_needed(folder: &Path) -> Result<()> {

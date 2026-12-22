@@ -1552,6 +1552,43 @@ fn owning_profile_index(selections: &[ProfileSelection], path: &Path) -> Result<
     }
 }
 
+pub fn unowned_path_error(path: &Path, profiles_exist: bool) -> anyhow::Error {
+    let add = format!(
+        "`alix profile add <name> --decks-root {}`",
+        suggested_decks_root(path).display()
+    );
+    let remedy = if profiles_exist {
+        format!(
+            "either create a profile for it: {add}\nor move it into a decks root (`alix profile list` shows them)"
+        )
+    } else {
+        format!("create a profile for it: {add}")
+    };
+    anyhow::anyhow!(
+        "`{}` is not inside any profile's decks root\n{remedy}",
+        path.display()
+    )
+}
+
+fn suggested_decks_root(path: &Path) -> PathBuf {
+    let absolute = std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf());
+    let folder = if absolute.is_dir() {
+        absolute
+    } else {
+        absolute
+            .parent()
+            .map_or_else(|| absolute.clone(), Path::to_path_buf)
+    };
+    let workspace = if crate::workspace::has_manifest(&folder) {
+        Some(folder.clone())
+    } else {
+        crate::workspace::root_for_member_dir(&folder)
+    };
+    workspace
+        .and_then(|workspace| workspace.parent().map(Path::to_path_buf))
+        .unwrap_or(folder)
+}
+
 pub fn owning_profile_in(config_folder: &Path, path: &Path) -> Result<Option<String>> {
     let selections = profile_selections_in(config_folder)?;
     Ok(owning_profile_index(&selections, path)?.map(|index| selections[index].name.clone()))
@@ -1566,10 +1603,7 @@ pub fn select_profiles_for_paths_in(
         .iter()
         .map(|path| {
             let Some(owner) = owning_profile_index(&selections, path)? else {
-                bail!(
-                    "`{}` is not inside any profile's decks root",
-                    path.display()
-                );
+                return Err(unowned_path_error(path, !selections.is_empty()));
             };
             Ok(selections[owner].clone())
         })
@@ -1618,10 +1652,7 @@ pub fn select_profile_in(
     if let Some(path) = path {
         let selections = profile_selections_in(config_folder)?;
         let Some(owner) = owning_profile_index(&selections, path)? else {
-            bail!(
-                "`{}` is not inside any profile's decks root",
-                path.display()
-            );
+            return Err(unowned_path_error(path, !selections.is_empty()));
         };
         let owner_name = &selections[owner].name;
         if let Some(flag) = flag
