@@ -478,8 +478,8 @@ mod tests {
     #[test]
     fn each_target_formats_one_exact_key_value_line() {
         assert_eq!(
-            "target=http at=12 took=3 w=1\n",
-            format_line(Target::Http, format_args!("at=12 took=3 w=1"))
+            "target=http at=12 took=3\n",
+            format_line(Target::Http, format_args!("at=12 took=3"))
         );
         assert_eq!(
             "target=select card=card-a fresh=1\n",
@@ -545,7 +545,7 @@ mod tests {
             Target::Error,
             format_args!("kind=parse code=front_without_answer line=7"),
         );
-        emit_to(&sink, Target::Http, format_args!("at=1ms took=2ms w=0"));
+        emit_to(&sink, Target::Http, format_args!("at=1ms took=2ms"));
 
         assert_eq!(
             "target=error kind=parse code=front_without_answer line=7\n",

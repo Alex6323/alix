@@ -330,7 +330,7 @@ fn allowlisted_log(text: &str) -> String {
             continue;
         };
         let allowed: &[&str] = match target {
-            "http" => &["target", "at", "took", "w"],
+            "http" => &["target", "at", "took"],
             "select" => &[
                 "target", "card", "tier", "fresh", "revealed", "due", "floor", "roster",
             ],
@@ -714,8 +714,8 @@ mod tests {
         for (label, line, kept) in [
             (
                 "http timing",
-                "target=http at=1 took=2 w=0 path=/private",
-                Some("target=http at=1 took=2 w=0"),
+                "target=http at=1 took=2 path=/private",
+                Some("target=http at=1 took=2"),
             ),
             (
                 "selection",
