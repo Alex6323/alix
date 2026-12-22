@@ -13099,6 +13099,33 @@ fn doctor_repair_sources_refreezes_a_drifted_source_only_when_asked() {
     );
     assert!(old_copy.is_file(), "the drift flag: nothing refrozen");
 
+    let profile_file = test_config_dir(home.path()).join("profiles/main.toml");
+    let loading = std::fs::read_to_string(&profile_file).unwrap();
+    std::fs::write(&profile_file, format!("{loading}\n[ask]\nnonsense = 1\n")).unwrap();
+    let out = run(&["doctor", "--repair-sources", "--warn-on-source-drift"]);
+    let text = format!("{}{}", stdout(&out), stderr(&out));
+    assert!(
+        text.lines()
+            .any(|line| line.starts_with("! sources  skipped: the settings do not load")),
+        "settings that do not load: the source checks are skipped: {text}"
+    );
+    assert!(
+        !text.contains(drift_line) && !text.contains("refroze"),
+        "settings that do not load: no source finding and no repair: {text}"
+    );
+    assert!(
+        old_copy.is_file(),
+        "settings that do not load: nothing refrozen"
+    );
+    std::fs::write(&profile_file, loading).unwrap();
+    let out = run(&["doctor", "--warn-on-source-drift"]);
+    assert!(
+        stderr(&out).contains(drift_line),
+        "control: bare doctor with loading settings reports the drift: {}{}",
+        stdout(&out),
+        stderr(&out)
+    );
+
     let out = run(&["doctor", ws, "--repair-sources"]);
     assert!(out.status.success(), "repair: {}", stderr(&out));
     assert!(
