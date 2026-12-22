@@ -145,15 +145,15 @@ so is every client.
 
 ### 3.1 Transport behaviour
 
-- **Methods.** A read-only GET route also answers HEAD, with the GET's
-  status and headers, `Content-Length` included, and no body. A GET route
-  whose handler can change state (write a file, start or land background
-  work, take a one-time status, or move a session) answers HEAD with 405,
-  and its `Allow` header leaves HEAD out: `/api/state`, `/api/decks`,
-  `/api/version`, `/api/sync/entries`, `/api/sync/pull`, `/api/generate`,
-  `/api/receive`, `/api/ask`, `/api/exam`, `/api/augment`,
-  `/api/trace/ask`, `/api/walk/ask`, and `/api/remote/ask`. Every other GET
-  route answers HEAD. A known path called with any other method it does
+- **Methods.** A GET route answers HEAD only when its handler changes
+  nothing, spends nothing and starts nothing; it then answers with the GET's
+  status and headers, `Content-Length` included, and no body. The other
+  seventeen answer HEAD with 405, and their `Allow` header leaves HEAD out:
+  `/api/state`, `/api/decks`, `/api/version`, `/api/doctor`,
+  `/api/sync/entries`, `/api/sync/pull`, `/api/generate`, `/api/receive`,
+  `/api/ask`, `/api/exam`, `/api/exam/preparing`, `/api/augment`,
+  `/api/trace/ask`, `/api/walk/ask`, `/api/remote/ask`, `/api/remote/exam`,
+  and `/api/remote/exam/carried`. A known path called with any other method it does
   not take answers 405 with an `Allow` header. The
   503, `Origin` and token checks run before routing, so a refusal (401, 403,
   503) never carries an `Allow` header: a request without the token learns

@@ -416,7 +416,7 @@ pub const ROUTES: &[Route] = &[
         handler: Handler::Blocking(catalog::get_ask_info),
     },
     Route {
-        method: RouteMethod::Get,
+        method: RouteMethod::StateChangingGet,
         path: "/api/doctor",
         body: BodyCap::Unread,
         handler: Handler::Blocking(catalog::get_doctor),
@@ -677,7 +677,7 @@ pub const ROUTES: &[Route] = &[
         handler: Handler::Blocking(jobs::post_exam_generate),
     },
     Route {
-        method: RouteMethod::Get,
+        method: RouteMethod::StateChangingGet,
         path: "/api/exam/preparing",
         body: BodyCap::Unread,
         handler: Handler::Blocking(jobs::get_exam_preparing),
@@ -917,13 +917,13 @@ pub const ROUTES: &[Route] = &[
         handler: Handler::Blocking(remote::post_remote_exam_start),
     },
     Route {
-        method: RouteMethod::Get,
+        method: RouteMethod::StateChangingGet,
         path: "/api/remote/exam",
         body: BodyCap::Unread,
         handler: Handler::Blocking(remote::get_remote_exam),
     },
     Route {
-        method: RouteMethod::Get,
+        method: RouteMethod::StateChangingGet,
         path: "/api/remote/exam/carried",
         body: BodyCap::Unread,
         handler: Handler::Blocking(remote::get_remote_exam_carried),

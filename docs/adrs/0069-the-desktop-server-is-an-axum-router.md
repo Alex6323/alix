@@ -46,10 +46,11 @@ evidence; this record is that replacement for the transport only.
   and because it runs before routing, its refusals carry nothing the
   routing adds (no `Allow` header). Then the body cap, then the handler.
 - A known path called with a method it does not take answers 405 with an
-  `Allow` header. Thirteen GET routes can change state (write a file, start
-  or land background work, take a one-time status, or move a session) and
-  answer HEAD with 405; every other GET route answers HEAD like GET without
-  a body. Query values are decoded by axum's `Query` as a form, so `+` is a
+  `Allow` header. A GET route answers HEAD like GET without a body only when
+  its handler changes nothing, spends nothing and starts nothing; the other
+  seventeen (they write a file, start or land background work, take a
+  one-time status, spend a sequence number, start a backend check, or move
+  a session) answer HEAD with 405. Query values are decoded by axum's `Query` as a form, so `+` is a
   space.
 - A request body is collected by one capped type before the handler's
   blocking thread starts. A declared length over the cap is refused (413)
@@ -104,7 +105,7 @@ evidence; this record is that replacement for the transport only.
   the CHANGELOG:
   - a known path called with a method it does not take answers 405 with an
     `Allow` header instead of 404;
-  - HEAD is answered as above (405 on the thirteen state-changing GET
+  - HEAD is answered as above (405 on the seventeen state-changing GET
     routes);
   - a body past its route's cap answers 413 on every route, and a body
     shorter than its declared length answers 400;

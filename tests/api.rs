@@ -15003,3 +15003,108 @@ fn a_repeated_query_key_is_refused_only_when_the_route_reads_it() {
         "an unread key once, the read key twice, an unread key twice"
     );
 }
+
+#[test]
+fn head_does_not_spend_a_preparing_sequence_number() {
+    let (base, guard) = spawn_test_server();
+    let path = "/api/exam/preparing";
+    let get = || {
+        let reply = http(&base, "GET", path, &[], &[]);
+        serde_json::from_slice::<serde_json::Value>(&reply.body).unwrap()
+    };
+    let first = get();
+    let control = get();
+    let head = http(&base, "HEAD", path, &[], &[]);
+    let after = get();
+    drop(guard);
+    let delta = |a: &serde_json::Value, b: &serde_json::Value| {
+        b["sequence"].as_u64().unwrap() - a["sequence"].as_u64().unwrap()
+    };
+    assert_eq!(first["jobs"], control["jobs"]);
+    assert_eq!(control["jobs"], after["jobs"]);
+    assert_eq!(1, delta(&first, &control));
+    assert_eq!(405, head.status, "HEAD on {path}");
+    assert_eq!(1, delta(&control, &after), "HEAD returned {}", head.status);
+}
+
+#[cfg(unix)]
+#[test]
+fn head_on_doctor_does_not_launch_a_backend_probe() {
+    let _lock = exec_lock();
+    let dir = TempDir::new().unwrap();
+    let log = dir.path().join("calls");
+    let fake = dir.path().join("backend");
+    std::fs::write(
+        &fake,
+        format!("#!/bin/sh\necho \"$1\" >> '{}'\n", log.display()),
+    )
+    .unwrap();
+    std::fs::set_permissions(&fake, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let (base, guard) = spawn_full_server(Some(&fake));
+    std::fs::write(&log, "").unwrap();
+    let head = http(&base, "HEAD", "/api/doctor", &[], &[]);
+    let during_head = std::fs::read_to_string(&log).unwrap();
+    std::fs::write(&log, "").unwrap();
+    let get = http(&base, "GET", "/api/doctor", &[], &[]);
+    let during_get = std::fs::read_to_string(&log).unwrap();
+    drop(guard);
+    drop(dir);
+    assert_eq!(405, head.status, "HEAD on /api/doctor");
+    assert_eq!(200, get.status);
+    assert_eq!("--version\n", during_get);
+    assert_eq!("", during_head, "HEAD returned {}", head.status);
+}
+
+#[test]
+fn head_during_a_temporary_exam_file_problem_cannot_break_the_next_pickup() {
+    let _lock = exec_lock();
+    let mut results = Vec::new();
+    for route in [None, Some(EXAM_DESK), Some(EXAM_CARRIED)] {
+        let model = ExamModel::new();
+        let (base, guard) = exam_desk_server(&model);
+        let id = drive_generation_desk(&base, &model, GenerationState::Generating, "setup");
+        let file = exam_file(guard.dir());
+        model.release();
+        let started = Instant::now();
+        while !file.is_file() && started.elapsed() < HANG_BUDGET {
+            thread::yield_now();
+        }
+        let saved = file.with_extension("saved");
+        std::fs::rename(&file, &saved).unwrap();
+        let partial = std::fs::File::create(&file).unwrap();
+        let epoch = std::time::SystemTime::UNIX_EPOCH;
+        partial
+            .set_times(std::fs::FileTimes::new().set_accessed(epoch))
+            .unwrap();
+        if let Some(route) = route {
+            let path = if route == EXAM_CARRIED {
+                format!("{route}?sitting={id}")
+            } else {
+                route.to_string()
+            };
+            for _ in 0..100 {
+                let head = http(&base, "HEAD", &path, &[], &[]);
+                if head.status == 405 || partial.metadata().unwrap().accessed().unwrap() != epoch {
+                    break;
+                }
+            }
+        }
+        drop(partial);
+        std::fs::rename(&saved, &file).unwrap();
+        let kept = alix::exam_carried::CarriedExam::load(&file)
+            .unwrap()
+            .unwrap();
+        let poll = settled_generation(&base);
+        let pickup = carried_of(&base, &id);
+        drop(guard);
+        drop(model);
+        assert_eq!(id, kept.sitting);
+        results.push((
+            route,
+            poll["phase"].clone(),
+            poll["error"].clone(),
+            pickup.status,
+        ));
+    }
+    assert!(results.iter().all(|r| r.3 == 200), "{results:#?}");
+}
