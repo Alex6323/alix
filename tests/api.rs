@@ -13697,6 +13697,73 @@ fn law_every_api_route_refuses_a_foreign_origin_and_changes_nothing() {
 }
 
 #[test]
+fn law_every_api_route_refuses_a_request_without_the_token_and_changes_nothing() {
+    let (base, guard) = spawn_test_server();
+    let wrong_token = "fedcba9876543210fedcba9876543210";
+    let wrong_bearer = format!("Bearer {wrong_token}");
+
+    let routes = api_routes_in_the_route_table();
+    assert!(
+        routes.len() > 80,
+        "the route table holds only {} API routes",
+        routes.len()
+    );
+    assert_eq!(200, http(&base, "GET", "/api/decks", &[], &[]).status);
+    let state_before = get_json(&base, "/api/state");
+    let files_before = folder_bytes(guard.dir());
+
+    let mut failures = Vec::new();
+    for (method, path) in &routes {
+        let with_wrong_query = format!("{path}?token={wrong_token}");
+        let rows: [(&str, &str, Option<&str>); 3] = [
+            ("no token", path, None),
+            ("a wrong bearer token", path, Some(&wrong_bearer)),
+            ("a wrong query token", &with_wrong_query, None),
+        ];
+        for (label, target, authorization) in rows {
+            let mut headers = vec![
+                ("Content-Type", "application/json"),
+                ("X-Alix-Study-Revision", "0"),
+            ];
+            if let Some(authorization) = authorization {
+                headers.push(("Authorization", authorization));
+            }
+            let resp = without_a_transfer_tool(path, || {
+                http_without_token(
+                    &base,
+                    method,
+                    target,
+                    &headers,
+                    br#"{"deck":"sample.md","name":"sample.md"}"#,
+                )
+            });
+            if resp.status != 401 || !resp.body.is_empty() {
+                failures.push(format!(
+                    "{method} {path} with {label} -> {} {:.60}",
+                    resp.status,
+                    String::from_utf8_lossy(&resp.body)
+                ));
+            }
+        }
+    }
+    assert!(
+        failures.is_empty(),
+        "{} request(s) without the token were not refused:\n{}",
+        failures.len(),
+        failures.join("\n")
+    );
+    assert_eq!(
+        state_before,
+        get_json(&base, "/api/state"),
+        "no refused request may open or move a session"
+    );
+    assert!(
+        files_before == folder_bytes(guard.dir()),
+        "no refused request may write, create, or delete a file in the served folder"
+    );
+}
+
+#[test]
 fn a_request_from_the_servers_own_origin_or_with_no_origin_is_served() {
     let (base, _guard) = spawn_test_server();
     let authority = base.strip_prefix("http://").unwrap();
