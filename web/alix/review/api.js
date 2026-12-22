@@ -18,10 +18,20 @@ export function createPictureRecovery({ probe, refetch }) {
     if (!address.startsWith("/img/") || asked.has(address)) return;
     asked.add(address);
     return probe(address).then(
-      (status) => { if (status === 410) refetch(); },
+      (status) => {
+        if (status !== 410) return;
+        if (shows(target.ownerDocument, address)) refetch();
+        else asked.delete(address);
+      },
       () => { asked.delete(address); },
     );
   };
+
+  function shows(doc, address) {
+    return Array.from(doc.images, (img) => img.src).some((src) => {
+      try { return new URL(src).pathname === address; } catch (_) { return false; }
+    });
+  }
 }
 
 export function createTokenStore(storage) {

@@ -23,8 +23,8 @@ function denied() {
   throw new Error("SecurityError: storage is disabled");
 }
 
-function pictureError(src, tagName = "IMG") {
-  return { target: { tagName, src } };
+function pictureError(src, tagName = "IMG", shown = [src]) {
+  return { target: { tagName, src, ownerDocument: { images: shown.map((s) => ({ src: s })) } } };
 }
 
 test("both clients carry one shape of every shared helper", () => {
@@ -123,6 +123,34 @@ for (const [client, module, api] of CLIENTS) {
     fail = false;
     await recover(pictureError("http://127.0.0.1:7777/img/0123456789abcdef"));
     assert.equal(rereads, 1, "the next error asks again");
+  });
+
+  test(`${client}: a 410 re-reads only while a picture with that address is still shown`, async () => {
+    const stale = "http://127.0.0.1:7777/img/0123456789abcdef";
+    for (const [label, shown, expected] of [
+      ["the failed picture still shown", [stale], 1],
+      ["another copy of it shown, the failed one replaced", ["http://127.0.0.1:7777/img/0123456789abcdef?v=2"], 1],
+      ["the screen moved on", ["http://127.0.0.1:7777/img/fedcba9876543210"], 0],
+      ["no picture left", [], 0],
+    ]) {
+      let rereads = 0;
+      const recover = module.createPictureRecovery({ probe: async () => 410, refetch: () => rereads++ });
+      await recover(pictureError(stale, "IMG", shown));
+      assert.equal(rereads, expected, `${label}: re-reads`);
+    }
+  });
+
+  test(`${client}: an address that was no longer shown is asked again when it fails again`, async () => {
+    const stale = "http://127.0.0.1:7777/img/0123456789abcdef";
+    const asked = [];
+    let rereads = 0;
+    const recover = module.createPictureRecovery({
+      probe: async (address) => { asked.push(address); return 410; },
+      refetch: () => rereads++,
+    });
+    await recover(pictureError(stale, "IMG", []));
+    await recover(pictureError(stale));
+    assert.deepEqual([asked.length, rereads], [2, 1], "asked twice, re-read once it is shown");
   });
 
   test(`${client}: an error that is not an /img picture asks nothing`, async () => {

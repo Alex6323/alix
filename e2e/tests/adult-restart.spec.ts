@@ -1,7 +1,7 @@
 // Playwright's fixed web servers cannot restart, so this test starts its own.
 import fs from "node:fs";
 import path from "node:path";
-import type { Page } from "@playwright/test";
+import type { Page, Route } from "@playwright/test";
 import { testWithoutPageErrors as test, expect, E2E_TOKEN, adultDeckRow } from "./helpers";
 import { RestartableServer, writePictureWorkspace } from "./restartable-server";
 
@@ -91,6 +91,46 @@ test("a page open across a restart reloads its pictures", async ({ page }) => {
     await server.stop();
   }
 });
+
+test("a late picker icon reply leaves the new review answer revealed", async ({ page }) => {
+  const server = new RestartableServer("adult-restart", 7785);
+  writePictureWorkspace(server.decks);
+  try {
+    await server.start();
+    const held = await holdFirstImage(page);
+    await page.goto(`${server.baseURL}/?token=${E2E_TOKEN}`, { waitUntil: "domcontentloaded" });
+    const old = await held.request;
+    await server.restart();
+    const probe = await holdFirstImage(page);
+    await old.continue();
+    const question = await probe.request;
+    expect(question.request().resourceType()).toBe("fetch");
+    await adultDeckRow(page, "Gallery").click();
+    await adultDeckRow(page, "pictures").click();
+    await page.keyboard.press("v");
+    await page.getByRole("button", { name: /cram/i }).click();
+    await page.getByRole("button", { name: /^Recall/ }).click();
+    const reveal = page.getByRole("button", { name: /^Reveal/ });
+    await reveal.click({ timeout: 3500 });
+    const answer = page.locator(".region.a .reveal");
+    await expect(answer).toBeVisible();
+    const failed = page.waitForResponse(question.request().url());
+    await question.continue();
+    expect((await failed).status()).toBe(410);
+    await page.waitForLoadState("networkidle");
+    await expect(answer).toBeVisible({ timeout: 2000 });
+  } finally {
+    await server.stop();
+    fs.rmSync(path.join(server.decks, "gallery"), { recursive: true, force: true });
+  }
+});
+
+async function holdFirstImage(page: Page) {
+  let hold!: (route: Route) => void;
+  const request = new Promise<Route>(resolve => { hold = resolve; });
+  await page.route("**/img/*", hold, { times: 1 });
+  return { request };
+}
 
 async function openGalleryBrowse(page: Page, address: string) {
   await page.goto(address, { waitUntil: "domcontentloaded" });
