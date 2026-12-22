@@ -29,7 +29,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   literal plus is sent as `%2B`. A query that names a key the route reads
   twice answers 400, and a key it does not read is ignored;
   a malformed escape does not refuse the query, and the route answers as it
-  does for a name it does not know.
+  does for a name it does not know. The phone app's next release sends sync
+  queries in this encoding and needs a desktop from this release.
 
 - A request body past its route's cap answers 413 on every route, before the
   route reads it. It used to get the route's answer to an unreadable body:
@@ -90,19 +91,17 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   profile's `profiles/<name>.toml` settings. `GET /api/version` now always
   returns a string in `profile`.
 
-- The desktop server runs on axum and Tokio instead of `tiny_http`. A request
-  body shorter than its declared `Content-Length` is refused with the route's
-  over-cap status (413 on sync push). A body the server does not read (a
-  route that takes none, a wrong method, an unknown path, a 401, 403 or 503,
-  a body refused for its size) is discarded in the background, until it ends,
-  until the frame that reaches 128 MiB, or for 30 seconds; the connection
-  stays usable unless a bound stopped the discard. A handler panic is kept
-  even when its client has gone. Every fixed-size response carries
-  `Content-Length` (responses over 32768 bytes are no longer chunked), and
-  responses no longer carry a `Server` header. `--log http` lines drop `w=`,
-  and `took=` ends when the response head is built. Some routes now read the
-  body before they answer a missing revision header or the kids audience; see
-  `docs/API.md` §3.1.
+- The desktop server runs on axum and Tokio instead of `tiny_http`. A body the
+  server does not read (a route that takes none, a wrong method, an unknown
+  path, a 401, 403 or 503, a body refused for its size) is discarded in the
+  background, until it ends, until the frame that reaches 128 MiB, or for 30
+  seconds; the connection stays usable unless a bound stopped the discard. A
+  handler panic is kept even when its client has gone. Every fixed-size
+  response carries `Content-Length` (responses over 32768 bytes are no longer
+  chunked), and responses no longer carry a `Server` header. `--log http`
+  lines drop `w=`, and `took=` ends when the response head is built. Some
+  routes now read the body before they answer a missing revision header or the
+  kids audience; see `docs/API.md` §3.1.
 
 - Every server now requires its profile's pairing token, `--local` launches
   included, and the `--token` flag is gone (passing it is an unknown
@@ -111,15 +110,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   start after the port is bound and reused on every later start. A token file
   that is not TOML with a single valid `token` key (comments and blank lines
   are fine), or that has group or other permission bits, stops the start
-  with an error naming the file. A token set under `[serve] token` is no
-  longer used, so a phone paired with it pairs again once. To replace a
-  token, delete its file and restart.
+  with an error naming the file. To replace a token, delete its file and
+  restart.
 
 - A profile file no longer holds a token: `alix profile add` writes none, and
   a profile file with a `token` line under `[serve]` fails to load as an
-  unknown key. `alix bug-report` redacts the value of every token file from
-  everything it bundles, settings files included, and stops, naming the file,
-  when a token file does not read.
+  unknown key. Delete that line; the next start mints a token file, and a
+  phone paired with the old token pairs again once. `alix bug-report` redacts
+  the value of every token file from everything it bundles, settings files
+  included, and stops, naming the file, when a token file does not read.
 
 - `alix profile remove` also deletes the profile's token file, and its
   confirmation says so. A profile that was never started has none, which is
