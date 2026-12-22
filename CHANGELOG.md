@@ -82,6 +82,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   everything it bundles, settings files included, and stops, naming the file,
   when a token file does not read.
 
+- `alix profile remove` also deletes the profile's token file, and its
+  confirmation says so. A profile that was never started has none, which is
+  not an error.
+
 ### Fixed
 
 - `alix stats`, `alix list`, and `alix reset` on a plain folder now include

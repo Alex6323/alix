@@ -104,8 +104,9 @@ alix profile remove tim
   start the renamed profile to mint a new token and pair again. Stop the
   profile's server before renaming it.
 - `alix profile remove <name>`: after one confirmation (`-y` skips it),
-  delete the profile file and its tutorial progress, and unset the default
-  when it named this profile. The decks root and everything in it stay.
+  delete the profile file, its tutorial progress and its token file (a profile
+  that was never started has none), and unset the default when it named this
+  profile. The decks root and everything in it stay.
 
 Each profile's decks root must be separate: it cannot equal, contain, or sit
 inside another profile's. `alix profile add` refuses an overlap, and

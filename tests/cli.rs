@@ -13169,6 +13169,33 @@ fn rename_moves_the_token_file_and_the_token_still_works() {
 
 #[cfg(unix)]
 #[test]
+fn remove_deletes_the_token_file() {
+    let home = TempDir::new().unwrap();
+    let decks = home.path().join("decks");
+    std::fs::create_dir(&decks).unwrap();
+    add_profile(home.path(), "main", &decks);
+    let (server, _served) = start_local_profile(home.path(), "main");
+    drop(server);
+    assert!(test_token_file(home.path(), "main").exists());
+
+    let unconfirmed = raw_alix_env(&["profile", "remove", "main"], home.path(), &[]);
+    assert!(!unconfirmed.status.success());
+    assert!(
+        stderr(&unconfirmed).contains("its tutorial progress and its token file"),
+        "{}",
+        stderr(&unconfirmed)
+    );
+    assert!(test_token_file(home.path(), "main").exists());
+
+    let removed = raw_alix_env(&["profile", "remove", "main", "--yes"], home.path(), &[]);
+
+    assert!(removed.status.success(), "{}", stderr(&removed));
+    assert!(!test_token_file(home.path(), "main").exists());
+    assert!(decks.exists());
+}
+
+#[cfg(unix)]
+#[test]
 fn two_starts_of_one_profile_end_with_one_token_both_accept() {
     let home = TempDir::new().unwrap();
     let decks = home.path().join("decks");

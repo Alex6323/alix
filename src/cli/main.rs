@@ -147,9 +147,9 @@ enum ProfileCommand {
     Add(ProfileAddArgs),
     /// List profiles (name, flavor, port, decks).
     List,
-    /// Rename a profile and its tutorial progress.
+    /// Rename a profile, its tutorial progress and its token file.
     Rename(ProfileRenameArgs),
-    /// Delete a profile's config.
+    /// Delete a profile's config, tutorial progress and token file.
     Remove(ProfileNameArgs),
     /// Set, show (no name), or clear (--clear) the default profile that bare `alix` launches.
     Default(ProfileDefaultArgs),

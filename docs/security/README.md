@@ -470,7 +470,8 @@ the folder only after the profile-name validation. Profile names containing
 path separators, `.`, or `:` are rejected. A
 tutorial walk refuses tutor notes and tutor-made cards (server
 `403`, bridge error), so no learner-authored content is written there.
-`alix profile remove <name>` deletes that profile's tutorial folder. Named
+`alix profile remove <name>` deletes that profile's tutorial folder and its
+token file (`remove_deletes_the_token_file`, `tests/cli.rs`). Named
 profile folders keep different servers' tutorial progress separate
 (`src/tutorial.rs`, `src/walk.rs`, `tests/api.rs`, ADR 0062).
 

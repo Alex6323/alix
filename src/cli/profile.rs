@@ -332,7 +332,9 @@ fn remove(name: &str, yes: bool) -> Result<()> {
     let dir = profiles_dir()?;
     let data_root =
         alix::tutorial::data_root().context("cannot determine the alix data directory")?;
-    remove_in(&dir, &data_root, name, yes)
+    let data_folder =
+        alix::token_file::data_folder().context("cannot determine the alix data directory")?;
+    remove_in(&dir, &data_root, &data_folder, name, yes)
 }
 
 fn rename(old: &str, new: &str) -> Result<()> {
@@ -418,14 +420,20 @@ fn rename_in(
     Ok(())
 }
 
-fn remove_in(dir: &Path, data_root: &Path, name: &str, yes: bool) -> Result<()> {
+fn remove_in(
+    dir: &Path,
+    data_root: &Path,
+    data_folder: &Path,
+    name: &str,
+    yes: bool,
+) -> Result<()> {
     validate_profile_name(name)?;
     let path = config_path_in(dir, name);
     if !path.exists() {
         bail!("no profile `{name}` (looked in {})", path.display());
     }
     if !confirm(
-        &format!("Delete profile `{name}` and its tutorial progress?"),
+        &format!("Delete profile `{name}`, its tutorial progress and its token file?"),
         yes,
     )? {
         return Ok(());
@@ -435,6 +443,13 @@ fn remove_in(dir: &Path, data_root: &Path, name: &str, yes: bool) -> Result<()> 
     if tutorial.exists() {
         fs::remove_dir_all(&tutorial)
             .with_context(|| format!("cannot remove {}", tutorial.display()))?;
+    }
+    let token_file = alix::token_file::token_file_in(data_folder, name);
+    match fs::remove_file(&token_file) {
+        Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
+            return Err(error).with_context(|| format!("cannot remove {}", token_file.display()));
+        }
+        _ => {}
     }
     fs::remove_file(&path).with_context(|| format!("cannot remove {}", path.display()))?;
     if removes_default {
@@ -769,7 +784,7 @@ mod tests {
         let other = data_root.join("tutorial/profiles/other");
         fs::create_dir_all(&own).unwrap();
         fs::create_dir_all(&other).unwrap();
-        remove_in(&dir, &data_root, "timmy", true).unwrap();
+        remove_in(&dir, &data_root, &temp.path().join("data"), "timmy", true).unwrap();
         assert_eq!(
             (false, false, true),
             (path.exists(), own.exists(), other.exists()),
@@ -816,7 +831,7 @@ mod tests {
         fs::create_dir_all(tutorial.parent().unwrap()).unwrap();
         fs::write(&tutorial, "a file where the folder belongs").unwrap();
 
-        assert!(remove_in(&dir, &data_root, "timmy", true).is_err());
+        assert!(remove_in(&dir, &data_root, &temp.path().join("data"), "timmy", true).is_err());
         assert!(
             path.exists(),
             "profile config after a failed tutorial removal"
@@ -1254,9 +1269,70 @@ mod tests {
         fs::write(config_path_in(&dir, "timmy"), "").unwrap();
         fs::write(default_marker_in(&dir), "timmy\n").unwrap();
 
-        remove_in(&dir, &temp.path().join("state"), "timmy", true).unwrap();
+        remove_in(
+            &dir,
+            &temp.path().join("state"),
+            &temp.path().join("data"),
+            "timmy",
+            true,
+        )
+        .unwrap();
 
         assert_eq!(None, read_default_in(&dir).unwrap());
+    }
+
+    #[test]
+    fn remove_deletes_only_its_own_token_file() {
+        let temp = TempDir::new().unwrap();
+        let dir = temp.path().join("profiles");
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(config_path_in(&dir, "timmy"), "").unwrap();
+        let data_folder = temp.path().join("data");
+        let own = alix::token_file::token_file_in(&data_folder, "timmy");
+        let other = alix::token_file::token_file_in(&data_folder, "anna");
+        fs::create_dir_all(own.parent().unwrap()).unwrap();
+        fs::write(&own, "token bytes\n").unwrap();
+        fs::write(&other, "token bytes\n").unwrap();
+
+        remove_in(
+            &dir,
+            &temp.path().join("state"),
+            &data_folder,
+            "timmy",
+            true,
+        )
+        .unwrap();
+
+        assert_eq!(
+            (false, false, true),
+            (
+                config_path_in(&dir, "timmy").exists(),
+                own.exists(),
+                other.exists()
+            ),
+            "(profile file, own token file, other token file) after remove"
+        );
+    }
+
+    #[test]
+    fn remove_without_a_token_file_succeeds() {
+        let temp = TempDir::new().unwrap();
+        let dir = temp.path().join("profiles");
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(config_path_in(&dir, "timmy"), "").unwrap();
+        let data_folder = temp.path().join("data");
+        fs::create_dir_all(data_folder.join("tokens")).unwrap();
+
+        remove_in(
+            &dir,
+            &temp.path().join("state"),
+            &data_folder,
+            "timmy",
+            true,
+        )
+        .unwrap();
+
+        assert!(!config_path_in(&dir, "timmy").exists());
     }
 
     #[test]
@@ -1268,7 +1344,14 @@ mod tests {
         fs::write(config_path_in(&dir, "anna"), "").unwrap();
         fs::write(default_marker_in(&dir), "timmy\n").unwrap();
 
-        remove_in(&dir, &temp.path().join("state"), "anna", true).unwrap();
+        remove_in(
+            &dir,
+            &temp.path().join("state"),
+            &temp.path().join("data"),
+            "anna",
+            true,
+        )
+        .unwrap();
 
         assert_eq!(Some("timmy".to_string()), read_default_in(&dir).unwrap());
     }
