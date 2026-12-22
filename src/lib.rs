@@ -114,6 +114,7 @@ pub mod sync;
 pub mod time;
 pub mod title;
 pub mod token;
+pub mod token_file;
 pub mod topic;
 pub mod trace;
 #[cfg(feature = "full")]
