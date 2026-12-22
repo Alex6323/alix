@@ -130,6 +130,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   computed from a file path, and every restart changes it. An address from an
   earlier start answers 404.
 
+- `/api/*` no longer reads the token from a `?token=` query parameter; send
+  it as `Authorization: Bearer <token>`. A request with the token only in its
+  query answers 401. The launch link keeps `/?token=`: the page reads it, the
+  server does not.
+
 - The web app's share zip and bug report downloads send the token in a header
   instead of in the link's address, and save the file under the name the
   server gives. A failed download now shows "download failed: the server log

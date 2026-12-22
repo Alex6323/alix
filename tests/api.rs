@@ -4000,12 +4000,28 @@ fn the_correct_bearer_token_is_accepted() {
 }
 
 #[test]
-fn a_query_token_is_accepted_as_a_fallback_when_no_bearer_is_sent() {
-    let (base, _guard) = spawn_test_server_with("secret");
+fn the_launch_link_serves_the_page_and_an_api_request_with_only_a_query_token_is_refused() {
+    let (base, _guard) = spawn_test_server();
 
-    let resp = http_without_token(&base, "GET", "/api/state?token=secret", &[], &[]);
+    let page = http_without_token(&base, "GET", &format!("/?token={TEST_TOKEN}"), &[], &[]);
+    let api = http_without_token(
+        &base,
+        "GET",
+        &format!("/api/version?token={TEST_TOKEN}"),
+        &[],
+        &[],
+    );
 
-    assert_eq!(200, resp.status);
+    assert_eq!(
+        (200, Some("text/html; charset=utf-8")),
+        (page.status, page.header("Content-Type")),
+        "the launch link's page"
+    );
+    assert_eq!(
+        (401, true),
+        (api.status, api.body.is_empty()),
+        "/api/version with the right token only in its query"
+    );
 }
 
 #[test]
@@ -12702,32 +12718,6 @@ fn law_a_malformed_query_answers_its_pinned_status() {
     assert!(failures.is_empty(), "{failures:#?}");
 }
 
-#[test]
-fn a_query_the_guard_cannot_read_carries_no_token() {
-    let (base, _guard) = spawn_test_server();
-
-    let read = http_without_token(
-        &base,
-        "GET",
-        &format!("/api/version?token={TEST_TOKEN}"),
-        &[],
-        &[],
-    );
-    let unreadable = http_without_token(
-        &base,
-        "GET",
-        &format!("/api/version?token={TEST_TOKEN}&token={TEST_TOKEN}"),
-        &[],
-        &[],
-    );
-
-    assert_eq!(
-        (200, 401),
-        (read.status, unreadable.status),
-        "(the token once, the token twice)"
-    );
-}
-
 fn padded_pull_deck(pad: &str) -> String {
     format!(
         "---\nformat-version: 1\nid: \"deck-large\"\n---\n## pad\n{pad}\n<!-- id: card-pad -->\n"
@@ -14111,10 +14101,12 @@ fn law_every_api_route_refuses_a_request_without_the_token_and_changes_nothing()
     let mut failures = Vec::new();
     for (method, path) in &routes {
         let with_wrong_query = format!("{path}?token={wrong_token}");
-        let rows: [(&str, &str, Option<&str>); 3] = [
+        let with_right_query = format!("{path}?token={TEST_TOKEN}");
+        let rows: [(&str, &str, Option<&str>); 4] = [
             ("no token", path, None),
             ("a wrong bearer token", path, Some(&wrong_bearer)),
             ("a wrong query token", &with_wrong_query, None),
+            ("the token only as a query", &with_right_query, None),
         ];
         for (label, target, authorization) in rows {
             let mut headers = vec![

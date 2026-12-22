@@ -23,19 +23,13 @@ pub(super) fn read_delta(request_body: &super::body::CappedBody) -> Option<Delta
 
 // Only /api/* is guarded: the HTML shell/assets/images stay open so the
 // browser can bootstrap its token from the URL.
-pub(super) fn is_authorized(
-    path: &str,
-    auth_header: Option<&str>,
-    query_token: Option<&str>,
-    token: &str,
-) -> bool {
+pub(super) fn is_authorized(path: &str, auth_header: Option<&str>, token: &str) -> bool {
     if !path.starts_with("/api/") {
         return true;
     }
-    let presented = auth_header
+    auth_header
         .and_then(|h| h.strip_prefix("Bearer "))
-        .or(query_token);
-    presented.is_some_and(|p| ct_eq(p.as_bytes(), token.as_bytes()))
+        .is_some_and(|p| ct_eq(p.as_bytes(), token.as_bytes()))
 }
 
 // Scheme-blind: a TLS proxy that forwards `Host` serves the page as https.
@@ -66,11 +60,6 @@ pub(super) fn query<T: serde::de::DeserializeOwned>(head: &RequestHead) -> Resul
         .and_then(|uri| axum::extract::Query::<T>::try_from_uri(&uri).ok())
         .map(|axum::extract::Query(parameters)| parameters)
         .ok_or_else(|| respond_status(head, 400))
-}
-
-#[derive(serde::Deserialize)]
-pub(super) struct TokenQuery {
-    pub(super) token: Option<String>,
 }
 
 pub(super) fn content_type(path: &Path) -> &'static str {

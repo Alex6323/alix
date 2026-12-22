@@ -185,15 +185,7 @@ async fn guard(State(state): State<AppState>, mut request: Request, next: Next) 
         )
         .into_response();
     }
-    if !is_authorized(
-        &head.path,
-        head.header("Authorization"),
-        query::<TokenQuery>(&head)
-            .ok()
-            .and_then(|parameters| parameters.token)
-            .as_deref(),
-        &state.shared.auth,
-    ) {
+    if !is_authorized(&head.path, head.header("Authorization"), &state.shared.auth) {
         return respond_status(&head, 401).into_response();
     }
     request.extensions_mut().insert(head);

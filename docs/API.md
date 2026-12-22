@@ -79,9 +79,10 @@ so is every client.
   `alix profile list` tell a running profile from a stopped one without
   sending a token. It answers 200 `HealthDto` and names the profile to
   anything that can reach the port; it reveals no version, folder, or deck.
-- Present the token either way (checked in this order):
-  1. `Authorization: Bearer <token>` header — preferred for native clients;
-  2. `?token=<token>` query parameter — the URL-bootstrap fallback.
+- Present the token as an `Authorization: Bearer <token>` header. A
+  `?token=` query parameter on `/api/*` is not read: a request that carries
+  the token only there answers 401. The launch link's `/?token=` is read by
+  the page, which stores it and sends the header.
 - Comparison is constant-time. Failure → **401** with an empty body.
 - **Foreign origins are refused.** Before the token check, any `/api/*`
   request that carries an `Origin` header is answered **403** with
@@ -100,7 +101,6 @@ so is every client.
   character, does not refuse the query: the route answers as it does for a
   name it does not know (`?sitting=%GG` on `GET /api/remote/exam/carried`
   answers 404; sync pull, sync push, share ZIP and receive ZIP answer 400).
-  A `?token=` the server cannot read counts as no token.
 - **Documented keys are present by default.** Optional values serialize as
   `null` rather than being dropped ("nullable" in the tables means
   null-possible). Some keys are omitted entirely when absent instead; each

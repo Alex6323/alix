@@ -303,15 +303,15 @@ fn tutor_url_source_context_requires_a_fetch_capable_grant() {
 #[test]
 fn token_guards_only_the_api() {
     let t = "secret";
-    assert!(is_authorized("/", None, None, t));
-    assert!(is_authorized("/img/deadbeef", None, None, t));
-    assert!(is_authorized("/theme.css", None, None, t));
-    assert!(is_authorized("/review.css", None, None, t));
-    assert!(is_authorized("/review.js", None, None, t));
-    assert!(!is_authorized("/api/decks", None, None, t));
-    assert!(!is_authorized("/api/decks", Some("Bearer wrong"), None, t));
-    assert!(is_authorized("/api/decks", Some("Bearer secret"), None, t));
-    assert!(is_authorized("/api/decks", None, Some("secret"), t));
+    assert!(is_authorized("/", None, t));
+    assert!(is_authorized("/img/deadbeef", None, t));
+    assert!(is_authorized("/theme.css", None, t));
+    assert!(is_authorized("/review.css", None, t));
+    assert!(is_authorized("/review.js", None, t));
+    assert!(!is_authorized("/api/decks", None, t));
+    assert!(!is_authorized("/api/decks", Some("Bearer wrong"), t));
+    assert!(is_authorized("/api/decks", Some("Bearer secret"), t));
+    assert!(!is_authorized("/api/decks", Some("secret"), t));
 }
 
 #[test]
@@ -4050,12 +4050,13 @@ fn a_new_gated_fixture_pairs_a_fresh_client() {
     let pair: serde_json::Value =
         serde_json::from_str(raw.split_once("\r\n\r\n").unwrap().1).unwrap();
     let url = pair["url"].as_str().unwrap();
-    let suffix = url.find('?').map_or("", |i| &url[i..]);
+    let token = url.split_once("?token=").map_or("", |(_, token)| token);
     let mut fresh = std::net::TcpStream::connect(server.address).unwrap();
     fresh.set_read_timeout(Some(GATE_BOUND)).unwrap();
     write!(
         fresh,
-        "GET /api/version{suffix} HTTP/1.1\r\nHost: {}\r\nConnection: close\r\n\r\n",
+        "GET /api/version HTTP/1.1\r\nHost: {}\r\nAuthorization: Bearer {token}\r\n\
+         Connection: close\r\n\r\n",
         server.address
     )
     .unwrap();

@@ -53,10 +53,11 @@ proxies in front of a tokenless server and keeps two security modes.
   deletes it.
 - The printed launch address always carries the token
   (`http://<host>:<port>/?token=<t>`), under `--local` the loopback one.
-- The API accepts the token as `Authorization: Bearer <token>`. Until the
-  web clients stop sending it, the guard still also accepts a `?token=`
-  query parameter on `/api`; removing that acceptance is part of this
-  decision and lands with the web clients' change.
+- The API accepts the token only as `Authorization: Bearer <token>`; a
+  `?token=` query parameter on `/api` is not read. The web clients keep the
+  token in the browser's `localStorage` for the page's origin and download
+  files by `fetch` with the header, so no request address after the launch
+  link carries it.
 
 ## Consequences
 
@@ -119,7 +120,10 @@ launch wiring, which have no frozen interface.
   `a_start_that_cannot_bind_mints_no_token_file`,
   `two_starts_of_one_profile_end_with_one_token_both_accept` and
   `the_first_run_profile_gets_its_token_at_its_first_start`
-  (`tests/cli.rs`).
+  (`tests/cli.rs`);
+- `the_launch_link_serves_the_page_and_an_api_request_with_only_a_query_token_is_refused`
+  (`tests/api.rs`), and the Playwright specs `adult-token.spec.ts`,
+  `kids-token.spec.ts` and `adult-downloads.spec.ts`.
 
 ## Reversal
 

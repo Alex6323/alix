@@ -13192,10 +13192,10 @@ fn a_first_start_mints_the_token_file_owner_only() {
             "HTTP/1.1 401",
         ),
         (
-            "the printed query token",
+            "the printed token only as a query",
             None,
             format!("/api/version?token={}", served.token),
-            "HTTP/1.1 200",
+            "HTTP/1.1 401",
         ),
     ];
     for (label, token, path, expected) in rows {

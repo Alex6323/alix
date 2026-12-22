@@ -235,10 +235,10 @@ names the file and never quotes its content; nothing repairs or
 replaces it (`src/token_file.rs`; `tests/token_file.rs`;
 `a_token_file_with_wrong_content_or_mode_fails_the_start`,
 `a_start_that_cannot_bind_mints_no_token_file`, `tests/cli.rs`). On Windows
-no mode is checked. Guarded `/api/*` requests accept a bearer header or a
-bootstrap query token and compare it in constant time
-(`src/serve/respond.rs`); every `/api` route without the token answers 401
-and changes nothing
+no mode is checked. Guarded `/api/*` requests accept the token only as a
+bearer header and compare it in constant time (`src/serve/respond.rs`); a
+`?token=` query parameter is not read. Every `/api` route without the token,
+or with the right token only in its query, answers 401 and changes nothing
 (`law_every_api_route_refuses_a_request_without_the_token_and_changes_nothing`,
 `tests/api.rs`). `GET /api/version` sits behind the same guard and reports
 the serving machine's hostname (first label only), so a paired client can
