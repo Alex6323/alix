@@ -342,12 +342,20 @@ fn rename(old: &str, new: &str) -> Result<()> {
         .context("cannot determine the alix config directory")?;
     let state_folder =
         alix::tutorial::data_root().context("cannot determine the alix data directory")?;
-    rename_in(config_folder, &state_folder, old, new)?;
+    let data_folder =
+        alix::token_file::data_folder().context("cannot determine the alix data directory")?;
+    rename_in(config_folder, &state_folder, &data_folder, old, new)?;
     println!("renamed profile `{old}` to `{new}`");
     Ok(())
 }
 
-fn rename_in(config_folder: &Path, state_folder: &Path, old: &str, new: &str) -> Result<()> {
+fn rename_in(
+    config_folder: &Path,
+    state_folder: &Path,
+    data_folder: &Path,
+    old: &str,
+    new: &str,
+) -> Result<()> {
     validate_profile_name(old)?;
     validate_profile_name(new)?;
     let profiles = config_folder.join("profiles");
@@ -363,6 +371,14 @@ fn rename_in(config_folder: &Path, state_folder: &Path, old: &str, new: &str) ->
     let destination = config_path_in(&profiles, new);
     if destination.exists() {
         bail!("profile `{new}` already exists");
+    }
+    let token_file = alix::token_file::token_file_in(data_folder, old);
+    let renamed_token_file = alix::token_file::token_file_in(data_folder, new);
+    if renamed_token_file.exists() {
+        bail!(
+            "the token file {} already exists",
+            renamed_token_file.display()
+        );
     }
 
     fs::rename(&source, &destination).with_context(|| {
@@ -387,6 +403,17 @@ fn rename_in(config_folder: &Path, state_folder: &Path, old: &str, new: &str) ->
 
     if read_default_in(&profiles)?.as_deref() == Some(old) {
         write_atomic(&default_marker_in(&profiles), &format!("{new}\n"))?;
+    }
+
+    if token_file.exists() {
+        fs::rename(&token_file, &renamed_token_file).with_context(|| {
+            format!(
+                "profile `{old}` is renamed to `{new}`, but its token file {} could not be \
+                 moved to {}",
+                token_file.display(),
+                renamed_token_file.display()
+            )
+        })?;
     }
     Ok(())
 }
@@ -1259,7 +1286,14 @@ mod tests {
         fs::create_dir_all(&tutorial).unwrap();
         fs::write(tutorial.join("tutorial.md"), "tutorial bytes\n").unwrap();
 
-        rename_in(&config_folder, &state_folder, "timmy", "study").unwrap();
+        rename_in(
+            &config_folder,
+            &state_folder,
+            &temp.path().join("data"),
+            "timmy",
+            "study",
+        )
+        .unwrap();
 
         assert!(!config_path_in(&profiles, "timmy").exists());
         assert_eq!(
@@ -1280,6 +1314,106 @@ mod tests {
         );
     }
 
+    fn renamed_profile_with_a_token_file(temp: &TempDir) -> (PathBuf, PathBuf) {
+        let config_folder = temp.path().join("config");
+        let profiles = config_folder.join("profiles");
+        fs::create_dir_all(&profiles).unwrap();
+        fs::write(config_path_in(&profiles, "timmy"), "timmy\n").unwrap();
+        let data_folder = temp.path().join("data");
+        let token_file = alix::token_file::token_file_in(&data_folder, "timmy");
+        fs::create_dir_all(token_file.parent().unwrap()).unwrap();
+        fs::write(&token_file, "token bytes\n").unwrap();
+        (config_folder, data_folder)
+    }
+
+    #[test]
+    fn rename_moves_the_token_file_with_the_profile() {
+        let temp = TempDir::new().unwrap();
+        let (config_folder, data_folder) = renamed_profile_with_a_token_file(&temp);
+
+        rename_in(
+            &config_folder,
+            &temp.path().join("state"),
+            &data_folder,
+            "timmy",
+            "study",
+        )
+        .unwrap();
+
+        assert!(!alix::token_file::token_file_in(&data_folder, "timmy").exists());
+        assert_eq!(
+            "token bytes\n",
+            fs::read_to_string(alix::token_file::token_file_in(&data_folder, "study")).unwrap()
+        );
+    }
+
+    #[test]
+    fn rename_onto_an_existing_token_file_is_refused_and_moves_nothing() {
+        let temp = TempDir::new().unwrap();
+        let (config_folder, data_folder) = renamed_profile_with_a_token_file(&temp);
+        let taken = alix::token_file::token_file_in(&data_folder, "study");
+        fs::write(&taken, "other bytes\n").unwrap();
+
+        let error = rename_in(
+            &config_folder,
+            &temp.path().join("state"),
+            &data_folder,
+            "timmy",
+            "study",
+        )
+        .unwrap_err()
+        .to_string();
+
+        assert!(error.contains(taken.to_str().unwrap()), "{error}");
+        let profiles = config_folder.join("profiles");
+        assert!(config_path_in(&profiles, "timmy").exists());
+        assert!(!config_path_in(&profiles, "study").exists());
+        assert_eq!(
+            ("token bytes\n".to_string(), "other bytes\n".to_string()),
+            (
+                fs::read_to_string(alix::token_file::token_file_in(&data_folder, "timmy")).unwrap(),
+                fs::read_to_string(&taken).unwrap(),
+            )
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_token_file_that_cannot_move_leaves_the_profile_renamed_and_names_both_files() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let temp = TempDir::new().unwrap();
+        let (config_folder, data_folder) = renamed_profile_with_a_token_file(&temp);
+        let tokens = alix::token_file::token_file_in(&data_folder, "timmy")
+            .parent()
+            .unwrap()
+            .to_path_buf();
+        fs::set_permissions(&tokens, fs::Permissions::from_mode(0o500)).unwrap();
+
+        let result = rename_in(
+            &config_folder,
+            &temp.path().join("state"),
+            &data_folder,
+            "timmy",
+            "study",
+        );
+        fs::set_permissions(&tokens, fs::Permissions::from_mode(0o700)).unwrap();
+
+        let error = format!("{:#}", result.unwrap_err());
+        let old = alix::token_file::token_file_in(&data_folder, "timmy");
+        let new = alix::token_file::token_file_in(&data_folder, "study");
+        assert!(
+            error.contains("profile `timmy` is renamed to `study`")
+                && error.contains(old.to_str().unwrap())
+                && error.contains(new.to_str().unwrap()),
+            "{error}"
+        );
+        let profiles = config_folder.join("profiles");
+        assert!(config_path_in(&profiles, "study").exists());
+        assert!(!config_path_in(&profiles, "timmy").exists());
+        assert!(old.exists() && !new.exists());
+    }
+
     #[test]
     fn rename_onto_an_existing_name_is_refused() {
         let temp = TempDir::new().unwrap();
@@ -1289,9 +1423,15 @@ mod tests {
         fs::write(config_path_in(&profiles, "timmy"), "timmy\n").unwrap();
         fs::write(config_path_in(&profiles, "study"), "study\n").unwrap();
 
-        let error = rename_in(&config_folder, &temp.path().join("state"), "timmy", "study")
-            .unwrap_err()
-            .to_string();
+        let error = rename_in(
+            &config_folder,
+            &temp.path().join("state"),
+            &temp.path().join("data"),
+            "timmy",
+            "study",
+        )
+        .unwrap_err()
+        .to_string();
 
         assert!(error.contains("profile `study` already exists"), "{error}");
         assert_eq!(
@@ -1312,9 +1452,15 @@ mod tests {
             fs::create_dir_all(&profiles).unwrap();
             fs::write(config_path_in(&profiles, "timmy"), "timmy\n").unwrap();
 
-            let error = rename_in(&config_folder, &temp.path().join("state"), "timmy", name)
-                .unwrap_err()
-                .to_string();
+            let error = rename_in(
+                &config_folder,
+                &temp.path().join("state"),
+                &temp.path().join("data"),
+                "timmy",
+                name,
+            )
+            .unwrap_err()
+            .to_string();
 
             assert!(!error.is_empty(), "{name}");
             assert!(config_path_in(&profiles, "timmy").exists(), "{name}");
@@ -1332,6 +1478,7 @@ mod tests {
         let error = rename_in(
             &config_folder,
             &temp.path().join("state"),
+            &temp.path().join("data"),
             "rename",
             "study",
         )
@@ -1353,7 +1500,14 @@ mod tests {
         fs::write(config_path_in(&profiles, "anna"), "anna\n").unwrap();
         fs::write(default_marker_in(&profiles), "timmy\n").unwrap();
 
-        rename_in(&config_folder, &temp.path().join("state"), "anna", "study").unwrap();
+        rename_in(
+            &config_folder,
+            &temp.path().join("state"),
+            &temp.path().join("data"),
+            "anna",
+            "study",
+        )
+        .unwrap();
 
         assert_eq!(
             Some("timmy".to_string()),

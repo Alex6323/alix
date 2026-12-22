@@ -13144,6 +13144,31 @@ fn a_start_that_cannot_bind_mints_no_token_file() {
 
 #[cfg(unix)]
 #[test]
+fn rename_moves_the_token_file_and_the_token_still_works() {
+    let home = TempDir::new().unwrap();
+    let decks = home.path().join("decks");
+    std::fs::create_dir(&decks).unwrap();
+    add_profile(home.path(), "main", &decks);
+    let (first_server, first) = start_local_profile(home.path(), "main");
+    drop(first_server);
+
+    let renamed = raw_alix_env(&["profile", "rename", "main", "study"], home.path(), &[]);
+    assert!(renamed.status.success(), "{}", stderr(&renamed));
+    assert!(!test_token_file(home.path(), "main").exists());
+    let (_server, served) = start_local_profile(home.path(), "study");
+
+    assert!(
+        first.token == served.token,
+        "the renamed profile has a new token"
+    );
+    assert_eq!(
+        "HTTP/1.1 200",
+        version_status(served.port, Some(&first.token), "/api/version")
+    );
+}
+
+#[cfg(unix)]
+#[test]
 fn two_starts_of_one_profile_end_with_one_token_both_accept() {
     let home = TempDir::new().unwrap();
     let decks = home.path().join("decks");

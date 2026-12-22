@@ -248,6 +248,9 @@ There is no revocation list and no command that replaces a token. Until the
 restart, anyone holding the old token keeps access. Two first starts of one
 profile at the same instant can race on the new file; the loser may read it
 before it is written and fail its start (a named gap, not handled).
+`alix profile rename` moves the token file with the profile and refuses to
+overwrite an existing one
+(`rename_moves_the_token_file_and_the_token_still_works`, `tests/cli.rs`).
 
 The server uses plain HTTP. The HTML/application shell and `/img/<key>` are
 intentionally unauthenticated so a browser can bootstrap; the token protects
