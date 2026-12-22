@@ -103,7 +103,7 @@ pub(crate) fn workspace_cmd(
     // Confirm before any exploration call, so a decline never spends a
     // paid backend request.
     if !args.plan {
-        let dest = workspace_dest(&args, &selection.decks_root, &source)?;
+        let dest = workspace_dest(args.into.as_deref(), &selection.decks_root, &source)?;
         alix::explore::refuse_occupied_destination(&dest)?;
         let staging = staging_dir_for(&dest);
         if !confirm_stale_staging(&staging, args.common.yes)? {
@@ -165,13 +165,19 @@ fn canonical_source(source: &str) -> String {
     }
 }
 
-fn workspace_dest(
-    args: &GenerateWorkspaceArgs,
-    decks_root: &Path,
-    source: &str,
-) -> Result<PathBuf> {
-    Ok(match &args.into {
-        Some(dir) => dir.clone(),
+fn workspace_dest(into: Option<&Path>, decks_root: &Path, source: &str) -> Result<PathBuf> {
+    Ok(match into {
+        Some(dir) => {
+            let dir = std::path::absolute(dir)
+                .with_context(|| format!("cannot resolve `{}`", dir.display()))?;
+            if dir.file_name().is_none() {
+                bail!(
+                    "`{}` names no folder; give the workspace folder by name",
+                    dir.display()
+                );
+            }
+            dir
+        }
         None => {
             let name = Path::new(source)
                 .file_name()
@@ -216,7 +222,7 @@ fn build_workspace(
     spec: &generate::GenerationSpec,
     items: usize,
 ) -> Result<()> {
-    let dir = workspace_dest(args, decks_root, source)?;
+    let dir = workspace_dest(args.into.as_deref(), decks_root, source)?;
     if !confirm(
         &format!(
             "Build {items} items into {} (several AI calls, a few minutes)?",
@@ -714,6 +720,30 @@ mod tests {
     use tempfile::TempDir;
 
     use super::*;
+
+    #[test]
+    fn a_workspace_destination_is_absolute_and_its_staging_sits_beside_it() {
+        let root = Path::new("/decks");
+        for into in [".", "./", "course", "course/"] {
+            let dest = workspace_dest(Some(Path::new(into)), root, "/src/lib").unwrap();
+            assert!(dest.is_absolute(), "{into}: {}", dest.display());
+            assert_eq!(
+                dest.parent(),
+                staging_dir_for(&dest).parent(),
+                "{into}: the staging folder must not lie inside {}",
+                dest.display()
+            );
+        }
+        let error = workspace_dest(Some(Path::new("..")), root, "/src/lib").unwrap_err();
+        assert!(
+            format!("{error:#}").contains("names no folder"),
+            "{error:#}"
+        );
+        assert_eq!(
+            root.join("lib"),
+            workspace_dest(None, root, "/src/lib").unwrap()
+        );
+    }
 
     #[test]
     fn a_fresh_destination_resolves_and_an_existing_one_demands_force() {
