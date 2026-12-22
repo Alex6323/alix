@@ -185,7 +185,9 @@ own result needs: for `deck` an existing workspace to write into, for
 `workspace` the folder to build. `--into` must lie inside a profile's decks
 root, and that profile's settings apply. Without `--into` the result lands in
 the decks root of `--profile <name>`, else of the default profile. The source
-itself may lie anywhere.
+itself may lie anywhere. An output name (`-o/--output`, here and in `deck
+import`) that is a symbolic link is refused, with or without `--force`: a
+deck is written to a regular file.
 
 - **`alix deck generate <source>`** → one deck from a web page URL, a local
   file, or a directory taken whole, with no planning pass

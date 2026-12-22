@@ -30,6 +30,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   with a `skipped: the settings do not load` line. It no longer checks the
   built-in default backend in place of the configured one.
 
+- `alix deck generate` and `alix deck import` refuse an output name that is a
+  symbolic link, with or without `--force`.
+
 - `alix workspace generate` builds only into a folder that does not exist or
   is empty, and is refused otherwise before the backend is asked. It no longer
   merges into a populated folder and no longer takes `--force`; to rebuild,

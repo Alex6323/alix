@@ -2059,6 +2059,85 @@ fn bare_doctor_with_an_invalid_default_root_names_no_placeholder() {
     assert!(!text.contains(".invalid-root"), "{text}");
 }
 
+#[cfg(unix)]
+#[test]
+fn law_a_deck_is_never_written_to_an_output_name_that_is_a_symbolic_link() {
+    let home = TempDir::new().unwrap();
+    let root = home.path().join("root");
+    add_profile(home.path(), "main", &root);
+    let tsv = write(home.path(), "cards.tsv", "Q1\tA1\n");
+    let real = root.join("real.md");
+    std::fs::write(&real, "## mine\nkept\n").unwrap();
+    std::os::unix::fs::symlink(&real, root.join("linked.md")).unwrap();
+    std::os::unix::fs::symlink(root.join("gone.md"), root.join("dangling.md")).unwrap();
+
+    for (label, args) in [
+        (
+            "import onto a link to a deck, forced",
+            vec![
+                "deck",
+                "import",
+                tsv.as_str(),
+                "--output",
+                "linked",
+                "--force",
+            ],
+        ),
+        (
+            "import onto a dangling link",
+            vec!["deck", "import", tsv.as_str(), "--output", "dangling"],
+        ),
+        (
+            "generate onto a link to a deck, forced",
+            vec![
+                "deck",
+                "generate",
+                tsv.as_str(),
+                "--output",
+                "linked",
+                "--force",
+                "--yes",
+            ],
+        ),
+        (
+            "generate onto a dangling link",
+            vec![
+                "deck",
+                "generate",
+                tsv.as_str(),
+                "--output",
+                "dangling",
+                "--yes",
+            ],
+        ),
+    ] {
+        let out = raw_alix_env(&args, home.path(), &[("PATH", "")]);
+        assert!(!out.status.success(), "{label}: the write was accepted");
+        assert!(
+            stderr(&out).contains("is a symbolic link"),
+            "{label}: {}",
+            stderr(&out)
+        );
+        assert_eq!(
+            "## mine\nkept\n",
+            std::fs::read_to_string(&real).unwrap(),
+            "{label}: the linked deck changed"
+        );
+        assert!(
+            !root.join("gone.md").exists(),
+            "{label}: wrote through the dangling link"
+        );
+        for link in ["linked.md", "dangling.md"] {
+            assert!(
+                std::fs::symlink_metadata(root.join(link))
+                    .unwrap()
+                    .is_symlink(),
+                "{label}: {link} is no longer a link"
+            );
+        }
+    }
+}
+
 #[test]
 fn law_workspace_generate_builds_only_into_a_missing_or_empty_folder() {
     const REFUSAL: &str = "a workspace is generated into a new or empty folder";

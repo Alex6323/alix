@@ -278,6 +278,15 @@ pub(crate) fn deck_output_target_in_root(
     decks_root: &Path,
 ) -> Result<PathBuf> {
     let target = dir.join(name);
+    if target
+        .symlink_metadata()
+        .is_ok_and(|metadata| metadata.is_symlink())
+    {
+        bail!(
+            "output `{}` is a symbolic link; a deck is written to a regular file",
+            target.display()
+        );
+    }
     let root = std::fs::canonicalize(decks_root)
         .with_context(|| format!("cannot resolve output folder {}", decks_root.display()))?;
     let resolved = canonical_missing_path(&target)?;
