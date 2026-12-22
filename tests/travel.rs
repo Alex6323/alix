@@ -23,7 +23,6 @@ use alix::{
         commands::{self, AddRequest},
     },
     state,
-    store::Store,
     sync::{SYNC_PULL_MANIFEST_VERSION, SyncDeckDto, SyncFileDto, SyncPullManifest, fingerprint},
 };
 use tempfile::TempDir;
@@ -656,7 +655,7 @@ fn every_lifecycle_operation_carries_each_per_deck_folder_with_its_deck_and_neve
     }
 
     {
-        let op = "explore merge";
+        let op = "explore publish";
         let staging = base.join("merge-staging");
         let destination = base.join("merge-destination");
         fs::create_dir_all(staging.join("decks")).unwrap();
@@ -669,55 +668,11 @@ fn every_lifecycle_operation_carries_each_per_deck_folder_with_its_deck_and_neve
         }
         fs::write(staging.join("decks").join(DECK_FILE), DECK_TEXT).unwrap();
         assets::write_object(&staging, DECK_ID, b"excerpt\n", "md").unwrap();
-        let mut store = Store::open(base.join("merge-store.json")).unwrap();
-        let report = explore::merge_built(&staging, &destination, false, &mut store).unwrap();
-        cell(
-            report.conflicts.is_empty(),
-            format!("{op}: a clean merge: {:?}", report.conflicts),
-        );
+        explore::publish_built(&staging, &destination).unwrap();
         check(op, "destination", &destination, &member, CARRIED);
         cell(
             !staging.join("sources").join(DECK_ID).exists(),
             format!("{op} / sources/<id> / staging: moved, not copied"),
-        );
-
-        let op = "explore merge (conflict)";
-        for kind in [Kind::Manifest, Kind::Copy] {
-            let rel = member.rel(kind);
-            let to = rel_path(&staging, &rel);
-            fs::create_dir_all(to.parent().unwrap()).unwrap();
-            fs::write(to, read(&shared, &rel)).unwrap();
-        }
-        let own_roots = rel_path(&destination, &member.rel(Kind::Roots));
-        plant_roots(&own_roots);
-        let report = explore::merge_built(&staging, &destination, false, &mut store).unwrap();
-        cell(
-            vec![format!("sources/{DECK_ID}")] == report.conflicts,
-            format!("{op}: an existing sources folder is one conflict"),
-        );
-        cell(
-            staging.join("sources").join(DECK_ID).is_dir(),
-            format!("{op} / sources/<id> / staging: kept for the user to decide"),
-        );
-
-        let op = "explore merge (force)";
-        let report = explore::merge_built(&staging, &destination, true, &mut store).unwrap();
-        cell(
-            report.conflicts.is_empty(),
-            format!("{op}: forced: {:?}", report.conflicts),
-        );
-        check(
-            op,
-            "destination",
-            &destination,
-            &member,
-            [true, true, true, true, true, false],
-        );
-        cell(
-            fs::read(&own_roots).ok().as_deref() == Some(PHONE_ROOTS),
-            format!(
-                "{op} / sources/<id>/manifest.local.toml / destination: the destination's own survives the replacement"
-            ),
         );
     }
 
@@ -1307,7 +1262,7 @@ fn a_workspace_update_refuses_a_tampered_staged_copy_before_publishing_anything(
 }
 
 #[test]
-fn an_explore_merge_refuses_a_tampered_source_copy_in_the_staging() {
+fn an_explore_publish_refuses_a_tampered_source_copy_in_the_staging() {
     let temp = TempDir::new().unwrap();
     let base = temp.path().canonicalize().unwrap();
     let built = workspace_at(&base, "built");
@@ -1316,9 +1271,8 @@ fn an_explore_merge_refuses_a_tampered_source_copy_in_the_staging() {
     let copy_rel = member.rel(Kind::Copy);
     fs::write(rel_path(&staging, &copy_rel), b"changed\n").unwrap();
     let destination = base.join("merge-destination");
-    let mut store = Store::open(base.join("merge-store.json")).unwrap();
 
-    let error = explore::merge_built(&staging, &destination, false, &mut store).unwrap_err();
+    let error = explore::publish_built(&staging, &destination).unwrap_err();
 
     assert!(
         format!("{error:#}").contains("source"),

@@ -30,6 +30,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   with a `skipped: the settings do not load` line. It no longer checks the
   built-in default backend in place of the configured one.
 
+- `alix workspace generate` builds only into a folder that does not exist or
+  is empty, and is refused otherwise before the backend is asked. It no longer
+  merges into a populated folder and no longer takes `--force`; to rebuild,
+  generate into a new folder.
+
 - A decks root is never itself a workspace. `alix profile add` and the
   first-run question refuse a folder holding an `alix.toml`, a profile whose
   root is one does not load, and `alix workspace init` and `alix workspace

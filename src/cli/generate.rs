@@ -57,7 +57,7 @@ pub(crate) fn deck_cmd(args: GenerateDeckArgs, selection: &ProfileSelection) -> 
             &src_path,
             &deck,
             args.common.yes,
-            args.common.force,
+            args.force,
             &config,
             &selection.name,
         );
@@ -103,7 +103,9 @@ pub(crate) fn workspace_cmd(
     // Confirm before any exploration call, so a decline never spends a
     // paid backend request.
     if !args.plan {
-        let staging = staging_dir_for(&workspace_dest(&args, &selection.decks_root, &source)?);
+        let dest = workspace_dest(&args, &selection.decks_root, &source)?;
+        alix::explore::refuse_occupied_destination(&dest)?;
+        let staging = staging_dir_for(&dest);
         if !confirm_stale_staging(&staging, args.common.yes)? {
             println!("Cancelled.");
             return Ok(());
@@ -180,8 +182,7 @@ fn workspace_dest(
     })
 }
 
-/// Dot-prefixed so `picker::dir_candidates` skips it: a staging dir kept on
-/// a merge conflict never leaks into the picker as a bogus workspace.
+/// Dot-prefixed so `picker::dir_candidates` skips it.
 fn staging_dir_for(dir: &Path) -> PathBuf {
     let staging_name = format!(
         ".{}.building",
@@ -253,14 +254,7 @@ fn build_workspace(
             frozen.failed.join("\n")
         );
     }
-    let existing_decks = alix::workspace::deck_files(&dir);
-    let mut store = if existing_decks.is_empty() {
-        alix::state::open_aggregate_store(&dir).map_err(anyhow::Error::from)
-    } else {
-        store_for(&existing_decks)
-    }
-    .with_context(|| format!("opening the store for {}", dir.display()))?;
-    let merged = alix::explore::merge_built(&staging, &dir, args.common.force, &mut store)?;
+    alix::explore::publish_built(&staging, &dir)?;
 
     let total = materialized.traces + materialized.decks;
     let stubs = total - materialized.filled;
@@ -272,17 +266,6 @@ fn build_workspace(
         materialized.traces,
         materialized.decks,
     );
-    if merged.conflicts.is_empty() {
-        let _ = std::fs::remove_dir_all(&staging);
-    } else {
-        for name in &merged.conflicts {
-            eprintln!(
-                "kept yours: {name} — the new version is at {}/{name}",
-                staging.display()
-            );
-        }
-        eprintln!("re-run with --force to overwrite, or move them in by hand.");
-    }
     if materialized.sources > 0 {
         println!(
             "{DIM}Froze {} source file(s) for the exam.{RESET}",
@@ -353,7 +336,7 @@ fn generate_single_deck(
     } else {
         Some(resolve_destination(
             args.into.as_deref(),
-            args.common.force,
+            args.force,
             decks_root,
             &name,
         )?)
@@ -658,7 +641,7 @@ fn generate_trace(
     };
     let name = args.output.as_deref().unwrap_or("explore.md");
     let out = deck_output_target_in_root(&dir, name, &output_root)?;
-    if out.exists() && !args.common.force {
+    if out.exists() && !args.force {
         bail!(
             "{} already exists; pass --force to overwrite",
             out.display()

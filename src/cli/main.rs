@@ -462,10 +462,6 @@ struct GenerateCommonArgs {
     #[arg(long, value_enum)]
     card_style: Option<config::GenerateCardStyle>,
 
-    /// Overwrite existing output (a deck file, or a non-empty workspace dir).
-    #[arg(long)]
-    force: bool,
-
     /// Skip confirmations: the large-source pre-flight, and any build
     /// go-ahead.
     #[arg(short, long)]
@@ -486,6 +482,10 @@ struct GenerateDeckArgs {
     /// dir (`alix workspace init <dir>` creates one).
     #[arg(long, value_name = "DIR")]
     into: Option<PathBuf>,
+
+    /// Overwrite an existing deck file.
+    #[arg(long)]
+    force: bool,
 
     /// Author a trace over the source instead of facts cards: a short
     /// predict-and-verify trace over its shape, written as a trace deck.

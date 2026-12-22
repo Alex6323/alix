@@ -179,8 +179,8 @@ generate`, the workspace `alix.toml` `link` key for `workspace generate`. `--goa
 deck or workspace teaches. `--language <LANGUAGE>` controls learner-facing
 output, and `--audience <TEXT>` controls assumed knowledge and difficulty.
 `--card-style mixed|plain|cloze|authored-choices` selects the facts-card shape;
-workspace trace items retain their checkpoint shape. `--force` overwrites what
-is already there. Each subcommand takes `--into <dir>`, with the meaning its
+workspace trace items retain their checkpoint shape. For `deck`, `--force`
+overwrites an existing deck file; `workspace` takes no `--force`. Each subcommand takes `--into <dir>`, with the meaning its
 own result needs: for `deck` an existing workspace to write into, for
 `workspace` the folder to build. `--into` must lie inside a profile's decks
 root, and that profile's settings apply. Without `--into` the result lands in
@@ -201,8 +201,8 @@ itself may lie anywhere.
 - **`alix workspace generate <dir>`** → the directory is explored for an
   [ordered learning plan](14-explore.md), which is confirmed and then built as
   a workspace, whatever its size (`--title`/`--icon` name and brand it;
-  `--into <dir>` is the folder to build, created if absent, defaulting to one
-  named after the source under the decks root). `--plan` prints the plan and
+  `--into <dir>` is the folder to build, which must be absent or empty,
+  defaulting to one named after the source under the decks root). `--plan` prints the plan and
   stops. A source that is not a directory is
   refused, naming `deck generate` instead.
 

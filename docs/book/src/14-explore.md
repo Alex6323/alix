@@ -63,15 +63,15 @@ source under the decks root of the profile in use (`--profile <name>`, else
 the default profile). An `--into` folder must lie inside a profile's decks
 root.
 
-### Populated destinations
+### The destination is new or empty
 
-Pointing a build at a destination that already has files never blocks the run
-or loses anything: `alix` builds into a scratch staging folder next to it
-first, then moves the new member files into `decks/` one by one. A name that's already there
-keeps your existing file untouched — the new version stays behind in the
-staging folder, reported at the end so you can compare and move it in by
-hand — while everything else lands normally. Pass `--force` to overwrite
-collisions instead.
+`alix workspace generate` builds only into a folder that does not exist yet
+or is empty (no entries at all, hidden ones included). Anything else is
+refused before the backend is asked, and there is no `--force` for it: the
+planner sees only the source, so it cannot fit new decks to the ones a
+workspace already holds. To rebuild, generate into a new folder. The build
+happens in a scratch staging folder next to the destination and becomes the
+workspace in one step once every deck's evidence is frozen.
 
 This is the tool's high-water mark: name what you want to understand, and `alix`
 assembles a dependency-ordered curriculum of facts and traces — gated by

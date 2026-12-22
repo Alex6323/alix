@@ -850,7 +850,7 @@ The most relevant deterministic checks currently live beside their controls:
   directory is derived only from a canonical root id;
 - `tests/travel.rs`: every lifecycle operation (deck copy, move, remove and
   restore, workspace remove, share and receive, paired pull and remove,
-  explore merge, workspace update) carries a deck's `sources/<deck-id>/` with
+  explore publish, workspace update) carries a deck's `sources/<deck-id>/` with
   it, verified on landing, and never its machine-local roots file;
 - `src/deck.rs`: explicit-source precedence and no origin-root inference;
 - `src/parser/mod.rs`, `src/stamp.rs`, and `src/workspace.rs`: explicit deck

@@ -13,12 +13,9 @@ use crate::{
     deck::{Deck, is_url},
     exam_prompt::PreflightError,
     generate::{self, GenerationSpec},
-    library,
     parser::yaml_quote,
-    share,
     source::resolve_source,
     sources::commands::{AddReport, TopicSources, add_generated},
-    store::Store,
     title,
     trace_ai::{BuiltTrace, Citing, build_run_config, passage_rule, trace_root},
     workspace,
@@ -652,191 +649,43 @@ fn bind_member(
     )
 }
 
-/// A conflict keeps the user's original; the new file stays in `staging`.
-#[derive(Debug)]
-pub struct MergeReport {
-    pub moved: usize,
-    pub conflicts: Vec<String>,
+pub fn refuse_occupied_destination(dest: &Path) -> Result<()> {
+    let Ok(metadata) = dest.symlink_metadata() else {
+        return Ok(());
+    };
+    let empty_folder =
+        metadata.is_dir() && fs::read_dir(dest).is_ok_and(|mut entries| entries.next().is_none());
+    if !empty_folder {
+        bail!(
+            "`{}` already exists and is not an empty folder; a workspace is generated into a new \
+             or empty folder",
+            dest.display()
+        );
+    }
+    Ok(())
 }
 
-fn merge_rank(name: &std::ffi::OsStr) -> u8 {
-    if name == crate::assets::ROOT || name == crate::sources::ROOT {
-        0
-    } else if name == crate::workspace::DECKS {
-        2
-    } else {
-        1
+/// Each `sources/<deck-id>/` is verified where it was built before the
+/// staging becomes the workspace.
+pub fn publish_built(staging: &Path, dest: &Path) -> Result<()> {
+    refuse_occupied_destination(dest)?;
+    let sources = staging.join(crate::sources::ROOT);
+    if sources.is_dir() {
+        for entry in
+            fs::read_dir(&sources).with_context(|| format!("cannot read {}", sources.display()))?
+        {
+            let entry = entry?;
+            if !entry.path().is_dir() {
+                bail!("{} is not a deck's sources folder", entry.path().display());
+            }
+            crate::sources::load_verified(staging, &entry.file_name().to_string_lossy())?;
+        }
     }
-}
-
-/// A forced `.md` collision routes through [`library::replace_deck`] so the
-/// old member's progress is wiped, not orphaned.
-pub fn merge_built(
-    staging: &Path,
-    dest: &Path,
-    force: bool,
-    store: &mut Store,
-) -> Result<MergeReport> {
-    fs::create_dir_all(dest).with_context(|| format!("cannot create {}", dest.display()))?;
-    let mut moved = 0;
-    let mut conflicts = Vec::new();
-    let mut entries: Vec<_> = fs::read_dir(staging)
-        .with_context(|| format!("cannot read {}", staging.display()))?
-        .collect::<std::io::Result<_>>()?;
-    entries.sort_by_key(|entry| merge_rank(&entry.file_name()));
-    for entry in entries {
-        let name = entry.file_name().to_string_lossy().into_owned();
-        let from = entry.path();
-        let to = dest.join(&name);
-        if name == crate::assets::ROOT && from.is_dir() {
-            moved += merge_assets(&from, &to, force, &mut conflicts)?;
-            continue;
-        }
-        if name == crate::sources::ROOT && from.is_dir() {
-            moved += merge_sources(staging, &from, &to, force, &mut conflicts)?;
-            continue;
-        }
-        if name == crate::workspace::DECKS && from.is_dir() {
-            fs::create_dir_all(&to).with_context(|| format!("cannot create {}", to.display()))?;
-            for member in
-                fs::read_dir(&from).with_context(|| format!("cannot read {}", from.display()))?
-            {
-                let member = member?;
-                let member_name = member.file_name().to_string_lossy().into_owned();
-                let member_from = member.path();
-                let member_to = to.join(&member_name);
-                if member_to.exists() {
-                    if !force {
-                        conflicts.push(format!("{name}/{member_name}"));
-                        continue;
-                    }
-                    let text = fs::read_to_string(&member_from)
-                        .with_context(|| format!("cannot read {}", member_from.display()))?;
-                    library::replace_deck(&to, &member_name, &text, store)?;
-                    fs::remove_file(&member_from)
-                        .with_context(|| format!("cannot remove {}", member_from.display()))?;
-                } else {
-                    share::land_into(&member_from, &member_to)?;
-                }
-                moved += 1;
-            }
-            continue;
-        }
-        if to.exists() {
-            if !force {
-                conflicts.push(name);
-                continue;
-            }
-            if to.is_file() && from.is_file() && name.ends_with(".md") {
-                let text = fs::read_to_string(&from)
-                    .with_context(|| format!("cannot read {}", from.display()))?;
-                library::replace_deck(dest, &name, &text, store)?;
-                fs::remove_file(&from)
-                    .with_context(|| format!("cannot remove {}", from.display()))?;
-                moved += 1;
-                continue;
-            }
-            if to.is_dir() {
-                fs::remove_dir_all(&to)
-                    .with_context(|| format!("cannot remove {}", to.display()))?;
-            } else {
-                fs::remove_file(&to).with_context(|| format!("cannot remove {}", to.display()))?;
-            }
-        }
-        share::land_into(&from, &to)?;
-        moved += 1;
+    if dest.symlink_metadata().is_ok() {
+        fs::remove_dir(dest).with_context(|| format!("cannot replace {}", dest.display()))?;
     }
-    Ok(MergeReport { moved, conflicts })
-}
-
-fn merge_assets(from: &Path, to: &Path, force: bool, conflicts: &mut Vec<String>) -> Result<usize> {
-    fs::create_dir_all(to).with_context(|| format!("cannot create {}", to.display()))?;
-    let mut moved = 0;
-    for entry in fs::read_dir(from).with_context(|| format!("cannot read {}", from.display()))? {
-        let entry = entry?;
-        let source = entry.path();
-        let destination = to.join(entry.file_name());
-        if source.is_dir() {
-            fs::create_dir_all(&destination)
-                .with_context(|| format!("cannot create {}", destination.display()))?;
-            for object in fs::read_dir(&source)? {
-                let object = object?;
-                let target = destination.join(object.file_name());
-                if target.is_file() {
-                    if fs::read(object.path())? != fs::read(&target)? {
-                        bail!(
-                            "content-addressed asset {} has different bytes in the destination",
-                            target.display()
-                        );
-                    }
-                    fs::remove_file(object.path())?;
-                } else {
-                    share::move_into(&object.path(), &target)?;
-                    moved += 1;
-                }
-            }
-            let _ = fs::remove_dir(&source);
-            continue;
-        }
-        if destination.exists() && !force {
-            conflicts.push(format!(
-                "{}/{}",
-                crate::assets::ROOT,
-                entry.file_name().to_string_lossy()
-            ));
-            continue;
-        }
-        if destination.exists() {
-            fs::remove_file(&destination)?;
-        }
-        share::move_into(&source, &destination)?;
-        moved += 1;
-    }
-    let _ = fs::remove_dir(from);
-    Ok(moved)
-}
-
-/// Each `sources/<deck-id>/` is one unit: verified where it was built, then
-/// moved whole. A forced replacement keeps the destination's roots file when
-/// the replacement brought none, since roots are this machine's, not the
-/// staging's.
-fn merge_sources(
-    staging: &Path,
-    from: &Path,
-    to: &Path,
-    force: bool,
-    conflicts: &mut Vec<String>,
-) -> Result<usize> {
-    fs::create_dir_all(to).with_context(|| format!("cannot create {}", to.display()))?;
-    let mut moved = 0;
-    for entry in fs::read_dir(from).with_context(|| format!("cannot read {}", from.display()))? {
-        let entry = entry?;
-        let name = entry.file_name().to_string_lossy().into_owned();
-        let source = entry.path();
-        let destination = to.join(&name);
-        if !source.is_dir() {
-            bail!("{} is not a deck's sources folder", source.display());
-        }
-        crate::sources::load_verified(staging, &name)?;
-        if destination.exists() {
-            if !force {
-                conflicts.push(format!("{}/{name}", crate::sources::ROOT));
-                continue;
-            }
-            let roots = destination.join(crate::sources::ROOTS);
-            let kept = source.join(crate::sources::ROOTS);
-            if roots.is_file() && !kept.exists() {
-                fs::rename(&roots, &kept)
-                    .with_context(|| format!("cannot keep {}", roots.display()))?;
-            }
-            fs::remove_dir_all(&destination)
-                .with_context(|| format!("cannot remove {}", destination.display()))?;
-        }
-        share::move_into(&source, &destination)?;
-        moved += 1;
-    }
-    let _ = fs::remove_dir(from);
-    Ok(moved)
+    fs::rename(staging, dest)
+        .with_context(|| format!("cannot move the built workspace to {}", dest.display()))
 }
 
 #[derive(Debug, Default)]
@@ -1721,361 +1570,73 @@ back a
         let _ = fs::remove_dir_all(&dir);
     }
 
-    fn merge_test_dirs(label: &str) -> (PathBuf, PathBuf) {
-        let root = std::env::temp_dir().join(format!("alix-merge-{label}-{}", std::process::id()));
-        let staging = root.join("staging");
-        let dest = root.join("dest");
-        let _ = fs::remove_dir_all(&root);
-        fs::create_dir_all(&staging).unwrap();
-        (staging, dest)
-    }
-
     #[test]
-    fn merge_rank_orders_assets_before_ordinary_entries_and_decks_last() {
-        for (name, expected) in [
-            (crate::assets::ROOT, 0),
-            (crate::sources::ROOT, 0),
-            ("alix.toml", 1),
-            (crate::workspace::DECKS, 2),
+    fn a_built_workspace_is_published_into_a_missing_or_an_empty_folder_only() {
+        let temp = tempfile::tempdir().unwrap();
+        for (label, prepare) in [
+            ("a missing folder", None),
+            ("an empty folder", Some(&[][..])),
+            ("a folder holding a hidden file", Some(&[".keep"][..])),
+            ("a folder holding a file", Some(&["notes.txt"][..])),
         ] {
-            assert_eq!(
-                expected,
-                merge_rank(std::ffi::OsStr::new(name)),
-                "merge rank for {name}"
-            );
-        }
-    }
-
-    #[test]
-    fn only_a_decks_folder_uses_member_merge_semantics() {
-        let (staging, dest) = merge_test_dirs("decks-file");
-        fs::write(staging.join(crate::workspace::DECKS), "ordinary file\n").unwrap();
-        let mut store = Store::open(dest.join("deck1.json")).unwrap();
-
-        let report = merge_built(&staging, &dest, false, &mut store).unwrap();
-
-        assert_eq!(1, report.moved, "a file named decks moves as one entry");
-        assert!(report.conflicts.is_empty());
-        assert!(
-            dest.join(crate::workspace::DECKS).is_file(),
-            "the name alone must not turn a file into the member directory"
-        );
-        let _ = fs::remove_dir_all(staging.parent().unwrap());
-
-        let (staging, dest) = merge_test_dirs("ordinary-directory");
-        fs::create_dir_all(staging.join("notes")).unwrap();
-        fs::create_dir_all(dest.join("notes")).unwrap();
-        fs::write(staging.join("notes/fresh.txt"), "fresh\n").unwrap();
-        fs::write(dest.join("notes/keep.txt"), "keep\n").unwrap();
-        let mut store = Store::open(dest.join("deck1.json")).unwrap();
-
-        let report = merge_built(&staging, &dest, false, &mut store).unwrap();
-
-        assert_eq!(
-            0, report.moved,
-            "an ordinary directory collides as one entry"
-        );
-        assert_eq!(vec!["notes".to_string()], report.conflicts);
-        assert!(staging.join("notes/fresh.txt").is_file());
-        assert!(dest.join("notes/keep.txt").is_file());
-        assert!(!dest.join("notes/fresh.txt").exists());
-        let _ = fs::remove_dir_all(staging.parent().unwrap());
-    }
-
-    #[test]
-    fn a_forced_top_level_markdown_collision_counts_the_replacement() {
-        let (staging, dest) = merge_test_dirs("top-level-md");
-        fs::create_dir_all(&dest).unwrap();
-        fs::write(dest.join("topic.md"), "## old\nold answer\n").unwrap();
-        fs::write(staging.join("topic.md"), "## new\nnew answer\n").unwrap();
-        let mut store = Store::open(dest.join("deck1.json")).unwrap();
-
-        let report = merge_built(&staging, &dest, true, &mut store).unwrap();
-
-        assert_eq!(1, report.moved);
-        assert!(report.conflicts.is_empty());
-        assert!(
-            fs::read_to_string(dest.join("topic.md"))
-                .unwrap()
-                .contains("new answer")
-        );
-        assert!(!staging.join("topic.md").exists());
-        let _ = fs::remove_dir_all(staging.parent().unwrap());
-    }
-
-    #[test]
-    fn content_addressed_asset_collisions_deduplicate_equal_bytes_and_reject_unequal_bytes() {
-        for (label, staged_bytes, destination_bytes, equal) in [
-            ("asset-equal", b"same".as_slice(), b"same".as_slice(), true),
-            (
-                "asset-unequal",
-                b"different".as_slice(),
-                b"original".as_slice(),
-                false,
-            ),
-        ] {
-            let (staging, dest) = merge_test_dirs(label);
-            let name = crate::assets::object_name(destination_bytes, "png");
-            let staged = staging.join(format!("assets/deck-deck1/{name}"));
-            let destination = dest.join(format!("assets/deck-deck1/{name}"));
-            fs::create_dir_all(staged.parent().unwrap()).unwrap();
-            fs::create_dir_all(destination.parent().unwrap()).unwrap();
-            fs::write(&staged, staged_bytes).unwrap();
-            fs::write(&destination, destination_bytes).unwrap();
-            let mut store = Store::open(dest.join("deck1.json")).unwrap();
-
-            let result = merge_built(&staging, &dest, false, &mut store);
-
-            if equal {
-                let report = result.unwrap();
-                assert_eq!(0, report.moved, "equal asset bytes are deduplicated");
-                assert!(!staged.exists(), "the redundant staged object is removed");
-            } else {
-                let error = match result {
-                    Ok(_) => panic!("unequal bytes must refuse the asset collision"),
-                    Err(error) => error,
-                };
-                assert!(
-                    format!("{error:#}").contains("different bytes in the destination"),
-                    "{error:#}"
-                );
-                assert_eq!(staged_bytes, fs::read(&staged).unwrap());
+            let base = temp.path().join(label);
+            let staging = base.join(".dest.building");
+            let dest = base.join("dest");
+            fs::create_dir_all(staging.join("decks")).unwrap();
+            fs::write(staging.join("alix.toml"), "title = \"new\"\n").unwrap();
+            fs::write(staging.join("decks/a.md"), "## q\na\n").unwrap();
+            let occupied = prepare.is_some_and(|files: &[&str]| !files.is_empty());
+            if let Some(files) = prepare {
+                fs::create_dir_all(&dest).unwrap();
+                for file in files {
+                    fs::write(dest.join(file), "mine").unwrap();
+                }
             }
-            assert_eq!(destination_bytes, fs::read(&destination).unwrap());
-            let _ = fs::remove_dir_all(staging.parent().unwrap());
+
+            let result = publish_built(&staging, &dest);
+
+            if occupied {
+                let error = format!("{:#}", result.unwrap_err());
+                assert!(
+                    error.contains("a workspace is generated into a new or empty folder"),
+                    "{label}: {error}"
+                );
+                assert!(staging.join("alix.toml").exists(), "{label}: staging kept");
+                assert!(!dest.join("alix.toml").exists(), "{label}: nothing landed");
+                for file in prepare.unwrap() {
+                    assert_eq!(
+                        "mine",
+                        fs::read_to_string(dest.join(file)).unwrap(),
+                        "{label}: {file}"
+                    );
+                }
+            } else {
+                result.unwrap_or_else(|error| panic!("{label}: {error:#}"));
+                assert!(!staging.exists(), "{label}: staging moved, not copied");
+                assert_eq!(
+                    "## q\na\n",
+                    fs::read_to_string(dest.join("decks/a.md")).unwrap(),
+                    "{label}"
+                );
+            }
         }
-    }
-
-    #[test]
-    fn a_new_content_addressed_asset_counts_as_moved() {
-        let (staging, dest) = merge_test_dirs("nested-asset");
-        let name = crate::assets::object_name(b"image", "png");
-        let staged = staging.join(format!("assets/deck-deck1/{name}"));
-        fs::create_dir_all(staged.parent().unwrap()).unwrap();
-        fs::write(&staged, b"image").unwrap();
-        let mut store = Store::open(dest.join("deck1.json")).unwrap();
-
-        let report = merge_built(&staging, &dest, false, &mut store).unwrap();
-
-        assert_eq!(1, report.moved);
-        assert_eq!(
-            b"image",
-            fs::read(dest.join(format!("assets/deck-deck1/{name}")))
-                .unwrap()
-                .as_slice()
-        );
-        assert!(!staged.exists());
-        let _ = fs::remove_dir_all(staging.parent().unwrap());
     }
 
     #[cfg(unix)]
     #[test]
-    fn a_forced_merge_over_a_linked_directory_removes_the_link_not_its_target() {
-        let (staging, dest) = merge_test_dirs("linked-dir");
-        fs::create_dir_all(staging.join("notes")).unwrap();
-        fs::write(staging.join("notes/built.txt"), "built\n").unwrap();
-        let outside = dest.with_file_name("outside");
-        let _ = fs::remove_dir_all(&outside);
-        fs::create_dir_all(&outside).unwrap();
-        fs::write(outside.join("keep.txt"), "keep\n").unwrap();
-        fs::create_dir_all(&dest).unwrap();
-        std::os::unix::fs::symlink(&outside, dest.join("notes")).unwrap();
+    fn a_link_to_an_empty_folder_is_an_occupied_destination() {
+        let temp = tempfile::tempdir().unwrap();
+        let empty = temp.path().join("empty");
+        fs::create_dir(&empty).unwrap();
+        let link = temp.path().join("link");
+        std::os::unix::fs::symlink(&empty, &link).unwrap();
 
-        let mut store = Store::open(dest.join("deck1.json")).unwrap();
-        merge_built(&staging, &dest, true, &mut store).unwrap();
+        let error = refuse_occupied_destination(&link).unwrap_err();
 
-        assert_eq!(
-            "keep\n",
-            fs::read_to_string(outside.join("keep.txt")).unwrap(),
-            "publishing into a linked name must not reach the link's target"
-        );
-        assert_eq!(
-            "built\n",
-            fs::read_to_string(dest.join("notes/built.txt")).unwrap(),
-            "the built directory takes the name the link held"
-        );
-        let _ = fs::remove_dir_all(staging.parent().unwrap());
-    }
-
-    #[test]
-    fn a_clean_merge_moves_every_entry_and_reports_zero_conflicts() {
-        let (staging, dest) = merge_test_dirs("clean");
-        fs::write(staging.join("alix.toml"), "[defaults]\n").unwrap();
-        fs::write(staging.join("01-a.txt"), "deck a\n").unwrap();
-
-        let mut store = Store::open(dest.join("deck1.json")).unwrap();
-        let report = merge_built(&staging, &dest, false, &mut store).unwrap();
-
-        assert_eq!(2, report.moved);
-        assert!(report.conflicts.is_empty());
-        assert_eq!(
-            "[defaults]\n",
-            fs::read_to_string(dest.join("alix.toml")).unwrap()
-        );
-        assert_eq!(
-            "deck a\n",
-            fs::read_to_string(dest.join("01-a.txt")).unwrap()
-        );
-        assert_eq!(0, fs::read_dir(&staging).unwrap().count());
-
-        let _ = fs::remove_dir_all(staging.parent().unwrap());
-    }
-
-    #[test]
-    fn a_name_collision_keeps_the_original_content_and_leaves_the_new_file_in_staging() {
-        let (staging, dest) = merge_test_dirs("collide");
-        fs::create_dir_all(&dest).unwrap();
-        fs::write(dest.join("01-a.txt"), "the user's own deck\n").unwrap();
-        fs::write(staging.join("01-a.txt"), "the freshly generated deck\n").unwrap();
-
-        let mut store = Store::open(dest.join("deck1.json")).unwrap();
-        let report = merge_built(&staging, &dest, false, &mut store).unwrap();
-
-        assert_eq!(0, report.moved);
-        assert_eq!(vec!["01-a.txt".to_string()], report.conflicts);
-        assert_eq!(
-            "the user's own deck\n",
-            fs::read_to_string(dest.join("01-a.txt")).unwrap()
-        );
-        assert_eq!(
-            "the freshly generated deck\n",
-            fs::read_to_string(staging.join("01-a.txt")).unwrap()
-        );
-
-        let _ = fs::remove_dir_all(staging.parent().unwrap());
-    }
-
-    #[test]
-    fn force_replaces_a_colliding_file_with_the_new_version() {
-        let (staging, dest) = merge_test_dirs("force");
-        fs::create_dir_all(&dest).unwrap();
-        fs::write(dest.join("01-a.txt"), "stale\n").unwrap();
-        fs::write(staging.join("01-a.txt"), "fresh\n").unwrap();
-
-        let mut store = Store::open(dest.join("deck1.json")).unwrap();
-        let report = merge_built(&staging, &dest, true, &mut store).unwrap();
-
-        assert_eq!(1, report.moved);
-        assert!(report.conflicts.is_empty());
-        assert_eq!(
-            "fresh\n",
-            fs::read_to_string(dest.join("01-a.txt")).unwrap()
-        );
-
-        let _ = fs::remove_dir_all(staging.parent().unwrap());
-    }
-
-    #[test]
-    fn a_forced_md_collision_routes_through_the_replace_protocol() {
-        let (staging, dest) = merge_test_dirs("md-replace");
-        fs::create_dir_all(dest.join("decks")).unwrap();
-        fs::create_dir_all(staging.join("decks")).unwrap();
-        fs::write(
-            dest.join("decks/01-a.md"),
-            "---\nformat-version: 1\nid: \"deck-da1\"\n---\n## old\nold\n<!-- id: card-c1 -->\n",
-        )
-        .unwrap();
-        fs::write(staging.join("decks/01-a.md"), "## new q\nnew ans\n").unwrap();
-        let mut store = crate::state::open_store(&dest.join("decks/01-a.md"), &dest).unwrap();
-        store.get_or_insert("card-c1");
-        store.save().unwrap();
-
-        let report = merge_built(&staging, &dest, true, &mut store).unwrap();
-
-        assert_eq!(1, report.moved);
-        assert!(store.get("card-c1").is_none());
-        assert!(dest.join("decks/01-a.md.bak").exists());
         assert!(
-            fs::read_to_string(dest.join("decks/01-a.md"))
-                .unwrap()
-                .contains("new q")
+            format!("{error:#}").contains("not an empty folder"),
+            "{error:#}"
         );
-        assert!(!staging.join("decks/01-a.md").exists());
-
-        let _ = fs::remove_dir_all(staging.parent().unwrap());
-    }
-
-    #[test]
-    fn forced_workspace_regeneration_keeps_the_replaced_decks_sources_while_its_backup_exists() {
-        let (staging, dest) = merge_test_dirs("sourced-regeneration");
-        fs::create_dir_all(dest.join("decks")).unwrap();
-        fs::write(dest.join("alix.toml"), "").unwrap();
-        let live = dest.join("decks/01-a.md");
-        let member = |id: &str| {
-            format!(
-                "---\nformat-version: 1\nid: deck-{id}\n---\n# T\n<!-- id: topic-{id} -->\n\n## q\na\n<!-- id: card-{id} -->\n"
-            )
-        };
-        fs::write(&live, member("old1")).unwrap();
-        crate::sources::testkit::sourced(live.clone());
-        let regenerate = |id: &str| {
-            fs::create_dir_all(staging.join("decks")).unwrap();
-            fs::write(staging.join("alix.toml"), "").unwrap();
-            let staged = staging.join("decks/01-a.md");
-            fs::write(&staged, member(id)).unwrap();
-            crate::sources::testkit::sourced(staged);
-            let mut store = crate::state::open_store(&live, &dest).unwrap();
-            merge_built(&staging, &dest, true, &mut store).unwrap();
-        };
-
-        regenerate("new1");
-        assert!(
-            dest.join("sources/deck-new1").is_dir(),
-            "first: the new deck's sources land"
-        );
-        assert!(
-            dest.join("sources/deck-old1").is_dir(),
-            "first: the replaced deck's sources stay for its backup"
-        );
-
-        crate::library::restore_deck(&live, &dest).unwrap();
-        assert!(
-            crate::sources::load_verified(&dest, "deck-old1")
-                .unwrap()
-                .is_some(),
-            "restore: the original deck's exam material verifies"
-        );
-        crate::library::restore_deck(&live, &dest).unwrap();
-
-        regenerate("new2");
-        assert!(
-            !dest.join("sources/deck-old1").exists(),
-            "second: the overwritten backup's sources go with it"
-        );
-        assert!(
-            dest.join("sources/deck-new1").is_dir(),
-            "second: the newly replaced deck's sources stay for its backup"
-        );
-
-        let _ = fs::remove_dir_all(staging.parent().unwrap());
-    }
-
-    #[test]
-    fn workspace_assets_merge_per_entry_without_replacing_the_directory() {
-        let (staging, dest) = merge_test_dirs("dir");
-        fs::create_dir_all(staging.join("assets")).unwrap();
-        fs::write(staging.join("assets/img.svg"), "new\n").unwrap();
-
-        let mut store = Store::open(dest.join("deck1.json")).unwrap();
-        let report = merge_built(&staging, &dest, false, &mut store).unwrap();
-        assert_eq!(1, report.moved);
-        assert!(report.conflicts.is_empty());
-        assert_eq!(
-            "new\n",
-            fs::read_to_string(dest.join("assets/img.svg")).unwrap()
-        );
-
-        fs::create_dir_all(staging.join("assets")).unwrap();
-        fs::write(staging.join("assets/img.svg"), "newer\n").unwrap();
-        let report = merge_built(&staging, &dest, false, &mut store).unwrap();
-        assert_eq!(0, report.moved);
-        assert_eq!(vec!["assets/img.svg".to_string()], report.conflicts);
-        assert_eq!(
-            "new\n",
-            fs::read_to_string(dest.join("assets/img.svg")).unwrap()
-        );
-
-        let _ = fs::remove_dir_all(staging.parent().unwrap());
     }
 
     #[test]

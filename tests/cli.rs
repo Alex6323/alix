@@ -2060,6 +2060,111 @@ fn bare_doctor_with_an_invalid_default_root_names_no_placeholder() {
 }
 
 #[test]
+fn law_workspace_generate_builds_only_into_a_missing_or_empty_folder() {
+    const REFUSAL: &str = "a workspace is generated into a new or empty folder";
+    let home = TempDir::new().unwrap();
+    let root = home.path().join("root");
+    add_profile(home.path(), "main", &root);
+    let source = home.path().join("source");
+    std::fs::create_dir_all(&source).unwrap();
+    std::fs::write(source.join("a.rs"), "fn main() {}\n").unwrap();
+
+    type Files = &'static [(&'static str, &'static str)];
+    let occupied: [(&str, &str, Files); 4] = [
+        (
+            "a folder holding a file",
+            "notes",
+            &[("notes/todo.txt", "mine")],
+        ),
+        (
+            "a folder holding only a hidden file",
+            "hidden",
+            &[("hidden/.keep", "")],
+        ),
+        (
+            "an existing workspace",
+            "course",
+            &[("course/alix.toml", ""), ("course/decks/d.md", "## q\na\n")],
+        ),
+        (
+            "the default folder, named after the source",
+            "source",
+            &[("source/x", "mine")],
+        ),
+    ];
+    for (label, target, files) in occupied {
+        for (file, text) in files {
+            let file = root.join(file);
+            std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+            std::fs::write(file, text).unwrap();
+        }
+        let target = root.join(target);
+        let mut args = vec!["workspace", "generate", source.to_str().unwrap(), "--yes"];
+        if label != "the default folder, named after the source" {
+            args.extend(["--into", target.to_str().unwrap()]);
+        }
+        let out = raw_alix_env(&args, home.path(), &[("PATH", "")]);
+        assert!(!out.status.success(), "{label}: the build was accepted");
+        assert!(
+            stderr(&out).contains(REFUSAL) && stderr(&out).contains(target.to_str().unwrap()),
+            "{label}: {}",
+            stderr(&out)
+        );
+        assert!(
+            !stderr(&out).contains("Exploring"),
+            "{label}: refused only after the backend was asked: {}",
+            stderr(&out)
+        );
+        for (file, text) in files {
+            assert_eq!(
+                *text,
+                std::fs::read_to_string(root.join(file)).unwrap(),
+                "{label}: {file} changed"
+            );
+        }
+    }
+
+    let file_target = root.join("plain.md");
+    std::fs::write(&file_target, "mine").unwrap();
+    let out = raw_alix_env(
+        &[
+            "workspace",
+            "generate",
+            source.to_str().unwrap(),
+            "--into",
+            file_target.to_str().unwrap(),
+            "--yes",
+        ],
+        home.path(),
+        &[("PATH", "")],
+    );
+    assert!(
+        !out.status.success() && stderr(&out).contains(REFUSAL),
+        "a file as the target: {}",
+        stderr(&out)
+    );
+
+    let forced = raw_alix_env(
+        &[
+            "workspace",
+            "generate",
+            source.to_str().unwrap(),
+            "--into",
+            root.join("notes").to_str().unwrap(),
+            "--yes",
+            "--force",
+        ],
+        home.path(),
+        &[("PATH", "")],
+    );
+    assert!(
+        !forced.status.success() && stderr(&forced).contains("unexpected argument '--force'"),
+        "`workspace generate` takes no --force: {}",
+        stderr(&forced)
+    );
+}
+
+#[test]
 fn law_a_decks_root_is_never_itself_a_workspace() {
     const REFUSAL: &str = "a decks root cannot itself be a workspace";
     let home = TempDir::new().unwrap();
@@ -6296,41 +6401,7 @@ fn undersized_local_source_proceeds_without_yes() {
 }
 
 #[test]
-fn a_populated_workspace_does_not_block_the_build() {
-    let dir = TempDir::new().unwrap();
-    let src = dir.path().join("src");
-    std::fs::create_dir_all(&src).unwrap();
-    write(&src, "notes.md", "# some source material\n");
-    let ws = dir.path().join("ws");
-    std::fs::create_dir_all(&ws).unwrap();
-    write(&ws, "existing.md", "## q\na\n");
-    let out = alix_for_with_settings(
-        dir.path(),
-        "[ask]\ncommand = \"/nonexistent/claude-xyz\"\ntimeout_secs = 5\n",
-        &[
-            "workspace",
-            "generate",
-            src.to_str().unwrap(),
-            "--into",
-            ws.to_str().unwrap(),
-        ],
-    );
-    let err = stderr(&out);
-    assert!(
-        !err.contains("already has files"),
-        "the populated-dest guard is gone: {err}"
-    );
-    assert!(
-        err.contains("is it installed") || err.contains("nonexistent"),
-        "should get past the destination check to the exploration/backend failure: {err}"
-    );
-}
-
-#[test]
 fn a_leftover_staging_dir_blocks_a_headless_rebuild_until_confirmed() {
-    // A staging dir kept from a previous build's merge conflicts holds the
-    // only copy of that content — a rebuild must ask before wiping it, and
-    // ask before spending on exploration, not after.
     let dir = TempDir::new().unwrap();
     let src = dir.path().join("src");
     std::fs::create_dir_all(&src).unwrap();
@@ -9124,6 +9195,7 @@ fn generate_workspace_applies_goal_language_audience_and_card_style() {
         "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 1 1\"></svg>\n",
     );
     let workspace = dir.path().join("workspace");
+    std::fs::create_dir(&workspace).unwrap();
 
     let out = alix_for_with_settings(
         dir.path(),
@@ -9564,14 +9636,12 @@ fn generate_workspace_with_a_one_item_plan_still_builds_a_workspace() {
     .unwrap();
     std::fs::set_permissions(&cli, std::fs::Permissions::from_mode(0o755)).unwrap();
     let ws = dir.path().join("ws");
-    std::fs::create_dir_all(ws.join("decks")).unwrap();
-    std::fs::write(ws.join("alix.toml"), "").unwrap();
     let settings = format!(
         "[ask]\ncommand = \"{}\"\ntimeout_secs = 10\n",
         cli.display()
     );
     let out = alix_for_with_settings(
-        &ws,
+        dir.path(),
         &settings,
         &[
             "workspace",
