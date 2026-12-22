@@ -750,3 +750,29 @@ test("a rebound browse quit leaves the browser and Backspace always does", async
     assert.equal(run.calls.includes("/api/deselect"), leaves, `${key} leaves browse: ${leaves}`);
   }
 });
+
+test("a state read that is not a browse ends the browse the page still holds", async () => {
+  const replies = {
+    "/api/browse": { phase: "browse", label: "pictures", cards: [{ id: "card-a" }] },
+    "/api/state": { kind: "review", phase: "select" },
+  };
+  const study = createStudy({
+    api: async (path) => replies[path],
+    post: (body) => ({ method: "POST", body }),
+    storage: { getItem: () => null, setItem: () => {} },
+    model: { create: createModel, applyStudyState, currentScreen, enterPicker, filledSteps, questionAt, revealStepCount },
+    rerender: () => {},
+    traceData: () => null,
+    replaceTraceSession: () => {},
+    openTutor: () => {},
+    startExam: () => {},
+    closeMenu: () => {},
+    timers: {},
+    ui: {},
+  });
+
+  await study.openBrowse({ name: "pictures.md" });
+  assert.equal(study.isBrowsing(), true, "the browse opened");
+  await study.load();
+  assert.equal(study.isBrowsing(), false, "a server with no browse ends it");
+});

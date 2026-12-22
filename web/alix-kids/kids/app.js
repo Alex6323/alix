@@ -181,6 +181,7 @@ document.getElementById("gateInput").addEventListener("keydown", (e) => { if (e.
 // Home reads the box catalog once (no live counter -- a receding queue is a
 // false finish line). refresh() re-reads it, e.g. on returning from a session.
 
+document.addEventListener("error", createPictureRecovery({ refetch: () => (study.isOpen() ? study.resync() : picker.load()) }), true);
 settings.build();
 render();       // paints the splash immediately
 picker.load();  // then fills the boxes

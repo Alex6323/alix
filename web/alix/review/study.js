@@ -133,6 +133,7 @@ export function createStudy({
   function load() {
     const resumeWalk = walkMarked();
     return api("/api/state").then(s => {
+      if (s.phase !== "browse") browsing = null;
       if (s.phase === "browse") { browsing = { cards: s.cards, label: s.label, i: 0 }; state = s; rerender(); }
       else if (s.phase === "select" && resumeWalk) return api("/api/walk").then(apply, () => apply(s));
       else apply(s);

@@ -8,6 +8,19 @@ export class ApiError extends Error {
   }
 }
 
+export function createPictureRecovery({ refetch }) {
+  let used = false;
+  return function recoverPicture(event) {
+    const target = event && event.target;
+    if (used || !target || target.tagName !== "IMG") return;
+    let path;
+    try { path = new URL(target.src).pathname; } catch (_) { return; }
+    if (!path.startsWith("/img/")) return;
+    used = true;
+    refetch();
+  };
+}
+
 export function capturePairingToken({ location, history, sessionStorage }) {
   const token = new URLSearchParams(location.search).get("token");
   if (!token) return;

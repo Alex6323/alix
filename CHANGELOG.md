@@ -125,6 +125,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   confirmation says so. A profile that was never started has none, which is
   not an error.
 
+- A web page left open across a server restart re-reads the server's state
+  the first time one of its pictures fails to load, at most once per page
+  load. A session does not survive a restart: the adult app returns to the
+  deck list, the kids app re-reads its boxes, or, in a session, shows its
+  "not ready" screen with a Home button.
+
 ### Fixed
 
 - A progress document that exists but cannot be looked up (for example a

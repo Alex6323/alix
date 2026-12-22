@@ -481,4 +481,5 @@ function boot() {
     return study.load();
   }).catch(() => setTimeout(boot, 500));
 }
+document.addEventListener("error", createPictureRecovery({ refetch: () => study.load().catch(() => {}) }), true);
 boot();
