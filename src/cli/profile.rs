@@ -366,6 +366,7 @@ fn rename(old: &str, new: &str) -> Result<()> {
 }
 
 fn rename_in(config_folder: &Path, state_folder: &Path, old: &str, new: &str) -> Result<()> {
+    validate_profile_name(old)?;
     validate_profile_name(new)?;
     let profiles = config_folder.join("profiles");
     let source = profile_paths_in(&profiles)?
@@ -1333,6 +1334,23 @@ mod tests {
             assert!(!error.is_empty(), "{name}");
             assert!(config_path_in(&profiles, "timmy").exists(), "{name}");
         }
+    }
+
+    #[test]
+    fn rename_from_a_reserved_name_is_refused_and_moves_nothing() {
+        let temp = TempDir::new().unwrap();
+        let config_folder = temp.path().join("config");
+        let profiles = config_folder.join("profiles");
+        fs::create_dir_all(&profiles).unwrap();
+        fs::write(config_path_in(&profiles, "rename"), "rename\n").unwrap();
+
+        let error = rename_in(&config_folder, &temp.path().join("state"), "rename", "study")
+            .unwrap_err()
+            .to_string();
+
+        assert!(error.contains("reserved"), "{error}");
+        assert!(config_path_in(&profiles, "rename").exists());
+        assert!(!config_path_in(&profiles, "study").exists());
     }
 
     #[test]
