@@ -14665,3 +14665,44 @@ fn law_head_on_every_read_only_get_route_neither_writes_nor_takes_a_pending_tuto
         "the first GET after the sweeps: one-time status and the note it saved"
     );
 }
+
+#[test]
+fn tutorial_does_not_restart_when_existing_progress_cannot_be_looked_up() {
+    let dir = TempDir::new().unwrap();
+    let root = alix::tutorial::base_dir(dir.path(), "main");
+    let ids = tutorial_card_ids();
+    let (base, guard) = spawn_tutorial_server(&root, None);
+    let first = json_of(&post_json(&base, "/api/tutorial", ""));
+    let next = walk_item(&base, &first, "passed");
+    assert_eq!(2, tutorial_number(&next, &ids));
+    assert_eq!(200, post_json(&base, "/api/walk/leave", "{}").status);
+    drop(guard);
+    let deck = alix::deck::Deck::load(root.join(alix::tutorial::TUTORIAL_FILE)).unwrap();
+    let progress =
+        alix::state::UserFiles::new(&root).progress_for(deck.deck_token.as_deref().unwrap());
+    let original = std::fs::read(&progress).unwrap();
+    let folder = progress.parent().unwrap();
+    let permissions = std::fs::metadata(folder).unwrap().permissions();
+    let (base, guard) = spawn_tutorial_server(&root, None);
+    std::fs::set_permissions(folder, std::fs::Permissions::from_mode(0o400)).unwrap();
+    let denied = progress
+        .try_exists()
+        .is_err_and(|e| e.kind() == std::io::ErrorKind::PermissionDenied);
+    let out = denied.then(|| post_json(&base, "/api/tutorial", ""));
+    std::fs::set_permissions(folder, permissions).unwrap();
+    drop(guard);
+    let Some(out) = out else {
+        eprintln!("skipped: the runner can search the folder");
+        return;
+    };
+    assert_eq!(original, std::fs::read(progress).unwrap());
+    let returned = (out.status == 200).then(|| tutorial_number(&json_of(&out), &ids));
+    let (base, guard) = spawn_tutorial_server(&root, None);
+    let resumed = tutorial_number(&json_of(&post_json(&base, "/api/tutorial", "")), &ids);
+    drop(guard);
+    assert_eq!(2, resumed);
+    assert_eq!(
+        500, out.status,
+        "denied lookup returned card {returned:?}, restored access resumed at {resumed}"
+    );
+}

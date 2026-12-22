@@ -532,14 +532,26 @@ pub(crate) fn sync_push_document(
     Ok(SyncPushOutcome::Accepted { revision })
 }
 
+/// A lookup error that proves the path does not exist: the entry is missing,
+/// or a component of its path is not a directory.
+pub(crate) fn is_absence(error: &std::io::Error) -> bool {
+    matches!(
+        error.kind(),
+        std::io::ErrorKind::NotFound | std::io::ErrorKind::NotADirectory
+    )
+}
+
 fn deck_revision(path: &Path, expected_deck_id: &str) -> Result<u64, StoreError> {
-    if !path.exists() {
-        return Ok(0);
-    }
-    let text = std::fs::read_to_string(path).map_err(|source| StoreError::Io {
-        path: path.to_path_buf(),
-        source,
-    })?;
+    let text = match std::fs::read_to_string(path) {
+        Ok(text) => text,
+        Err(source) if is_absence(&source) => return Ok(0),
+        Err(source) => {
+            return Err(StoreError::Io {
+                path: path.to_path_buf(),
+                source,
+            });
+        }
+    };
     let file: DeckStoreFile = serde_json::from_str(&text).map_err(|source| StoreError::Format {
         path: path.to_path_buf(),
         source,
@@ -749,26 +761,25 @@ impl Store {
         let path = path.as_ref().to_path_buf();
         let deck_id = deck_id.into();
         let subject = subject.into();
-        if !path.exists() {
-            return Ok(Self {
-                path,
-                cards: HashMap::new(),
-                decks: HashMap::new(),
-                device: None,
-                last_writer: None,
-                failed_decks: HashMap::new(),
-                backing: StoreBacking::Deck {
-                    deck_id,
-                    subject,
-                    revision: AtomicU64::new(0),
-                },
-            });
-        }
-
-        let text = std::fs::read_to_string(&path).map_err(|source| StoreError::Io {
-            path: path.clone(),
-            source,
-        })?;
+        let text = match std::fs::read_to_string(&path) {
+            Ok(text) => text,
+            Err(source) if is_absence(&source) => {
+                return Ok(Self {
+                    path,
+                    cards: HashMap::new(),
+                    decks: HashMap::new(),
+                    device: None,
+                    last_writer: None,
+                    failed_decks: HashMap::new(),
+                    backing: StoreBacking::Deck {
+                        deck_id,
+                        subject,
+                        revision: AtomicU64::new(0),
+                    },
+                });
+            }
+            Err(source) => return Err(StoreError::Io { path, source }),
+        };
         let file: DeckStoreFile =
             serde_json::from_str(&text).map_err(|source| StoreError::Format {
                 path: path.clone(),
@@ -826,16 +837,26 @@ impl Store {
         // The promised distinction: an ABSENT root is a fresh store; an
         // existing non-directory root is damage and must fail loud, or the
         // listing would fabricate fresh-and-due rows over it.
-        if path.exists() && !path.is_dir() {
-            return Err(StoreError::Io {
-                path: path.clone(),
-                source: std::io::Error::new(
-                    std::io::ErrorKind::NotADirectory,
-                    "the progress root is not a directory",
-                ),
-            });
-        }
-        let mut document_paths: Vec<PathBuf> = if path.is_dir() {
+        let root_is_dir = match std::fs::metadata(&path) {
+            Ok(metadata) if metadata.is_dir() => true,
+            Ok(_) => {
+                return Err(StoreError::Io {
+                    path: path.clone(),
+                    source: std::io::Error::new(
+                        std::io::ErrorKind::NotADirectory,
+                        "the progress root is not a directory",
+                    ),
+                });
+            }
+            Err(source) if is_absence(&source) => false,
+            Err(source) => {
+                return Err(StoreError::Io {
+                    path: path.clone(),
+                    source,
+                });
+            }
+        };
+        let mut document_paths: Vec<PathBuf> = if root_is_dir {
             std::fs::read_dir(&path)
                 .map_err(|source| StoreError::Io {
                     path: path.clone(),
@@ -854,7 +875,8 @@ impl Store {
             Vec::new()
         };
         document_paths.retain(|path| {
-            path.is_file()
+            std::fs::metadata(path)
+                .map_or_else(|error| !is_absence(&error), |metadata| metadata.is_file())
                 && path.extension().is_some_and(|ext| ext == "json")
                 && path
                     .file_name()
@@ -2283,6 +2305,55 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn law_a_progress_lookup_that_fails_is_an_error_never_a_fresh_store() {
+        use std::os::unix::fs::PermissionsExt;
+
+        type Open = fn(&Path) -> Result<(), StoreError>;
+        let rows: [(&str, bool, Open); 4] = [
+            ("a deck document", false, |root| {
+                Store::open_deck(root.join("progress/deck1.json"), "deck1", "d.md").map(drop)
+            }),
+            ("a pushed document's revision", false, |root| {
+                deck_revision(&root.join("progress/deck1.json"), "deck1").map(drop)
+            }),
+            ("an aggregate root", true, |root| {
+                Store::open(root.join("progress")).map(drop)
+            }),
+            ("an aggregate member document", false, |root| {
+                Store::open(root.join("progress")).map(drop)
+            }),
+        ];
+        let mut failures = Vec::new();
+        for (label, lock_the_parent, open) in rows {
+            let dir = tempfile::tempdir().unwrap();
+            let progress = dir.path().join("progress");
+            let mut store = Store::open_deck(progress.join("deck1.json"), "deck1", "d.md").unwrap();
+            store.get_or_insert("card1").introduced_ms = Some(1);
+            store.save().unwrap();
+            let locked = if lock_the_parent {
+                dir.path().to_path_buf()
+            } else {
+                progress.clone()
+            };
+            let permissions = std::fs::metadata(&locked).unwrap().permissions();
+            std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o600)).unwrap();
+            let denied = progress.join("deck1.json").try_exists().is_err();
+            let opened = open(dir.path());
+            std::fs::set_permissions(&locked, permissions).unwrap();
+            if !denied {
+                eprintln!("skipped {label}: the runner can search the folder");
+                continue;
+            }
+            match opened {
+                Err(StoreError::Io { .. }) => {}
+                other => failures.push(format!("{label}: {other:?}")),
+            }
+        }
+        assert!(failures.is_empty(), "{failures:#?}");
     }
 
     #[cfg(unix)]

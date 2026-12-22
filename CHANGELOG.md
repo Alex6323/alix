@@ -126,6 +126,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- A progress document that exists but cannot be looked up (for example a
+  folder without search permission) is now an error. It used to be taken for
+  a missing document, so the deck opened with fresh progress: the tutorial
+  restarted at its first card, and the next save could overwrite the real
+  document.
+
 - `alix stats`, `alix list`, and `alix reset` on a plain folder now include
   decks in workspaces directly inside it, using each workspace's own progress
   store. They previously reached only the loose decks in the folder.

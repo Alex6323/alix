@@ -149,18 +149,25 @@ pub fn prepare(
 
 pub fn retire_replaced_progress(store_path: &Path, deck_id: &str) -> Result<bool, StateError> {
     let progress = progress_document_for(store_path, deck_id)?;
-    if progress.is_file() {
-        let (_, _, data) = store::read_deck_data(&progress, deck_id, None)?;
-        if !data.cards.is_empty() || !data.deck.is_empty() {
-            return Ok(false);
+    match std::fs::metadata(&progress) {
+        Ok(metadata) if metadata.is_file() => {}
+        Ok(_) => return Ok(true),
+        Err(source) if store::is_absence(&source) => return Ok(true),
+        Err(source) => {
+            return Err(StateError::Io {
+                path: progress,
+                source,
+            });
         }
     }
-    if progress.is_file() {
-        std::fs::remove_file(&progress).map_err(|source| StateError::Io {
-            path: progress,
-            source,
-        })?;
+    let (_, _, data) = store::read_deck_data(&progress, deck_id, None)?;
+    if !data.cards.is_empty() || !data.deck.is_empty() {
+        return Ok(false);
     }
+    std::fs::remove_file(&progress).map_err(|source| StateError::Io {
+        path: progress,
+        source,
+    })?;
     Ok(true)
 }
 
@@ -467,6 +474,36 @@ mod tests {
             assert!(!retired, "{kind}-bearing progress must be kept");
             assert!(doc.is_file(), "{kind}: the document must stay in place");
         }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn progress_whose_lookup_fails_is_an_error_and_is_not_reported_retired() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let dir = tempfile::tempdir().unwrap();
+        let progress = dir.path().join(".alix/progress");
+        std::fs::create_dir_all(&progress).unwrap();
+        let doc = progress.join("deck-r.json");
+        std::fs::write(
+            &doc,
+            r#"{"version":1,"deck_id":"deck-r","subject":"r.md","revision":1,"cards":{"card-r1":{}}}"#,
+        )
+        .unwrap();
+        let permissions = std::fs::metadata(&progress).unwrap().permissions();
+        std::fs::set_permissions(&progress, std::fs::Permissions::from_mode(0o600)).unwrap();
+        let denied = doc.try_exists().is_err();
+        let retired = retire_replaced_progress(&doc, "deck-r");
+        std::fs::set_permissions(&progress, permissions).unwrap();
+        if !denied {
+            eprintln!("skipped: the runner can search the folder");
+            return;
+        }
+        assert!(
+            matches!(retired, Err(StateError::Io { .. })) && doc.is_file(),
+            "a denied lookup: {retired:?}, document kept: {}",
+            doc.is_file()
+        );
     }
 
     #[test]
