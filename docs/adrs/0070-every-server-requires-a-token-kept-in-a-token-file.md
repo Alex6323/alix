@@ -6,88 +6,120 @@
 
 ## Context
 
-alix runs a local web server for its web page and for a paired Android app.
-Every server belongs to a named profile (ADR 0068), each with its own port
-and decks folder. Before this decision a server listening only on
-127.0.0.1 ran without a token unless one was configured, through the
-profile's `[serve] token` key or the `--token` flag; a server opened to the
-local network always had one.
+alix runs a local web server for its web page and for a paired Android app
+(pairing: handing the app the server's address and token once, after which
+it calls the server's API). Every server belongs to a profile, a named
+setup with its own decks folder and port (ADR 0068). A server binds every
+network interface by default, so the local network can reach it, and
+`--local` binds only 127.0.0.1. Before this decision a network-bound
+server always had a token: the `--token` flag or the profile's
+`[serve] token` key gave one, or a start without either minted a fresh
+random one. A server started with `--local` ran without a token unless one
+of those gave one.
 
 DNS rebinding lets a web page reach such a server: the page's domain name is
 pointed at 127.0.0.1 after the page loads, and the browser then treats the
 alix server as the page's own site. The check that a request's `Origin`
 header matches its `Host` does not help, because both carry the attacker's
-name. A tokenless test server answered a request carrying a foreign `Host`,
-which is the request a rebound page sends.
+name. During the design (2026-12-07) a request sent over a raw socket to a
+tokenless loopback server, with a foreign `Host` and a matching `Origin`,
+was answered: that is the request a rebound page sends.
 
-A host rule (a tokenless server answers only `localhost`, an IP address or
-`*.localhost`) was drafted and rejected: it breaks name-based reverse
-proxies in front of a tokenless server and keeps two security modes.
+During the same design a host rule (a tokenless server answers only
+`localhost`, an IP address or `*.localhost`) was drafted and rejected: it
+breaks name-based reverse proxies in front of a tokenless server and keeps
+two security modes (servers guarded by a token, servers guarded by the host
+rule).
 
 ## Decision
 
 - Every server requires a token on `/api/*`, on 127.0.0.1 as on the
-  network. No flag or setting starts a server without one, and none
-  supplies the token: the `--token` flag and the `[serve] token` key are
-  removed.
-- Each profile keeps its token in its own file, `tokens/<profile>` in
-  alix's data directory (`ProjectDirs::data_dir()`; on Linux
-  `~/.local/share/alix/tokens/<profile>`), never in a configuration file or
-  the decks folder.
+  network. No launch option starts a server without one or sets its value:
+  the `--token` flag and the `[serve] token` key are removed, and the token
+  file below is the only source of the token.
+- Each profile keeps its token in its own file, `tokens/<profile>` in the
+  platform's data directory (on Linux `~/.local/share/alix/tokens/<profile>`),
+  never in a configuration file or the decks folder.
 - The file is TOML with the single key `token = "<32 lowercase hex
   characters>"` (128 random bits from the operating system) and no version
   key; a later format adds one, and its absence means this format. Unknown
   keys are refused; comments and blank lines are allowed, as in any TOML.
-- The first start of a profile creates the file after the listener is
-  bound, with `create_new` and, on unix, mode 0600 set at open. If the file
-  exists by then it is read. Every later start reads it. The order of a
-  start is: bind, then read or create the token file, then print the
-  address.
+  A key named twice is not valid TOML and is refused by the parser.
+- A start reads the file; when there is none, it creates it after the
+  listener is bound, with `create_new` (the open fails if the file already
+  exists) and, on unix, mode 0600 (read and write for the owner only) set
+  at open. If the create fails because another start created the file in
+  the meantime, the file is read; one found empty or half-written is a
+  refused file (next bullet). The order of a start is: bind, then read or
+  create the token file, then print the launch address.
 - A token file with other content (empty, not TOML, an unknown key, other
-  characters, another length), or on unix with any group or other
-  permission bit, stops the start with alix's own error naming the file.
-  The error never quotes the file's content. Nothing repairs or replaces
-  the file. On Windows no mode is checked.
+  characters, another length) stops the start with alix's own error naming
+  the file. On unix, so does a file with any group or other permission bit;
+  on Windows alix sets and checks no permission, and the file has whatever
+  access the data directory gives it. The error never quotes the file's
+  content. A start never repairs or replaces the file.
 - Deleting the file and restarting replaces a token; there is no command
-  for it. Renaming a profile renames its token file; removing a profile
-  deletes it.
-- The printed launch address always carries the token
-  (`http://<host>:<port>/?token=<t>`), under `--local` the loopback one.
-- The API accepts the token only as `Authorization: Bearer <token>`; a
-  `?token=` query parameter on `/api` is not read. The web clients keep the
-  token in the browser's `localStorage` for the page's origin and download
-  files by `fetch` with the header, so no request address after the launch
-  link carries it.
+  for it. Renaming a profile moves its token file and removing a profile
+  deletes it; neither checks whether the profile's server is running.
+- The launch address, the URL a start prints for opening the web page,
+  always carries the token (`http://<host>:<port>/?token=<t>`). Under
+  `--local` it is the 127.0.0.1 address. A network start prints instead the
+  pairing block: that URL with the machine's local-network address, a QR
+  code of it, and the host, port and token for pairing the app by hand;
+  when the machine has no such address, the block shows
+  `<this-machine's-IP>` in its place and no QR code.
+- The API accepts the token only as `Authorization: Bearer <token>`. A
+  `?token=` query parameter on `/api` is not read, so such a request is
+  refused with 401 like any request without the header. The two web
+  clients, the adult app and the kids app, read the launch address's token
+  once, keep it in the browser's `localStorage` for the page's origin and
+  download files by `fetch` with the header, so no request address after
+  the launch address carries it.
 - `alix profile pair <name>` prints the same pairing block from the token
   file, whether or not the server runs; it never creates the file.
-- `GET /health` stays outside the token and the `Origin` check, so
-  `alix profile list` can tell a running profile from a stopped one without
-  sending the token. It answers only `{"app":"alix","profile":"<name>"}`.
-- `/img/<key>` stays outside the token, because an `<img>` element sends no
-  header. A key is the first 8 bytes of SHA-256 over a secret of 128 random
-  bits drawn at every start and the picture's path, so it comes only from an
-  API response and changes with every start. A key that is not current
-  answers 410; a current key whose file does not read answers 404.
+- Outside the token stay: the page shell and static assets, which hold no
+  user data and must load before the page has a token; `GET /health`,
+  which answers only `{"app":"alix","profile":"<name>"}`, so
+  `alix profile list` can tell a running profile from a stopped one
+  without sending the token; and `/img/<key>`, below.
+- `/img/<key>` serves the bytes of a picture a card or a deck icon shows;
+  a client gets each key inside an API response. It stays outside the
+  token because an `<img>` element sends no header. A key is 64 bits (16
+  lowercase hex characters): the first 8 bytes of SHA-256 over a 128-bit
+  secret drawn at every start, followed directly by the picture's path as
+  the operating system's bytes, with no delimiter. It therefore comes only
+  from an API response and changes with every start. A key that is not
+  current (from an earlier start, mistyped, or never issued) answers 410; a
+  current key whose file is missing or unreadable answers 404.
 
 ## Consequences
 
-- A rebound page cannot call the API: it never sees the token.
+- A rebound page cannot call the API: it never sees the token. It can
+  still load the page shell and static assets, learn the profile name from
+  `/health`, and fetch a picture only with a current key, which only an API
+  response gives.
 - A configuration file no longer carries a secret. A profile file that
   still contains a `token` line fails to load as an unknown key.
-- A phone paired with a token from a profile file pairs again once, unless
-  its value is copied into the token file by hand or by a one-off script
-  outside the repository.
+- A phone paired with a token from a profile file must be paired one more
+  time, unless that value is copied into the token file by hand or by a
+  one-off script outside the repository.
 - Two first starts of one profile at the same instant can race on the new
   file: the loser may read it before it is written and fail its start. This
   is a named gap, not handled.
+  `two_starts_of_one_profile_end_with_one_token_both_accept` covers two
+  starts one after the other, the second reading the file the first
+  minted; it does not cover two at the same instant.
 - The connection is plain HTTP: on a shared network the token can be read
-  off the wire. Encryption is a separate, undecided matter.
+  off the wire. Transport encryption is not part of this decision and is
+  not decided.
 
 ## Alternatives considered
 
-- Host rule for a tokenless server: rejected (see Context).
-- A flag for a tokenless server (for development): rejected; it keeps the
-  second security mode the decision removes.
+- Host rule for a tokenless server: rejected; it breaks name-based reverse
+  proxies and keeps two security modes (token-guarded servers and
+  host-rule-guarded servers).
+- A flag for a tokenless server (for development): rejected; it keeps two
+  security modes (servers with a token and servers without one).
 - Token in the profile file: rejected; configuration files get shared,
   synced and read by tools, and alix writes them with ordinary file
   permissions.
@@ -108,13 +140,16 @@ unknown key. Pre-1.0 alix keeps no earlier behaviour.
 ## Security
 
 `docs/security/README.md` records the always-on token, the token file's
-location, form and permissions, the failed start, and the tests below. The
-`Origin` check still runs before the token check.
+location, form and permissions, the failed start, and the tests below. On
+`/api/*` the `Origin` check runs before the token check; `/health` has
+neither.
 
 ## Orchestrator
 
-Used for the token file module, asymmetric mode; not for the guard and the
-launch wiring, which have no frozen interface.
+The dual-agent orchestrator (one agent implements, another writes property
+tests against a frozen interface) was used for the token file module, in
+asymmetric mode; not for the guard and the launch wiring, which have no
+frozen interface.
 
 ## Verification
 
@@ -154,5 +189,5 @@ launch wiring, which have no frozen interface.
 
 ## Reversal
 
-Revisit if a supported deployment cannot keep a data directory between
-starts.
+Revisit if alix has to run where its data directory is not kept from one
+start to the next, so the token file would be lost at every start.

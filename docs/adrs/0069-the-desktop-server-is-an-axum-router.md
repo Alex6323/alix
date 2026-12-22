@@ -8,17 +8,22 @@
 
 The desktop process serves the web app and the JSON API used by the web
 page and the paired Android app. It ran on the `tiny_http` crate (version
-0.12), with one pump thread, 16 worker threads, and two large `match`
-statements over method and path. `tiny_http` can leave an accepted
-connection unread until another one arrives; the pump thread opened a
-loopback connection once a second to bound that stall, and a relay woke the
-workers on shutdown. A server with many idle connections held one thread
-for each.
+0.12) behind two large `match` statements over method and path.
+`tiny_http` reads each open connection on a thread of its own pool, which
+grows when no thread is free, so a server with many idle connections held
+about one thread for each. alix added 16 worker threads that took parsed
+requests from `tiny_http`'s queue and ran the handlers. `tiny_http` can
+leave an accepted connection unread until another one arrives; a pump
+thread opened a loopback connection once a second to bound that stall,
+and a relay woke the workers on shutdown.
 
 ADR 0027 keeps each piece of mutable server state (study session, deck
-catalog, background jobs) on its own owner thread, reached through a
-command queue. Handlers send a command and block on the reply. That ADR and
-ADR 0028 name `tiny_http` as the production server until a replacement had
+catalog, background jobs) on its own owner thread: a thread that alone
+holds that state and serves commands from a queue. Handlers send a command
+and wait for the reply. An owner has failed when its thread panicked; at
+shutdown the owners are joined (waited for until their threads end) in the
+order Study, Jobs, Catalog, each flushing what it holds. That ADR and ADR
+0028 name `tiny_http` as the production server until a replacement had
 evidence; this record is that replacement for the transport only.
 
 ## Decision
@@ -27,41 +32,55 @@ evidence; this record is that replacement for the transport only.
   two worker threads. A table of routes (`ROUTES`: method, path, body cap,
   handler) is the only place routes are declared, and the router is built
   from it.
-- Every handler that calls an owner or touches the disk runs to
-  completion on a blocking thread (`spawn_blocking`, its result awaited),
-  with the owner calls unchanged and still blocking. Connection handling
-  (accept, idle keep-alive, reading the request, writing and streaming the
-  answer) is asynchronous. The page shell and static assets make no owner
-  call and are answered on the runtime.
-- One layer in front of the routing answers 503 once an owner has failed,
-  then checks `Origin`, then the token. It runs before any body byte is
-  read, and because it runs before routing, its refusals carry nothing the
-  routing adds (no `Allow` header). A second, outer layer discards every
-  request body the server did not read.
+- Every handler except the page shell, the static assets and `/health`
+  calls an owner or touches the disk, and runs to completion on a blocking
+  thread (`spawn_blocking`, its result awaited), with the owner calls
+  unchanged and still blocking. Those three are answered on the runtime.
+  Connection handling (accept, idle keep-alive, reading the request,
+  writing and streaming the answer) is asynchronous.
+- One layer in front of the routing, the guard, makes three checks in this
+  order: 503 once an owner has failed; then `Origin` (the header a browser
+  sends naming the site a request comes from) on `/api/*`, 403 when it is
+  not the server's own; then the token (the profile's pairing secret, ADR
+  0070) on `/api/*`, 401 without it. It runs before any body byte is read,
+  and because it runs before routing, its refusals carry nothing the
+  routing adds (no `Allow` header). Then the body cap, then the handler.
 - A known path called with a method it does not take answers 405 with an
-  `Allow` header. A GET route answers HEAD only when its handler cannot
-  change state; the others answer HEAD with 405. Query values are decoded
-  by axum's `Query` as a form, so `+` is a space.
+  `Allow` header. Thirteen GET routes can change state (write a file, start
+  or land background work, take a one-time status, or move a session) and
+  answer HEAD with 405; every other GET route answers HEAD like GET without
+  a body. Query values are decoded by axum's `Query` as a form, so `+` is a
+  space.
 - A request body is collected by one capped type before the handler's
-  blocking thread starts. A declared length over the cap is refused without
-  reading. Every body the server does not read (a route that takes none, a
-  wrong method, an unknown path, a 401, 403 or 503, a body refused for its
-  size) is read and discarded in the background from the moment the server
-  drops it, which can be before the answer is built, until it ends, until the
-  frame that reaches 128 MiB, or for 30 seconds. When the body ended, the
-  connection stays usable; when a bound stopped the discard, it is closed.
-  Sync push checks its headers before collecting
-  its body; the other routes that checked a header or the audience before
-  reading the body now check it after.
+  blocking thread starts. A declared length over the cap is refused (413)
+  without reading, and a body that ends before its declared length is
+  refused (400).
+- A second, outer layer wraps every request body. When the server drops a
+  body it did not read to its end (a route that takes none, a wrong method,
+  an unknown path, a 401, 403 or 503, a body refused for its size), that
+  layer starts a background task that reads and discards it, from that
+  moment (which can be before the answer is built) until whichever comes
+  first: the body ends, the data discarded so far reaches 128 MiB in total
+  (counted per frame, the chunk in which the body arrives), or 30 seconds
+  pass. When the body ended, the server keeps the connection for the next
+  request; when a bound stopped the discard, the server closes it. Each
+  discard is its own task, so several run side by side.
+- Route-specific checks are distinct from the guard's: sync push checks its
+  own headers before collecting its body, and the routes that check the
+  `X-Alix-Study-Revision` header or the kids audience (a server whose
+  profile serves the kids page refuses adult-only routes) read their body,
+  when they take one, first and check after.
 - The sync pull streams from the staged archive file with an exact
   `Content-Length`; the response body owns the archive's temporary folder
-  and file and releases them when dropped, sent or abandoned.
+  and file and removes them when it is dropped, whether the transfer
+  finished or was abandoned (for Windows see Consequences).
 - An owner failure stops the server accepting connections at once and
   drains it. A panic in a handler answers 500, is kept even when its client
-  has gone, and is re-raised after the owners have joined.
+  has gone, and is re-raised after the runtime has stopped and the owners
+  have been joined.
 - SIGINT, SIGTERM and SIGHUP (the console events on Windows) stop the
   server through a stop handle registered by the launch before the address
-  is printed. The owners are joined in their existing order and flush
+  is printed. The owners are then joined in the order above and flush
   progress.
 - The pump thread, the 16 worker threads, the wake-up relay, `tiny_http`
   and `ctrlc` are removed. `axum`, `tokio` and `http-body` are optional
@@ -72,30 +91,42 @@ evidence; this record is that replacement for the transport only.
 
 - An idle or slow client no longer holds an operating-system thread, and a
   fresh connection is no longer waiting for another connection to arrive.
-- A request in flight holds one blocking thread. Tokio's default limit
-  applies, and requests beyond it queue.
+- A request in flight on a route other than the page shell, the static
+  assets and `/health` holds one blocking thread while its handler runs.
+  Tokio's default limit of 512 blocking threads applies, and requests
+  beyond it queue.
 - Shutdown waits for open connections and running handlers without a bound,
-  as before. Any connection in the discard of an unread body adds at most 30
-  seconds, and a connection that never finishes its request head holds
-  shutdown open.
-- Observable differences, all listed in `docs/API.md` section 3.1 and the
-  CHANGELOG: a body past its route's cap answers 413 on every route, and a
-  body shorter than its declared length answers 400; the discard bound above; the
-  header and audience checks that follow the body read on twelve routes;
-  every fixed-size response carries `Content-Length` and none is chunked;
-  no `Server` header; `--log http` loses `w=` and `took=` ends when the
-  response head is built; an absolute-form request target is routed by its
-  path; some request-target bytes are refused with 400; a known path called
-  with a method it does not take answers 405 with an `Allow` header instead
-  of 404, and a GET route answers HEAD only when its handler cannot change
-  state (the thirteen that can answer HEAD with 405; `docs/API.md` §3.1
-  lists them). The guard runs before routing,
-  so its refusals carry no `Allow` header; query values are decoded as a
-  form, so `+` is a space, and a key the route reads named twice answers
-  400 (a key it does not read is ignored).
+  as before, so stopping the runtime, joining the owners and re-raising a
+  kept panic can wait as long as a handler runs. A discard of an unread
+  body adds at most 30 seconds, and a connection that never finishes its
+  request head holds shutdown open.
+- Changes to the HTTP contract, all listed in `docs/API.md` section 3.1 and
+  the CHANGELOG:
+  - a known path called with a method it does not take answers 405 with an
+    `Allow` header instead of 404;
+  - HEAD is answered as above (405 on the thirteen state-changing GET
+    routes);
+  - a body past its route's cap answers 413 on every route, and a body
+    shorter than its declared length answers 400;
+  - unread bodies are discarded within the bounds above;
+  - on the twelve routes `docs/API.md` §3.1 names (eight that need
+    `X-Alix-Study-Revision`, four that refuse the kids audience) the header
+    or audience check follows the body read;
+  - query values are decoded as a form: `+` is a space, a key the route
+    reads named twice answers 400, a key it does not read is ignored;
+  - every fixed-size response carries `Content-Length` and none is
+    chunked, and there is no `Server` header;
+  - `--log http` (per-request timing lines in the server log) loses `w=`
+    (which of the 16 worker threads handled the request), and `took=` (the
+    time a request took) ends
+    when the response head is built;
+  - an absolute-form request target is routed by its path, and some
+    request-target bytes are refused with 400;
+  - guard refusals carry no `Allow` header.
 - `tiny_http`'s own log records, which went nowhere, are gone with it.
-- On Windows an abandoned pull can leave its temporary folder. This is a
-  named roadmap item, not handled.
+- On Windows the removal on drop can leave the temporary folder of an
+  abandoned pull behind. This is a roadmap item (an abandoned pull can
+  leave its temporary folder on Windows), not handled.
 
 ## Alternatives considered
 
@@ -104,10 +135,11 @@ evidence; this record is that replacement for the transport only.
 - Async handlers that await owner replies over channels: rejected. A hyper
   handler future is dropped when its client disconnects, which would cut
   `POST /api/library/remove` between its two owner calls against ADR 0027.
-  With two workers, one blocking call missed in an async handler stalls
-  half the server. Running each handler body to completion on a blocking
-  thread keeps the owner handles and their reply sites untouched. The
-  cost is the thread per request in flight.
+  The runtime has two worker threads, so one blocking call missed in an
+  async handler would occupy one of the two and stall half the server.
+  Running each handler body to completion on a blocking thread keeps the
+  owner handles and their reply sites untouched. The cost is a blocking
+  thread per request in flight.
 - axum as a thin layer around the existing `match` statements: rejected;
   it keeps both statements.
 - hyper without axum: rejected; routing and middleware would be written by
@@ -124,18 +156,19 @@ repository, and pre-1.0 alix keeps no earlier behaviour.
 
 ## Security
 
-The checks keep their order: `Origin`, then the token, then the body cap,
-then the handler, and the first two run before any body byte is read. A
-body the server does not read is discarded in the background, until it ends,
-until the frame that reaches 128 MiB, or for 30 seconds per connection, which
-`docs/security/README.md` records as a resource limit. New dependencies pass
-`make deps-check`.
+The checks keep the order given under Decision (owner failure, `Origin`,
+token, body cap, handler), and the guard's checks run before any body byte
+is read. A body the server does not read is discarded within the bounds
+above, which `docs/security/README.md` records as a resource limit. New
+dependencies pass `make deps-check`.
 
 ## Orchestrator
 
-Not used. The change is a transport rewrite judged by the existing API
-suite, with signatures decided during the work, so there is no frozen
-interface for a property-test writer to work against.
+The dual-agent orchestrator (one agent implements, another writes property
+tests against a frozen interface) was not used. The change is a transport
+rewrite judged by the existing API suite, with signatures decided during
+the work, so there is no frozen interface for a property-test writer to
+work against.
 
 ## Verification
 
@@ -182,27 +215,31 @@ Tests naming the decision:
 
 ## Evidence
 
-Measured on this build (commit `f11af18f`), 2026-12-22, debug build, on one
-32-core Linux machine with a load average of about 1.6 to 1.7 at the time.
-These are single runs, not a benchmark distribution.
+Measured on commit `f11af18f`, 2026-12-22, debug build, on one 32-core
+Linux machine with a load average of about 1.6 to 1.7 at the time. These
+are single runs, not a benchmark distribution.
 
 - Idle connections: a server for a one-deck profile in a temporary home,
   then a Python process holding 500 open TCP connections to it that send
   nothing; two seconds later the server process had 8 threads (also 8
   before the connections were opened), and one `GET /api/decks` with the
   token answered 200 in 2 to 3 ms. Three runs, the same thread count each
-  time.
+  time. The 8, by thread name in a separate run of the same build after one
+  request: the main thread, the three owners, the signal thread, the two
+  runtime workers, and one blocking thread Tokio kept from that request.
 - Burst: `cargo test --test api` running
   `a_burst_of_connections_to_a_fresh_server_is_answered_within_two_seconds`
   (five rounds of eight simultaneous connections to a freshly started
-  server) together with `slow_idle_connections_do_not_prevent_a_fresh_request`
-  finished in 0.07 to 0.11 s over three runs.
+  server, a 2 s bound) together with
+  `slow_idle_connections_do_not_prevent_a_fresh_request` finished in 0.07
+  to 0.11 s over three runs.
 
 For comparison, the `tiny_http` server this replaces was measured on
-2026-12-09 (a debug build of the main branch of that day, the same
-idle-connection method): 511 threads with 500 idle connections. The burst
-test, at that time with a 10 s bound, passed on it only with the pump
-thread in place.
+2026-12-09, a debug build of that day's main branch, with the same
+idle-connection method: 511 threads with 500 idle connections. The record's
+paths are this machine's; its load was not recorded. Its burst test had a
+10 s bound, not today's 2 s, and passed only with the pump thread in place,
+so the two burst results are not like for like.
 
 ## Reversal
 
