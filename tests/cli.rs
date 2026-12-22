@@ -14688,3 +14688,237 @@ fn an_inaccessible_profile_is_not_a_first_run() {
     assert!(!error.contains("no profile yet"), "{error}");
     assert!(error.contains("profiles"), "{error}");
 }
+
+struct PullFixture {
+    dir: tempfile::TempDir,
+    home: tempfile::TempDir,
+}
+
+impl PullFixture {
+    fn with_source_bytes(bytes: usize) -> Self {
+        use std::io::Write;
+
+        let dir = tempfile::TempDir::new().unwrap();
+        let workspace = dir.path().join("library/big");
+        std::fs::create_dir_all(workspace.join("decks")).unwrap();
+        std::fs::create_dir_all(workspace.join("sources/deck-bigpull")).unwrap();
+        std::fs::create_dir_all(dir.path().join("server-tmp")).unwrap();
+        std::fs::write(workspace.join("alix.toml"), "title = \"Big\"\n").unwrap();
+        std::fs::write(
+            workspace.join("decks/m.md"),
+            "---\nformat-version: 1\nid: deck-bigpull\n---\n## q\na\n<!-- id: card-bigpull -->\n",
+        )
+        .unwrap();
+        let mut noise = std::io::BufWriter::new(
+            std::fs::File::create(workspace.join("sources/deck-bigpull/noise.bin")).unwrap(),
+        );
+        let mut state: u64 = 0x9e37_79b9_7f4a_7c15;
+        let mut chunk = vec![0u8; 1024 * 1024];
+        let mut written = 0;
+        while written < bytes {
+            for word in chunk.chunks_mut(8) {
+                state ^= state << 13;
+                state ^= state >> 7;
+                state ^= state << 17;
+                word.copy_from_slice(&state.to_le_bytes()[..word.len()]);
+            }
+            let take = chunk.len().min(bytes - written);
+            noise.write_all(&chunk[..take]).unwrap();
+            written += take;
+        }
+        noise.flush().unwrap();
+        let home = tempfile::TempDir::new().unwrap();
+        PullFixture { dir, home }
+    }
+
+    fn server_tmp(&self) -> PathBuf {
+        self.dir.path().join("server-tmp")
+    }
+
+    fn serve(&self) -> (RunningServer, Served) {
+        let mut child = RunningServer(
+            profile_server_command(
+                self.home.path(),
+                "main",
+                &self.dir.path().join("library/big"),
+                "",
+                &[],
+            )
+            .env("TMPDIR", self.server_tmp())
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+            .expect("failed to spawn the alix server"),
+        );
+        let served = take_server_port(&mut child);
+        (child, served)
+    }
+
+    fn staging_folders(&self) -> Vec<PathBuf> {
+        std::fs::read_dir(self.server_tmp())
+            .unwrap()
+            .map(|entry| entry.unwrap().path())
+            .filter(|path| {
+                path.file_name()
+                    .and_then(|name| name.to_str())
+                    .is_some_and(|name| name.starts_with("alix-sync-pull-"))
+            })
+            .collect()
+    }
+}
+
+fn workspace_entry(served: &Served) -> String {
+    let response = server_request(served, "GET", "/api/sync/entries", "");
+    let text = String::from_utf8_lossy(&response);
+    let body = text.split_once("\r\n\r\n").map_or("", |(_, body)| body);
+    let listing: serde_json::Value = serde_json::from_str(body).unwrap();
+    listing["entries"]
+        .as_array()
+        .and_then(|entries| {
+            entries
+                .iter()
+                .find(|entry| entry["kind"] == "workspace")
+                .and_then(|entry| entry["name"].as_str())
+        })
+        .unwrap_or_else(|| panic!("no workspace entry in {listing}"))
+        .to_string()
+}
+
+struct PullRead {
+    head: String,
+    declared: Option<u64>,
+    received: u64,
+    stream: std::net::TcpStream,
+}
+
+fn read_pull(served: &Served, entry: &str, stop_after: Option<u64>) -> PullRead {
+    use std::io::{Read, Write};
+
+    let mut stream = std::net::TcpStream::connect(("127.0.0.1", served.port)).unwrap();
+    write!(
+        stream,
+        "GET /api/sync/pull?entry={entry} HTTP/1.1\r\nHost: 127.0.0.1\r\nAuthorization: Bearer {}\r\nConnection: close\r\n\r\n",
+        served.token
+    )
+    .unwrap();
+    let mut head = Vec::new();
+    let mut byte = [0u8; 1];
+    while !head.ends_with(b"\r\n\r\n") {
+        if stream.read(&mut byte).unwrap() == 0 {
+            break;
+        }
+        head.push(byte[0]);
+    }
+    let head = String::from_utf8_lossy(&head).to_lowercase();
+    let declared = head
+        .lines()
+        .find_map(|line| line.strip_prefix("content-length:"))
+        .and_then(|value| value.trim().parse().ok());
+    let mut received = 0u64;
+    let mut chunk = vec![0u8; 64 * 1024];
+    loop {
+        if stop_after.is_some_and(|limit| received >= limit) {
+            break;
+        }
+        let read = stream.read(&mut chunk).unwrap();
+        if read == 0 {
+            break;
+        }
+        received += read as u64;
+    }
+    PullRead {
+        head,
+        declared,
+        received,
+        stream,
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn peak_resident_kib(pid: u32) -> Option<u64> {
+    std::fs::read_to_string(format!("/proc/{pid}/status"))
+        .ok()?
+        .lines()
+        .find_map(|line| line.strip_prefix("VmHWM:"))
+        .and_then(|value| value.trim().trim_end_matches("kB").trim().parse().ok())
+}
+
+#[test]
+fn a_large_pull_does_not_hold_the_archive_in_memory() {
+    #[cfg(not(target_os = "linux"))]
+    {
+        eprintln!("skipped: peak resident memory is read from /proc, which only Linux has");
+    }
+    #[cfg(target_os = "linux")]
+    {
+        let fixture = PullFixture::with_source_bytes(200 * 1024 * 1024);
+        let (child, served) = fixture.serve();
+        let entry = workspace_entry(&served);
+        let pull = read_pull(&served, &entry, None);
+        let peak = peak_resident_kib(child.id());
+        drop(child);
+        drop(fixture);
+        assert_eq!(
+            (pull.declared, true),
+            (Some(pull.received), pull.received > 200 * 1024 * 1024),
+            "declared and received bytes of the pull: {}",
+            pull.head
+        );
+        assert!(
+            peak.is_some_and(|kib| kib < 50 * 1024),
+            "the server's peak resident memory after a {}-byte pull: {peak:?} KiB",
+            pull.received
+        );
+    }
+}
+
+#[test]
+fn an_abandoned_pull_releases_its_archive() {
+    #[cfg(windows)]
+    {
+        eprintln!(
+            "skipped: on Windows the staging folder is not placed by TMPDIR, and an abandoned pull can leave it (a named roadmap item)"
+        );
+    }
+    #[cfg(not(windows))]
+    {
+        let fixture = PullFixture::with_source_bytes(32 * 1024 * 1024);
+        let (child, served) = fixture.serve();
+        let entry = workspace_entry(&served);
+
+        let finished = read_pull(&served, &entry, None);
+        drop(finished.stream);
+        let after_finished = fixture.staging_folders();
+
+        let abandoned = read_pull(&served, &entry, Some(64 * 1024));
+        let during = fixture.staging_folders();
+        drop(abandoned.stream);
+        let mut released = false;
+        for _ in 0..1000 {
+            if fixture.staging_folders().is_empty() {
+                released = true;
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        let health = server_request(&served, "GET", "/health", "");
+        let answered = String::from_utf8_lossy(&health).starts_with("HTTP/1.1 200");
+        drop(child);
+        drop(fixture);
+
+        assert_eq!(
+            (Some(finished.received), true, true, 1, true, true),
+            (
+                finished.declared,
+                after_finished.is_empty(),
+                abandoned.received < abandoned.declared.unwrap_or(0),
+                during.len(),
+                released,
+                answered
+            ),
+            "finished pull: declared bytes, staging released; abandoned pull: stopped early, \
+             staged while open, released after the disconnect; next request answered \
+             (after the finished pull: {after_finished:?})"
+        );
+    }
+}

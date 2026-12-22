@@ -12608,33 +12608,45 @@ fn a_query_the_guard_cannot_read_carries_no_token() {
     );
 }
 
-/// A deck whose pull ZIP exceeds 32768 bytes:
-/// forty answers of xorshift-generated hex, incompressible enough that the
-/// deflated archive stays far above the threshold.
-fn large_fixture_deck() -> String {
-    let mut deck = String::from("---\nformat-version: 1\nid: \"deck-large\"\n---\n");
+fn padded_pull_deck(pad: &str) -> String {
+    format!(
+        "---\nformat-version: 1\nid: \"deck-large\"\n---\n## pad\n{pad}\n<!-- id: card-pad -->\n"
+    )
+}
+
+fn printable_noise(length: usize) -> String {
+    const ALPHABET: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
     let mut state: u64 = 0x9e37_79b9_7f4a_7c15;
-    for card in 1..=40 {
-        let mut answer = String::with_capacity(4096);
-        while answer.len() < 4096 {
+    (0..length)
+        .map(|_| {
             state ^= state << 13;
             state ^= state >> 7;
             state ^= state << 17;
-            answer.push_str(&format!("{state:016x}"));
-        }
-        deck.push_str(&format!(
-            "## card {card}\n{answer}\n<!-- id: card-l{card} -->\n\n"
-        ));
-    }
-    deck
+            ALPHABET[(state % ALPHABET.len() as u64) as usize] as char
+        })
+        .collect()
 }
 
 #[test]
 fn every_pull_carries_its_content_length_whatever_its_size() {
     let (base, guard) = spawn_test_server_fixture(TEST_TOKEN, |dir| {
-        std::fs::write(dir.join("large.md"), large_fixture_deck()).unwrap();
+        std::fs::write(
+            dir.join("above-32k.md"),
+            padded_pull_deck(&printable_noise(50_000)),
+        )
+        .unwrap();
+        std::fs::write(
+            dir.join("above-1m.md"),
+            padded_pull_deck(&printable_noise(1_500_000)),
+        )
+        .unwrap();
     });
-    for (entry, above_threshold) in [("sample.md", false), ("large.md", true)] {
+    let mut failures = Vec::new();
+    for (entry, above) in [
+        ("sample.md", 0),
+        ("above-32k.md", 32 * 1024),
+        ("above-1m.md", 1024 * 1024),
+    ] {
         let pull = http(
             &base,
             "GET",
@@ -12642,26 +12654,22 @@ fn every_pull_carries_its_content_length_whatever_its_size() {
             &[],
             &[],
         );
-        assert_eq!(200, pull.status, "{entry}: pull status");
-        assert_eq!(
-            above_threshold,
-            pull.body.len() > 32_768,
-            "{entry}: {} bytes must sit on the intended side of 32768 bytes",
-            pull.body.len()
+        let received = pull.body.len();
+        let observed = (
+            pull.status,
+            pull.header("Content-Length").map(str::to_string),
+            pull.header("Transfer-Encoding").map(str::to_string),
+            zip::ZipArchive::new(std::io::Cursor::new(&pull.body)).is_ok(),
+            received > above,
         );
-        assert_eq!(
-            None,
-            pull.header("Transfer-Encoding"),
-            "{entry}: a pull is never chunked; the phone's client needs the length up front"
-        );
-        let content_length = pull.body.len().to_string();
-        assert_eq!(
-            Some(content_length.as_str()),
-            pull.header("Content-Length"),
-            "{entry}: Content-Length names the whole ZIP"
-        );
+        if observed != (200, Some(received.to_string()), None, true, true) {
+            failures.push(format!(
+                "{entry}: {received} bytes received, (status, Content-Length, Transfer-Encoding, valid archive, above {above}) = {observed:?}"
+            ));
+        }
     }
     drop(guard);
+    assert!(failures.is_empty(), "{failures:#?}");
 }
 
 #[test]

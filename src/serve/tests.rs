@@ -3995,3 +3995,83 @@ fn a_new_gated_fixture_pairs_a_fresh_client() {
         "new client using only the fixture pairing URL"
     );
 }
+
+#[test]
+fn law_a_leased_download_states_its_exact_length_and_is_never_chunked() {
+    use std::io::{Read, Write};
+
+    let runtime = tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(2)
+        .enable_all()
+        .build()
+        .unwrap();
+    let mut failures = Vec::new();
+    for size in [
+        0usize, 1, 32_767, 32_768, 32_769, 65_535, 65_536, 65_537, 1_048_576,
+    ] {
+        let lease = tempfile::tempdir().unwrap();
+        let path = lease.path().join("pull.zip");
+        let content: Vec<u8> = (0..size).map(|index| (index % 251) as u8).collect();
+        std::fs::write(&path, &content).unwrap();
+        let file = std::fs::File::open(&path).unwrap();
+        let leased = Arc::new(std::sync::Mutex::new(Some((file, lease))));
+        let app = axum::Router::new().fallback(move || {
+            let leased = Arc::clone(&leased);
+            async move {
+                match leased.lock().unwrap().take() {
+                    Some((file, lease)) => respond_download_file(
+                        file,
+                        size as u64,
+                        lease,
+                        "application/zip",
+                        "pull.zip",
+                    )
+                    .into_response(),
+                    None => {
+                        axum::response::IntoResponse::into_response(axum::http::StatusCode::GONE)
+                    }
+                }
+            }
+        });
+        let listener = runtime
+            .block_on(tokio::net::TcpListener::bind("127.0.0.1:0"))
+            .unwrap();
+        let address = listener.local_addr().unwrap();
+        let server = runtime.spawn(async move { axum::serve(listener, app).await });
+
+        let mut stream = std::net::TcpStream::connect(address).unwrap();
+        stream
+            .write_all(b"GET /pull HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n")
+            .unwrap();
+        let mut raw = Vec::new();
+        stream.read_to_end(&mut raw).unwrap();
+        server.abort();
+
+        let split = raw
+            .windows(4)
+            .position(|window| window == b"\r\n\r\n")
+            .unwrap_or(raw.len());
+        let head = String::from_utf8_lossy(&raw[..split]).to_lowercase();
+        let body = raw.get(split + 4..).unwrap_or_default();
+        let header = |name: &str| {
+            head.lines()
+                .find_map(|line| line.strip_prefix(name))
+                .map(|value| value.trim().to_string())
+        };
+        let observed = (
+            header("content-length:"),
+            header("transfer-encoding:"),
+            body == content.as_slice(),
+        );
+        if observed != (Some(size.to_string()), None, true) {
+            failures.push(format!(
+                "{size} bytes: Content-Length {:?}, Transfer-Encoding {:?}, {} body bytes, body equals the file: {}",
+                observed.0,
+                observed.1,
+                body.len(),
+                observed.2
+            ));
+        }
+    }
+    assert!(failures.is_empty(), "{failures:#?}");
+}
