@@ -276,7 +276,11 @@ tokened link from the visit itself; that was not tested. The token stays in
 the browser until a request is refused with 401, which clears it; there is
 no sign-out, so on a shared computer anyone with that browser profile holds
 the token until the site's data is cleared. Where the browser refuses storage,
-the token is held in the page's memory for that tab only.
+the token is held in the page's memory until the page reloads; the pairing
+prompt reloads the page after a token is entered, so there the entered token
+is lost. A refusal clears the stored token only when it is still the one the
+refused request carried, so a late refusal does not erase a token entered
+meanwhile.
 
 Pictures stay outside the token guard because an `<img>` element sends no
 header. What protects them: a key is the first 8 bytes of SHA-256 over a

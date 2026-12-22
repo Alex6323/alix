@@ -43,6 +43,9 @@ export function createTokenStore(storage) {
       held = null;
       try { storage().removeItem("alix.token"); } catch (_) {}
     },
+    clearIfStill(sent) {
+      if (sent && this.get() === sent) this.clear();
+    },
   };
 }
 
@@ -58,9 +61,8 @@ export function capturePairingToken({ location, history, tokens }) {
 export function createApiClient({ fetchImpl, tokens, onUnauthorized, revision }) {
   let unauthorizedShown = false;
 
-  function authenticated(path, options = {}) {
-    const token = tokens.get();
-    if (!token || !String(path).startsWith("/api")) return options;
+  function authenticated(token, options = {}) {
+    if (!token) return options;
     return {
       ...options,
       headers: { ...(options.headers || {}), Authorization: `Bearer ${token}` },
@@ -68,9 +70,10 @@ export function createApiClient({ fetchImpl, tokens, onUnauthorized, revision })
   }
 
   async function fetchResponse(path, options = {}) {
-    const response = await fetchImpl(path, authenticated(path, options));
+    const sent = String(path).startsWith("/api") ? tokens.get() : null;
+    const response = await fetchImpl(path, authenticated(sent, options));
     if (response.status === 401 && String(path).startsWith("/api")) {
-      tokens.clear();
+      tokens.clearIfStill(sent);
       if (!unauthorizedShown) {
         unauthorizedShown = true;
         onUnauthorized();

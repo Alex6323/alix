@@ -142,4 +142,38 @@ for (const [client, module, api] of CLIENTS) {
     }
     assert.deepEqual(asked, []);
   });
+
+  test(`${client}: a 401 for an older token keeps the token stored while the request was in flight`, async () => {
+    const local = storage({ "alix.token": "old" });
+    let answer;
+    let prompts = 0;
+    const c = api.client({
+      fetchImpl: () => new Promise((resolve) => { answer = resolve; }),
+      tokens: module.createTokenStore(() => local),
+      onUnauthorized: () => prompts++,
+      revision: () => null,
+    });
+    const pending = api.get(c, "/api/keys").catch(() => {});
+    local.setItem("alix.token", "new");
+    answer({ ok: false, status: 401, json: async () => ({}) });
+    await pending;
+    assert.equal(local.getItem("alix.token"), "new", "the token stored while the request was in flight");
+    assert.equal(prompts, 1, "the refusal still shows the pairing prompt");
+  });
+
+  test(`${client}: a 401 for a request sent without a token clears nothing`, async () => {
+    const local = storage();
+    let answer;
+    const c = api.client({
+      fetchImpl: () => new Promise((resolve) => { answer = resolve; }),
+      tokens: module.createTokenStore(() => local),
+      onUnauthorized: () => {},
+      revision: () => null,
+    });
+    const pending = api.get(c, "/api/state").catch(() => {});
+    local.setItem("alix.token", "entered");
+    answer({ ok: false, status: 401, json: async () => ({}) });
+    await pending;
+    assert.equal(local.getItem("alix.token"), "entered", "the token entered while the tokenless request was in flight");
+  });
 }
