@@ -14976,3 +14976,22 @@ fn a_denied_progress_lookup_does_not_hide_an_independent_workspace_in_list_or_st
     }
     assert!(wrong.is_empty(), "{wrong:#?}");
 }
+
+#[test]
+fn a_folder_with_one_deck_still_names_it_when_progress_is_unreadable() {
+    let dir = TempDir::new().unwrap();
+    let root = dir.path();
+    write(root, "algebra.md", VALID_DECK);
+    let doc = alix::state::UserFiles::new(root).progress_for("deck-mathdeck");
+    std::fs::create_dir_all(doc.parent().unwrap()).unwrap();
+    std::fs::write(&doc, "{").unwrap();
+    let mut failures = Vec::new();
+    for command in ["list", "stats"] {
+        let out = alix_for(root, &[command, root.to_str().unwrap()]);
+        if out.status.success() || !stderr(&out).contains("algebra.md") {
+            failures.push((command, out.status.code(), stderr(&out)));
+        }
+    }
+    drop(dir);
+    assert!(failures.is_empty(), "{failures:#?}");
+}

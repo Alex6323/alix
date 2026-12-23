@@ -167,8 +167,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   folder without search permission) is now an error. It used to be taken for
   a missing document, so the deck opened with fresh progress: the tutorial
   restarted at its first card, and the next save could overwrite the real
-  document. On a folder, `alix list` and `alix stats` name each deck they
-  cannot read on stderr, print the others, and exit non-zero.
+  document. On a folder, `alix list` and `alix stats` name on stderr each
+  deck the folder scan finds that they cannot read, even when it is the
+  only one, print the others, and exit non-zero.
 
 - `alix stats`, `alix list`, and `alix reset` on a plain folder now include
   decks in workspaces directly inside it, using each workspace's own progress

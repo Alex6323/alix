@@ -53,7 +53,9 @@ pub(crate) fn stats(args: DeckArgs, config: &Config) -> Result<()> {
 }
 
 fn each_deck(target: &Target, mut show: impl FnMut(&Path) -> Result<()>) -> Result<()> {
-    if let [only] = target.decks.as_slice() {
+    if !target.folder
+        && let [only] = target.decks.as_slice()
+    {
         return show(only);
     }
     let mut failed = 0;

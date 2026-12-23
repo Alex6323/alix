@@ -9,6 +9,7 @@ use anyhow::{Context, Result, bail};
 
 pub(crate) struct Target {
     pub(crate) decks: Vec<PathBuf>,
+    pub(crate) folder: bool,
 }
 
 impl Target {
@@ -35,6 +36,7 @@ pub(crate) fn expand_target(path: &Path) -> Result<Target> {
     if path.is_file() {
         return Ok(Target {
             decks: vec![path.to_path_buf()],
+            folder: false,
         });
     }
     if !path.is_dir() {
@@ -47,7 +49,10 @@ pub(crate) fn expand_target(path: &Path) -> Result<Target> {
     if decks.is_empty() {
         bail!("no decks in `{}`", path.display());
     }
-    Ok(Target { decks })
+    Ok(Target {
+        decks,
+        folder: true,
+    })
 }
 
 pub(crate) fn store_for(decks: &[PathBuf]) -> Result<Store> {
