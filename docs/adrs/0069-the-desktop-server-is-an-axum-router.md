@@ -1,6 +1,8 @@
 # 0069: The desktop server is an axum router and every handler runs to completion
 
-- Status: Proposed
+- Status: Accepted
+- Evidence: pub const ROUTES in src/serve/router.rs
+- Evidence: law_a_refusal_carries_nothing_the_routing_adds in tests/api.rs
 - Recorded: 2026-12-22
 - Retrospective: No
 

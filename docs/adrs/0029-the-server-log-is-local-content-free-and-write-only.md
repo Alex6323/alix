@@ -1,6 +1,8 @@
 # 0029: The server log is local, content-free, and write-only
 
 - Status: Accepted
+- Amended by: 0069 (where this record names `tiny_http` as the server
+  whose own records go nowhere: the server is axum)
 - Evidence: the_verbose_log_contains_ids_but_no_learning_content_names_titles_or_paths in tests/cli.rs
 - Recorded: 2026-08-07
 - Retrospective: No

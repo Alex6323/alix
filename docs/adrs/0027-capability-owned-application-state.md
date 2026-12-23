@@ -4,6 +4,9 @@
 - Amended by: 0056 (in "Keep tutor identity with Study and tutor execution
   with Jobs": advancing the card no longer makes a pending note ineligible;
   it settles on the card it was asked on)
+- Amended by: 0069 (the transport: "a fixed `tiny_http` worker pool" and
+  "server remains `tiny_http`"; the server is an axum router whose handlers
+  run to completion on blocking threads)
 - Evidence: pub(super) struct CatalogHandle in src/serve/catalog_owner.rs
 - Recorded: 2026-07-29
 - Retrospective: No

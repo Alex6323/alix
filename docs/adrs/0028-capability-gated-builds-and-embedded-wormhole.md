@@ -14,6 +14,8 @@
   install friction becomes a named problem; nothing else in this record
   changes, and while deferred the EUPL counsel sign-offs are moot because no
   distributed binary contains the crate.)
+- Amended by: 0069 (the server dependency: where this record names
+  `tiny_http` as the production server, the server is axum)
 - Recorded: 2026-07-29
 - Retrospective: No
 - Refines:
