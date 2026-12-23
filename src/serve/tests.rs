@@ -3031,7 +3031,13 @@ fn a_lan_pairing_reply_carries_a_qr_svg() {
 fn a_frozen_diagram_is_reachable_through_the_image_allowlist_under_any_folder_name() {
     use std::os::unix::ffi::OsStrExt;
     let _lock = crate::testutil::exec_lock();
-    for prefix in [&b"alix-"[..], &b"alix-\xe9t\xe9-"[..]] {
+    // macOS file systems refuse a name that is not UTF-8.
+    let prefixes: &[&[u8]] = if cfg!(target_os = "macos") {
+        &[b"alix-"]
+    } else {
+        &[b"alix-", b"alix-\xe9t\xe9-"]
+    };
+    for &prefix in prefixes {
         let label = String::from_utf8_lossy(prefix).into_owned();
         let dir = tempfile::Builder::new()
             .prefix(std::ffi::OsStr::from_bytes(prefix))

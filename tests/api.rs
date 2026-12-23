@@ -4299,7 +4299,8 @@ fn image_route_returns_the_registered_file_bytes_and_type() {
     assert_eq!(GIF, image.body);
 }
 
-#[cfg(unix)]
+// macOS file systems refuse a name that is not UTF-8.
+#[cfg(all(unix, not(target_os = "macos")))]
 #[test]
 fn a_picture_under_a_folder_whose_name_is_not_utf8_serves_its_file() {
     use std::os::unix::ffi::OsStrExt;
