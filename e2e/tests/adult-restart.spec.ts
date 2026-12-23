@@ -183,3 +183,30 @@ test("reloading a picture browse shows a card instead of repeating startup", asy
     fs.rmSync(path.join(server.decks, "gallery"), { recursive: true, force: true });
   }
 });
+
+test("a topic-only deck does not leave a blank browse retrying on reload", async ({ page }) => {
+  const server = new RestartableServer("adult-restart", 7785);
+  writePictureWorkspace(server.decks);
+  const gallery = path.join(server.decks, "gallery");
+  fs.writeFileSync(path.join(gallery, "decks/pictures.md"),
+    '---\nid: "deck-0000000000000000000000000p"\n---\n\n# Only a topic\n');
+  try {
+    await server.start();
+    await page.goto(`${server.baseURL}/?token=${E2E_TOKEN}`, { waitUntil: "domcontentloaded" });
+    await adultDeckRow(page, "Gallery").click();
+    await adultDeckRow(page, "pictures").hover({ timeout: 3000 });
+    const browse = page.waitForResponse("**/api/browse");
+    await page.keyboard.press("b");
+    expect((await (await browse).json()).cards).toEqual([]);
+    const reads = stateReads(page);
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await expect.soft(page.locator("#stage")).not.toBeEmpty({ timeout: 2000 });
+    expect(reads).toEqual([200]);
+    await expect(page.locator("#stage h2")).toHaveText("This deck has no cards.");
+    await page.getByRole("button", { name: /^Leave/ }).click();
+    await expect(adultDeckRow(page, "Gallery"), "Leave returns to the deck list").toBeVisible();
+  } finally {
+    await server.stop();
+    fs.rmSync(gallery, { recursive: true, force: true });
+  }
+});

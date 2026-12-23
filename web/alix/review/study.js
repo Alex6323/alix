@@ -613,8 +613,17 @@ export function createStudy({
     headerBreadcrumb();
     deckEl.textContent = browsing.label;
     histEl.textContent = "";
-    scoreEl.innerHTML = `<span class="left">${browsing.i + 1} / ${browsing.cards.length}</span>`;
     menuWrap.style.display = "none";
+    if (!browsing.cards.length) {
+      scoreEl.innerHTML = "";
+      const wrap = el("div", "summary");
+      wrap.appendChild(el("div", "lede", "nothing to browse"));
+      wrap.appendChild(el("h2", null, "This deck has no cards."));
+      stage.appendChild(wrap);
+      chip("Leave", "", closeBrowse, label(browseKeys.quit));
+      return;
+    }
+    scoreEl.innerHTML = `<span class="left">${browsing.i + 1} / ${browsing.cards.length}</span>`;
     const c = browsing.cards[browsing.i];
     const hasNote = c.note && c.note.length > 0;
 
