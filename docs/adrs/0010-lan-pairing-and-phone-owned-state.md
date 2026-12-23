@@ -3,6 +3,8 @@
 - Status: Accepted
 - Amended by: 0067 (remote handlers keep nothing on the desktop, for a
   generated exam waiting to be closed or replaced)
+- Amended by: 0070 ("When a token is configured": every server has a
+  token, and `/api/*` takes it through the bearer header only)
 - Evidence: remote_endpoints_never_write_the_server_store in tests/api.rs
 - Recorded: 2026-07-24
 - Retrospective: Yes

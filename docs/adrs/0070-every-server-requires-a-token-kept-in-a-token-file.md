@@ -1,6 +1,8 @@
 # 0070: Every server requires a token, kept in a token file
 
-- Status: Proposed
+- Status: Accepted
+- Evidence: law_every_api_route_refuses_a_request_without_the_token_and_changes_nothing in tests/api.rs
+- Evidence: a_profile_file_with_a_token_line_is_an_unknown_key in tests/cli.rs
 - Recorded: 2026-12-22
 - Retrospective: No
 
