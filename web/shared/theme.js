@@ -164,7 +164,7 @@
       });
     }
     document.addEventListener("keydown", function (e) {
-      if (e.key === "Escape" && isOpen) close();
+      if (e.key === "Escape" && isOpen && !panel.closest("[inert]")) close();
     });
   }
 

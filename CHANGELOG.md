@@ -152,7 +152,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   surrounding whitespace is trimmed) and stores nothing. While the prompt
   is open, the page beneath it is inert (focus stays in the prompt, and
   nothing beneath takes a click), keys typed into it do not reach the
-  page's shortcuts, and Escape leaves it open.
+  page's shortcuts, and Escape or a click in it leaves it and any menu or
+  theme picker beneath open.
 
 - A web page left open across a server restart re-reads the server's state
   when one of its pictures fails to load because its address is no longer

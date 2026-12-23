@@ -125,3 +125,55 @@ probe("a successful pairing leaves nothing inert", async ({ page }) => {
   await expect(page.locator(".deckrow").first()).toBeVisible();
   expect(await page.evaluate(() => document.querySelectorAll("[inert]").length), "nothing is inert after the reload").toBe(0);
 });
+
+probe("Escape in pairing leaves an already open theme picker alone", async ({ page }) => {
+  await openApp(page);
+  await expect(adultDeckRow(page, "Animals")).toBeVisible();
+  let release!: () => void;
+  const held = new Promise<void>(resolve => { release = resolve; });
+  await page.route("**/api/decks", async route => {
+    await held;
+    await route.fulfill({ status: 401 });
+  });
+  try {
+    const refresh = page.waitForRequest("**/api/decks");
+    await page.locator("#navRefresh").click();
+    await refresh;
+    await page.locator("#kebab").click();
+    await page.locator("#theme-open").click();
+    await expect(page.locator(".theme-panel.show")).toBeVisible();
+    release();
+    await expect(page.locator("#tokengate-input")).toBeFocused();
+    await expect(page.locator(".theme-panel.show")).toHaveCount(1);
+    await page.keyboard.press("Escape");
+    await expect(page.locator("#tokengate")).toBeVisible();
+    expect(await page.locator(".theme-panel").evaluate(p => p.classList.contains("show"))).toBe(true);
+  } finally {
+    release();
+  }
+});
+
+probe("a click in pairing leaves an already open menu alone", async ({ page }) => {
+  await openApp(page);
+  await expect(adultDeckRow(page, "Animals")).toBeVisible();
+  let release!: () => void;
+  const held = new Promise<void>(resolve => { release = resolve; });
+  await page.route("**/api/decks", async route => {
+    await held;
+    await route.fulfill({ status: 401 });
+  });
+  try {
+    const refresh = page.waitForRequest("**/api/decks");
+    await page.locator("#navRefresh").click();
+    await refresh;
+    await page.locator("#kebab").click();
+    await expect(page.locator(".menu.open")).toHaveCount(1);
+    release();
+    await expect(page.locator("#tokengate-input")).toBeFocused();
+    await page.locator("#tokengate-input").click();
+    await expect(page.locator("#tokengate")).toBeVisible();
+    expect(await page.locator(".menu.open").count(), "the menu beneath stays as it was").toBe(1);
+  } finally {
+    release();
+  }
+});

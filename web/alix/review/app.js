@@ -424,7 +424,7 @@ document.getElementById("mRemove").addEventListener("click", () => {
 const mDraw = document.getElementById("mDraw");
 study.syncDrawMenu();
 mDraw.addEventListener("click", () => { if (!study.topicOpen()) study.toggleDraw(); });
-document.addEventListener("click", () => menu.classList.remove("open"));
+document.addEventListener("click", () => { if (!menu.closest("[inert]")) menu.classList.remove("open"); });
 
 
 // Show the right menu items for the current screen (picker vs review vs trace).
