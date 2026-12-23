@@ -184,6 +184,53 @@ test("reloading a picture browse shows a card instead of repeating startup", asy
   }
 });
 
+for (const change of ["reordered cards", "a replaced card", "different deck with equal label and count"]) {
+  test("browse recovery respects card identity with " + change, async ({ page, context }) => {
+    const server = new RestartableServer("adult-restart", 7785);
+    writePictureWorkspace(server.decks);
+    const gallery = path.join(server.decks, "gallery");
+    const other = path.join(server.decks, "other");
+    const second = await context.newPage();
+    try {
+      await server.start();
+      await openGalleryBrowse(page, `${server.baseURL}/?token=${E2E_TOKEN}`);
+      const originalLabel = await page.locator("#deck").textContent();
+      const deck = path.join(gallery, "decks/pictures.md");
+      const source = fs.readFileSync(deck, "utf8");
+      if (change === "reordered cards") {
+        const [header, first, last] = source.split("## ");
+        fs.writeFileSync(deck, header + "## " + last + "\n## " + first);
+      } else if (change === "a replaced card") {
+        fs.writeFileSync(deck, source.replace("card-pix2", "card-new2").replace("Which pixel", "Replacement"));
+      } else {
+        fs.cpSync(gallery, other, { recursive: true });
+        fs.writeFileSync(path.join(other, "alix.toml"), 'title = "Other"\n');
+        fs.writeFileSync(path.join(other, "decks/pictures.md"), source
+          .replace("000p", "000q").replaceAll("card-pix", "card-new")
+          .replace("Which colour", "What shade").replace("Which pixel", "What square"));
+      }
+      await server.restart();
+      await second.goto(server.baseURL, { waitUntil: "domcontentloaded" });
+      await adultDeckRow(second, change.startsWith("different") ? "Other" : "Gallery").click();
+      await adultDeckRow(second, "pictures").hover();
+      await second.keyboard.press("b");
+      await expect(second.locator("#stage img")).toHaveJSProperty("naturalWidth", 1);
+      const state = page.waitForResponse("**/api/state");
+      await page.keyboard.press("ArrowRight");
+      const data = await (await state).json();
+      expect(data.label).toBe(originalLabel);
+      expect(data.cards).toHaveLength(2);
+      await expect(page.locator("#stage img")).toHaveJSProperty("naturalWidth", 1);
+      await expect(page.locator(".region.q")).toContainText(
+        change === "reordered cards" ? "Which pixel" : change === "a replaced card" ? "Which colour" : "What shade", { timeout: 2000 });
+    } finally {
+      await second.close();
+      await server.stop();
+      for (const dir of [gallery, other]) fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+}
+
 test("a topic-only deck does not leave a blank browse retrying on reload", async ({ page }) => {
   const server = new RestartableServer("adult-restart", 7785);
   writePictureWorkspace(server.decks);

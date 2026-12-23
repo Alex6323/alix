@@ -135,8 +135,9 @@ export function createStudy({
     return api("/api/state").then(s => {
       if (s.phase !== "browse") browsing = null;
       if (s.phase === "browse") {
-        const sameDeck = browsing && browsing.label === s.label && browsing.cards.length === s.cards.length;
-        browsing = { cards: s.cards, label: s.label, i: sameDeck ? browsing.i : 0 };
+        const shown = browsing && browsing.cards[browsing.i];
+        const at = shown && shown.id ? s.cards.findIndex(c => c.id === shown.id) : -1;
+        browsing = { cards: s.cards, label: s.label, i: Math.max(at, 0) };
         state = s;
         rerender();
       }
