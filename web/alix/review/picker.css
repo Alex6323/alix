@@ -26,7 +26,7 @@
      Members nest via their tree-branch guides (hidden on filter). */
   .deckrow { position: relative; display: flex; align-items: center; gap: 12px; padding: 12px 14px; min-height: 48px; border: 1px solid var(--line); border-radius: 11px; cursor: pointer; transition: border-color 0.12s, background 0.12s; margin-bottom: 5px; flex: none; }
   /* Transient error notice (a failed select otherwise returns a silent 400). */
-  #notice { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); padding: 8px 14px; border: 1px solid var(--line); border-radius: 9px; background: var(--void); color: var(--dim); font-size: 0.85rem; opacity: 0; pointer-events: none; transition: opacity 0.2s; z-index: 40; }
+  #notice { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); padding: 8px 14px; border: 1px solid var(--line); border-radius: 9px; background: var(--void); color: var(--dim); font-size: 0.85rem; opacity: 0; pointer-events: none; transition: opacity 0.2s; z-index: 65; }
   #notice.show { opacity: 1; }
   /* Persistent save-failure banner: unlike #notice it stays until a save succeeds. */
   #save-alert { position: fixed; top: 8px; left: 50%; transform: translateX(-50%); max-width: min(92vw, 560px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 6px 12px; border: 1px solid color-mix(in srgb, var(--again) 55%, transparent); border-radius: 9px; background: var(--void); color: var(--again); font-size: 0.85rem; z-index: 40; }

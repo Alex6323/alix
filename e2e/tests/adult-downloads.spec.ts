@@ -48,3 +48,23 @@ probe("a download refused after restart leaves the pairing field reachable", asy
   await expect(page.locator("#notice.show")).toContainText("download failed");
   await page.locator("#tokengate-input").click({ trial: true, timeout: 2000 });
 });
+
+probe("the bug report failure is visible on a landscape phone", async ({ page }) => {
+  await page.setViewportSize({ width: 640, height: 280 });
+  await openApp(page);
+  await expect(page.locator(".deckrow").first()).toBeVisible();
+  await page.route("**/api/bug-report", route => route.fulfill({ status: 500 }));
+  await page.evaluate(() => document.getElementById("mAbout")!.click());
+  await page.locator("#bugReport").click();
+  const notice = page.locator("#notice.show");
+  await expect(notice).toHaveCSS("opacity", "1");
+  const covered = await notice.evaluate(n => {
+    const panel = document.getElementById("sheetPanel")!;
+    const p = panel.getBoundingClientRect(), r = n.getBoundingClientRect();
+    const sheet = document.getElementById("sheet")!;
+    return p.left <= r.left && r.right <= p.right && p.top <= r.top && r.bottom <= p.bottom
+      && Number(getComputedStyle(sheet).zIndex) > Number(getComputedStyle(n).zIndex)
+      && getComputedStyle(panel).backgroundColor.startsWith("rgb(");
+  });
+  expect(covered, "opaque About panel covers the entire failure notice").toBe(false);
+});
