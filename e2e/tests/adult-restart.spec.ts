@@ -291,3 +291,61 @@ test("a missing picture restored over a restart recovers when shown again", asyn
     fs.rmSync(gallery, { recursive: true, force: true });
   }
 });
+
+test("recovering a picture does not jump back to an earlier card with the same id", async ({ page, context }) => {
+  const server = new RestartableServer("adult-restart", 7785);
+  writePictureWorkspace(server.decks);
+  const gallery = path.join(server.decks, "gallery");
+  const second = await context.newPage();
+  try {
+    fs.copyFileSync(path.join(gallery, "pixel.png"), path.join(gallery, "third.png"));
+    fs.appendFileSync(path.join(gallery, "decks/pictures.md"),
+      "\n## Which pixel is last?\n![third](third.png)\n\n---\nThe third one\n<!-- id: card-pix2 -->\n");
+    await server.start();
+    await openGalleryBrowse(page, `${server.baseURL}/?token=${E2E_TOKEN}`);
+    await page.keyboard.press("ArrowRight");
+    await expect(page.locator(".region.q")).toContainText("Which pixel is this?");
+    await expect(page.locator("#stage img")).toHaveJSProperty("naturalWidth", 1);
+
+    await server.restart();
+    await openGalleryBrowse(second, server.baseURL);
+    const state = page.waitForResponse("**/api/state");
+    await page.keyboard.press("ArrowRight");
+    const fresh = await (await state).json();
+    expect(fresh.cards.map((c: { id: string }) => c.id)).toEqual(["card-pix1", "card-pix2", "card-pix2"]);
+    await expect(page.locator("#stage img")).toHaveJSProperty("naturalWidth", 1);
+    await expect(page.locator(".region.q")).toContainText("Which pixel is last?", { timeout: 2000 });
+  } finally {
+    await second.close();
+    await server.stop();
+    fs.rmSync(gallery, { recursive: true, force: true });
+  }
+});
+
+test("a browse re-read follows a card moved from the second to the third slot", async ({ page, context }) => {
+  const server = new RestartableServer("adult-restart", 7785);
+  writePictureWorkspace(server.decks);
+  const gallery = path.join(server.decks, "gallery");
+  const deck = path.join(gallery, "decks/pictures.md");
+  const second = await context.newPage();
+  try {
+    const initial = fs.readFileSync(deck, "utf8");
+    const extra = "## Added card\nAnother answer\n<!-- id: card-pix3 -->\n";
+    fs.appendFileSync(deck, "\n" + extra);
+    await server.start();
+    await openGalleryBrowse(page, `${server.baseURL}/?token=${E2E_TOKEN}`);
+    fs.writeFileSync(deck, initial.replace("## Which pixel", extra + "\n## Which pixel"));
+    await server.restart();
+    await openGalleryBrowse(second, server.baseURL);
+    const state = page.waitForResponse("**/api/state");
+    await page.keyboard.press("ArrowRight");
+    const fresh = await (await state).json();
+    expect(fresh.cards[2].id).toBe("card-pix2");
+    await expect(page.locator("#score")).toContainText("3 / 3");
+    await expect(page.locator(".region.q")).toContainText("Which pixel is this?");
+  } finally {
+    await second.close();
+    await server.stop();
+    fs.rmSync(gallery, { recursive: true, force: true });
+  }
+});
