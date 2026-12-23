@@ -155,7 +155,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   when one of its pictures fails to load because its address is no longer
   current (410) and the page still shows it, once per failed address, so
   every later restart recovers too. A picture whose file is missing changes
-  nothing: the card stays revealed and browsing keeps its place. A session
+  nothing: the card stays revealed and browsing keeps its place, and the
+  page asks again the next time that picture fails, so a file restored
+  before a later restart recovers too. A session
   does not survive a restart: the adult app returns to the deck list, the
   kids app re-reads its boxes (an open box stays open with the new
   pictures, and returns home if the box is gone), or, in a session, shows

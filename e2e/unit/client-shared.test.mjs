@@ -138,7 +138,7 @@ for (const [client, module, api] of CLIENTS) {
     }
   });
 
-  test(`${client}: each failed address is asked once, so a re-read cannot loop`, async () => {
+  test(`${client}: an address answered 410 is asked once, so a re-read cannot loop`, async () => {
     const asked = [];
     let rereads = 0;
     const recover = module.createPictureRecovery({
@@ -151,6 +151,19 @@ for (const [client, module, api] of CLIENTS) {
     assert.deepEqual([asked.length, rereads], [1, 1], "the same address twice: one question, one re-read");
     await recover(pictureError("http://127.0.0.1:7777/img/fedcba9876543210"));
     assert.deepEqual([asked.length, rereads], [2, 2], "a new stale address after a second restart: one more");
+  });
+
+  test(`${client}: an address answered anything but 410 is asked on every error and never re-reads`, async () => {
+    for (const status of [404, 200, 500]) {
+      const asked = [];
+      let rereads = 0;
+      const recover = module.createPictureRecovery({
+        probe: async (address) => { asked.push(address); return status; },
+        refetch: () => rereads++,
+      });
+      for (let i = 0; i < 3; i++) await recover(pictureError("http://127.0.0.1:7777/img/0123456789abcdef"));
+      assert.deepEqual([asked.length, rereads], [3, 0], `${status} three times: three questions, no re-read`);
+    }
   });
 
   test(`${client}: an address whose question failed on the network is asked again on its next error`, async () => {

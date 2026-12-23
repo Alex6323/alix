@@ -17,13 +17,13 @@ export function createPictureRecovery({ probe, refetch }) {
     try { address = new URL(target.src).pathname; } catch (_) { return; }
     if (!address.startsWith("/img/") || asked.has(address)) return;
     asked.add(address);
+    const forget = () => { asked.delete(address); };
     return probe(address).then(
       (status) => {
-        if (status !== 410) return;
-        if (shows(target.ownerDocument, address)) refetch();
-        else asked.delete(address);
+        if (status === 410 && shows(target.ownerDocument, address)) refetch();
+        else forget();
       },
-      () => { asked.delete(address); },
+      forget,
     );
   };
 

@@ -257,3 +257,37 @@ test("a topic-only deck does not leave a blank browse retrying on reload", async
     fs.rmSync(gallery, { recursive: true, force: true });
   }
 });
+
+test("a missing picture restored over a restart recovers when shown again", async ({ page, context }) => {
+  const server = new RestartableServer("adult-restart", 7785);
+  writePictureWorkspace(server.decks);
+  const gallery = path.join(server.decks, "gallery");
+  const file = path.join(gallery, "second.png");
+  const second = await context.newPage();
+  try {
+    fs.renameSync(file, file + ".pending");
+    await server.start();
+    await openGalleryBrowse(page, `${server.baseURL}/?token=${E2E_TOKEN}`);
+    const missing = page.waitForResponse(r => r.url().includes("/img/") && r.request().resourceType() === "fetch");
+    await page.keyboard.press("ArrowRight");
+    expect((await missing).status()).toBe(404);
+    await page.keyboard.press("ArrowLeft");
+    await expect(page.locator(".region.q")).toContainText("Which colour");
+    fs.renameSync(file + ".pending", file);
+    await server.restart();
+    await openGalleryBrowse(second, server.baseURL);
+    await second.keyboard.press("ArrowRight");
+    await expect(second.locator("#stage img")).toHaveJSProperty("naturalWidth", 1);
+
+    const reads = stateReads(page);
+    const stale = page.waitForResponse(r => r.url().includes("/img/") && r.request().resourceType() === "image");
+    await page.keyboard.press("ArrowRight");
+    expect((await stale).status()).toBe(410);
+    await expect.soft(page.locator("#stage img")).toHaveJSProperty("naturalWidth", 1, { timeout: 2000 });
+    expect(reads).toEqual([200]);
+  } finally {
+    await second.close();
+    await server.stop();
+    fs.rmSync(gallery, { recursive: true, force: true });
+  }
+});
