@@ -14918,7 +14918,8 @@ fn an_abandoned_pull_releases_its_archive() {
             ),
             "finished pull: declared bytes, staging released; abandoned pull: stopped early, \
              staged while open, released after the disconnect; next request answered \
-             (after the finished pull: {after_finished:?})"
+             (after the finished pull: {after_finished:?}; its response head: {})",
+            finished.head
         );
     }
 }
