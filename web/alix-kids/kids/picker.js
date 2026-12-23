@@ -242,10 +242,14 @@ function load() {
 
 function rebind() {
   if (!currentBox) return;
-  const boxes = (deckList && deckList.workspaces) || [];
-  currentBox = boxes.find((b) => b.name === currentBox.name) || null;
+  currentBox = onlyNamed((deckList && deckList.workspaces) || [], currentBox.name);
   if (!currentBox) currentDeck = null;
-  else if (currentDeck) currentDeck = (currentBox.members || []).find((m) => m.name === currentDeck.name) || null;
+  else if (currentDeck) currentDeck = onlyNamed(currentBox.members || [], currentDeck.name);
+}
+
+function onlyNamed(rows, name) {
+  const matches = rows.filter((r) => r.name === name);
+  return matches.length === 1 ? matches[0] : null;
 }
 
 function renderPicker() {

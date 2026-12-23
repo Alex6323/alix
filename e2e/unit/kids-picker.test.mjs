@@ -217,3 +217,21 @@ test("an open box and deck follow a new listing by name, and a box that is gone 
   assert.equal(run.picker.isHome(), true, "a box that is gone returns home");
   assert.notEqual(findClass(run.stage, "box-grid"), null, "home lists the remaining boxes");
 });
+
+test("a name shared by two rows of a new listing opens neither: a box returns home, a deck returns to its box", async () => {
+  const deck = { name: "animals/facts.md", label: "Facts", reviewable_recognize: true, reviewable_recall: true };
+  const box = (label, members = [deck]) => ({ name: "animals", label, reviewable: true, members });
+  const run = pickerHarness({ workspaces: [box("Animals")] });
+  await run.picker.load();
+  findClass(run.stage, "box").listeners.get("click")();
+  findClass(run.stage, "deck-row").listeners.get("click")();
+
+  run.listing.catalog = { workspaces: [box("Animals", [deck, { ...deck, label: "Other facts" }])] };
+  await run.picker.load();
+  assert.equal(findClass(run.stage, "launch"), null, "two decks named alike: the launch screen closes");
+  assert.notEqual(findClass(run.stage, "box-detail"), null, "the box stays open");
+
+  run.listing.catalog = { workspaces: [box("Animals"), box("Other animals")] };
+  await run.picker.load();
+  assert.equal(run.picker.isHome(), true, "two boxes named alike: the page returns home");
+});

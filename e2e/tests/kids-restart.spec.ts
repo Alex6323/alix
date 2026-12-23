@@ -89,3 +89,43 @@ test("an open box uses the new icon after a second tab lists it", async ({ page,
     fs.rmSync(path.join(server.decks, "gallery"), { recursive: true, force: true });
   }
 });
+
+test("a refreshed kids listing never switches to a different box with the same name", async ({ page }) => {
+  test.skip(process.platform !== "linux", "the fixture uses Linux directory names");
+  const server = new RestartableServer("kids-restart", 7786);
+  const gallery = path.join(server.decks, "gallery");
+  const dirs = [0xe4, 0xf6].map(byte => Buffer.concat([Buffer.from(gallery), Buffer.from([byte])]));
+  let release!: () => void;
+  const blocked = new Promise<void>(resolve => { release = resolve; });
+  try {
+    for (const [i, dir] of dirs.entries()) {
+      writePictureWorkspace(server.decks);
+      fs.writeFileSync(path.join(gallery, "alix.toml"), 'title = "Gallery ' + i + '"\n');
+      const deck = path.join(gallery, "decks/pictures.md");
+      fs.writeFileSync(deck, fs.readFileSync(deck, "utf8")
+        .replace("000p", "000" + i).replaceAll("card-pix", "card-album" + i));
+      fs.renameSync(deck, path.join(gallery, "decks/album" + i + ".md"));
+      fs.renameSync(gallery, dir);
+    }
+    await server.start();
+    await page.route("**/img/*", async r => { await blocked; await r.continue(); });
+    const first = page.waitForResponse("**/api/decks");
+    await page.goto(`${server.baseURL}/?token=${E2E_TOKEN}`, { waitUntil: "domcontentloaded" });
+    const boxes = (await (await first).json()).workspaces.filter((b: { label: string }) => b.label.startsWith("Gallery "));
+    expect(boxes).toHaveLength(2);
+    expect(boxes[0].name).toBe(boxes[1].name);
+    await page.locator(".box", { hasText: boxes[1].label }).click();
+    await expect(page.locator(".hero-title")).toHaveText(boxes[1].label);
+    await server.restart();
+    const refreshed = page.waitForResponse("**/api/decks");
+    release();
+    const fresh = (await (await refreshed).json()).workspaces.filter((b: { name: string }) => b.name === boxes[1].name);
+    expect(fresh.map((b: { label: string }) => b.label)).toEqual(boxes.map((b: { label: string }) => b.label));
+    await expect(page.locator(".box-grid"), "two boxes share the name: the page returns home").toBeVisible({ timeout: 2000 });
+    await expect(page.locator(".hero-title"), "no box stays open").toHaveCount(0);
+  } finally {
+    release();
+    await server.stop();
+    for (const dir of [gallery, ...dirs]) fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

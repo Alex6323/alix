@@ -160,7 +160,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   before a later restart recovers too. A session
   does not survive a restart: the adult app returns to the deck list, the
   kids app re-reads its boxes (an open box stays open with the new
-  pictures, and returns home if the box is gone), or, in a session, shows
+  pictures, and returns home if the box is gone or its name now matches
+  more than one box), or, in a session, shows
   its "not ready" screen with a Home button.
 
 ### Fixed
