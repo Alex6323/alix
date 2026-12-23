@@ -31,7 +31,7 @@ function pictureError(src, tagName = "IMG", shown = [src]) {
 }
 
 test("both clients carry one shape of every shared helper", () => {
-  for (const name of ["createPictureRecovery", "createTokenStore", "pairingToken"]) {
+  for (const name of ["createPictureRecovery", "createTokenStore", "pairingToken", "inertAround"]) {
     assert.equal(String(adult[name]), String(kids[name]), `${name} differs between the clients`);
   }
 });
@@ -117,6 +117,22 @@ for (const [client, module, api] of CLIENTS) {
       tokens.clear();
       assert.equal(tokens.get(), null, `${label}: a refused token is gone`);
     }
+  });
+
+  test(`${client}: opening the pairing prompt makes everything but the prompt and its ancestors inert`, () => {
+    const node = (name, children = []) => {
+      const n = { name, children, parentElement: null, inert: false };
+      for (const c of children) c.parentElement = n;
+      return n;
+    };
+    const prompt = node("prompt");
+    const app = node("app", [node("header"), prompt, node("tutor")]);
+    const body = node("body", [app, node("notice")]);
+    prompt.ownerDocument = { body };
+    module.inertAround(prompt);
+    const all = (n) => [n, ...n.children.flatMap(all)];
+    const inert = all(body).filter((n) => n.inert).map((n) => n.name).sort();
+    assert.deepEqual(inert, ["header", "notice", "tutor"]);
   });
 
   test(`${client}: a picture error re-reads only for an address the server no longer knows`, async () => {

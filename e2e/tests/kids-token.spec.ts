@@ -1,4 +1,4 @@
-import { test, testWithoutPageErrors as probe, expect, openApp, kidsDeckRow } from "./helpers";
+import { test, testWithoutPageErrors as probe, expect, openApp, kidsDeckRow, E2E_TOKEN } from "./helpers";
 
 test("a reload in a new tab needs no token in the address", async ({ page, context }) => {
   await openApp(page);
@@ -48,8 +48,45 @@ probe("a shortcut typed into the pairing code field during a session types and d
   await page.locator(".opt-btn").first().click();
   const input = page.locator("#gateInput");
   await expect(input).toBeFocused();
-  for (const key of ["?", "Escape"]) await input.press(key);
+  await input.press("?");
   await expect(input, "the key types into the field").toHaveValue("?");
+  await expect(page.locator("#askOverlay"), "? leaves the tutor closed").toBeHidden();
+  await input.press("Escape");
   await expect(page.locator("#tokengate"), "Escape leaves the prompt open").toBeVisible();
   await expect(page.locator("#askOverlay"), "the tutor stays closed").toBeHidden();
+});
+
+probe("Shift Tab and Enter at the kids pairing prompt leave settings closed", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("#gateInput")).toBeFocused();
+  await expect(page.locator("#menuBtn")).toHaveAttribute("aria-expanded", "false");
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#tokengate")).toBeVisible();
+  expect(await page.locator("#menuBtn").getAttribute("aria-expanded")).toBe("false");
+});
+
+probe("focus stays in the kids pairing prompt", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("#gateInput")).toBeFocused();
+  const seen: string[] = [];
+  for (const key of ["Tab", "Tab", "Tab", "Shift+Tab", "Shift+Tab", "Shift+Tab"]) {
+    await page.keyboard.press(key);
+    seen.push(await page.evaluate(() => {
+      const a = document.activeElement;
+      return a && a !== document.body ? a.id || a.tagName : "none";
+    }));
+  }
+  expect(seen.filter(id => !["gateInput", "gateBtn", "none"].includes(id)), "focus never leaves the prompt").toEqual([]);
+  expect(seen.slice(0, 1), "Tab goes from the field to its button").toEqual(["gateBtn"]);
+});
+
+probe("a successful pairing leaves nothing inert", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("#gateInput")).toBeFocused();
+  expect(await page.evaluate(() => document.querySelectorAll("[inert]").length), "the open prompt makes the page inert").toBeGreaterThan(0);
+  await page.locator("#gateInput").fill(E2E_TOKEN);
+  await page.locator("#gateBtn").click();
+  await expect(page.locator(".box").first()).toBeVisible();
+  expect(await page.evaluate(() => document.querySelectorAll("[inert]").length), "nothing is inert after the reload").toBe(0);
 });

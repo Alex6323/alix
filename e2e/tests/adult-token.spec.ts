@@ -1,4 +1,4 @@
-import { test, testWithoutPageErrors as probe, expect, adultDeckRow, openApp } from "./helpers";
+import { test, testWithoutPageErrors as probe, expect, adultDeckRow, openApp, E2E_TOKEN } from "./helpers";
 
 test.beforeEach(async ({ request }) => {
   await request.post("/api/deselect", { data: {} });
@@ -70,4 +70,58 @@ probe("a shortcut typed into the pairing field during a review types and does no
   await expect(page.locator("#tokengate"), "Escape leaves the prompt open").toBeVisible();
   expect(await page.locator("#stage").innerHTML(), "the card underneath is unchanged").toBe(stage);
   expect(asked, "no request leaves the page").toEqual([]);
+});
+
+for (const [action, keys] of [
+  ["Enter on Refresh", ["Tab", "Tab", "Enter"]],
+  ["a deck row shortcut", ["Tab", "Tab", "Tab", "ArrowDown", "r"]],
+] as const) {
+  probe("pairing above Share keeps the picker safe from " + action, async ({ page }) => {
+    await openApp(page);
+    await adultDeckRow(page, "Animals").click();
+    const wild = adultDeckRow(page, "wild");
+    await expect(wild).toBeVisible();
+    await page.route("**/api/share/zip*", r => r.fulfill({ status: 401 }));
+    await page.locator("#kebab").click();
+    await page.locator("#mShare").click();
+    await page.locator("#shareZip").click();
+    await expect(page.locator("#tokengate-input")).toBeFocused();
+    for (const key of keys) await page.keyboard.press(key);
+    await expect(page.locator("#tokengate")).toBeVisible();
+    await expect(page.locator("#sheet")).toBeVisible();
+    await expect(wild, "the Animals picker has not been replaced by a failed refresh").toBeVisible({ timeout: 1500 });
+  });
+}
+
+probe("focus stays in the pairing prompt above Share", async ({ page }) => {
+  await openApp(page);
+  await expect(adultDeckRow(page, "Animals")).toBeVisible();
+  await page.route("**/api/share/zip*", r => r.fulfill({ status: 401 }));
+  await page.locator("#kebab").click();
+  await page.locator("#mShare").click();
+  await page.locator("#shareZip").click();
+  await expect(page.locator("#tokengate-input")).toBeFocused();
+  const focused = () => page.evaluate(() => {
+    const a = document.activeElement;
+    return a && a !== document.body ? a.id || a.tagName : "none";
+  });
+  const seen: string[] = [];
+  for (const key of ["Tab", "Tab", "Tab", "Shift+Tab", "Shift+Tab", "Shift+Tab"]) {
+    await page.keyboard.press(key);
+    seen.push(await focused());
+  }
+  expect(seen.filter(id => !["tokengate-input", "tokengate-connect", "none"].includes(id)), "focus never leaves the prompt").toEqual([]);
+  expect(seen.slice(0, 1), "Tab goes from the field to its button").toEqual(["tokengate-connect"]);
+  expect(await page.evaluate(() => [...document.body.children].filter(e => !["tokengate", "notice"].includes(e.id) && !(e as HTMLElement).inert).map(e => e.tagName + "#" + e.id)),
+    "everything beside the prompt is inert, but the notice line created after it opened, which holds no control").toEqual([]);
+});
+
+probe("a successful pairing leaves nothing inert", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("#tokengate-input")).toBeFocused();
+  expect(await page.evaluate(() => document.querySelectorAll("[inert]").length), "the open prompt makes the page inert").toBeGreaterThan(0);
+  await page.locator("#tokengate-input").fill(E2E_TOKEN);
+  await page.locator("#tokengate-connect").click();
+  await expect(page.locator(".deckrow").first()).toBeVisible();
+  expect(await page.evaluate(() => document.querySelectorAll("[inert]").length), "nothing is inert after the reload").toBe(0);
 });

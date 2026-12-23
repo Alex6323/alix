@@ -8,6 +8,7 @@ function showTokenGate() {
   const gate = document.getElementById("tokengate");
   if (!gate || !gate.hidden) return;
   gate.hidden = false;
+  inertAround(gate);
   const input = document.getElementById("tokengate-input");
   const connect = () => {
     if (!input.value.trim()) return;

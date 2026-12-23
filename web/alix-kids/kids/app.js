@@ -167,6 +167,7 @@ function showGate() {
   const g = document.getElementById("tokengate");
   if (!g || !g.hidden) return;
   g.hidden = false;
+  inertAround(g);
   document.getElementById("gateInput").focus();
 }
 function gateConnect() {

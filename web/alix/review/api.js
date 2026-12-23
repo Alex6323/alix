@@ -34,6 +34,15 @@ export function createPictureRecovery({ probe, refetch }) {
   }
 }
 
+export function inertAround(prompt) {
+  const body = prompt.ownerDocument.body;
+  for (let node = prompt; node !== body && node.parentElement; node = node.parentElement) {
+    for (const sibling of node.parentElement.children) {
+      if (sibling !== node) sibling.inert = true;
+    }
+  }
+}
+
 export function pairingToken(value) {
   const token = String(value ?? "").trim();
   return /^[0-9a-f]{32}$/.test(token) ? token : null;

@@ -150,8 +150,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   it; on a shared computer, clear the site's data to remove it. The pairing
   prompt refuses a value that is not a token (32 lowercase hex characters;
   surrounding whitespace is trimmed) and stores nothing. While the prompt
-  is open, keys typed into it do not reach the page's shortcuts beneath;
-  Escape leaves it open.
+  is open, the page beneath it is inert (focus stays in the prompt, and
+  nothing beneath takes a click), keys typed into it do not reach the
+  page's shortcuts, and Escape leaves it open.
 
 - A web page left open across a server restart re-reads the server's state
   when one of its pictures fails to load because its address is no longer
