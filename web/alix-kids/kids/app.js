@@ -37,7 +37,6 @@ const settings = createKidsSettings({
 });
 menuBtn.addEventListener("click", settings.toggle);
 menuBackdrop.addEventListener("click", settings.close);
-document.addEventListener("keydown", settings.handleKey);
 
 // A kid's long-press must never open the browser's context menu over the
 // study surface; the tutor input keeps it for paste.
@@ -134,6 +133,8 @@ askOverlay.addEventListener("click", (event) => {
   if (event.target === askOverlay) tutor.close();
 });
 document.addEventListener("keydown", (event) => {
+  if (!document.getElementById("tokengate").hidden) return;
+  settings.handleKey(event);
   const state = study.state();
   tutor.handleKey(event, !!(state && state.kind === "review" && state.card));
 });

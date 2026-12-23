@@ -61,7 +61,13 @@ export function createSheets({
     sheet.hidden = true; sheetPanel.innerHTML = ""; open = false;
   }
   sheet.addEventListener("click", (e) => { if (e.target === sheet) close(); });
-  doc.addEventListener("keydown", (e) => { if (!sheet.hidden && e.key === "Escape") { e.stopPropagation(); e.preventDefault(); close(); } }, true);
+  const pairingPrompt = doc.getElementById("tokengate");
+  doc.addEventListener("keydown", (e) => {
+    if (sheet.hidden || e.key !== "Escape" || (pairingPrompt && !pairingPrompt.hidden)) return;
+    e.stopPropagation();
+    e.preventDefault();
+    close();
+  }, true);
 
   // Polls a job endpoint (~700ms) into #jobLine inside the open Add sheet.
   // done and error land IN the sheet while it's open; closed, error falls

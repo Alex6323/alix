@@ -1,4 +1,4 @@
-import { test, testWithoutPageErrors as probe, expect, openApp } from "./helpers";
+import { test, testWithoutPageErrors as probe, expect, openApp, kidsDeckRow } from "./helpers";
 
 test("a reload in a new tab needs no token in the address", async ({ page, context }) => {
   await openApp(page);
@@ -34,4 +34,22 @@ probe("smart quotes pasted by mistake still allow another pairing attempt", asyn
   await page.reload();
   await expect(page.locator("#tokengate"), "a stored value of a bad shape is dropped at start").toBeVisible({ timeout: 2000 });
   expect(await page.evaluate(() => localStorage.getItem("alix.token"))).toBeNull();
+});
+
+probe("a shortcut typed into the pairing code field during a session types and does nothing else", async ({ page }) => {
+  await openApp(page);
+  await page.locator(".box", { hasText: "Animals" }).click();
+  await kidsDeckRow(page, "wild").click();
+  await Promise.all([
+    page.waitForResponse((response) => response.url().includes("/api/select")),
+    page.getByRole("button", { name: "Tap the answer" }).click(),
+  ]);
+  await page.route("**/api/choose", (route) => route.fulfill({ status: 401 }));
+  await page.locator(".opt-btn").first().click();
+  const input = page.locator("#gateInput");
+  await expect(input).toBeFocused();
+  for (const key of ["?", "Escape"]) await input.press(key);
+  await expect(input, "the key types into the field").toHaveValue("?");
+  await expect(page.locator("#tokengate"), "Escape leaves the prompt open").toBeVisible();
+  await expect(page.locator("#askOverlay"), "the tutor stays closed").toBeHidden();
 });

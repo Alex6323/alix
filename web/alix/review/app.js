@@ -386,6 +386,7 @@ function clearLegendSides() {
 
 document.addEventListener("keydown", (event) => {
   if (event.altKey || event.metaKey) return;
+  if (!document.getElementById("tokengate").hidden) return;
   if (trace.isOpen()) { trace.handleKey(event); return; }
   if (!study.state()) return;
   if (exam.isOpen()) { exam.handleKey(event); return; }

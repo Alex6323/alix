@@ -68,3 +68,22 @@ probe("the bug report failure is visible on a landscape phone", async ({ page })
   });
   expect(covered, "opaque About panel covers the entire failure notice").toBe(false);
 });
+
+probe("Backspace edits the pairing field above Share without navigating the picker", async ({ page }) => {
+  await openApp(page);
+  await page.locator(".deckrow .name", { hasText: "Animals" }).click();
+  const wild = page.locator(".deckrow .name", { hasText: "wild" });
+  await expect(wild).toBeVisible();
+  await page.route("**/api/share/zip*", r => r.fulfill({ status: 401 }));
+  await page.locator("#kebab").click();
+  await page.locator("#mShare").click();
+  await page.locator("#shareZip").click();
+  const input = page.locator("#tokengate-input");
+  await input.fill("001a");
+  await input.press("Backspace");
+  await expect.soft(input).toHaveValue("001", { timeout: 1500 });
+  await expect(wild).toBeVisible({ timeout: 1500 });
+  await input.press("Escape");
+  await expect(page.locator("#tokengate"), "Escape leaves the prompt open").toBeVisible();
+  await expect(page.locator("#sheet"), "Escape leaves the Share sheet beneath open").toBeVisible();
+});
