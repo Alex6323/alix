@@ -57,7 +57,7 @@ jobs:
 
       # Release builds use the repository's exact Flutter, Rust, Java, codegen,
       # and NDK pins. mobile-drift.yml separately probes current stable tools.
-      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
         with:
           channel: stable
           flutter-version-file: mobile/alix/.fvmrc
@@ -68,7 +68,7 @@ jobs:
           distribution: temurin
           java-version: "21.0.11+10"
 
-      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
           toolchain: 1.97.1
           targets: aarch64-linux-android
@@ -166,7 +166,7 @@ jobs:
         with:
           subject-path: alix-arm64-v8a.apk
 
-      - uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
+      - uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5 # v3.1.1
         with:
           name: alix mobile v${{ env.MOBILE_VERSION }}
           body_path: /tmp/notes.md

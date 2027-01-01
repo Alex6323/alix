@@ -28,7 +28,7 @@ jobs:
 
       # Current STABLE Flutter, deliberately unpinned: meeting the newest
       # Flutter early is the point of this job.
-      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
         with:
           channel: stable
           cache: true
@@ -40,7 +40,7 @@ jobs:
 
       # The Rust side of the build: cargokit cross-compiles the core for the
       # one ABI we build below. Current stable is intentional in this drift job.
-      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
           toolchain: stable
           targets: aarch64-linux-android
